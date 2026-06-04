@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import hashlib
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RUNCTX_TYPES = {"batch", "edit", "write"}
+CONFIG_DIR = Path.home() / ".config" / "sonsery"
+STATE_DIR = CONFIG_DIR / ".state"
+LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
+LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
+
+
+def get_clipboard() -> str:
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
+        ],
+        text=True,
+        capture_output=True,
+    )
+    return result.stdout.replace("\r", "").strip()
+
+
+def set_clipboard(text: str) -> None:
+    subprocess.run(["clip.exe"], input=text, text=True)
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def read_hash(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+
+
+def write_hash(path: Path, value: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value, encoding="utf-8")
+
+
+def extract_code_fence(text: str) -> str:
+    trimmed = text.strip()
+    if not trimmed.startswith("```"):
+        return trimmed
+
+    lines = trimmed.splitlines()
+    if len(lines) < 2:
+        return trimmed
+
+    lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+
+    return "\n".join(lines).strip()
+
+
+def looks_like_runctx_payload(text: str) -> bool:
+    payload = extract_code_fence(text)
+    if not payload:
+        return False
+
+    if '"type"' in payload or "'type'" in payload or "type:" in payload:
+        return any(token in payload for token in RUNCTX_TYPES)
+
+    return False
+
+
+def run_runctx(payload: str) -> tuple[int, str]:
+    set_clipboard(payload)
+    result = subprocess.run(
+        "zsh -ic runctx",
+        shell=True,
+        text=True,
+        capture_output=True,
+        executable="/bin/bash",
+    )
+
+    stdout_stderr = ((result.stdout or "") + (result.stderr or "")).strip()
+    clipboard_after_run = get_clipboard()
+
+    if clipboard_after_run and clipboard_after_run.strip() != payload.strip():
+        return result.returncode, clipboard_after_run.strip()
+
+    return result.returncode, stdout_stderr or "runctx finished"
+
+
+def main() -> int:
+    print("watchctx started")
+    print("Mode: MVP auto-run, no session, no preview, no result file")
+    print("Waiting for runctx payload in clipboard...")
+
+    last_input_hash = read_hash(LAST_INPUT_HASH_FILE) or sha(get_clipboard())
+    last_output_hash = read_hash(LAST_OUTPUT_HASH_FILE)
+
+    while True:
+        try:
+            text = get_clipboard()
+            current_hash = sha(text)
+
+            if (
+                text
+                and current_hash != last_input_hash
+                and current_hash != last_output_hash
+                and looks_like_runctx_payload(text)
+            ):
+                payload = extract_code_fence(text)
+                payload_hash = sha(payload)
+                last_input_hash = current_hash
+                write_hash(LAST_INPUT_HASH_FILE, current_hash)
+
+                print("\n===== RUNCTX PAYLOAD DETECTED =====")
+                print(payload[:1200])
+                if len(payload) > 1200:
+                    print("\n... truncated preview ...")
+                print("===================================")
+
+                code, output = run_runctx(payload)
+                status = "success" if code == 0 else "failed"
+
+                wrapped_output = "\n".join(
+                    [
+                        "RUNCTX_RESULT",
+                        f"status: {status}",
+                        "",
+                        output,
+                    ]
+                ).strip()
+
+                set_clipboard(wrapped_output)
+                last_output_hash = sha(wrapped_output)
+                write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
+
+                print(wrapped_output)
+                print("OK: copied result to clipboard")
+
+            time.sleep(0.5)
+
+        except KeyboardInterrupt:
+            print("\nwatchctx stopped")
+            return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
