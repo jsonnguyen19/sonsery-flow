@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Runctx Bridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "permissions": [
     "activeTab",
     "clipboardRead",
@@ -22,6 +22,17 @@
         "https://chat.deepseek.com/*"
       ],
       "js": [
+        "utils/hash.js",
+        "utils/sleep.js",
+        "utils/toast.js",
+        "transports/clipboard.js",
+        "adapters/chatgpt.js",
+        "adapters/gemini.js",
+        "adapters/deepseek.js",
+        "adapters/fallback.js",
+        "adapters/index.js",
+        "services/payload-watcher.js",
+        "services/result-watcher.js",
         "content.js"
       ],
       "run_at": "document_idle"
