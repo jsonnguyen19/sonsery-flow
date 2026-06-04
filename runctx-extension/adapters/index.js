@@ -7,6 +7,11 @@ window.RunctxBridge.AdapterRegistry = {
   },
 
   getChatInput() {
+    const adapter = this.getCurrentAdapter();
+    const adapterInput = adapter.getChatInput?.();
+
+    if (adapterInput) return adapterInput;
+
     const selectors = [
       'div.ProseMirror[contenteditable="true"]',
       '[data-testid="prompt-textarea"]',
