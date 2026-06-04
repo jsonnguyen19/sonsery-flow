@@ -63,15 +63,66 @@ def extract_code_fence(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def looks_like_runctx_payload(text: str) -> bool:
+def parse_runctx_payload(text: str) -> dict | None:
     payload = extract_code_fence(text)
-    if not payload:
-        return False
+    if not payload or payload.startswith("RUNCTX_RESULT"):
+        return None
 
-    if '"type"' in payload or "'type'" in payload or "type:" in payload:
-        return any(token in payload for token in RUNCTX_TYPES)
+    try:
+        import yaml
+        data = yaml.safe_load(payload)
+    except Exception:
+        return None
 
-    return False
+    if not isinstance(data, dict):
+        return None
+
+    ctx_type = data.get("type")
+    if ctx_type not in RUNCTX_TYPES:
+        return None
+
+    if ctx_type == "batch":
+        items = data.get("items")
+        if not isinstance(items, list) or not items:
+            return None
+        allowed = {"file", "grep", "staged", "changes", "context"}
+        for item in items:
+            if not isinstance(item, dict):
+                return None
+            if any(key not in allowed for key in item):
+                return None
+            actions = [key for key in ("file", "grep", "staged", "changes") if key in item]
+            if len(actions) != 1:
+                return None
+        return data
+
+    if ctx_type == "edit":
+        edits = data.get("edits")
+        if not isinstance(edits, list) or not edits:
+            return None
+        for edit in edits:
+            if not isinstance(edit, dict):
+                return None
+            if set(edit.keys()) != {"file", "search", "replace"}:
+                return None
+            if not isinstance(edit["file"], str) or not isinstance(edit["search"], str) or not isinstance(edit["replace"], str):
+                return None
+        return data
+
+    if ctx_type == "write":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None
+        for item in files:
+            if not isinstance(item, dict):
+                return None
+            if set(item.keys()) != {"file", "content"}:
+                return None
+            if not isinstance(item["file"], str) or not isinstance(item["content"], str):
+                return None
+        return data
+
+    return None
 
 
 def run_runctx(payload: str) -> tuple[int, str]:
@@ -110,10 +161,15 @@ def main() -> int:
                 text
                 and current_hash != last_input_hash
                 and current_hash != last_output_hash
-                and looks_like_runctx_payload(text)
             ):
+                parsed_payload = parse_runctx_payload(text)
+                if parsed_payload is None:
+                    last_input_hash = current_hash
+                    write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                    time.sleep(0.5)
+                    continue
+
                 payload = extract_code_fence(text)
-                payload_hash = sha(payload)
                 last_input_hash = current_hash
                 write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
