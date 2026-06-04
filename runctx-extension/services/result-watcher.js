@@ -20,8 +20,12 @@ async function readAutomationResult() {
       text: clipboardText,
     };
   } catch (error) {
+    if (!document.hasFocus()) {
+      return null;
+    }
+
     if (!clipboardFallbackWarned) {
-      logger.warn('Clipboard fallback unavailable. This is expected when the tab is not focused.', error);
+      logger.error('Clipboard fallback failed unexpectedly.', error);
       clipboardFallbackWarned = true;
     }
     return null;

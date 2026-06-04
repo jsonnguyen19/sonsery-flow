@@ -13,7 +13,9 @@ window.RunctxBridge.HttpBridgeTransport = {
       });
 
       if (!response.ok) {
-        logger.warn('Bridge fetch returned non-OK response', response.status);
+        if (response.status >= 500) {
+          logger.warn('Bridge fetch returned server error', response.status);
+        }
         return null;
       }
 
@@ -30,7 +32,13 @@ window.RunctxBridge.HttpBridgeTransport = {
         result: String(data.result),
       };
     } catch (error) {
-      logger.warn('Bridge fetch failed', error);
+      const message = String(error?.message || '');
+
+      if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
+        return null;
+      }
+
+      logger.error('Bridge fetch failed unexpectedly', error);
       return null;
     }
   },
