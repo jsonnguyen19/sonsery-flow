@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 
 RUNCTX_TYPES = {"batch", "edit", "write"}
+BATCH_ACTION_KEYS = {"file", "grep", "staged", "changes", "run"}
+ALLOWED_RUNS = {"typecheck", "lint", "test", "build"}
 CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
@@ -85,14 +87,16 @@ def parse_runctx_payload(text: str) -> dict | None:
         items = data.get("items")
         if not isinstance(items, list) or not items:
             return None
-        allowed = {"file", "grep", "staged", "changes", "context"}
+        allowed = BATCH_ACTION_KEYS | {"context"}
         for item in items:
             if not isinstance(item, dict):
                 return None
             if any(key not in allowed for key in item):
                 return None
-            actions = [key for key in ("file", "grep", "staged", "changes") if key in item]
+            actions = [key for key in BATCH_ACTION_KEYS if key in item]
             if len(actions) != 1:
+                return None
+            if "run" in item and item["run"] not in ALLOWED_RUNS:
                 return None
         return data
 

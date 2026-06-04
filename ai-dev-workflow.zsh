@@ -101,15 +101,43 @@ except Exception as exc:
 
 ctx_type = data.get("type")
 
+ALLOWED_RUNS = {
+    "typecheck": "pnpm typecheck",
+    "lint": "pnpm lint",
+    "test": "pnpm test",
+    "build": "pnpm build",
+}
+
+MAX_COMMAND_OUTPUT_CHARS = 30000
+
+
+def normalize_output(text):
+    if len(text) <= MAX_COMMAND_OUTPUT_CHARS:
+        return text
+    return "\n".join([
+        f"... output truncated to last {MAX_COMMAND_OUTPUT_CHARS} chars ...",
+        text[-MAX_COMMAND_OUTPUT_CHARS:],
+    ])
+
+
 def run(cmd):
-    result = subprocess.run(
-        cmd,
-        shell=True,
+    process = subprocess.Popen(
+        ["zsh", "-ic", cmd],
         text=True,
-        capture_output=True,
-        executable="/bin/bash",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=1,
     )
-    return result.stdout + result.stderr
+
+    chunks = []
+    assert process.stdout is not None
+
+    for line in process.stdout:
+        print(line, end="")
+        chunks.append(line)
+
+    code = process.wait()
+    return code, normalize_output("".join(chunks))
 
 if ctx_type == "batch":
     with tmp_path.open("w") as out:
@@ -123,17 +151,36 @@ if ctx_type == "batch":
             elif "grep" in item:
                 q = item["grep"]
                 out.write(f"===== GREP: {q} =====\n")
-                out.write(run(f"rg -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' {q!r} . | head -n 200"))
+                _code, output = run(f"rg -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' {q!r} . | head -n 200")
+                out.write(output)
                 out.write("\n")
 
             elif item.get("staged"):
                 out.write("===== STAGED DIFF =====\n")
-                out.write(run("git --no-pager diff --cached --minimal --no-ext-diff"))
+                _code, output = run("git --no-pager diff --cached --minimal --no-ext-diff")
+                out.write(output)
                 out.write("\n")
 
             elif item.get("changes"):
                 out.write("===== WORKING DIFF =====\n")
-                out.write(run("git --no-pager diff --minimal --no-ext-diff -- . ':(exclude)node_modules' ':(exclude).next' ':(exclude)dist' ':(exclude)build'"))
+                _code, output = run("git --no-pager diff --minimal --no-ext-diff -- . ':(exclude)node_modules' ':(exclude).next' ':(exclude)dist' ':(exclude)build'")
+                out.write(output)
+                out.write("\n")
+
+            elif "run" in item:
+                run_name = item["run"]
+                cmd = ALLOWED_RUNS.get(run_name)
+                if not cmd:
+                    out.write(f"===== RUN: {run_name} =====\n")
+                    out.write(f"ERROR: run target is not allowed: {run_name}\n")
+                    continue
+
+                out.write(f"===== RUN: {run_name} =====\n")
+                out.write(f"COMMAND: {cmd}\n")
+                code, output = run(cmd)
+                out.write(f"EXIT_CODE: {code}\n")
+                out.write("===== OUTPUT =====\n")
+                out.write(output)
                 out.write("\n")
 
     print("BATCH_DONE")
@@ -170,8 +217,9 @@ else:
 PY
 
   if [[ -s "$tmp" ]]; then
+    cat "$tmp"
     clip.exe < "$tmp"
-    echo "OK: copied batch context"
+    echo "OK: copied runctx output"
   fi
 
   rm -f "$input" "$tmp"
