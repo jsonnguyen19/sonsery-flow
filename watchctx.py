@@ -192,68 +192,86 @@ def extract_code_fence(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def parse_runctx_payload(text: str) -> dict | None:
+def invalid_result(reason: str, *, hint: str = "") -> str:
+    lines = [
+        "RUNCTX_RESULT",
+        "status: ignored",
+        "",
+        f"Reason: {reason}",
+    ]
+
+    if hint:
+        lines.extend(["", f"Hint: {hint}"])
+
+    return "\n".join(lines).strip()
+
+
+def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
     payload = extract_code_fence(text)
-    if not payload or payload.startswith("RUNCTX_RESULT"):
-        return None
+    if not payload:
+        return None, "Clipboard is empty after extracting code fence"
+
+    if payload.startswith("RUNCTX_RESULT"):
+        return None, "Clipboard contains a previous RUNCTX_RESULT"
 
     try:
         import yaml
         data = yaml.safe_load(payload)
-    except Exception:
-        return None
+    except Exception as exc:
+        return None, f"YAML/JSON parse failed: {exc}"
 
     if not isinstance(data, dict):
-        return None
+        return None, "Payload root must be an object"
 
     ctx_type = data.get("type")
     if ctx_type not in RUNCTX_TYPES:
-        return None
+        return None, f"Unsupported or missing type: {ctx_type!r}"
 
     if ctx_type == "batch":
         items = data.get("items")
         if not isinstance(items, list) or not items:
-            return None
+            return None, "Batch payload must include a non-empty items array"
         allowed = BATCH_ACTION_KEYS | {"context"}
-        for item in items:
+        for index, item in enumerate(items):
             if not isinstance(item, dict):
-                return None
-            if any(key not in allowed for key in item):
-                return None
+                return None, f"Batch item #{index + 1} must be an object"
+            unsupported = [key for key in item if key not in allowed]
+            if unsupported:
+                return None, f"Batch item #{index + 1} contains unsupported keys: {', '.join(unsupported)}"
             actions = [key for key in BATCH_ACTION_KEYS if key in item]
             if len(actions) != 1:
-                return None
+                return None, f"Batch item #{index + 1} must contain exactly one action key: {', '.join(sorted(BATCH_ACTION_KEYS))}"
             if "run" in item and item["run"] not in ALLOWED_RUNS:
-                return None
-        return data
+                return None, f"Unsupported run target: {item['run']!r}"
+        return data, ""
 
     if ctx_type == "edit":
         edits = data.get("edits")
         if not isinstance(edits, list) or not edits:
-            return None
-        for edit in edits:
+            return None, "Edit payload must include a non-empty edits array"
+        for index, edit in enumerate(edits):
             if not isinstance(edit, dict):
-                return None
+                return None, f"Edit item #{index + 1} must be an object"
             if set(edit.keys()) != {"file", "search", "replace"}:
-                return None
+                return None, f"Edit item #{index + 1} must contain only file, search, replace"
             if not isinstance(edit["file"], str) or not isinstance(edit["search"], str) or not isinstance(edit["replace"], str):
-                return None
-        return data
+                return None, f"Edit item #{index + 1} fields must be strings"
+        return data, ""
 
     if ctx_type == "write":
         files = data.get("files")
         if not isinstance(files, list) or not files:
-            return None
-        for item in files:
+            return None, "Write payload must include a non-empty files array"
+        for index, item in enumerate(files):
             if not isinstance(item, dict):
-                return None
+                return None, f"Write item #{index + 1} must be an object"
             if set(item.keys()) != {"file", "content"}:
-                return None
+                return None, f"Write item #{index + 1} must contain only file and content"
             if not isinstance(item["file"], str) or not isinstance(item["content"], str):
-                return None
-        return data
+                return None, f"Write item #{index + 1} fields must be strings"
+        return data, ""
 
-    return None
+    return None, "Unknown runctx payload error"
 
 
 def run_runctx(payload: str) -> tuple[int, str]:
@@ -303,10 +321,58 @@ def main() -> int:
                         preview=text[:120],
                     )
 
-                    parsed_payload = parse_runctx_payload(text)
+                    # Strict check: valid type declaration must be at the very beginning lines
+                    cleaned_text = extract_code_fence(text)
+                    first_lines = "\n".join(cleaned_text.splitlines()[:3])
+                    has_valid_type = any(
+                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
+                        for t in RUNCTX_TYPES
+                    )
+                    if not has_valid_type:
+                        last_input_hash = current_hash
+                        write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                        time.sleep(0.5)
+                        continue
+
+                    parsed_payload, invalid_reason = parse_runctx_payload(text)
                     if parsed_payload is None:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
+
+                        if invalid_reason == "Clipboard contains a previous RUNCTX_RESULT":
+                            add_bridge_log(
+                                "RUNCTX_RESULT_CLIPBOARD_IGNORED",
+                                hash=current_hash,
+                                length=len(text),
+                                preview=text[:120],
+                            )
+                            time.sleep(0.5)
+                            continue
+
+                        ignored_output = invalid_result(
+                            invalid_reason,
+                            hint="Fix the runctx payload, then copy it again.",
+                        )
+
+                        add_bridge_log(
+                            "RUNCTX_PAYLOAD_INVALID",
+                            hash=current_hash,
+                            length=len(text),
+                            reason=invalid_reason,
+                            preview=text[:120],
+                        )
+
+                        set_latest_result(ignored_output)
+                        add_bridge_log(
+                            "RESULT_PUBLISHED",
+                            hash=sha(ignored_output),
+                            length=len(ignored_output),
+                            status="ignored",
+                        )
+
+                        set_clipboard(ignored_output)
+                        last_output_hash = sha(ignored_output)
+                        write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
                         time.sleep(0.5)
                         continue
 
