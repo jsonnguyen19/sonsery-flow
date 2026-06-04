@@ -91,18 +91,113 @@ function pasteTextToChat(text) {
   return accepted || Boolean(target.textContent?.trim());
 }
 
-function clickSendButton() {
-  const selectors = [
-    '[data-testid="send-button"]',
-    'button[aria-label="Send prompt"]',
-    'button[aria-label="Send message"]',
-    'button[type="submit"]'
-  ];
+const APP_ADAPTERS = {
+  chatgpt: {
+    matches: () => location.hostname.includes('chatgpt.com'),
+    getBusyReason: () => {
+      const busySelectors = [
+        '[data-testid="stop-button"]',
+        'button[aria-label*="Stop"]',
+        'button[aria-label*="Pause"]',
+        'button[aria-label*="Cancel"]'
+      ];
 
-  const button = selectors
-    .map((selector) => document.querySelector(selector))
-    .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+      const isBusy = busySelectors.some((selector) => document.querySelector(selector));
+      return isBusy ? 'ChatGPT is still processing input' : '';
+    },
+    getSendButton: () => {
+      const selectors = [
+        '[data-testid="send-button"]',
+        'button[aria-label="Send prompt"]',
+        'button[aria-label="Send message"]'
+      ];
 
+      return selectors
+        .map((selector) => document.querySelector(selector))
+        .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+    }
+  },
+  gemini: {
+    matches: () => location.hostname.includes('gemini.google.com'),
+    getBusyReason: () => '',
+    getSendButton: () => {
+      const selectors = [
+        'button[aria-label*="Send"]',
+        'button[aria-label*="Submit"]'
+      ];
+
+      return selectors
+        .map((selector) => document.querySelector(selector))
+        .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+    }
+  },
+  deepseek: {
+    matches: () => location.hostname.includes('chat.deepseek.com'),
+    getBusyReason: () => '',
+    getSendButton: () => {
+      const selectors = [
+        'button[aria-label*="Send"]',
+        'button[type="submit"]'
+      ];
+
+      return selectors
+        .map((selector) => document.querySelector(selector))
+        .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+    }
+  },
+  fallback: {
+    matches: () => true,
+    getBusyReason: () => '',
+    getSendButton: () => {
+      const selectors = [
+        '[data-testid="send-button"]',
+        'button[aria-label*="Send"]',
+        'button[type="submit"]'
+      ];
+
+      return selectors
+        .map((selector) => document.querySelector(selector))
+        .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+    }
+  }
+};
+
+function getCurrentAdapter() {
+  return Object.values(APP_ADAPTERS).find((adapter) => adapter.matches()) || APP_ADAPTERS.fallback;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForSendButton({ timeoutMs = 15000, intervalMs = 500 } = {}) {
+  const adapter = getCurrentAdapter();
+  const startedAt = Date.now();
+  let hasShownWaitingToast = false;
+
+  while (Date.now() - startedAt < timeoutMs) {
+    const busyReason = adapter.getBusyReason?.() || '';
+
+    if (busyReason) {
+      if (!hasShownWaitingToast) {
+        showToast(`${busyReason}. Waiting to send...`, 'warn');
+        hasShownWaitingToast = true;
+      }
+      await sleep(intervalMs);
+      continue;
+    }
+
+    const button = adapter.getSendButton?.();
+    if (button) return button;
+
+    await sleep(intervalMs);
+  }
+
+  return null;
+}
+
+async function clickSendButtonWhenReady() {
+  const button = await waitForSendButton();
   if (!button) return false;
 
   button.click();
@@ -237,8 +332,9 @@ async function pasteResultIfNeeded() {
 
   if (pasted && autoSend) {
     setTimeout(() => {
-      const sent = clickSendButton();
-      showToast(sent ? 'Message sent' : 'Send button not found', sent ? 'success' : 'warn');
+      clickSendButtonWhenReady().then((sent) => {
+        showToast(sent ? 'Message sent' : 'Send button not found after waiting', sent ? 'success' : 'warn');
+      });
     }, 250);
   }
 
