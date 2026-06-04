@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Runctx Bridge",
-  "version": "0.4.0",
+  "version": "0.6.1",
   "permissions": [
     "activeTab",
     "clipboardRead",
@@ -12,7 +12,8 @@
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://gemini.google.com/*",
-    "https://chat.deepseek.com/*"
+    "https://chat.deepseek.com/*",
+    "http://127.0.0.1:8765/*"
   ],
   "content_scripts": [
     {
@@ -25,12 +26,15 @@
         "utils/hash.js",
         "utils/sleep.js",
         "utils/toast.js",
+        "utils/logger.js",
         "transports/clipboard.js",
+        "transports/http-bridge.js",
         "adapters/chatgpt.js",
         "adapters/gemini.js",
         "adapters/deepseek.js",
         "adapters/fallback.js",
         "adapters/index.js",
+        "transports/dom.js",
         "services/payload-watcher.js",
         "services/result-watcher.js",
         "content.js"

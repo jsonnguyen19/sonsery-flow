@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import subprocess
-import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 RUNCTX_TYPES = {"batch", "edit", "write"}
@@ -13,6 +15,13 @@ CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
+BRIDGE_HOST = "127.0.0.1"
+BRIDGE_PORT = 8765
+
+latest_result = ""
+latest_result_hash = ""
+latest_result_consumed = True
+latest_result_lock = threading.Lock()
 
 
 def get_clipboard() -> str:
@@ -47,6 +56,83 @@ def read_hash(path: Path) -> str:
 def write_hash(path: Path, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(value, encoding="utf-8")
+
+
+def set_latest_result(text: str) -> None:
+    global latest_result, latest_result_hash, latest_result_consumed
+    with latest_result_lock:
+        latest_result = text
+        latest_result_hash = sha(text)
+        latest_result_consumed = False
+
+
+def get_latest_result_payload(*, consume: bool) -> dict[str, str | bool]:
+    global latest_result_consumed
+    with latest_result_lock:
+        if consume and latest_result_consumed:
+            return {"ok": True, "hash": "", "result": "", "consumed": True}
+
+        payload = {
+            "ok": True,
+            "hash": latest_result_hash,
+            "result": latest_result,
+            "consumed": latest_result_consumed,
+        }
+
+        if consume and latest_result:
+            latest_result_consumed = True
+            payload["consumed"] = False
+
+        return payload
+
+
+class BridgeHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path.startswith("/next-result"):
+            self.send_json(get_latest_result_payload(consume=True))
+            return
+
+        if self.path.startswith("/result"):
+            self.send_json(get_latest_result_payload(consume=False))
+            return
+
+        self.send_response(404)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def send_json(self, data: dict[str, str | bool]) -> None:
+        payload = json.dumps(data).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, _format: str, *_args: object) -> None:
+        return
+
+
+def start_bridge_server() -> ThreadingHTTPServer | None:
+    try:
+        server = ThreadingHTTPServer((BRIDGE_HOST, BRIDGE_PORT), BridgeHandler)
+    except OSError as exc:
+        print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
+        return None
+
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    print(f"Bridge: http://{BRIDGE_HOST}:{BRIDGE_PORT}/result")
+    print(f"Bridge next: http://{BRIDGE_HOST}:{BRIDGE_PORT}/next-result")
+    return server
 
 
 def extract_code_fence(text: str) -> str:
@@ -149,64 +235,72 @@ def run_runctx(payload: str) -> tuple[int, str]:
 
 
 def main() -> int:
+    server = start_bridge_server()
+
     print("watchctx started")
-    print("Mode: MVP auto-run, no session, no preview, no result file")
+    print("Mode: auto-run with clipboard input and localhost result bridge")
     print("Waiting for runctx payload in clipboard...")
 
     last_input_hash = read_hash(LAST_INPUT_HASH_FILE) or sha(get_clipboard())
     last_output_hash = read_hash(LAST_OUTPUT_HASH_FILE)
 
-    while True:
-        try:
-            text = get_clipboard()
-            current_hash = sha(text)
+    try:
+        while True:
+            try:
+                text = get_clipboard()
+                current_hash = sha(text)
 
-            if (
-                text
-                and current_hash != last_input_hash
-                and current_hash != last_output_hash
-            ):
-                parsed_payload = parse_runctx_payload(text)
-                if parsed_payload is None:
+                if (
+                    text
+                    and current_hash != last_input_hash
+                    and current_hash != last_output_hash
+                ):
+                    parsed_payload = parse_runctx_payload(text)
+                    if parsed_payload is None:
+                        last_input_hash = current_hash
+                        write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                        time.sleep(0.5)
+                        continue
+
+                    payload = extract_code_fence(text)
                     last_input_hash = current_hash
                     write_hash(LAST_INPUT_HASH_FILE, current_hash)
-                    time.sleep(0.5)
-                    continue
 
-                payload = extract_code_fence(text)
-                last_input_hash = current_hash
-                write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                    print("\n===== RUNCTX PAYLOAD DETECTED =====")
+                    print(payload[:1200])
+                    if len(payload) > 1200:
+                        print("\n... truncated preview ...")
+                    print("===================================")
 
-                print("\n===== RUNCTX PAYLOAD DETECTED =====")
-                print(payload[:1200])
-                if len(payload) > 1200:
-                    print("\n... truncated preview ...")
-                print("===================================")
+                    code, output = run_runctx(payload)
+                    status = "success" if code == 0 else "failed"
 
-                code, output = run_runctx(payload)
-                status = "success" if code == 0 else "failed"
+                    wrapped_output = "\n".join(
+                        [
+                            "RUNCTX_RESULT",
+                            f"status: {status}",
+                            "",
+                            output,
+                        ]
+                    ).strip()
 
-                wrapped_output = "\n".join(
-                    [
-                        "RUNCTX_RESULT",
-                        f"status: {status}",
-                        "",
-                        output,
-                    ]
-                ).strip()
+                    set_latest_result(wrapped_output)
+                    set_clipboard(wrapped_output)
+                    last_output_hash = sha(wrapped_output)
+                    write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
 
-                set_clipboard(wrapped_output)
-                last_output_hash = sha(wrapped_output)
-                write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
+                    print(wrapped_output)
+                    print("OK: copied result to clipboard")
+                    print("OK: published result to bridge")
 
-                print(wrapped_output)
-                print("OK: copied result to clipboard")
+                time.sleep(0.5)
 
-            time.sleep(0.5)
-
-        except KeyboardInterrupt:
-            print("\nwatchctx stopped")
-            return 0
+            except KeyboardInterrupt:
+                print("\nwatchctx stopped")
+                return 0
+    finally:
+        if server:
+            server.shutdown()
 
 
 if __name__ == "__main__":
