@@ -22,6 +22,8 @@ latest_result = ""
 latest_result_hash = ""
 latest_result_consumed = True
 latest_result_lock = threading.Lock()
+bridge_logs = []
+bridge_logs_lock = threading.Lock()
 
 
 def get_clipboard() -> str:
@@ -86,6 +88,18 @@ def get_latest_result_payload(*, consume: bool) -> dict[str, str | bool]:
         return payload
 
 
+def add_bridge_log(event: str, **data) -> None:
+    with bridge_logs_lock:
+        bridge_logs.append({
+            "ts": round(time.time() * 1000),
+            "event": event,
+            **data,
+        })
+
+        if len(bridge_logs) > 500:
+            del bridge_logs[:-500]
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.startswith("/next-result"):
@@ -96,8 +110,35 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.send_json(get_latest_result_payload(consume=False))
             return
 
+        if self.path.startswith("/logs"):
+            with bridge_logs_lock:
+                self.send_json({"ok": True, "logs": bridge_logs[-200:]})
+            return
+
         self.send_response(404)
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        if self.path.startswith("/log"):
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+                payload = self.rfile.read(content_length).decode("utf-8")
+                data = json.loads(payload) if payload else {}
+
+                add_bridge_log(
+                    str(data.get("event", "UNKNOWN")),
+                    source="extension",
+                    data=data,
+                )
+
+                self.send_json({"ok": True})
+                return
+            except Exception as exc:
+                self.send_json({"ok": False, "error": str(exc)})
+                return
+
+        self.send_response(404)
         self.end_headers()
 
     def do_OPTIONS(self) -> None:
@@ -255,6 +296,13 @@ def main() -> int:
                     and current_hash != last_input_hash
                     and current_hash != last_output_hash
                 ):
+                    add_bridge_log(
+                        "CLIPBOARD_CHANGED",
+                        hash=current_hash,
+                        length=len(text),
+                        preview=text[:120],
+                    )
+
                     parsed_payload = parse_runctx_payload(text)
                     if parsed_payload is None:
                         last_input_hash = current_hash
@@ -263,6 +311,13 @@ def main() -> int:
                         continue
 
                     payload = extract_code_fence(text)
+                    add_bridge_log(
+                        "RUNCTX_PAYLOAD_DETECTED",
+                        hash=sha(payload),
+                        length=len(payload),
+                        preview=payload[:120],
+                    )
+
                     last_input_hash = current_hash
                     write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
@@ -285,6 +340,13 @@ def main() -> int:
                     ).strip()
 
                     set_latest_result(wrapped_output)
+
+                    add_bridge_log(
+                        "RESULT_PUBLISHED",
+                        hash=sha(wrapped_output),
+                        length=len(wrapped_output),
+                    )
+
                     set_clipboard(wrapped_output)
                     last_output_hash = sha(wrapped_output)
                     write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)

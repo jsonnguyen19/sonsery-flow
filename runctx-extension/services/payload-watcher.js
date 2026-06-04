@@ -13,8 +13,23 @@ function looksLikeRunctxPayload(text) {
   return /\b(batch|edit|write)\b/.test(payload);
 }
 
+function isAssistantOwnedBlock(node) {
+  const message = node.closest('[data-message-author-role]');
+  if (!message) return true;
+  return message.getAttribute('data-message-author-role') === 'assistant';
+}
+
+function getLatestAssistantMessage() {
+  const messages = Array.from(document.querySelectorAll('[data-message-author-role="assistant"]'));
+  return messages.at(-1) || null;
+}
+
 function getCodeBlocks() {
-  return Array.from(document.querySelectorAll('pre code, pre'))
+  const latestAssistantMessage = getLatestAssistantMessage();
+  const root = latestAssistantMessage || document;
+
+  return Array.from(root.querySelectorAll('pre code, pre'))
+    .filter((node) => isAssistantOwnedBlock(node))
     .map((node) => window.RunctxBridge.HashUtils.cleanCodeBlock(node.innerText || node.textContent || ''))
     .filter(Boolean);
 }
@@ -66,14 +81,44 @@ window.RunctxBridge.PayloadWatcher = {
 
     const payload = getLastPayloadBlock();
     if (!payload) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_NONE');
       resetPendingPayload();
       return;
     }
 
-    const stablePayload = trackStablePayload(payload);
-    if (!stablePayload) return;
+    const payloadHash = window.RunctxBridge.HashUtils.hashText(payload);
 
-    if (stablePayload.hash === state.lastCodeHash) return;
+    if (payloadHash === state.lastCodeHash) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_DUPLICATE_SKIPPED', {
+        hash: payloadHash,
+      });
+      return;
+    }
+
+    await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_CANDIDATE_FOUND', {
+      hash: payloadHash,
+      length: payload.length,
+      preview: payload.slice(0, 120),
+    });
+
+    const stablePayload = trackStablePayload(payload);
+    if (!stablePayload) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_WAITING_STABLE');
+      return;
+    }
+
+    if (stablePayload.hash === state.lastCodeHash) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_DUPLICATE_SKIPPED', {
+        hash: stablePayload.hash,
+      });
+      return;
+    }
+
+    await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_COPY_START', {
+      hash: stablePayload.hash,
+      length: stablePayload.payload.length,
+      preview: stablePayload.payload.slice(0, 120),
+    });
 
     const copied = await window.RunctxBridge.ClipboardTransport.write(stablePayload.payload);
     if (!copied) {
@@ -94,10 +139,17 @@ window.RunctxBridge.PayloadWatcher = {
       stableMs: PAYLOAD_STABLE_MS,
     });
 
+    await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_COPIED', {
+      hash: stablePayload.hash,
+      length: stablePayload.payload.length,
+      payloadCount,
+    });
+
     setState({ lastCodeHash: stablePayload.hash, payloadCount });
 
     await chrome.storage.local.set({
       payloadCount,
+      lastCodeHash: stablePayload.hash,
       lastPayloadAt: new Date().toLocaleTimeString(),
     });
   },

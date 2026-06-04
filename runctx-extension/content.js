@@ -15,6 +15,8 @@ async function loadState() {
     'autoSend',
     'payloadCount',
     'resultCount',
+    'lastCodeHash',
+    'lastResultHash',
   ]);
 
   enabled = Boolean(state.enabled);
@@ -22,6 +24,8 @@ async function loadState() {
   autoSend = state.autoSend !== false;
   payloadCount = Number(state.payloadCount || 0);
   resultCount = Number(state.resultCount || 0);
+  lastCodeHash = String(state.lastCodeHash || '');
+  lastResultHash = String(state.lastResultHash || '');
 }
 
 function getRuntimeState() {
@@ -51,9 +55,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     enabled = Boolean(message.enabled);
     autoPaste = message.autoPaste !== false;
     autoSend = message.autoSend !== false;
-    lastCodeHash = '';
-    lastResultHash = '';
-
     chrome.storage.local.set({ enabled, autoPaste, autoSend });
     sendResponse({ ok: true, enabled, autoPaste, autoSend });
     return true;
