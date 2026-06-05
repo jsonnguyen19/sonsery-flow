@@ -230,6 +230,7 @@ runctx() {
   python3 - "$input" "$tmp" <<'PY'
 from pathlib import Path
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -316,6 +317,10 @@ def safe_path(value: str) -> Path:
 
 
 def run_shell(cmd: str):
+    env = os.environ.copy()
+    env["LANG"] = "C.UTF-8"
+    env["LC_ALL"] = "C.UTF-8"
+
     process = subprocess.Popen(
         ["zsh", "-ic", cmd],
         text=True,
@@ -324,6 +329,7 @@ def run_shell(cmd: str):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         bufsize=1,
+        env=env,
     )
 
     chunks = []
