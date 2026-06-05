@@ -53,17 +53,9 @@ changesctx() {
 grepctx() {
   local tmp="/tmp/grepctx.txt"
 
-  rg -n --hidden \
-    --glob '!node_modules' \
-    --glob '!.git' \
-    --glob '!.next' \
-    --glob '!dist' \
-    --glob '!build' \
-    "$1" . \
-    | head -n 200 \
-    > "$tmp"
+  rg -F -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' "$1" . | head -n 200 > "$tmp"
 
-  clip.exe < "$tmp"
+  iconv -f UTF-8 -t UTF-16LE "$tmp" | clip.exe
 
   [[ "$2" == "--output" ]] && cp "$tmp" grep-context.txt
 
@@ -151,7 +143,7 @@ if ctx_type == "batch":
             elif "grep" in item:
                 q = item["grep"]
                 out.write(f"===== GREP: {q} =====\n")
-                _code, output = run(f"rg -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' {q!r} . | head -n 200")
+                _code, output = run(f"rg -F -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' {q!r} . | head -n 200")
                 out.write(output)
                 out.write("\n")
 
@@ -218,7 +210,7 @@ PY
 
   if [[ -s "$tmp" ]]; then
     cat "$tmp"
-    clip.exe < "$tmp"
+    iconv -f UTF-8 -t UTF-16LE "$tmp" | clip.exe
     echo "OK: copied runctx output"
   fi
 
@@ -321,7 +313,7 @@ smartctx() {
     ':(exclude)build' \
     >> "$tmp"
 
-  clip.exe < "$tmp"
+  iconv -f UTF-8 -t UTF-16LE "$tmp" | clip.exe
 
   rm -f "$tmp"
 

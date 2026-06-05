@@ -41,7 +41,17 @@ def get_clipboard() -> str:
 
 
 def set_clipboard(text: str) -> None:
-    subprocess.run(["clip.exe"], input=text, text=True)
+    subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); $input | clip.exe",
+        ],
+        input=text,
+        text=True,
+        encoding="utf-8",
+    )
 
 
 def sha(text: str) -> str:
@@ -279,9 +289,11 @@ def run_runctx(payload: str) -> tuple[int, str]:
     result = subprocess.run(
         "zsh -ic runctx",
         shell=True,
-        text=True,
         capture_output=True,
         executable="/bin/bash",
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
     stdout_stderr = ((result.stdout or "") + (result.stderr or "")).strip()
