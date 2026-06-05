@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUNCTX_TYPES = {"batch", "edit", "write"}
-BATCH_ACTION_KEYS = {"file", "grep", "staged", "changes", "run"}
-ALLOWED_RUNS = {"typecheck", "lint", "test", "build"}
+RUNCTX_TYPES = {"batch", "edit", "write", "delete", "move"}
+BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
+ALLOWED_RUNS = {"typecheck", "lint", "test", "build", "format", "prisma:generate"}
 CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
@@ -241,7 +242,7 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
         items = data.get("items")
         if not isinstance(items, list) or not items:
             return None, "Batch payload must include a non-empty items array"
-        allowed = BATCH_ACTION_KEYS | {"context"}
+        allowed = BATCH_ACTION_KEYS | {"context", "depth", "start", "end"}
         for index, item in enumerate(items):
             if not isinstance(item, dict):
                 return None, f"Batch item #{index + 1} must be an object"
@@ -281,11 +282,41 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
                 return None, f"Write item #{index + 1} fields must be strings"
         return data, ""
 
+    if ctx_type == "delete":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None, "Delete payload must include a non-empty files array"
+        for index, item in enumerate(files):
+            if isinstance(item, str):
+                continue
+            if isinstance(item, dict) and set(item.keys()) == {"file"} and isinstance(item["file"], str):
+                continue
+            return None, f"Delete item #{index + 1} must be a string path or an object with file"
+        return data, ""
+
+    if ctx_type == "move":
+        moves = data.get("moves")
+        if not isinstance(moves, list) or not moves:
+            return None, "Move payload must include a non-empty moves array"
+        for index, item in enumerate(moves):
+            if not isinstance(item, dict):
+                return None, f"Move item #{index + 1} must be an object"
+            if set(item.keys()) != {"from", "to"}:
+                return None, f"Move item #{index + 1} must contain only from and to"
+            if not isinstance(item["from"], str) or not isinstance(item["to"], str):
+                return None, f"Move item #{index + 1} fields must be strings"
+        return data, ""
+
     return None, "Unknown runctx payload error"
 
 
 def run_runctx(payload: str) -> tuple[int, str]:
     set_clipboard(payload)
+
+    env = os.environ.copy()
+    env["LANG"] = "C.UTF-8"
+    env["LC_ALL"] = "C.UTF-8"
+
     result = subprocess.run(
         "zsh -ic runctx",
         shell=True,
@@ -294,6 +325,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
 
     stdout_stderr = ((result.stdout or "") + (result.stderr or "")).strip()
