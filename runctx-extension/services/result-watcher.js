@@ -47,7 +47,7 @@ window.RunctxBridge.ResultWatcher = {
       lastResultHash: state.lastResultHash,
     });
 
-    if (!state.enabled || !state.autoPaste || !state.isAgentTab) return;
+    if (!state.enabled || !state.autoPaste) return;
 
     const automationResult = await readAutomationResult();
     if (!automationResult?.text) {
