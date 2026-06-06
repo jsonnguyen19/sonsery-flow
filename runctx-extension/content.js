@@ -56,8 +56,30 @@ function setRuntimeState(patch) {
   if (Object.prototype.hasOwnProperty.call(patch, 'resultCount')) resultCount = Number(patch.resultCount || 0);
   if (Object.prototype.hasOwnProperty.call(patch, 'lastCodeHash')) lastCodeHash = String(patch.lastCodeHash || '');
   if (Object.prototype.hasOwnProperty.call(patch, 'lastResultHash')) lastResultHash = String(patch.lastResultHash || '');
-  if (Object.prototype.hasOwnProperty.call(patch, 'agentTabId')) agentTabId = patch.agentTabId;
+  if (Object.prototype.hasOwnProperty.call(patch, 'agentTabId')) {
+    agentTabId = patch.agentTabId ?? null;
+    if (agentTabId === null) isAgentTab = false;
+  }
 }
+
+function syncStateFromStorageChange(changes) {
+  const patch = {};
+
+  for (const key of ['enabled', 'autoPaste', 'autoSend', 'payloadCount', 'resultCount', 'lastCodeHash', 'lastResultHash', 'agentTabId']) {
+    if (Object.prototype.hasOwnProperty.call(changes, key)) {
+      patch[key] = changes[key].newValue;
+    }
+  }
+
+  if (Object.keys(patch).length > 0) {
+    setRuntimeState(patch);
+  }
+}
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+  syncStateFromStorageChange(changes);
+});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'RUNCTX_SET_STATE') {

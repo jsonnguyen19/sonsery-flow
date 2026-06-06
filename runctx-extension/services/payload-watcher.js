@@ -134,6 +134,14 @@ window.RunctxBridge.PayloadWatcher = {
       return;
     }
 
+    const latestState = getState();
+    if (!latestState.enabled || !latestState.isAgentTab) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_COPY_CANCELLED_DISABLED', {
+        hash: stablePayload.hash,
+      });
+      return;
+    }
+
     await window.RunctxBridge.HttpBridgeTransport?.log?.('PAYLOAD_COPY_START', {
       hash: stablePayload.hash,
       length: stablePayload.payload.length,
