@@ -97,7 +97,7 @@ function resetPendingPayload() {
 window.RunctxBridge.PayloadWatcher = {
   async copyPayloadIfNeeded({ getState, setState }) {
     const state = getState();
-    if (!state.enabled) return;
+    if (!state.enabled || !state.isAgentTab) return;
 
     const payload = getLastPayloadBlock();
     if (!payload) {

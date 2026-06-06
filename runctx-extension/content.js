@@ -7,6 +7,8 @@ let payloadCount = 0;
 let resultCount = 0;
 let lastCodeHash = '';
 let lastResultHash = '';
+let agentTabId = null;
+let isAgentTab = false;
 
 async function loadState() {
   const state = await chrome.storage.local.get([
@@ -17,6 +19,7 @@ async function loadState() {
     'resultCount',
     'lastCodeHash',
     'lastResultHash',
+    'agentTabId'
   ]);
 
   enabled = Boolean(state.enabled);
@@ -26,7 +29,10 @@ async function loadState() {
   resultCount = Number(state.resultCount || 0);
   lastCodeHash = String(state.lastCodeHash || '');
   lastResultHash = String(state.lastResultHash || '');
+  agentTabId = state.agentTabId ?? null;
+  isAgentTab = false;
 }
+
 
 function getRuntimeState() {
   return {
@@ -37,6 +43,8 @@ function getRuntimeState() {
     resultCount,
     lastCodeHash,
     lastResultHash,
+    agentTabId,
+    isAgentTab,
   };
 }
 
@@ -48,6 +56,7 @@ function setRuntimeState(patch) {
   if (Object.prototype.hasOwnProperty.call(patch, 'resultCount')) resultCount = Number(patch.resultCount || 0);
   if (Object.prototype.hasOwnProperty.call(patch, 'lastCodeHash')) lastCodeHash = String(patch.lastCodeHash || '');
   if (Object.prototype.hasOwnProperty.call(patch, 'lastResultHash')) lastResultHash = String(patch.lastResultHash || '');
+  if (Object.prototype.hasOwnProperty.call(patch, 'agentTabId')) agentTabId = patch.agentTabId;
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -55,10 +64,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     enabled = Boolean(message.enabled);
     autoPaste = message.autoPaste !== false;
     autoSend = message.autoSend !== false;
-    chrome.storage.local.set({ enabled, autoPaste, autoSend });
+    agentTabId = message.agentTabId ?? agentTabId;
+    chrome.storage.local.set({ enabled, autoPaste, autoSend, agentTabId });
     sendResponse({ ok: true, enabled, autoPaste, autoSend });
     return true;
   }
+
+  if (message?.type === 'RUNCTX_ACTIVATE') {
+    agentTabId = message.agentTabId ?? agentTabId;
+    isAgentTab = true;
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  if (message?.type === 'RUNCTX_DEACTIVATE') {
+    agentTabId = message.agentTabId ?? agentTabId;
+    isAgentTab = false;
+    sendResponse({ ok: true });
+    return true;
+  }
+
 
   if (message?.type === 'RUNCTX_GET_STATE') {
     sendResponse({ ok: true, enabled, autoPaste, autoSend, payloadCount, resultCount });
