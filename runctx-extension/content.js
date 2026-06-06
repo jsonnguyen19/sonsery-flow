@@ -1,8 +1,8 @@
 const RunctxBridge = window.RunctxBridge;
 
 let enabled = false;
-let autoPaste = true;
-let autoSend = true;
+let autoPaste = false;
+let autoSend = false;
 let payloadCount = 0;
 let resultCount = 0;
 let lastCodeHash = '';

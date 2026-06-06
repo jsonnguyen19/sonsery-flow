@@ -1,6 +1,4 @@
-const enabledInput = document.getElementById('enabled');
-const autoPasteInput = document.getElementById('autoPaste');
-const autoSendInput = document.getElementById('autoSend');
+const automationInput = document.getElementById('automation');
 const badgeEl = document.getElementById('badge');
 const statusEl = document.getElementById('status');
 const payloadCountEl = document.getElementById('payloadCount');
@@ -13,20 +11,21 @@ async function getActiveTab() {
 
 async function sendStateToTab() {
   const tab = await getActiveTab();
+  const enabled = automationInput.checked;
   const state = {
-    enabled: enabledInput.checked,
-    autoPaste: autoPasteInput.checked,
-    autoSend: autoSendInput.checked,
+    enabled: enabled,
+    autoPaste: enabled,
+    autoSend: enabled,
   };
 
-  await chrome.storage.local.set(state);
+  await chrome.storage.local.set({ enabled, autoPaste: enabled, autoSend: enabled });
 
   try {
     await chrome.tabs.sendMessage(tab.id, {
       type: 'RUNCTX_SET_STATE',
       ...state,
     });
-    statusEl.textContent = state.enabled
+    statusEl.textContent = enabled
       ? 'Connected to this tab. Start watchctx in terminal.'
       : 'Paused.';
   } catch {
@@ -37,30 +36,27 @@ async function sendStateToTab() {
 }
 
 function renderBadge() {
-  badgeEl.textContent = enabledInput.checked ? 'ON' : 'OFF';
-  badgeEl.style.background = enabledInput.checked ? '#22c55e' : '#fb7185';
-  badgeEl.style.color = enabledInput.checked ? '#052e16' : '#450a0a';
+  const isOn = automationInput.checked;
+  badgeEl.textContent = isOn ? 'ON' : 'OFF';
+  badgeEl.style.background = isOn ? '#22c55e' : '#fb7185';
+  badgeEl.style.color = isOn ? '#052e16' : '#450a0a';
 }
 
 async function render() {
   const state = await chrome.storage.local.get([
     'enabled',
-    'autoPaste',
-    'autoSend',
     'payloadCount',
     'resultCount',
     'lastPayloadAt',
     'lastResultAt',
   ]);
 
-  enabledInput.checked = Boolean(state.enabled);
-  autoPasteInput.checked = state.autoPaste !== false;
-  autoSendInput.checked = state.autoSend !== false;
+  automationInput.checked = Boolean(state.enabled);
   payloadCountEl.textContent = String(state.payloadCount || 0);
   resultCountEl.textContent = String(state.resultCount || 0);
 
   const lines = [];
-  lines.push(enabledInput.checked ? 'Running.' : 'Paused.');
+  lines.push(automationInput.checked ? 'Running (full automation).' : 'Paused.');
   if (state.lastPayloadAt) lines.push(`Last payload: ${state.lastPayloadAt}`);
   if (state.lastResultAt) lines.push(`Last result: ${state.lastResultAt}`);
   lines.push('Terminal: watchctx');
@@ -69,9 +65,7 @@ async function render() {
   renderBadge();
 }
 
-enabledInput.addEventListener('change', sendStateToTab);
-autoPasteInput.addEventListener('change', sendStateToTab);
-autoSendInput.addEventListener('change', sendStateToTab);
+automationInput.addEventListener('change', sendStateToTab);
 
 render();
 setInterval(render, 1000);
