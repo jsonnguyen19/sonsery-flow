@@ -132,12 +132,6 @@ window.RunctxBridge.ResultWatcher = {
     if (injected && state.autoSend) {
       await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_SCHEDULED', { hash });
       setTimeout(() => {
-        const latestState = getState();
-        if (!latestState.enabled || !latestState.autoSend || !latestState.isAgentTab) {
-          window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_CANCELLED_DISABLED', { hash });
-          return;
-        }
-
         window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_START', { hash });
         window.RunctxBridge.AdapterRegistry.clickSendButtonWhenReady().then((sent) => {
           window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_DONE', { hash, sent });
