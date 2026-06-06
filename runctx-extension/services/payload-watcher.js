@@ -35,12 +35,21 @@ function looksLikeRunctxPayload(text) {
 
 function isAssistantOwnedBlock(node) {
   const message = node.closest('[data-message-author-role]');
-  if (!message) return true;
-  return message.getAttribute('data-message-author-role') === 'assistant';
+  if (message) return message.getAttribute('data-message-author-role') === 'assistant';
+
+  const claudeMessage = node.closest('.font-claude-response');
+  if (claudeMessage) return true;
+
+  return true;
 }
 
 function getLatestAssistantMessage() {
-  const messages = Array.from(document.querySelectorAll('[data-message-author-role="assistant"]'));
+  const selectors = [
+    '[data-message-author-role="assistant"]',
+    '.font-claude-response',
+  ];
+
+  const messages = selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector)));
   return messages.at(-1) || null;
 }
 
