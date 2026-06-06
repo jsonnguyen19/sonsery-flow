@@ -13,7 +13,9 @@
 
 _sonsery_copy_utf8_to_clip() {
   local file="$1"
-  iconv -f UTF-8 -t UTF-16LE "$file" | clip.exe
+  powershell.exe -NoProfile -NonInteractive -Command \
+    '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text' \
+    < "$file"
 }
 
 stagedctx() {

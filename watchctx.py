@@ -46,8 +46,9 @@ def set_clipboard(text: str) -> None:
         [
             "powershell.exe",
             "-NoProfile",
+            "-NonInteractive",
             "-Command",
-            "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); $input | clip.exe",
+            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
         ],
         input=text,
         text=True,
