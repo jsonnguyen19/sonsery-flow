@@ -318,10 +318,11 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env["LANG"] = "C.UTF-8"
     env["LC_ALL"] = "C.UTF-8"
 
-    result = subprocess.run(
+    process = subprocess.Popen(
         "zsh -ic runctx",
         shell=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         executable="/bin/bash",
         text=True,
         encoding="utf-8",
@@ -329,13 +330,40 @@ def run_runctx(payload: str) -> tuple[int, str]:
         env=env,
     )
 
-    stdout_stderr = ((result.stdout or "") + (result.stderr or "")).strip()
+    output_chunks: list[str] = []
+
+    def read_output() -> None:
+        if process.stdout is None:
+            return
+
+        for line in process.stdout:
+            output_chunks.append(line)
+
+    output_thread = threading.Thread(target=read_output, daemon=True)
+    output_thread.start()
+
+    spinner = "|/-\\"
+    started_at = time.time()
+    index = 0
+
+    while process.poll() is None:
+        elapsed = int(time.time() - started_at)
+        print(f"\rRunning runctx {spinner[index % len(spinner)]} {elapsed}s", end="", flush=True)
+        index += 1
+        time.sleep(0.2)
+
+    output_thread.join(timeout=2)
+
+    elapsed = int(time.time() - started_at)
+    print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).          ")
+
+    stdout_stderr = "".join(output_chunks).strip()
     clipboard_after_run = get_clipboard()
 
     if clipboard_after_run and clipboard_after_run.strip() != payload.strip():
-        return result.returncode, clipboard_after_run.strip()
+        return process.returncode, clipboard_after_run.strip()
 
-    return result.returncode, stdout_stderr or "runctx finished"
+    return process.returncode, stdout_stderr or "runctx finished"
 
 
 def main() -> int:
