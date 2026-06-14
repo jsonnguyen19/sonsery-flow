@@ -77,8 +77,6 @@ RUNCTX TYPES:
 - batch
 - edit
 - write
-- delete
-- move
 
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
@@ -143,37 +141,26 @@ PAYLOAD WRITE:
   ]
 }
 
-PAYLOAD DELETE:
-
-{
-  "type": "delete",
-  "files": [
-    "path/to/file.ts"
-  ]
-}
-
-PAYLOAD MOVE:
-
-{
-  "type": "move",
-  "moves": [
-    {
-      "from": "old/path.ts",
-      "to": "new/path.ts"
-    }
-  ]
-}
 
 PAYLOAD VERIFY:
+
+Trước khi verify, đọc project metadata nếu chưa chắc command đúng.
+Không dùng alias như typecheck/lint/test/build.
+Luôn chạy command thật theo project hiện tại.
+
+Ví dụ Node/pnpm:
 
 {
   "type": "batch",
   "items": [
     {
-      "run": "typecheck"
+      "file": "package.json"
     },
     {
-      "run": "lint"
+      "run": "pnpm typecheck"
+    },
+    {
+      "run": "pnpm lint"
     },
     {
       "changes": true
@@ -181,14 +168,36 @@ PAYLOAD VERIFY:
   ]
 }
 
-ALLOWED RUN TARGETS:
+Ví dụ .NET:
 
-- typecheck
-- lint
-- test
-- build
-- format
-- prisma:generate
+{
+  "type": "batch",
+  "items": [
+    {
+      "tree": ".",
+      "depth": 2
+    },
+    {
+      "run": "dotnet build"
+    },
+    {
+      "run": "dotnet test"
+    },
+    {
+      "changes": true
+    }
+  ]
+}
+
+RUN COMMANDS:
+
+- run accepts a real single-line shell command only.
+- Do not use predefined run aliases.
+- Do not guess commands.
+- Before running project commands, inspect project metadata first when needed.
+- Node projects: read package.json and lockfiles before choosing npm/pnpm/yarn/bun commands.
+- .NET projects: read .sln, .csproj, Directory.Build.props, or global.json before choosing dotnet commands.
+- Examples: pnpm i, npm install, pnpm typecheck, npm run build, dotnet build, dotnet test, git status.
 
 VÍ DỤ RESPONSE KHI CẦN TƯƠNG TÁC PROJECT:
 

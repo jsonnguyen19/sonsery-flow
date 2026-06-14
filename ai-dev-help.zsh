@@ -67,15 +67,54 @@ RUNCTX PROTOCOL
     - edit
     - write
 
+BATCH ACTIONS
+
+  Context:
+    - status
+    - tree
+    - smart
+    - file
+    - file_range
+    - grep
+    - staged
+    - changes
+
+  Command:
+    - run
+
+RUN COMMAND RULES
+
+  - run accepts a real single-line shell command.
+  - run is not an alias system.
+  - Do not use fake aliases like typecheck/lint/test/build.
+  - Inspect project metadata before choosing commands when needed.
+  - Node: read package.json and lockfiles before choosing npm/pnpm/yarn/bun.
+  - .NET: read .sln, .csproj, Directory.Build.props, or global.json before choosing dotnet commands.
+
 EXAMPLES
 
-  Batch:
+  Batch context:
 
     type: batch
-
     items:
       - file: components/layout
       - grep: CircleLoading
+
+  Batch run raw command:
+
+    type: batch
+    items:
+      - file: package.json
+      - run: pnpm i
+
+  Batch verify after reading metadata:
+
+    type: batch
+    items:
+      - file: package.json
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - changes: true
 
   Edit:
 
@@ -93,7 +132,6 @@ EXAMPLES
   Write:
 
     type: write
-
     files:
       - file: test.ts
         content: |-

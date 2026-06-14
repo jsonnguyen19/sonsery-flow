@@ -234,7 +234,6 @@ from pathlib import Path
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import yaml
@@ -251,14 +250,6 @@ EXCLUDED_GLOBS = [
     "--glob", "!coverage",
 ]
 
-ALLOWED_RUNS = {
-    "typecheck": "pnpm typecheck",
-    "lint": "pnpm lint",
-    "test": "pnpm test",
-    "build": "pnpm build",
-    "format": "pnpm format",
-    "prisma:generate": "pnpm prisma generate",
-}
 
 MAX_COMMAND_OUTPUT_CHARS = 30000
 MAX_FILE_CHARS = 50000
@@ -542,15 +533,9 @@ def write_batch(data):
                 out.write("\n")
 
             elif "run" in item:
-                run_name = str(item["run"])
-                cmd = ALLOWED_RUNS.get(run_name)
+                cmd = str(item["run"]).strip()
 
-                out.write(f"===== RUN: {run_name} =====\n")
-
-                if not cmd:
-                    out.write(f"ERROR: run target is not allowed: {run_name}\n")
-                    continue
-
+                out.write(f"===== RUN: {cmd} =====\n")
                 out.write(f"COMMAND: {cmd}\n")
                 code, output = run_shell(cmd)
                 out.write(f"EXIT_CODE: {code}\n")
@@ -600,39 +585,6 @@ elif ctx_type == "write":
         write_text(path, content)
         print(f"OK: wrote {path}")
 
-elif ctx_type == "delete":
-    for item in data.get("files", []):
-        path_value = item["file"] if isinstance(item, dict) else item
-        path = safe_path(str(path_value))
-
-        if not path.exists():
-            print(f"SKIPPED: missing {path}")
-            continue
-
-        if path.is_dir():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
-
-        print(f"OK: deleted {path}")
-
-elif ctx_type == "move":
-    for item in data.get("moves", []):
-        src = safe_path(str(item["from"]))
-        dst = safe_path(str(item["to"]))
-
-        if not src.exists():
-            print(f"ERROR: missing source: {src}")
-            sys.exit(1)
-
-        if dst.exists():
-            print(f"ERROR: destination already exists: {dst}")
-            sys.exit(1)
-
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src), str(dst))
-
-        print(f"OK: moved {src} -> {dst}")
 
 else:
     print(f"ERROR: Unknown type: {ctx_type}")
