@@ -25,6 +25,7 @@ async function readAutomationResult() {
     };
   } catch (error) {
     if (!document.hasFocus()) {
+      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_CLIPBOARD_SKIPPED_NO_FOCUS');
       return null;
     }
 
@@ -123,10 +124,17 @@ window.RunctxBridge.ResultWatcher = {
     if (!injected) {
       window.RunctxBridge.showToast('Could not find chat input', 'error');
       logger.error('Result injection failed: chat input not found or rejected');
-    } else if (usedFallbackPaste) {
-      window.RunctxBridge.showToast('Result pasted with fallback', 'warn');
     } else {
-      window.RunctxBridge.showToast(automationResult.source === 'bridge' ? 'Result injected from bridge' : 'Result injected', 'success');
+      window.RunctxBridge.showToast(
+        automationResult.source === 'bridge'
+          ? usedFallbackPaste
+            ? 'Result injected from bridge'
+            : 'Result injected from bridge'
+          : usedFallbackPaste
+            ? 'Result injected'
+            : 'Result injected',
+        'success',
+      );
     }
 
     if (injected && state.autoSend) {

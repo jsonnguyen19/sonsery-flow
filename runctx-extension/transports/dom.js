@@ -25,20 +25,39 @@ function dispatchComposerEvents(target, text) {
       data: text,
     }),
     new Event('change', { bubbles: true }),
+    new KeyboardEvent('keyup', { bubbles: true, key: ' ', code: 'Space' }),
   ];
 
   events.forEach((event) => target.dispatchEvent(event));
 }
 
+function focusTarget(target) {
+  target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+  target.focus?.({ preventScroll: true });
+}
+
 function setTextareaText(target, text) {
+  focusTarget(target);
   setNativeTextareaValue(target, text);
   dispatchComposerEvents(target, text);
   return target.value === text;
 }
 
 function setContentEditableText(target, text) {
-  target.textContent = '';
-  target.appendChild(document.createTextNode(text));
+  focusTarget(target);
+
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  selection.removeAllRanges();
+  selection.addRange(range);
+
+  const inserted = document.execCommand('insertText', false, text);
+  if (!inserted) {
+    target.textContent = '';
+    target.appendChild(document.createTextNode(text));
+  }
+
   dispatchComposerEvents(target, text);
 
   const currentText = target.innerText || target.textContent || '';
