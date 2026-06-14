@@ -38,6 +38,8 @@ function focusTarget(target) {
 
 function setTextareaText(target, text) {
   focusTarget(target);
+  // Clear existing value first
+  setNativeTextareaValue(target, '');
   setNativeTextareaValue(target, text);
   dispatchComposerEvents(target, text);
   return target.value === text;
@@ -46,22 +48,17 @@ function setTextareaText(target, text) {
 function setContentEditableText(target, text) {
   focusTarget(target);
 
-  const selection = window.getSelection();
-  const range = document.createRange();
-  range.selectNodeContents(target);
-  selection.removeAllRanges();
-  selection.addRange(range);
-
-  const inserted = document.execCommand('insertText', false, text);
-  if (!inserted) {
-    target.textContent = '';
-    target.appendChild(document.createTextNode(text));
-  }
+  // Clear existing content first to prevent file attachment conversion
+  target.textContent = '';
+  
+  // Insert as plain text node
+  const textNode = document.createTextNode(text);
+  target.appendChild(textNode);
 
   dispatchComposerEvents(target, text);
 
   const currentText = target.innerText || target.textContent || '';
-  return currentText.includes(text.slice(0, 40));
+  return currentText === text;
 }
 
 window.RunctxBridge.DomTransport = {
