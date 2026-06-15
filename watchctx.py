@@ -112,6 +112,24 @@ def add_bridge_log(event: str, **data) -> None:
             del bridge_logs[:-500]
 
 
+def get_agent_prompt() -> str:
+    local_path = Path("prompts/agentctx.prompt")
+    if local_path.is_file():
+        try:
+            return local_path.read_text(encoding="utf-8")
+        except Exception:
+            pass
+
+    global_path = Path.home() / ".config" / "sonsery" / "prompts" / "agentctx.prompt"
+    if global_path.is_file():
+        try:
+            return global_path.read_text(encoding="utf-8")
+        except Exception:
+            pass
+
+    return "Bạn đang hỗ trợ tôi code trong project local bằng AI terminal workflow.\nVui lòng gửi lại payload chính xác sử dụng các lệnh: batch, edit, write."
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.startswith("/next-result"):
@@ -200,20 +218,6 @@ def extract_code_fence(text: str) -> str:
     lines = lines[1:]
     if lines and lines[-1].strip() == "```":
         lines = lines[:-1]
-
-    return "\n".join(lines).strip()
-
-
-def invalid_result(reason: str, *, hint: str = "") -> str:
-    lines = [
-        "RUNCTX_RESULT",
-        "status: ignored",
-        "",
-        f"Reason: {reason}",
-    ]
-
-    if hint:
-        lines.extend(["", f"Hint: {hint}"])
 
     return "\n".join(lines).strip()
 
@@ -373,18 +377,8 @@ def main() -> int:
                         preview=text[:120],
                     )
 
-                    # Strict check: valid type declaration must be at the very beginning lines
-                    cleaned_text = extract_code_fence(text)
-                    first_lines = "\n".join(cleaned_text.splitlines()[:3])
-                    has_valid_type = any(
-                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
-                        for t in RUNCTX_TYPES
-                    )
-                    if not has_valid_type:
-                        last_input_hash = current_hash
-                        write_hash(LAST_INPUT_HASH_FILE, current_hash)
-                        time.sleep(0.5)
-                        continue
+                    # Process all clipboard changes, let parse_runctx_payload handle validation
+                    pass
 
                     parsed_payload, invalid_reason = parse_runctx_payload(text)
                     if parsed_payload is None:
@@ -401,10 +395,24 @@ def main() -> int:
                             time.sleep(0.5)
                             continue
 
-                        ignored_output = invalid_result(
-                            invalid_reason,
-                            hint="Fix the runctx payload, then copy it again.",
-                        )
+                        print(f"\n===== INVALID PAYLOAD DETECTED =====")
+                        print(f"Reason: {invalid_reason}")
+                        print(f"Preview: {text[:200]}")
+                        print("===================================")
+                        
+                        agent_prompt = get_agent_prompt()
+                        
+                        ignored_output = "\n".join([
+                            "RUNCTX_RESULT",
+                            f"status: ignored",
+                            "",
+                            f"Reason: {invalid_reason}",
+                            "",
+                            "===== HƯỚNG DẪN SỬ DỤNG =====",
+                            agent_prompt,
+                            "",
+                            "Hint: Sử dụng đúng cấu trúc payload như hướng dẫn trên."
+                        ]).strip()
 
                         add_bridge_log(
                             "RUNCTX_PAYLOAD_INVALID",
@@ -425,6 +433,10 @@ def main() -> int:
                         set_clipboard(ignored_output)
                         last_output_hash = sha(ignored_output)
                         write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
+                        
+                        print(ignored_output)
+                        print("OK: copied invalid result to clipboard")
+                        
                         time.sleep(0.5)
                         continue
 

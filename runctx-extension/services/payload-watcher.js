@@ -6,31 +6,11 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
-const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move'];
-
-function hasRunctxTypeDeclaration(payload) {
-  return RUNCTX_PAYLOAD_TYPES.some((type) => {
-    const jsonTypeWithSpace = `"type": "${type}"`;
-    const jsonTypeNoSpace = `"type":"${type}"`;
-    const singleQuoteTypeWithSpace = `'type': '${type}'`;
-    const singleQuoteTypeNoSpace = `'type':'${type}'`;
-    const yamlType = new RegExp(`^type:\\s*${type}\\s*$`, 'm');
-
-    return (
-      payload.includes(jsonTypeWithSpace) ||
-      payload.includes(jsonTypeNoSpace) ||
-      payload.includes(singleQuoteTypeWithSpace) ||
-      payload.includes(singleQuoteTypeNoSpace) ||
-      yamlType.test(payload)
-    );
-  });
-}
-
 function looksLikeRunctxPayload(text) {
   const payload = window.RunctxBridge.HashUtils.cleanCodeBlock(text);
   if (!payload) return false;
   if (!(payload.includes('"type"') || payload.includes("'type'") || /^type:\s*/m.test(payload))) return false;
-  return hasRunctxTypeDeclaration(payload);
+  return true;
 }
 
 function isAssistantOwnedBlock(node) {
