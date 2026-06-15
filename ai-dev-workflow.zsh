@@ -309,7 +309,68 @@ def safe_path(value: str) -> Path:
     return path
 
 
+DANGEROUS_PATTERNS = [
+    "git commit",
+    "git push",
+    "git reset --hard",
+    "git clean",
+    "git rebase",
+    "git merge",
+    "rm ",
+    "delete",
+    "drop",
+    "truncate",
+    "format",
+    ":!"
+]
+
+def is_dangerous(cmd: str) -> bool:
+    cmd_lower = cmd.lower()
+    for pattern in DANGEROUS_PATTERNS:
+        if pattern in cmd_lower:
+            return True
+    return False
+
+def require_confirm(cmd: str) -> bool:
+    if not is_dangerous(cmd):
+        return True
+    
+    # Try to detect if we're in an interactive terminal
+    is_interactive = False
+    try:
+        import sys
+        if sys.stdin.isatty():
+            is_interactive = True
+        else:
+            # Try to open /dev/tty as a fallback
+            with open('/dev/tty', 'r') as tty:
+                is_interactive = True
+    except Exception:
+        is_interactive = False
+    
+    if not is_interactive:
+        print(f"\n⚠️  DANGEROUS COMMAND BLOCKED: {cmd}")
+        print("This command cannot be auto-executed via watchctx.")
+        print("Please copy the payload and run 'runctx' manually in an interactive terminal.")
+        return False
+    
+    print(f"\n⚠️  DANGEROUS COMMAND: {cmd}")
+    print("This may modify repository, delete files, or cause irreversible changes.")
+    
+    try:
+        with open('/dev/tty', 'r') as tty:
+            print("Confirm? (y/N): ", end='', flush=True)
+            response = tty.readline().strip().lower()
+    except Exception:
+        response = input("Confirm? (y/N): ").strip().lower()
+    
+    return response in ("y", "yes")
+
 def run_shell(cmd: str):
+    if not require_confirm(cmd):
+        print(f"SKIPPED: {cmd} (not confirmed)")
+        return 1, "Command skipped by user"
+    
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
     env["LC_ALL"] = "C.UTF-8"
