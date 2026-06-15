@@ -618,33 +618,49 @@ if ctx_type == "batch":
     write_batch(data)
 
 elif ctx_type == "edit":
+    results = []
     for edit in data.get("edits", []):
         path = safe_path(str(edit["file"]))
         old = edit["search"]
         new = edit["replace"]
 
         if not path.exists():
-            print(f"ERROR: missing file: {path}")
-            sys.exit(1)
+            results.append(f"ERROR: missing file: {path}")
+            break
 
         content = read_text(path)
         count = content.count(old)
 
         if count != 1:
-            print(f"ERROR: {path} search matched {count} times")
-            print(f"SEARCH: {old!r}")
-            sys.exit(1)
+            results.append(f"ERROR: {path} search matched {count} times")
+            results.append(f"SEARCH: {old!r}")
+            break
 
         write_text(path, content.replace(old, new))
-        print(f"OK: updated {path}")
+        results.append(f"OK: updated {path}")
+    
+    if any(r.startswith("ERROR") for r in results):
+        output = "RUNCTX_RESULT\nstatus: failed\n\n" + "\n".join(results)
+    else:
+        output = "RUNCTX_RESULT\nstatus: success\n\n" + "\n".join(results)
+    
+    with tmp_path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(output)
+    print("\n".join(results))
 
 elif ctx_type == "write":
+    results = []
     for item in data.get("files", []):
         path = safe_path(str(item["file"]))
         content = str(item.get("content", "")).rstrip() + "\n"
 
         write_text(path, content)
-        print(f"OK: wrote {path}")
+        results.append(f"OK: wrote {path}")
+    
+    output = "RUNCTX_RESULT\nstatus: success\n\n" + "\n".join(results)
+    with tmp_path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(output)
+    print("\n".join(results))
 
 
 else:
