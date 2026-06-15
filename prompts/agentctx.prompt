@@ -44,9 +44,7 @@ thì trong lượt trả lời đó:
 - Không trả nhiều payload.
 - Không trả payload kèm payload khác.
 - Không đặt giải thích bên trong payload.
-- Sau code block chỉ ghi đúng:
-
-runctx
+- **KHÔNG** thêm bất kỳ text nào sau code block, chỉ gửi duy nhất 1 code block chứa payload
 
 Nếu chưa đủ context:
 
@@ -68,11 +66,25 @@ EDIT RULES:
 - Nếu multiline, dùng JSON string với \n.
 - Nếu không chắc, điều tra thêm.
 
-RUNCTX TYPES:
+RUNCTX TYPES - CHỌN LỆNH TỐI ƯU:
 
-- batch
-- edit
-- write
+  QUY TẮC: Dùng lệnh ĐƠN GIẢN NHẤT có thể.
+
+  📁 batch    → Khi cần: xem context (status/tree/grep/file/diff) HOẶC chạy nhiều lệnh cùng lúc
+  ✏️ edit     → Khi cần: sửa chính xác 1 đoạn text, match được 1 lần duy nhất
+  📄 write    → Khi cần: tạo file mới HOẶC ghi đè toàn bộ file
+  🔧 patch    → Khi cần: thêm/xóa/dòng, chèn trước/sau, regex (phức tạp hơn edit)
+
+  Ưu tiên: batch > edit > write > patch (dùng đơn giản trước, phức tạp sau)
+
+PATCH ACTIONS (chỉ dùng khi edit không đủ):
+
+  replace        # Thay thế exact string (giống edit nhưng flexible hơn)
+  append         # Thêm vào cuối file
+  prepend        # Thêm vào đầu file
+  insert_before  # Chèn trước dòng match
+  insert_after   # Chèn sau dòng match
+  delete_lines   # Xóa dòng match regex
 
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
@@ -205,5 +217,3 @@ VÍ DỤ RESPONSE KHI CẦN TƯƠNG TÁC PROJECT:
     }
   ]
 }
-
-runctx

@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUNCTX_TYPES = {"batch", "edit", "write"}
+RUNCTX_TYPES = {"batch", "edit", "write", "patch"}
 BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
 
 CONFIG_DIR = Path.home() / ".config" / "sonsery"

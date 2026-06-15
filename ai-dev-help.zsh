@@ -15,6 +15,21 @@ helpctx() {
   archctx        # Architecture: follow project structure, no guessing
   seccontext     # Security: checklist for secrets, injection, XSS, auth
 
+## RUNCTX TYPES
+
+  batch          # Run multiple commands/context gathering
+  edit           # Exact string replacement (must match once)
+  write          # Create or overwrite entire file
+  patch          # Advanced file operations: replace/append/prepend/insert/delete
+
+  agentctx       # Main workflow: investigate first, execute disciplined
+  testctx        # Smart testing: don't run all tests, fix only failing
+  reviewctx      # Code review: scope, clean, no dead code, security
+  refactorctx    # Refactor: safe, clean structure, follow project pattern
+  debugctx       # Debug: full logs, trace important actions
+  archctx        # Architecture: follow project structure, no guessing
+  seccontext     # Security: checklist for secrets, injection, XSS, auth
+
 ## CONTEXT COMMANDS (copy project context to clipboard)
 
   stagedctx      # Copy staged git diff

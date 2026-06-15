@@ -662,6 +662,80 @@ elif ctx_type == "write":
         f.write(output)
     print("\n".join(results))
 
+elif ctx_type == "patch":
+    results = []
+    for change in data.get("changes", []):
+        path = safe_path(str(change["file"]))
+        action = change.get("action")
+        
+        if not path.exists():
+            results.append(f"ERROR: missing file: {path}")
+            continue
+        
+        content = read_text(path)
+        
+        if action == "replace":
+            search = change.get("search")
+            replace = change.get("replace")
+            if search not in content:
+                results.append(f"ERROR: {path} search not found: {search[:50]}")
+                continue
+            new_content = content.replace(search, replace)
+            write_text(path, new_content)
+            results.append(f"OK: replaced in {path}")
+        
+        elif action == "append":
+            append_content = change.get("content", "").rstrip() + "\n"
+            write_text(path, content + append_content)
+            results.append(f"OK: appended to {path}")
+        
+        elif action == "prepend":
+            prepend_content = change.get("content", "").rstrip() + "\n"
+            write_text(path, prepend_content + content)
+            results.append(f"OK: prepended to {path}")
+        
+        elif action == "insert_before":
+            match = change.get("match")
+            insert_content = change.get("content", "").rstrip() + "\n"
+            if match not in content:
+                results.append(f"ERROR: {path} match not found: {match[:50]}")
+                continue
+            new_content = content.replace(match, insert_content + match)
+            write_text(path, new_content)
+            results.append(f"OK: inserted before in {path}")
+        
+        elif action == "insert_after":
+            match = change.get("match")
+            insert_content = change.get("content", "").rstrip() + "\n"
+            if match not in content:
+                results.append(f"ERROR: {path} match not found: {match[:50]}")
+                continue
+            new_content = content.replace(match, match + "\n" + insert_content)
+            write_text(path, new_content)
+            results.append(f"OK: inserted after in {path}")
+        
+        elif action == "delete_lines":
+            import re
+            pattern = change.get("match")
+            lines = content.splitlines(keepends=True)
+            new_lines = [line for line in lines if not re.search(pattern, line)]
+            if len(new_lines) == len(lines):
+                results.append(f"ERROR: {path} no lines matched pattern: {pattern[:50]}")
+                continue
+            write_text(path, "".join(new_lines))
+            results.append(f"OK: deleted matching lines from {path}")
+        
+        else:
+            results.append(f"ERROR: unknown action {action} for {path}")
+    
+    if any(r.startswith("ERROR") for r in results):
+        output = "RUNCTX_RESULT\nstatus: failed\n\n" + "\n".join(results)
+    else:
+        output = "RUNCTX_RESULT\nstatus: success\n\n" + "\n".join(results)
+    
+    with tmp_path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(output)
+    print("\n".join(results))
 
 else:
     print(f"ERROR: Unknown type: {ctx_type}")
