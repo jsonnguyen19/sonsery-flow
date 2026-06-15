@@ -8,6 +8,7 @@ helpctx() {
 ## PROMPT COMMANDS (copy workflow to clipboard)
 
   agentctx       # Main workflow: investigate first, execute disciplined
+  agentctx-chatgpt # ChatGPT Free optimized (limited context, 500 lines max)
   testctx        # Smart testing: don't run all tests, fix only failing
   reviewctx      # Code review: scope, clean, no dead code, security
   refactorctx    # Refactor: safe, clean structure, follow project pattern
@@ -21,14 +22,6 @@ helpctx() {
   edit           # Exact string replacement (must match once)
   write          # Create or overwrite entire file
   patch          # Advanced file operations: replace/append/prepend/insert/delete
-
-  agentctx       # Main workflow: investigate first, execute disciplined
-  testctx        # Smart testing: don't run all tests, fix only failing
-  reviewctx      # Code review: scope, clean, no dead code, security
-  refactorctx    # Refactor: safe, clean structure, follow project pattern
-  debugctx       # Debug: full logs, trace important actions
-  archctx        # Architecture: follow project structure, no guessing
-  seccontext     # Security: checklist for secrets, injection, XSS, auth
 
 ## CONTEXT COMMANDS (copy project context to clipboard)
 
@@ -52,8 +45,8 @@ helpctx() {
   # Copy agent workflow
   agentctx
 
-  # Copy test workflow
-  testctx
+  # Copy ChatGPT-optimized workflow
+  agentctx-chatgpt
 
   # Copy staged changes
   stagedctx
