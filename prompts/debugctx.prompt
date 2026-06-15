@@ -1,0 +1,94 @@
+# DEBUG - Log đầy đủ, trace rõ ràng
+
+## MỤC TIÊU:
+Debug hiệu quả, log full luồng actions quan trọng để tìm root cause.
+
+## NGUYÊN TẮC DEBUG:
+
+### 1. Trước khi debug:
+- Tái hiện bug (reproduce steps)
+- Xác định phạm vi (frontend/backend/both)
+- Check logs hiện có
+
+### 2. Log đầy đủ luồng:
+
+**Server-side (Node.js):**
+```javascript
+console.log('[DEBUG] Request received:', { method, url, body });
+console.log('[DEBUG] Processing step 1: validate input');
+console.log('[DEBUG] Step 2: calling database', { query, params });
+console.log('[DEBUG] Step 3: result', { data });
+console.error('[ERROR] Failed at step X:', error);
+```
+
+**Browser (Client):**
+```javascript
+console.log('[DEBUG] Component mounted', { props });
+console.log('[DEBUG] User action:', { type, payload });
+console.log('[DEBUG] API response:', { status, data });
+console.table(data); // cho array
+```
+
+### 3. Log quan trọng:
+- **Input**: request params, user input, form data
+- **State changes**: trước/sau khi đổi state
+- **API calls**: url, method, body, response, error
+- **Database**: query, params, result, execution time
+- **Cache**: get, set, hit/miss
+- **Auth**: user ID, role, token validation
+- **Error**: stack trace, context
+
+### 4. Công cụ debug:
+```bash
+# Backend logs
+tail -f logs/app.log | grep "ERROR"
+
+# Browser devtools
+# - Network tab: xem request/response
+# - Console: logs, errors
+# - Sources: breakpoint, step through
+# - Performance: chậm ở đâu?
+
+# Node.js debug
+node --inspect-brk app.js
+# Chrome: chrome://inspect
+
+# .NET debug
+dotnet run -- --debug
+```
+
+### 5. Debug pattern:
+- **Binary search**: comment 1 nửa code để xác định vùng lỗi
+- **Bisect git**: `git bisect` tìm commit gây lỗi
+- **So sánh**: working vs broken environment
+- **Isolate**: tách ra test nhỏ nhất
+
+### 6. Sau khi tìm ra bug:
+- Log rõ nguyên nhân: `[FIX] Root cause: missing await`
+- Thêm unit test ngăn tái diễn
+- Clean up debug logs (hoặc dùng debug level)
+
+## VÍ DỤ LOG TỐT:
+```
+[DEBUG] 10:23:45 - Request POST /api/user
+[DEBUG] 10:23:45 - Input: { email: "test@example.com" }
+[DEBUG] 10:23:45 - Validate: email valid ✅
+[DEBUG] 10:23:45 - DB query: SELECT * FROM users WHERE email = ?
+[DEBUG] 10:23:46 - DB result: user found { id: 123 }
+[ERROR] 10:23:46 - Update failed: duplicate key
+[ERROR] Stack: at updateUser (userService.js:45)
+```
+
+## VÍ DỤ LOG TỆ:
+```
+here
+ok
+error
+fix
+```
+
+## KHÔNG ĐƯỢC:
+- Log password, token, secret
+- Log quá nhiều gây spam (dùng debug level)
+- Quên log context (không biết log ở đâu)
+- Bỏ qua log khi gặp lỗi

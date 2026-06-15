@@ -1,0 +1,73 @@
+# REFACTOR - Code sạch, đúng cấu trúc
+
+## MỤC TIÊU:
+Refactor an toàn, clean, không phá vỡ logic, đúng pattern dự án.
+
+## NGUYÊN TẮC REFACTOR:
+
+### 1. Tìm hiểu trước:
+- Đọc cấu trúc dự án: `treectx . depth=2`
+- Xem pattern tương tự: `grep -r "pattern" --include="*.js"`
+- Hiểu luồng data, dependency
+
+### 2. Code phải clean:
+- Xóa dead code (function, import, biến không dùng)
+- Tách function nếu quá dài (50+ lines)
+- Đặt tên rõ nghĩa (không `a`, `tmp`, `data`)
+- Comment chỉ khi logic phức tạp
+
+### 3. Cấu trúc files:
+- **Module**: phải có nghĩa, không đặt lung tung
+- **Components**: UI thuần, không pha business logic
+- **Hooks**: logic tái sử dụng, state management
+- **Utils**: function thuần, không side effect
+- **Services**: gọi API, xử lý data
+- **Types/Interfaces**: định nghĩa type
+
+### 4. Cache:
+- Cache tạo ở đâu? (Redis, memory, browser storage?)
+- Cache gọi ở đâu?
+- Cache invalidation strategy?
+- Có cần cache không? (không cache lung tung)
+
+### 5. Config & Workflow:
+- Xem config hiện tại trước (package.json, .env, config files)
+- Không tự chế biến workflow mới nếu chưa có
+- Follow pattern có sẵn trong dự án
+
+### 6. Testing sau refactor:
+- Chạy test liên quan: `pnpm test -- related.test.js`
+- Nếu test fail → sửa theo pattern cũ
+- Không thay đổi behavior
+
+## QUY TRÌNH REFACTOR:
+
+```bash
+# 1. Xem structure hiện tại
+treectx . depth=2
+
+# 2. Tìm pattern tương tự
+smartctx "feature-name"
+
+# 3. Đọc file cần refactor
+grepctx "functionName"
+
+# 4. Refactor từng bước nhỏ
+# - Commit sau mỗi bước
+# - Kiểm tra test liên quan
+
+# 5. Kiểm tra dead code
+# - Import không dùng
+# - Function không gọi
+```
+
+## VÍ DỤ TỐT:
+- ✅ Tách API call ra service riêng
+- ✅ Đổi tên biến `data` → `userProfile`
+- ✅ Xóa hàm không dùng
+
+## VÍ DỤ XẤU:
+- ❌ Refactor quá nhiều trong 1 commit
+- ❌ Thay đổi API behavior
+- ❌ Tự chế pattern mới không ai hiểu
+- ❌ Cache mà không biết clear thế nào

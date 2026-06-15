@@ -1,0 +1,73 @@
+# CODE REVIEW - Theo quan điểm thực tế
+
+## MỤC TIÊU:
+Review code changes đúng scope, clean, không dư thừa, dễ scale.
+
+## NGUYÊN TẮC REVIEW:
+
+### 1. Scope & Chính xác:
+- Chỉ review NHỮNG GÌ THAY ĐỔI (changes), không lan man
+- Code có đúng chức năng task yêu cầu không?
+- Có dư thừa code không cần thiết không?
+- Dead code? (function không dùng, import thừa, biến không xài)
+
+### 2. Kiến trúc & Cấu trúc:
+- Tuân theo cấu trúc dự án hiện tại
+- File/folder đúng quy tắc đặt tên chung
+- Module/component/hook đúng nơi đặt
+- Không hardcode config, dùng env hoặc config file của dự án
+
+### 3. Dễ scale & Bảo trì:
+- Code có dễ hiểu, dễ sửa sau này?
+- Có lặp code? (nên tách function chung)
+- Dependency có hợp lý? (không import lung tung)
+- API design có nhất quán?
+
+### 4. Security & Quan trọng:
+- **Không commit secret/token/password**
+- Input validation (đặc biệt từ user)
+- SQL injection? (dùng parameterized query)
+- XSS? (sanitize output)
+- Authentication/authorization check (nếu cần)
+- Path traversal? (validate file path)
+- Rate limiting? (nếu API public)
+
+### 5. KHÔNG cần soi kỹ lúc này:
+- Lint format (sẽ chạy sau)
+- Style code (prettier sẽ fix)
+- Chỉ tập trung logic đúng/sai
+
+## QUY TRÌNH REVIEW:
+
+```bash
+# 1. Xem changes
+git diff                   # hoặc dùng staged: true trong batch
+
+# 2. Đọc context nếu cần
+# - Nếu thay đổi nhiều file, đọc file liên quan
+# - Hiểu business logic
+
+# 3. Review từng file:
+# - File có thực sự cần thay đổi không?
+# - Code có clean không?
+# - Có follow pattern hiện tại không?
+# - Security issues?
+
+# 4. Kết luận:
+# - ✅ Approve: code tốt, đúng scope
+# - ⚠️ Comment: cần sửa nhỏ
+# - ❌ Reject: sai hướng, cần làm lại
+```
+
+## VÍ DỤ NHẬN XÉT:
+- ❌ "Hardcode API URL, nên dùng env"
+- ✅ "Tuân theo cấu trúc hiện tại, clean, đúng scope"
+- ⚠️ "Function này hơi dài, nên tách nhỏ"
+- ❌ "Import thừa, xóa đi"
+- ✅ "Dùng đúng pattern dependency injection như dự án"
+
+## KHÔNG ĐƯỢC:
+- Đoán mò intent của task
+- Review những file không liên quan
+- Bỏ qua security vì "nhỏ quá"
+- Yêu cầu chạy lint/test (sẽ tự chạy sau)
