@@ -222,6 +222,71 @@ def extract_code_fence(text: str) -> str:
     return "\n".join(lines).strip()
 
 
+def is_likely_ai_payload(text: str) -> bool:
+    """Detect if text looks like an attempted runctx payload from AI."""
+    stripped = text.strip()
+    
+    # AI thường gửi payload trong code block
+    if stripped.startswith('```'):
+        return True
+    
+    # Hoặc có dấu hiệu của JSON structure
+    if '{' in stripped and ('"type"' in stripped or "'type'" in stripped):
+        return True
+    
+    # Hoặc có keywords đặc trưng của runctx
+    keywords = ['"batch"', "'batch'", '"edit"', "'edit'", '"write"', "'write'",
+                '"patch"', "'patch'", '"items"', "'items'", '"edits"', "'edits'",
+                '"files"', "'files'", '"run"', "'run'", '"grep"', "'grep'"]
+    if any(kw in stripped for kw in keywords):
+        return True
+    
+    return False
+
+
+def is_valid_runctx_payload(text: str) -> tuple[bool, str]:
+    """Quick validation before full parsing. Returns (is_valid, reason_if_invalid)."""
+    stripped = text.strip()
+    
+    if not (stripped.startswith('{') or stripped.startswith('```')):
+        return False, "Not a JSON object or code block"
+    
+    payload = extract_code_fence(text)
+    if not payload or len(payload) < 10:
+        return False, "Payload too short after extraction"
+    
+    if not payload.strip().startswith('{'):
+        return False, "Payload does not start with {"
+    
+    try:
+        import yaml
+        data = yaml.safe_load(payload)
+    except Exception as exc:
+        return False, f"YAML/JSON parse failed: {exc}"
+    
+    if not isinstance(data, dict):
+        return False, "Payload root must be an object"
+    
+    ctx_type = data.get("type")
+    if ctx_type not in RUNCTX_TYPES:
+        return False, f"Unsupported or missing type: {ctx_type!r}"
+    
+    if ctx_type == "batch":
+        items = data.get("items")
+        if not isinstance(items, list) or not items:
+            return False, "Batch needs non-empty items array"
+    elif ctx_type == "edit":
+        edits = data.get("edits")
+        if not isinstance(edits, list) or not edits:
+            return False, "Edit needs non-empty edits array"
+    elif ctx_type == "write":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return False, "Write needs non-empty files array"
+    
+    return True, ""
+
+
 def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
     payload = extract_code_fence(text)
     if not payload:
@@ -289,7 +354,6 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
             if not isinstance(item["file"], str) or not isinstance(item["content"], str):
                 return None, f"Write item #{index + 1} fields must be strings"
         return data, ""
-
 
     return None, "Unknown runctx payload error"
 
@@ -377,8 +441,32 @@ def main() -> int:
                         preview=text[:120],
                     )
 
-                    # Process all clipboard changes, let parse_runctx_payload handle validation
-                    pass
+                    # Quick validation first
+                    is_valid, invalid_reason = is_valid_runctx_payload(text)
+                    if not is_valid:
+                        # Check if this looks like an AI attempt
+                        if is_likely_ai_payload(text):
+                            # AI tried but failed → send instruction
+                            add_bridge_log(
+                                "AI_PAYLOAD_INVALID",
+                                reason=invalid_reason,
+                                hash=current_hash,
+                                length=len(text),
+                                preview=text[:120],
+                            )
+                            # Will be handled by parse_runctx_payload logic below
+                        else:
+                            # Normal user copy → ignore silently
+                            last_input_hash = current_hash
+                            write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                            add_bridge_log(
+                                "CLIPBOARD_IGNORED_NOT_PAYLOAD",
+                                reason=invalid_reason,
+                                hash=current_hash,
+                                length=len(text),
+                                preview=text[:120],
+                            )
+                            continue
 
                     parsed_payload, invalid_reason = parse_runctx_payload(text)
                     if parsed_payload is None:
