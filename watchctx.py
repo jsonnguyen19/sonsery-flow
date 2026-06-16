@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUNCTX_TYPES = {"batch", "edit", "write", "patch"}
+RUNCTX_TYPES = {"batch", "edit", "write"}
 BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
 
 CONFIG_DIR = Path.home() / ".config" / "sonsery"
@@ -112,24 +112,6 @@ def add_bridge_log(event: str, **data) -> None:
             del bridge_logs[:-500]
 
 
-def get_agent_prompt() -> str:
-    local_path = Path("prompts/agentctx.prompt")
-    if local_path.is_file():
-        try:
-            return local_path.read_text(encoding="utf-8")
-        except Exception:
-            pass
-
-    global_path = Path.home() / ".config" / "sonsery" / "prompts" / "agentctx.prompt"
-    if global_path.is_file():
-        try:
-            return global_path.read_text(encoding="utf-8")
-        except Exception:
-            pass
-
-    return "Bạn đang hỗ trợ tôi code trong project local bằng AI terminal workflow.\nVui lòng gửi lại payload chính xác sử dụng các lệnh: batch, edit, write."
-
-
 class BridgeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.startswith("/next-result"):
@@ -222,69 +204,18 @@ def extract_code_fence(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def is_likely_ai_payload(text: str) -> bool:
-    """Detect if text looks like an attempted runctx payload from AI."""
-    stripped = text.strip()
-    
-    # AI thường gửi payload trong code block
-    if stripped.startswith('```'):
-        return True
-    
-    # Hoặc có dấu hiệu của JSON structure
-    if '{' in stripped and ('"type"' in stripped or "'type'" in stripped):
-        return True
-    
-    # Hoặc có keywords đặc trưng của runctx
-    keywords = ['"batch"', "'batch'", '"edit"', "'edit'", '"write"', "'write'",
-                '"patch"', "'patch'", '"items"', "'items'", '"edits"', "'edits'",
-                '"files"', "'files'", '"run"', "'run'", '"grep"', "'grep'"]
-    if any(kw in stripped for kw in keywords):
-        return True
-    
-    return False
+def invalid_result(reason: str, *, hint: str = "") -> str:
+    lines = [
+        "RUNCTX_RESULT",
+        "status: ignored",
+        "",
+        f"Reason: {reason}",
+    ]
 
+    if hint:
+        lines.extend(["", f"Hint: {hint}"])
 
-def is_valid_runctx_payload(text: str) -> tuple[bool, str]:
-    """Quick validation before full parsing. Returns (is_valid, reason_if_invalid)."""
-    stripped = text.strip()
-    
-    if not (stripped.startswith('{') or stripped.startswith('```')):
-        return False, "Not a JSON object or code block"
-    
-    payload = extract_code_fence(text)
-    if not payload or len(payload) < 10:
-        return False, "Payload too short after extraction"
-    
-    if not payload.strip().startswith('{'):
-        return False, "Payload does not start with {"
-    
-    try:
-        import yaml
-        data = yaml.safe_load(payload)
-    except Exception as exc:
-        return False, f"YAML/JSON parse failed: {exc}"
-    
-    if not isinstance(data, dict):
-        return False, "Payload root must be an object"
-    
-    ctx_type = data.get("type")
-    if ctx_type not in RUNCTX_TYPES:
-        return False, f"Unsupported or missing type: {ctx_type!r}"
-    
-    if ctx_type == "batch":
-        items = data.get("items")
-        if not isinstance(items, list) or not items:
-            return False, "Batch needs non-empty items array"
-    elif ctx_type == "edit":
-        edits = data.get("edits")
-        if not isinstance(edits, list) or not edits:
-            return False, "Edit needs non-empty edits array"
-    elif ctx_type == "write":
-        files = data.get("files")
-        if not isinstance(files, list) or not files:
-            return False, "Write needs non-empty files array"
-    
-    return True, ""
+    return "\n".join(lines).strip()
 
 
 def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
@@ -354,6 +285,7 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
             if not isinstance(item["file"], str) or not isinstance(item["content"], str):
                 return None, f"Write item #{index + 1} fields must be strings"
         return data, ""
+
 
     return None, "Unknown runctx payload error"
 
@@ -441,32 +373,18 @@ def main() -> int:
                         preview=text[:120],
                     )
 
-                    # Quick validation first
-                    is_valid, invalid_reason = is_valid_runctx_payload(text)
-                    if not is_valid:
-                        # Check if this looks like an AI attempt
-                        if is_likely_ai_payload(text):
-                            # AI tried but failed → send instruction
-                            add_bridge_log(
-                                "AI_PAYLOAD_INVALID",
-                                reason=invalid_reason,
-                                hash=current_hash,
-                                length=len(text),
-                                preview=text[:120],
-                            )
-                            # Will be handled by parse_runctx_payload logic below
-                        else:
-                            # Normal user copy → ignore silently
-                            last_input_hash = current_hash
-                            write_hash(LAST_INPUT_HASH_FILE, current_hash)
-                            add_bridge_log(
-                                "CLIPBOARD_IGNORED_NOT_PAYLOAD",
-                                reason=invalid_reason,
-                                hash=current_hash,
-                                length=len(text),
-                                preview=text[:120],
-                            )
-                            continue
+                    # Strict check: valid type declaration must be at the very beginning lines
+                    cleaned_text = extract_code_fence(text)
+                    first_lines = "\n".join(cleaned_text.splitlines()[:3])
+                    has_valid_type = any(
+                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
+                        for t in RUNCTX_TYPES
+                    )
+                    if not has_valid_type:
+                        last_input_hash = current_hash
+                        write_hash(LAST_INPUT_HASH_FILE, current_hash)
+                        time.sleep(0.5)
+                        continue
 
                     parsed_payload, invalid_reason = parse_runctx_payload(text)
                     if parsed_payload is None:
@@ -483,24 +401,10 @@ def main() -> int:
                             time.sleep(0.5)
                             continue
 
-                        print(f"\n===== INVALID PAYLOAD DETECTED =====")
-                        print(f"Reason: {invalid_reason}")
-                        print(f"Preview: {text[:200]}")
-                        print("===================================")
-                        
-                        agent_prompt = get_agent_prompt()
-                        
-                        ignored_output = "\n".join([
-                            "RUNCTX_RESULT",
-                            f"status: ignored",
-                            "",
-                            f"Reason: {invalid_reason}",
-                            "",
-                            "===== HƯỚNG DẪN SỬ DỤNG =====",
-                            agent_prompt,
-                            "",
-                            "Hint: Sử dụng đúng cấu trúc payload như hướng dẫn trên."
-                        ]).strip()
+                        ignored_output = invalid_result(
+                            invalid_reason,
+                            hint="Fix the runctx payload, then copy it again.",
+                        )
 
                         add_bridge_log(
                             "RUNCTX_PAYLOAD_INVALID",
@@ -521,10 +425,6 @@ def main() -> int:
                         set_clipboard(ignored_output)
                         last_output_hash = sha(ignored_output)
                         write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
-                        
-                        print(ignored_output)
-                        print("OK: copied invalid result to clipboard")
-                        
                         time.sleep(0.5)
                         continue
 

@@ -5,61 +5,148 @@ helpctx() {
 # ║                 SONSERY AI WORKFLOW                 ║
 # ╚══════════════════════════════════════════════════════╝
 
-## PROMPT COMMANDS (copy workflow to clipboard)
+CONTEXT COMMANDS
 
-  agentctx       # Main workflow: investigate first, execute disciplined
-  agentctx-chatgpt # ChatGPT Free optimized (limited context, 500 lines max)
-  testctx        # Smart testing: don't run all tests, fix only failing
-  reviewctx      # Code review: scope, clean, no dead code, security
-  refactorctx    # Refactor: safe, clean structure, follow project pattern
-  debugctx       # Debug: full logs, trace important actions
-  archctx        # Architecture: follow project structure, no guessing
-  seccontext     # Security: checklist for secrets, injection, XSS, auth
-
-## RUNCTX TYPES
-
-  batch          # Run multiple commands/context gathering
-  edit           # Exact string replacement (must match once)
-  write          # Create or overwrite entire file
-  patch          # Advanced file operations: replace/append/prepend/insert/delete
-
-## CONTEXT COMMANDS (copy project context to clipboard)
-
-  stagedctx      # Copy staged git diff
-  changesctx     # Copy unstaged working diff
-  grepctx <q>    # Search project with ripgrep
-  treectx [path] [depth]  # Copy directory tree (default depth 3)
-  smartctx <q>   # Smart context: status + paths + grep + diff
-
-## UTILITY COMMANDS
-
-  runctx         # Execute runctx payload from clipboard
-  cnctx          # Clean generated context files
-  stagechanges   # git add .
-  undochanges    # git restore .
-
-## EXAMPLES
-
-  # Copy agent workflow
-  agentctx
-
-  # Copy ChatGPT-optimized workflow
-  agentctx-chatgpt
-
-  # Copy staged changes
   stagedctx
+    Copy staged git diff to clipboard.
 
-  # Search code
-  grepctx Button
+  stagedctx --output
+    Also generate staged-changes-context.txt
 
-  # View project structure
-  treectx src 2
+  changesctx
+    Copy unstaged working diff to clipboard.
 
-  # Smart context gathering
-  smartctx UserProfile
+  changesctx --output
+    Also generate changes-context.txt
 
-  # Execute payload
-  runctx
+  grepctx <query>
+    Search project using ripgrep.
+
+    Example:
+      grepctx CircleLoading
+
+  grepctx <query> --output
+    Also generate grep-context.txt
+
+  treectx
+    Copy tree of current directory.
+
+  treectx <path>
+    Copy tree of path.
+
+  treectx <path> <depth>
+    Custom tree depth.
+
+    Examples:
+      treectx
+      treectx components
+      treectx modules 5
+
+  smartctx <query>
+    Smart context gathering:
+      - git status
+      - matching paths
+      - grep query
+      - basename grep
+      - working diff
+
+    Examples:
+      smartctx components/ui
+      smartctx ImageZoomDialog
+      smartctx EndUserClientLayout footer
+
+RUNCTX PROTOCOL
+
+  1. Copy YAML/JSON payload from AI
+  2. Run:
+
+      runctx
+
+  Supported types:
+    - batch
+    - edit
+    - write
+
+BATCH ACTIONS
+
+  Context:
+    - status
+    - tree
+    - smart
+    - file
+    - file_range
+    - grep
+    - staged
+    - changes
+
+  Command:
+    - run
+
+RUN COMMAND RULES
+
+  - run accepts a real single-line shell command.
+  - run is not an alias system.
+  - Do not use fake aliases like typecheck/lint/test/build.
+  - Inspect project metadata before choosing commands when needed.
+  - Node: read package.json and lockfiles before choosing npm/pnpm/yarn/bun.
+  - .NET: read .sln, .csproj, Directory.Build.props, or global.json before choosing dotnet commands.
+
+EXAMPLES
+
+  Batch context:
+
+    type: batch
+    items:
+      - file: components/layout
+      - grep: CircleLoading
+
+  Batch run raw command:
+
+    type: batch
+    items:
+      - file: package.json
+      - run: pnpm i
+
+  Batch verify after reading metadata:
+
+    type: batch
+    items:
+      - file: package.json
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - changes: true
+
+  Edit:
+
+    {
+      "type": "edit",
+      "edits": [
+        {
+          "file": "test.ts",
+          "search": "old",
+          "replace": "new"
+        }
+      ]
+    }
+
+  Write:
+
+    type: write
+    files:
+      - file: test.ts
+        content: |-
+          export const test = true;
+
+UTILITY COMMANDS
+
+  stagechanges
+    git add .
+
+  undochanges
+    git restore .
+
+  cnctx
+    Remove generated context files.
 
 EOF
 }
