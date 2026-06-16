@@ -722,21 +722,5 @@ undochanges() {
   echo "OK: reverted unstaged changes"
 }
 
-commitctx() {
-  if [[ -z "$1" ]]; then
-    echo "ERROR: commit message required"
-    echo "Usage: commitctx <message>"
-    return 1
-  fi
-  git add -A
-  git commit -m "$*"
-  echo "OK: committed with message: $*"
-}
-
-pushctx() {
-  git push
-  echo "OK: pushed to remote"
-}
-
 source ~/.config/sonsery/ai-dev-help.zsh
 source ~/.config/sonsery/ai-dev-agent.zsh

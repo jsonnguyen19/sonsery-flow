@@ -37,8 +37,6 @@ helpctx() {
   cnctx          # Clean generated context files
   stagechanges   # git add .
   undochanges    # git restore .
-  commitctx <msg> # git add -A && git commit -m <msg>
-  pushctx        # git push
 
 ## EXAMPLES
 
