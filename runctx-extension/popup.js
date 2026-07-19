@@ -1,3 +1,13 @@
+async function toastInTab(message, variant = 'info') {
+  const tab = await getActiveTab();
+  if (!tab?.id) return;
+  chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: (msg, v) => window.RunctxBridge?.showToast?.(msg, v),
+    args: [message, variant],
+  }).catch(() => {});
+}
+
 const automationInput = document.getElementById('automation');
 const badgeEl = document.getElementById('badge');
 const statusEl = document.getElementById('status');
@@ -82,8 +92,7 @@ agentctxBtn.addEventListener('click', async () => {
   );
   
   if (!supported) {
-    statusEl.textContent = '❌ Not on supported AI site';
-    setTimeout(() => render(), 2000);
+    toastInTab('❌ Not on supported AI site', 'error');
     return;
   }
   
@@ -347,16 +356,14 @@ runctx`;
     
     console.log('Script execution result:', results);
     if (results && results[0]?.result) {
-      statusEl.textContent = '✅ Agentctx pasted!';
+      toastInTab('Agentctx pasted', 'success');
     } else {
-      statusEl.textContent = '📋 Copied to clipboard (fallback)';
+      toastInTab('Copied to clipboard (fallback)', 'info');
     }
   } catch (err) {
     console.error('Agentctx injection error:', err);
-    statusEl.textContent = `❌ Error: ${err.message || 'unknown'}`;
+    toastInTab(`Error: ${err.message || 'unknown'}`, 'error');
   }
-  
-  setTimeout(() => render(), 2000);
 });
 
 const manualControls = document.getElementById('manualControls');
@@ -378,8 +385,7 @@ async function runInTab(func, args = []) {
     tab.url.includes('chat.deepseek.com')
   );
   if (!supported) {
-    statusEl.textContent = '❌ Not on supported AI site';
-    setTimeout(() => render(), 2000);
+    toastInTab('❌ Not on supported AI site', 'error');
     return null;
   }
   const results = await chrome.scripting.executeScript({
@@ -421,17 +427,15 @@ copyBtn.addEventListener('click', async () => {
   });
   copyBtn.disabled = false;
   if (!payload) {
-    statusEl.textContent = '⚠️ No runctx payload found';
-    setTimeout(() => render(), 2000);
+    toastInTab('No runctx payload found', 'warn');
     return;
   }
   try {
     await navigator.clipboard.writeText(payload);
-    statusEl.textContent = '✅ Payload copied to clipboard';
+    toastInTab('Payload copied', 'success');
   } catch {
-    statusEl.textContent = '❌ Clipboard write failed';
+    toastInTab('Clipboard write failed', 'error');
   }
-  setTimeout(() => render(), 2000);
 });
 
 pasteBtn.addEventListener('click', async () => {
@@ -440,15 +444,13 @@ pasteBtn.addEventListener('click', async () => {
   try {
     clipText = await navigator.clipboard.readText();
   } catch {
-    statusEl.textContent = '❌ Clipboard read failed';
+    toastInTab('Clipboard read failed', 'error');
     pasteBtn.disabled = false;
-    setTimeout(() => render(), 2000);
     return;
   }
   if (!clipText) {
-    statusEl.textContent = '⚠️ Clipboard is empty';
+    toastInTab('Clipboard is empty', 'warn');
     pasteBtn.disabled = false;
-    setTimeout(() => render(), 2000);
     return;
   }
   const result = await runInTab((text) => {
@@ -459,27 +461,24 @@ pasteBtn.addEventListener('click', async () => {
   }, [clipText]);
   pasteBtn.disabled = false;
   if (result === 'OK' || result === 'OK_FALLBACK') {
-    statusEl.textContent = '✅ Pasted into input';
+    toastInTab('Pasted into input', 'success');
   } else {
-    statusEl.textContent = '❌ Could not find chat input';
+    toastInTab('Could not find chat input', 'error');
   }
-  setTimeout(() => render(), 2000);
 });
 
 sendBtn.addEventListener('click', async () => {
   sendBtn.disabled = true;
-  statusEl.textContent = '⏳ Waiting for send button...';
   const result = await runInTab(async () => {
     const sent = await window.RunctxBridge?.AdapterRegistry?.clickSendButtonWhenReady?.();
     return sent ? 'OK' : 'NOT_FOUND';
   });
   sendBtn.disabled = false;
   if (result === 'OK') {
-    statusEl.textContent = '✅ Message sent';
+    toastInTab('Message sent', 'success');
   } else {
-    statusEl.textContent = '❌ Send button not found';
+    toastInTab('Send button not found', 'error');
   }
-  setTimeout(() => render(), 2000);
 });
 
 const _origRenderBadge = renderBadge;
