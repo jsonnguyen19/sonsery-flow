@@ -359,5 +359,123 @@ runctx`;
   setTimeout(() => render(), 2000);
 });
 
+const manualControls = document.getElementById('manualControls');
+const copyBtn = document.getElementById('copyBtn');
+const pasteBtn = document.getElementById('pasteBtn');
+const sendBtn = document.getElementById('sendBtn');
+
+function updateManualControls() {
+  const isOn = automationInput.checked;
+  manualControls.style.display = isOn ? 'none' : 'block';
+}
+
+async function runInTab(func, args = []) {
+  const tab = await getActiveTab();
+  const supported = tab.url && (
+    tab.url.includes('chatgpt.com') ||
+    tab.url.includes('claude.ai') ||
+    tab.url.includes('gemini.google.com') ||
+    tab.url.includes('chat.deepseek.com')
+  );
+  if (!supported) {
+    statusEl.textContent = '❌ Not on supported AI site';
+    setTimeout(() => render(), 2000);
+    return null;
+  }
+  const results = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func,
+    args,
+  });
+  return results?.[0]?.result ?? null;
+}
+
+copyBtn.addEventListener('click', async () => {
+  copyBtn.disabled = true;
+  const payload = await runInTab(() => {
+    const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move'];
+    function cleanCodeBlock(text) {
+      return text.replace(/^```[\w]*\n?/, '').replace(/```$/, '').trim();
+    }
+    function looksLikeRunctxPayload(text) {
+      const payload = cleanCodeBlock(text);
+      if (!payload) return false;
+      return RUNCTX_PAYLOAD_TYPES.some(type =>
+        payload.includes(`"type": "${type}"`) ||
+        payload.includes(`"type":"${type}"`)
+      );
+    }
+    function getLatestAssistantMessage() {
+      const selectors = ['[data-message-author-role="assistant"]', '.font-claude-response'];
+      const messages = selectors.flatMap(s => Array.from(document.querySelectorAll(s)));
+      return messages.at(-1) || null;
+    }
+    const root = getLatestAssistantMessage() || document;
+    const blocks = Array.from(root.querySelectorAll('pre code, pre'))
+      .map(node => cleanCodeBlock(node.innerText || node.textContent || ''))
+      .filter(Boolean);
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
+    }
+    return null;
+  });
+  copyBtn.disabled = false;
+  if (!payload) {
+    statusEl.textContent = '⚠️ No runctx payload found';
+    setTimeout(() => render(), 2000);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(payload);
+    statusEl.textContent = '✅ Payload copied to clipboard';
+  } catch {
+    statusEl.textContent = '❌ Clipboard write failed';
+  }
+  setTimeout(() => render(), 2000);
+});
+
+pasteBtn.addEventListener('click', async () => {
+  pasteBtn.disabled = true;
+  const result = await runInTab(async () => {
+    const text = await navigator.clipboard.readText().catch(() => null);
+    if (!text) return 'NO_CLIPBOARD';
+    const injected = window.RunctxBridge?.DomTransport?.inject?.(text);
+    if (injected) return 'OK';
+    const fallback = window.RunctxBridge?.AdapterRegistry?.pasteTextToChat?.(text);
+    return fallback ? 'OK_FALLBACK' : 'INJECT_FAIL';
+  });
+  pasteBtn.disabled = false;
+  if (result === 'OK' || result === 'OK_FALLBACK') {
+    statusEl.textContent = '✅ Pasted into input';
+  } else if (result === 'NO_CLIPBOARD') {
+    statusEl.textContent = '⚠️ Clipboard is empty';
+  } else {
+    statusEl.textContent = '❌ Could not find chat input';
+  }
+  setTimeout(() => render(), 2000);
+});
+
+sendBtn.addEventListener('click', async () => {
+  sendBtn.disabled = true;
+  statusEl.textContent = '⏳ Waiting for send button...';
+  const result = await runInTab(async () => {
+    const sent = await window.RunctxBridge?.AdapterRegistry?.clickSendButtonWhenReady?.();
+    return sent ? 'OK' : 'NOT_FOUND';
+  });
+  sendBtn.disabled = false;
+  if (result === 'OK') {
+    statusEl.textContent = '✅ Message sent';
+  } else {
+    statusEl.textContent = '❌ Send button not found';
+  }
+  setTimeout(() => render(), 2000);
+});
+
+const _origRenderBadge = renderBadge;
+renderBadge = function() {
+  _origRenderBadge();
+  updateManualControls();
+};
+
 render();
 setInterval(render, 1000);

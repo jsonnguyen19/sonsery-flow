@@ -206,6 +206,15 @@
         </div>
 
         <div id="status" class="status">Loading...</div>
+
+        <div id="manualControls" style="display:none;">
+          <div style="margin-bottom:8px;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">Manual</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button id="copyBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;" title="Copy payload to clipboard">📋 Copy</button>
+            <button id="pasteBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;" title="Paste clipboard into input">📥 Paste</button>
+            <button id="sendBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;" title="Click send button">🚀 Send</button>
+          </div>
+        </div>
       </section>
     </main>
 
