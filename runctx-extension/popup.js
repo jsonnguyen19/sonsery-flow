@@ -436,19 +436,30 @@ copyBtn.addEventListener('click', async () => {
 
 pasteBtn.addEventListener('click', async () => {
   pasteBtn.disabled = true;
-  const result = await runInTab(async () => {
-    const text = await navigator.clipboard.readText().catch(() => null);
-    if (!text) return 'NO_CLIPBOARD';
+  let clipText = null;
+  try {
+    clipText = await navigator.clipboard.readText();
+  } catch {
+    statusEl.textContent = '❌ Clipboard read failed';
+    pasteBtn.disabled = false;
+    setTimeout(() => render(), 2000);
+    return;
+  }
+  if (!clipText) {
+    statusEl.textContent = '⚠️ Clipboard is empty';
+    pasteBtn.disabled = false;
+    setTimeout(() => render(), 2000);
+    return;
+  }
+  const result = await runInTab((text) => {
     const injected = window.RunctxBridge?.DomTransport?.inject?.(text);
     if (injected) return 'OK';
     const fallback = window.RunctxBridge?.AdapterRegistry?.pasteTextToChat?.(text);
     return fallback ? 'OK_FALLBACK' : 'INJECT_FAIL';
-  });
+  }, [clipText]);
   pasteBtn.disabled = false;
   if (result === 'OK' || result === 'OK_FALLBACK') {
     statusEl.textContent = '✅ Pasted into input';
-  } else if (result === 'NO_CLIPBOARD') {
-    statusEl.textContent = '⚠️ Clipboard is empty';
   } else {
     statusEl.textContent = '❌ Could not find chat input';
   }
