@@ -70,16 +70,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 loadState();
 
+let payloadTickRunning = false;
+let resultTickRunning = false;
+
 setInterval(() => {
+  if (payloadTickRunning) return;
+  payloadTickRunning = true;
   RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
     getState: getRuntimeState,
     setState: setRuntimeState,
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    payloadTickRunning = false;
+  });
 }, 700);
 
 setInterval(() => {
+  if (resultTickRunning) return;
+  resultTickRunning = true;
   RunctxBridge.ResultWatcher.pasteResultIfNeeded({
     getState: getRuntimeState,
     setState: setRuntimeState,
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    resultTickRunning = false;
+  });
 }, 1000);

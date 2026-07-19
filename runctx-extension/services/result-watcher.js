@@ -25,7 +25,6 @@ async function readAutomationResult() {
     };
   } catch (error) {
     if (!document.hasFocus()) {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_CLIPBOARD_SKIPPED_NO_FOCUS');
       return null;
     }
 
@@ -41,52 +40,23 @@ window.RunctxBridge.ResultWatcher = {
   async pasteResultIfNeeded({ getState, setState }) {
     const logger = window.RunctxBridge.Logger;
     const state = getState();
-    await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_WATCHER_TICK', {
-      enabled: state.enabled,
-      autoPaste: state.autoPaste,
-      autoSend: state.autoSend,
-      lastResultHash: state.lastResultHash,
-    });
 
     if (!state.enabled || !state.autoPaste) return;
 
     const automationResult = await readAutomationResult();
     if (!automationResult?.text) {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_NONE');
       return;
     }
 
-    await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_READ', {
-      source: automationResult.source,
-      length: automationResult.text.length,
-      preview: automationResult.text.slice(0, 120),
-    });
-
     const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(automationResult.text);
     if (!trimmed.startsWith('RUNCTX_RESULT')) {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_IGNORED_NOT_RUNCTX', {
-        source: automationResult.source,
-        length: trimmed.length,
-        preview: trimmed.slice(0, 120),
-      });
       return;
     }
 
     const hash = window.RunctxBridge.HashUtils.hashText(trimmed);
     if (hash === state.lastResultHash) {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_DUPLICATE_SKIPPED', {
-        source: automationResult.source,
-        hash,
-      });
-      logger.debug('Duplicate result skipped', { source: automationResult.source, hash });
       return;
     }
-
-    await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_NEW', {
-      source: automationResult.source,
-      hash,
-      length: trimmed.length,
-    });
 
     logger.info('New result detected', {
       source: automationResult.source,
@@ -101,9 +71,7 @@ window.RunctxBridge.ResultWatcher = {
     let usedFallbackPaste = false;
 
     try {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_DOM_INJECT_START', { hash });
       injected = window.RunctxBridge.DomTransport.inject(trimmed);
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_DOM_INJECT_DONE', { hash, injected });
       logger.info('DOM inject finished', { injected });
     } catch (error) {
       logger.error('DOM inject crashed', error);
@@ -111,10 +79,8 @@ window.RunctxBridge.ResultWatcher = {
 
     if (!injected) {
       try {
-        await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_FALLBACK_PASTE_START', { hash });
         injected = window.RunctxBridge.AdapterRegistry.pasteTextToChat(trimmed);
         usedFallbackPaste = injected;
-        await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_FALLBACK_PASTE_DONE', { hash, injected });
         logger.warn('Fallback paste attempted', { injected });
       } catch (error) {
         logger.error('Fallback paste crashed', error);
@@ -138,11 +104,8 @@ window.RunctxBridge.ResultWatcher = {
     }
 
     if (injected && state.autoSend) {
-      await window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_SCHEDULED', { hash });
       setTimeout(() => {
-        window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_START', { hash });
         window.RunctxBridge.AdapterRegistry.clickSendButtonWhenReady().then((sent) => {
-          window.RunctxBridge.HttpBridgeTransport?.log?.('RESULT_AUTO_SEND_DONE', { hash, sent });
           logger.info('Auto send finished', { sent });
           window.RunctxBridge.showToast(sent ? 'Message sent' : 'Send button not found after waiting', sent ? 'success' : 'warn');
         }).catch((error) => {
