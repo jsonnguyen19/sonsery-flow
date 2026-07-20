@@ -29,7 +29,14 @@ window.RunctxBridge.AdapterRegistry = {
     const target = this.getChatInput();
     if (!target) return false;
 
-    target.focus();
+    // Force focus for contenteditable elements (Claude) even without tab focus
+    target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+    target.focus?.({ preventScroll: true });
+    
+    // For Claude's contenteditable, trigger click to activate composer
+    if (target.isContentEditable) {
+      target.click();
+    }
 
     if (target.tagName === 'TEXTAREA') {
       target.value = text;
@@ -56,6 +63,9 @@ window.RunctxBridge.AdapterRegistry = {
         data: text,
       }));
     }
+
+    // Ensure input event fires after paste for Claude
+    target.dispatchEvent(new Event('input', { bubbles: true }));
 
     return accepted || Boolean(target.textContent?.trim());
   },
