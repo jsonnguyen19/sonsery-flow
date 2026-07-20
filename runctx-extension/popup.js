@@ -14,6 +14,7 @@ const statusEl = document.getElementById('status');
 const payloadCountEl = document.getElementById('payloadCount');
 const resultCountEl = document.getElementById('resultCount');
 const agentctxBtn = document.getElementById('agentctxBtn');
+const pinTabBtn = document.getElementById('pinTabBtn');
 
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -47,6 +48,18 @@ function renderBadge() {
   badgeEl.style.color = isOn ? '#052e16' : '#450a0a';
 }
 
+async function renderPinBtn() {
+  const tab = await getActiveTab();
+  const state = await chrome.storage.local.get(['pinnedTabId']);
+  const pinnedTabId = state.pinnedTabId || null;
+  const isPinned = pinnedTabId === tab?.id;
+  pinTabBtn.textContent = isPinned ? '📌 Unpin Tab' : '📌 Pin Tab';
+  pinTabBtn.style.background = isPinned
+    ? 'rgba(56,189,248,0.25)'
+    : 'rgba(148,163,184,0.08)';
+  pinTabBtn.style.borderColor = isPinned ? 'rgba(56,189,248,0.6)' : 'var(--border)';
+}
+
 async function render() {
   const state = await chrome.storage.local.get([
     'enabled',
@@ -54,23 +67,53 @@ async function render() {
     'resultCount',
     'lastPayloadAt',
     'lastResultAt',
+    'pinnedTabId',
   ]);
 
   automationInput.checked = Boolean(state.enabled);
   payloadCountEl.textContent = String(state.payloadCount || 0);
   resultCountEl.textContent = String(state.resultCount || 0);
 
+  const tab = await getActiveTab();
+  const pinnedTabId = state.pinnedTabId || null;
+  const isPinned = pinnedTabId === tab?.id;
+
   const lines = [];
   lines.push(automationInput.checked ? 'Running (full automation).' : 'Paused.');
+  if (isPinned) {
+    lines.push('📌 Active: this tab.');
+  } else if (pinnedTabId) {
+    lines.push('📌 Active: another tab. Pin this tab to switch.');
+  } else {
+    lines.push('⚠️ No tab pinned. Pin a tab to start automation.');
+  }
   if (state.lastPayloadAt) lines.push(`Last payload: ${state.lastPayloadAt}`);
   if (state.lastResultAt) lines.push(`Last result: ${state.lastResultAt}`);
   lines.push('Terminal: watchctx');
 
   statusEl.textContent = lines.join('\n');
   renderBadge();
+  renderPinBtn();
 }
 
 automationInput.addEventListener('change', sendStateToTab);
+
+pinTabBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) return;
+  const state = await chrome.storage.local.get(['pinnedTabId']);
+  const pinnedTabId = state.pinnedTabId || null;
+  if (pinnedTabId === tab.id) {
+    // Unpin
+    await chrome.storage.local.set({ pinnedTabId: null });
+    toastInTab('Tab unpinned. All tabs will run automation.', 'info');
+  } else {
+    // Pin to this tab
+    await chrome.storage.local.set({ pinnedTabId: tab.id });
+    toastInTab('📌 Pinned to this tab!', 'success');
+  }
+  renderPinBtn();
+});
 
 agentctxBtn.addEventListener('click', async () => {
   const tab = await getActiveTab();

@@ -66,12 +66,27 @@ loadState();
 let payloadTickRunning = false;
 let resultTickRunning = false;
 
+// Cache own tabId once via background
+let ownTabId = null;
+chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
+    ownTabId = res?.tabId ?? null;
+});
+
+async function isPinnedToThisTab() {
+    const state = await chrome.storage.local.get(["pinnedTabId"]);
+    if (!state.pinnedTabId) return false; // No pin → no tab runs
+    return ownTabId !== null && state.pinnedTabId === ownTabId;
+}
+
 setInterval(() => {
     if (payloadTickRunning) return;
     payloadTickRunning = true;
-    RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
-        getState: getRuntimeState,
-        setState: setRuntimeState,
+    isPinnedToThisTab().then((pinned) => {
+        if (!pinned) return;
+        return RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
+            getState: getRuntimeState,
+            setState: setRuntimeState,
+        });
     })
         .catch(() => {})
         .finally(() => {
@@ -82,9 +97,12 @@ setInterval(() => {
 setInterval(() => {
     if (resultTickRunning) return;
     resultTickRunning = true;
-    RunctxBridge.ResultWatcher.pasteResultIfNeeded({
-        getState: getRuntimeState,
-        setState: setRuntimeState,
+    isPinnedToThisTab().then((pinned) => {
+        if (!pinned) return;
+        return RunctxBridge.ResultWatcher.pasteResultIfNeeded({
+            getState: getRuntimeState,
+            setState: setRuntimeState,
+        });
     })
         .catch(() => {})
         .finally(() => {
