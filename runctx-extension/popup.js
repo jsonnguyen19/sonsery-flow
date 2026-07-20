@@ -23,18 +23,12 @@ async function getActiveTab() {
 async function sendStateToTab() {
   const tab = await getActiveTab();
   const enabled = automationInput.checked;
-  const state = {
-    enabled: enabled,
-    autoPaste: enabled,
-    autoSend: enabled,
-  };
-
-  await chrome.storage.local.set({ enabled, autoPaste: enabled, autoSend: enabled });
+  await chrome.storage.local.set({ enabled });
 
   try {
     await chrome.tabs.sendMessage(tab.id, {
       type: 'RUNCTX_SET_STATE',
-      ...state,
+      enabled,
     });
     statusEl.textContent = enabled
       ? 'Connected to this tab. Start watchctx in terminal.'

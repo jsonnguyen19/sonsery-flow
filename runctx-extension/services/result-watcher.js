@@ -41,12 +41,25 @@ window.RunctxBridge.ResultWatcher = {
     const logger = window.RunctxBridge.Logger;
     const state = getState();
 
-    if (!state.enabled || !state.autoPaste) return;
+    if (!state.enabled) {
+      // Manual mode: peek bridge for new result and notify
+      const peekResult = await window.RunctxBridge.HttpBridgeTransport.peekResult();
+      if (!peekResult?.result) return;
+      const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(peekResult.result);
+      if (!trimmed.startsWith('RUNCTX_RESULT')) return;
+      const hash = window.RunctxBridge.HashUtils.hashText(trimmed);
+      if (hash === state.lastResultHash) return;
+      setState({ lastResultHash: hash });
+      window.RunctxBridge.showToast('Result ready — click Paste', 'info');
+      return;
+    }
 
+    // Automation mode
     const automationResult = await readAutomationResult();
     if (!automationResult?.text) {
       return;
     }
+
 
     const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(automationResult.text);
     if (!trimmed.startsWith('RUNCTX_RESULT')) {
@@ -68,7 +81,6 @@ window.RunctxBridge.ResultWatcher = {
     setState({ lastResultHash: hash, resultCount });
 
     let injected = false;
-    let usedFallbackPaste = false;
 
     try {
       injected = window.RunctxBridge.DomTransport.inject(trimmed);
@@ -80,7 +92,6 @@ window.RunctxBridge.ResultWatcher = {
     if (!injected) {
       try {
         injected = window.RunctxBridge.AdapterRegistry.pasteTextToChat(trimmed);
-        usedFallbackPaste = injected;
         logger.warn('Fallback paste attempted', { injected });
       } catch (error) {
         logger.error('Fallback paste crashed', error);
@@ -91,19 +102,10 @@ window.RunctxBridge.ResultWatcher = {
       window.RunctxBridge.showToast('Could not find chat input', 'error');
       logger.error('Result injection failed: chat input not found or rejected');
     } else {
-      window.RunctxBridge.showToast(
-        automationResult.source === 'bridge'
-          ? usedFallbackPaste
-            ? 'Result injected from bridge'
-            : 'Result injected from bridge'
-          : usedFallbackPaste
-            ? 'Result injected'
-            : 'Result injected',
-        'success',
-      );
+      window.RunctxBridge.showToast('Result injected', 'success');
     }
 
-    if (injected && state.autoSend) {
+    if (injected) {
       setTimeout(() => {
         window.RunctxBridge.AdapterRegistry.clickSendButtonWhenReady().then((sent) => {
           logger.info('Auto send finished', { sent });
