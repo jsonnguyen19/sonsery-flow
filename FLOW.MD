@@ -83,8 +83,6 @@ Endpoints:
 
 - GET /next-result
 - GET /result
-- GET /logs
-- POST /log
 
 ---
 
@@ -119,23 +117,6 @@ Used by extension.
 Returns latest result without consuming.
 
 Useful for debugging.
-
-### GET /logs
-
-Returns recent bridge logs.
-
-Useful for troubleshooting.
-
-### POST /log
-
-Receives extension-side events.
-
-Examples:
-
-- PAYLOAD_COPIED
-- RESULT_DOM_INJECT_START
-- RESULT_DOM_INJECT_DONE
-- RESULT_AUTO_SEND_DONE
 
 ---
 
@@ -362,10 +343,6 @@ Otherwise old content scripts may still run.
 ## When Debugging
 
 Useful URLs:
-
-### Bridge Logs
-
-http://127.0.0.1:8765/logs
 
 ### Latest Result
 
