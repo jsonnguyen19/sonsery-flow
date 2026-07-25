@@ -495,6 +495,8 @@ def main() -> int:
                             time.sleep(0.5)
                             continue
 
+                        print(f"\n⚠️  Invalid payload: {invalid_reason}")
+
                         ignored_output = invalid_result(
                             invalid_reason,
                             hint="Fix the runctx payload, then copy it again.",
@@ -503,6 +505,8 @@ def main() -> int:
                         set_latest_result(ignored_output)
 
                         set_clipboard(ignored_output)
+                        print("\n" + ignored_output)
+                        print("OK: copied invalid result to clipboard")
                         last_output_hash = sha(ignored_output)
                         write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
                         time.sleep(0.5)
