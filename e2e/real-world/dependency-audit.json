@@ -1,0 +1,25 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "file": "package.json"
+    },
+    {
+      "file": "pnpm-lock.yaml"
+    },
+    {
+      "grep": "\"version\"",
+      "context": 2
+    },
+    {
+      "grep": "dependencies",
+      "context": 5
+    },
+    {
+      "run": "pnpm outdated"
+    },
+    {
+      "run": "pnpm audit"
+    }
+  ]
+}

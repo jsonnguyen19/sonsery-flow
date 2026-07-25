@@ -1,0 +1,38 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "staged": true
+    },
+    {
+      "file": ".github/workflows/deploy.yml"
+    },
+    {
+      "file": "Dockerfile"
+    },
+    {
+      "file": "docker-compose.yml"
+    },
+    {
+      "grep": "ENV",
+      "context": 3
+    },
+    {
+      "grep": "PORT",
+      "context": 3
+    },
+    {
+      "grep": "health",
+      "context": 4
+    },
+    {
+      "run": "pnpm build"
+    },
+    {
+      "run": "pnpm test"
+    }
+  ]
+}

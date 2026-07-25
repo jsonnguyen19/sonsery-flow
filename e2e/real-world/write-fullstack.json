@@ -1,0 +1,18 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "src/components/UserProfile.tsx",
+      "content": "import React, { useState, useEffect } from 'react';\nimport { useAuth } from '../hooks/useAuth';\n\ninterface UserProfileProps {\n  userId: string;\n  onUpdate?: (user: User) => void;\n}\n\nexport const UserProfile: React.FC<UserProfileProps> = ({ userId, onUpdate }) => {\n  const { user } = useAuth();\n  const [loading, setLoading] = useState(false);\n\n  useEffect(() => {\n    if (userId) {\n      fetchUser(userId);\n    }\n  }, [userId]);\n\n  const fetchUser = async (id: string) => {\n    setLoading(true);\n    try {\n      const response = await api.get(`/users/${id}`);\n      onUpdate?.(response.data);\n    } catch (error) {\n      console.error('Failed to fetch user:', error);\n    } finally {\n      setLoading(false);\n    }\n  };\n\n  if (loading) return <div>Loading...</div>;\n  if (!user) return <div>User not found</div>;\n\n  return (\n    <div className=\"user-profile\">\n      <h2>{user.name}</h2>\n      <p>Email: {user.email}</p>\n      <p>Role: {user.role}</p>\n    </div>\n  );\n};\n"
+    },
+    {
+      "file": "src/hooks/useLocalStorage.ts",
+      "content": "import { useState, useEffect } from 'react';\n\nexport function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T) => void] {\n  const [storedValue, setStoredValue] = useState<T>(() => {\n    try {\n      const item = window.localStorage.getItem(key);\n      return item ? JSON.parse(item) : initialValue;\n    } catch (error) {\n      console.warn(`Error reading localStorage key \"${key}\":`, error);\n      return initialValue;\n    }\n  });\n\n  const setValue = (value: T) => {\n    try {\n      setStoredValue(value);\n      window.localStorage.setItem(key, JSON.stringify(value));\n    } catch (error) {\n      console.warn(`Error setting localStorage key \"${key}\":`, error);\n    }\n  };\n\n  return [storedValue, setValue];\n}\n"
+    },
+    {
+      "file": "src/middleware/rateLimiter.ts",
+      "content": "import { NextResponse } from 'next/server';\n\ninterface RateLimitConfig {\n  windowMs: number;\n  maxRequests: number;\n}\n\nconst requests = new Map<string, { count: number; resetTime: number }>();\n\nexport function rateLimiter(config: RateLimitConfig) {\n  return (req: Request) => {\n    const ip = req.headers.get('x-forwarded-for') || 'unknown';\n    const now = Date.now();\n    const record = requests.get(ip);\n\n    if (!record || now > record.resetTime) {\n      requests.set(ip, { count: 1, resetTime: now + config.windowMs });\n      return null;\n    }\n\n    if (record.count >= config.maxRequests) {\n      return NextResponse.json(\n        { error: 'Too many requests, please try again later.' },\n        { status: 429 }\n      );\n    }\n\n    record.count++;
+    return null;\n  };\n}\n"
+    }
+  ]
+}

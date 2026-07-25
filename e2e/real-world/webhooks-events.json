@@ -1,0 +1,31 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "webhook",
+      "context": 5
+    },
+    {
+      "grep": "event",
+      "context": 4
+    },
+    {
+      "grep": "listener",
+      "context": 4
+    },
+    {
+      "grep": "subscribe",
+      "context": 4
+    },
+    {
+      "smart": "webhook"
+    },
+    {
+      "file": "src/webhooks/handlers.ts"
+    },
+    {
+      "tree": "src/events",
+      "depth": 2
+    }
+  ]
+}

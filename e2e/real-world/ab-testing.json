@@ -1,0 +1,35 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "flag",
+      "context": 5
+    },
+    {
+      "grep": "experiment",
+      "context": 4
+    },
+    {
+      "grep": "variant",
+      "context": 4
+    },
+    {
+      "grep": "rollout",
+      "context": 4
+    },
+    {
+      "grep": "toggle",
+      "context": 4
+    },
+    {
+      "smart": "feature"
+    },
+    {
+      "file": "src/features/config.ts"
+    },
+    {
+      "tree": "src/features",
+      "depth": 2
+    }
+  ]
+}

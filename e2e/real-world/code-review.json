@@ -1,0 +1,29 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "changes": true
+    },
+    {
+      "staged": true
+    },
+    {
+      "grep": "eslint-disable",
+      "context": 4
+    },
+    {
+      "grep": "@ts-ignore",
+      "context": 4
+    },
+    {
+      "grep": "console.error",
+      "context": 3
+    },
+    {
+      "run": "pnpm lint"
+    },
+    {
+      "file": ".eslintrc.json"
+    }
+  ]
+}

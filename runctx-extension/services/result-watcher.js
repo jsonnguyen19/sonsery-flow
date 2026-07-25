@@ -1,10 +1,8 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
-let clipboardFallbackWarned = false;
-
-async function readAutomationResult() {
+async function getResultFromBridge() {
   const logger = window.RunctxBridge.Logger;
-  const bridgeResult = await window.RunctxBridge.HttpBridgeTransport.readNextResult();
+  const bridgeResult = await window.RunctxBridge.HttpBridgeTransport.getResult();
 
   if (bridgeResult?.result) {
     return {
@@ -13,27 +11,7 @@ async function readAutomationResult() {
     };
   }
 
-  if (bridgeResult?.available) {
-    return null;
-  }
-
-  try {
-    const clipboardText = await window.RunctxBridge.ClipboardTransport.read();
-    return {
-      source: 'clipboard',
-      text: clipboardText,
-    };
-  } catch (error) {
-    if (!document.hasFocus()) {
-      return null;
-    }
-
-    if (!clipboardFallbackWarned) {
-      logger.error('Clipboard fallback failed unexpectedly.', error);
-      clipboardFallbackWarned = true;
-    }
-    return null;
-  }
+  return null;
 }
 
 window.RunctxBridge.ResultWatcher = {
@@ -41,38 +19,38 @@ window.RunctxBridge.ResultWatcher = {
     const logger = window.RunctxBridge.Logger;
     const state = getState();
 
-    if (!state.enabled) {
-      // Manual mode: peek bridge for new result and notify
-      const peekResult = await window.RunctxBridge.HttpBridgeTransport.peekResult();
-      if (!peekResult?.result) return;
-      const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(peekResult.result);
-      if (!trimmed.startsWith('RUNCTX_RESULT')) return;
-      const hash = window.RunctxBridge.HashUtils.hashText(trimmed);
-      if (hash === state.lastResultHash) return;
-      setState({ lastResultHash: hash });
-      window.RunctxBridge.showToast('Result ready — click Paste', 'info');
+    const result = await getResultFromBridge();
+    if (!result?.text) {
       return;
     }
 
-    // Automation mode
-    const automationResult = await readAutomationResult();
-    if (!automationResult?.text) {
-      return;
-    }
+    window.RunctxBridge.showToast('📥 Result received from bridge', 'info');
 
-
-    const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(automationResult.text);
+    const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(result.text);
     if (!trimmed.startsWith('RUNCTX_RESULT')) {
+      window.RunctxBridge.showToast('⚠️ Invalid result format (missing RUNCTX_RESULT)', 'warn');
       return;
     }
 
     const hash = window.RunctxBridge.HashUtils.hashText(trimmed);
     if (hash === state.lastResultHash) {
+      window.RunctxBridge.showToast('⏭️ Result already processed (duplicate)', 'info');
       return;
     }
 
+    setState({ lastResultHash: hash });
+
+    if (!state.enabled) {
+      // Manual mode: notify only
+      window.RunctxBridge.showToast('📋 Result ready — click Paste', 'info');
+      return;
+    }
+
+    // Automation mode
+    window.RunctxBridge.showToast('⚡ Automation mode: processing result...', 'info');
+    
     logger.info('New result detected', {
-      source: automationResult.source,
+      source: result.source,
       hash,
       length: trimmed.length,
     });
@@ -81,38 +59,61 @@ window.RunctxBridge.ResultWatcher = {
     setState({ lastResultHash: hash, resultCount });
 
     let injected = false;
+    let injectionMethod = '';
+
+    window.RunctxBridge.showToast('💉 Injecting result into chat...', 'info');
 
     try {
       injected = window.RunctxBridge.DomTransport.inject(trimmed);
+      if (injected) injectionMethod = 'DOM';
       logger.info('DOM inject finished', { injected });
     } catch (error) {
       logger.error('DOM inject crashed', error);
+      window.RunctxBridge.showToast('⚠️ DOM inject crashed: ' + error.message, 'error');
     }
 
     if (!injected) {
+      window.RunctxBridge.showToast('🔄 Trying fallback paste...', 'info');
       try {
         injected = window.RunctxBridge.AdapterRegistry.pasteTextToChat(trimmed);
+        if (injected) injectionMethod = 'fallback';
         logger.warn('Fallback paste attempted', { injected });
       } catch (error) {
         logger.error('Fallback paste crashed', error);
+        window.RunctxBridge.showToast('⚠️ Fallback paste crashed: ' + error.message, 'error');
       }
     }
 
     if (!injected) {
-      window.RunctxBridge.showToast('Could not find chat input', 'error');
+      window.RunctxBridge.showToast('❌ Could not find chat input', 'error');
       logger.error('Result injection failed: chat input not found or rejected');
+      return;
+    }
+
+    window.RunctxBridge.showToast('✅ Result injected via ' + injectionMethod, 'success');
+
+    // Consume the result only after successful injection
+    window.RunctxBridge.showToast('🗑️ Consuming result from bridge...', 'info');
+    const consumed = await window.RunctxBridge.HttpBridgeTransport.consumeResult();
+    if (consumed) {
+      window.RunctxBridge.showToast('✅ Result consumed', 'success');
     } else {
-      window.RunctxBridge.showToast('Result injected', 'success');
+      window.RunctxBridge.showToast('⚠️ Failed to consume result', 'warn');
     }
 
     if (injected) {
+      window.RunctxBridge.showToast('📤 Auto-sending message...', 'info');
       setTimeout(() => {
         window.RunctxBridge.AdapterRegistry.clickSendButtonWhenReady().then((sent) => {
           logger.info('Auto send finished', { sent });
-          window.RunctxBridge.showToast(sent ? 'Message sent' : 'Send button not found after waiting', sent ? 'success' : 'warn');
+          if (sent) {
+            window.RunctxBridge.showToast('✅ Message sent successfully!', 'success');
+          } else {
+            window.RunctxBridge.showToast('⚠️ Send button not found after waiting', 'warn');
+          }
         }).catch((error) => {
           logger.error('Auto send crashed', error);
-          window.RunctxBridge.showToast('Auto send crashed. Check console.', 'error');
+          window.RunctxBridge.showToast('❌ Auto send crashed: ' + error.message, 'error');
         });
       }, 250);
     }

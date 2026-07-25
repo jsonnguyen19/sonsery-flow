@@ -1,0 +1,31 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "notification",
+      "context": 5
+    },
+    {
+      "grep": "email",
+      "context": 4
+    },
+    {
+      "grep": "send",
+      "context": 4
+    },
+    {
+      "grep": "template",
+      "context": 4
+    },
+    {
+      "smart": "notification"
+    },
+    {
+      "file": "src/notifications/email.ts"
+    },
+    {
+      "tree": "src/notifications",
+      "depth": 2
+    }
+  ]
+}

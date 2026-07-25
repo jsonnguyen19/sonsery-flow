@@ -1,0 +1,12 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "tree": ".",
+      "depth": 2
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "search",
+      "context": 5
+    },
+    {
+      "grep": "elastic",
+      "context": 4
+    },
+    {
+      "grep": "query",
+      "context": 4
+    },
+    {
+      "grep": "filter",
+      "context": 4
+    },
+    {
+      "smart": "search"
+    },
+    {
+      "file": "src/services/search.ts"
+    },
+    {
+      "tree": "src/search",
+      "depth": 2
+    }
+  ]
+}

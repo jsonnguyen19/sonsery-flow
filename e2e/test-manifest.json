@@ -1,0 +1,68 @@
+{
+  "name": "Runctx E2E Test Suite",
+  "version": "1.0.0",
+  "tests": [
+    {
+      "name": "batch-basic",
+      "file": "test-payloads/batch-basic.json",
+      "description": "Basic batch with status and tree",
+      "expected": "Should show git status and tree output"
+    },
+    {
+      "name": "batch-full",
+      "file": "test-payloads/batch-full.json",
+      "description": "Full batch with multiple actions",
+      "expected": "Should combine status, tree, grep, file, and changes"
+    },
+    {
+      "name": "edit-simple",
+      "file": "test-payloads/edit-simple.json",
+      "description": "Simple edit operation",
+      "expected": "Should replace 'hello world' with 'hello runctx'"
+    },
+    {
+      "name": "edit-multiple",
+      "file": "test-payloads/edit-multiple.json",
+      "description": "Multiple edits in one payload",
+      "expected": "Should apply both replacements"
+    },
+    {
+      "name": "write-multiple",
+      "file": "test-payloads/write-multiple.json",
+      "description": "Create multiple files",
+      "expected": "Should create 3 files in output directory"
+    },
+    {
+      "name": "run-command",
+      "file": "test-payloads/run-command.json",
+      "description": "Execute shell commands",
+      "expected": "Should run echo, ls, and pwd"
+    },
+    {
+      "name": "file-range",
+      "file": "test-payloads/file-range.json",
+      "description": "Read specific line ranges",
+      "expected": "Should show lines 1-1 and 2-2"
+    },
+    {
+      "name": "smart-search",
+      "file": "test-payloads/smart-search.json",
+      "description": "Smart context gathering",
+      "expected": "Should gather comprehensive context about 'sample'"
+    }
+  ],
+  "invalid_tests": [
+    {
+      "name": "invalid-missing-type",
+      "file": "test-payloads/invalid-missing-type.json",
+      "description": "Missing type field",
+      "expected": "Should be rejected with error"
+    },
+    {
+      "name": "invalid-wrong-type",
+      "file": "test-payloads/invalid-wrong-type.json",
+      "description": "Unsupported type 'delete'",
+      "expected": "Should be rejected with error"
+    }
+  ]
+}

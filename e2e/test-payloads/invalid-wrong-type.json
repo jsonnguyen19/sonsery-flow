@@ -1,0 +1,8 @@
+{
+  "type": "delete",
+  "files": [
+    {
+      "file": "test.txt"
+    }
+  ]
+}

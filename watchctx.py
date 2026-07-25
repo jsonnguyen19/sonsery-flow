@@ -23,7 +23,6 @@ BRIDGE_PORT = 8765
 
 latest_result = ""
 latest_result_hash = ""
-latest_result_consumed = True
 latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
@@ -195,41 +194,31 @@ def write_hash(path: Path, value: str) -> None:
 
 
 def set_latest_result(text: str) -> None:
-    global latest_result, latest_result_hash, latest_result_consumed
+    global latest_result, latest_result_hash
     with latest_result_lock:
         latest_result = text
         latest_result_hash = sha(text)
-        latest_result_consumed = False
 
 
-def get_latest_result_payload(*, consume: bool) -> dict[str, str | bool]:
-    global latest_result_consumed
+def get_latest_result_payload() -> dict[str, str | bool]:
     with latest_result_lock:
-        if consume and latest_result_consumed:
-            return {"ok": True, "hash": "", "result": "", "consumed": True}
-
-        payload = {
+        return {
             "ok": True,
             "hash": latest_result_hash,
             "result": latest_result,
-            "consumed": latest_result_consumed,
         }
 
-        if consume and latest_result:
-            latest_result_consumed = True
-            payload["consumed"] = False
-
-        return payload
+def consume_latest_result() -> None:
+    global latest_result, latest_result_hash
+    with latest_result_lock:
+        latest_result = ""
+        latest_result_hash = ""
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path.startswith("/next-result"):
-            self.send_json(get_latest_result_payload(consume=True))
-            return
-
         if self.path.startswith("/result"):
-            self.send_json(get_latest_result_payload(consume=False))
+            self.send_json(get_latest_result_payload())
             return
 
         self.send_response(404)
@@ -237,6 +226,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self) -> None:
+        if self.path.startswith("/result/consume"):
+            consume_latest_result()
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            return
+
         self.send_response(404)
         self.end_headers()
 
@@ -271,7 +267,7 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     print(f"Bridge: http://{BRIDGE_HOST}:{BRIDGE_PORT}/result")
-    print(f"Bridge next: http://{BRIDGE_HOST}:{BRIDGE_PORT}/next-result")
+    print(f"Bridge consume: POST http://{BRIDGE_HOST}:{BRIDGE_PORT}/result/consume")
     return server
 
 

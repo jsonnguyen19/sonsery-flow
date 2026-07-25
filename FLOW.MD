@@ -81,8 +81,8 @@ Communicates with local bridge server.
 
 Endpoints:
 
-- GET /next-result
-- GET /result
+- GET /result - Get result without consuming
+- POST /result/consume - Consume (delete) result after successful injection
 
 ---
 
@@ -106,17 +106,19 @@ http://127.0.0.1:8765
 
 Available endpoints:
 
-### GET /next-result
-
-Returns next available result and consumes it.
-
-Used by extension.
-
 ### GET /result
 
 Returns latest result without consuming.
 
-Useful for debugging.
+Used by extension to fetch result.
+
+### POST /result/consume
+
+Consumes (deletes) the current result.
+
+Called by extension only after successful injection into chat.
+
+This ensures retry capability if injection fails.
 
 ---
 
@@ -132,39 +134,40 @@ Runctx payload detected
 
 ↓
 
-PayloadWatcher
+PayloadWatcher copies to clipboard
 
 ↓
 
-Clipboard
+watchctx.py validates & executes
 
 ↓
 
-watchctx.py
+runctx processes payload
 
 ↓
 
-runctx
+RUNCTX_RESULT published to bridge
 
 ↓
 
-RUNCTX_RESULT
+Extension polls GET /result (every 1s)
 
 ↓
 
-Bridge server
+ResultWatcher receives result (not consumed yet)
 
 ↓
 
-ResultWatcher
+Inject into chat (DOM or fallback)
+
+├─ ✅ Success → POST /result/consume
+└─ ❌ Failure → Retry (result still available)
 
 ↓
 
-Chat injection
+Auto-send message
 
-↓
-
-Auto send
+✅ Complete!
 
 ---
 
@@ -344,13 +347,13 @@ Otherwise old content scripts may still run.
 
 Useful URLs:
 
-### Latest Result
+### Get Current Result
 
 http://127.0.0.1:8765/result
 
-### Next Result Queue
+### Consume Result
 
-http://127.0.0.1:8765/next-result
+POST http://127.0.0.1:8765/result/consume
 
 ---
 

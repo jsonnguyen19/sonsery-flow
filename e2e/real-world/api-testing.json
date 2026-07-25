@@ -1,0 +1,35 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "test",
+      "context": 5
+    },
+    {
+      "grep": "api",
+      "context": 4
+    },
+    {
+      "grep": "request",
+      "context": 4
+    },
+    {
+      "grep": "response",
+      "context": 4
+    },
+    {
+      "grep": "status",
+      "context": 3
+    },
+    {
+      "smart": "testing"
+    },
+    {
+      "tree": "src/__tests__/api",
+      "depth": 2
+    },
+    {
+      "run": "pnpm test:api"
+    }
+  ]
+}

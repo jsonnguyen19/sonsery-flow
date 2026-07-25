@@ -1,0 +1,27 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "file": "package.json"
+    },
+    {
+      "file": "pnpm-lock.yaml"
+    },
+    {
+      "file": "yarn.lock"
+    },
+    {
+      "file": "package-lock.json"
+    },
+    {
+      "grep": "\"scripts\"",
+      "context": 8
+    },
+    {
+      "run": "pnpm list --depth=0"
+    },
+    {
+      "run": "pnpm outdated"
+    }
+  ]
+}

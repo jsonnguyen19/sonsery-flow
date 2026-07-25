@@ -1,0 +1,29 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "tree": "packages",
+      "depth": 3
+    },
+    {
+      "grep": "workspace",
+      "context": 5
+    },
+    {
+      "grep": "@monorepo",
+      "context": 4
+    },
+    {
+      "smart": "shared"
+    },
+    {
+      "file": "pnpm-workspace.yaml"
+    },
+    {
+      "file": "turbo.json"
+    },
+    {
+      "run": "pnpm list --depth=0 --filter=@monorepo/*"
+    }
+  ]
+}

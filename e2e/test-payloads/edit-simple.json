@@ -1,0 +1,10 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "e2e/sample.txt",
+      "search": "hello world",
+      "replace": "hello runctx"
+    }
+  ]
+}

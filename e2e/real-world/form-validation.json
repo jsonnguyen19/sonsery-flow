@@ -1,0 +1,28 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "zod",
+      "context": 5
+    },
+    {
+      "grep": "yup",
+      "context": 5
+    },
+    {
+      "grep": "validate",
+      "context": 4
+    },
+    {
+      "grep": "schema",
+      "context": 4
+    },
+    {
+      "smart": "validation"
+    },
+    {
+      "tree": "src/validators",
+      "depth": 2
+    }
+  ]
+}

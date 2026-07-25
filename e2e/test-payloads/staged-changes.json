@@ -1,0 +1,11 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "staged": true
+    },
+    {
+      "changes": true
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "tenant",
+      "context": 5
+    },
+    {
+      "grep": "organization",
+      "context": 4
+    },
+    {
+      "grep": "workspace",
+      "context": 4
+    },
+    {
+      "grep": "isolate",
+      "context": 4
+    },
+    {
+      "grep": "multi",
+      "context": 4
+    },
+    {
+      "smart": "tenant"
+    },
+    {
+      "file": "src/tenants/middleware.ts"
+    },
+    {
+      "tree": "src/tenants",
+      "depth": 2
+    }
+  ]
+}

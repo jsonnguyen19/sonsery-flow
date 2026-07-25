@@ -1,0 +1,27 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "schema",
+      "context": 5
+    },
+    {
+      "grep": "migration",
+      "context": 5
+    },
+    {
+      "grep": "model",
+      "context": 3
+    },
+    {
+      "smart": "database"
+    },
+    {
+      "tree": "src/models",
+      "depth": 2
+    },
+    {
+      "file": "prisma/schema.prisma"
+    }
+  ]
+}

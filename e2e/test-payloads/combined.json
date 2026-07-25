@@ -1,0 +1,22 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "tree": "e2e",
+      "depth": 2
+    },
+    {
+      "grep": "test",
+      "context": 2
+    },
+    {
+      "file": "e2e/README.md"
+    },
+    {
+      "run": "echo 'All good!'"
+    }
+  ]
+}

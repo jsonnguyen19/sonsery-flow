@@ -1,0 +1,5 @@
+This is a deeply nested file for testing path resolution
+Line 2
+Line 3
+Line 4
+Line 5

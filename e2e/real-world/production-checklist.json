@@ -1,0 +1,38 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "changes": true
+    },
+    {
+      "file": ".env.production"
+    },
+    {
+      "file": "next.config.js"
+    },
+    {
+      "file": "package.json"
+    },
+    {
+      "grep": "process.env",
+      "context": 3
+    },
+    {
+      "grep": "NODE_ENV",
+      "context": 3
+    },
+    {
+      "grep": "console.log",
+      "context": 2
+    },
+    {
+      "run": "pnpm build"
+    },
+    {
+      "run": "pnpm start:prod"
+    }
+  ]
+}

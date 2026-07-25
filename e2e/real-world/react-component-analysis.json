@@ -1,0 +1,27 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "smart": "component"
+    },
+    {
+      "grep": "useState",
+      "context": 5
+    },
+    {
+      "grep": "useEffect",
+      "context": 5
+    },
+    {
+      "grep": "Props",
+      "context": 3
+    },
+    {
+      "tree": "src/components",
+      "depth": 3
+    },
+    {
+      "file": "package.json"
+    }
+  ]
+}

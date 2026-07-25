@@ -1,0 +1,35 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "mongo",
+      "context": 5
+    },
+    {
+      "grep": "mongoose",
+      "context": 4
+    },
+    {
+      "grep": "schema",
+      "context": 4
+    },
+    {
+      "grep": "collection",
+      "context": 4
+    },
+    {
+      "grep": "document",
+      "context": 4
+    },
+    {
+      "smart": "database"
+    },
+    {
+      "file": "src/models/User.ts"
+    },
+    {
+      "tree": "src/models",
+      "depth": 2
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "try",
+      "context": 5
+    },
+    {
+      "grep": "catch",
+      "context": 5
+    },
+    {
+      "grep": "throw",
+      "context": 4
+    },
+    {
+      "grep": "logger",
+      "context": 4
+    },
+    {
+      "grep": "error",
+      "context": 3
+    },
+    {
+      "smart": "error"
+    },
+    {
+      "file": "src/utils/logger.ts"
+    }
+  ]
+}

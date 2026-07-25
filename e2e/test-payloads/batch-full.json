@@ -1,0 +1,22 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "tree": ".",
+      "depth": 3
+    },
+    {
+      "grep": "runctx",
+      "context": 3
+    },
+    {
+      "file": "e2e/sample.txt"
+    },
+    {
+      "changes": true
+    }
+  ]
+}

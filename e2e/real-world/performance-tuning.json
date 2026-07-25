@@ -1,0 +1,28 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "useMemo",
+      "context": 5
+    },
+    {
+      "grep": "useCallback",
+      "context": 5
+    },
+    {
+      "grep": "memo(",
+      "context": 4
+    },
+    {
+      "grep": "useEffect",
+      "context": 5
+    },
+    {
+      "smart": "performance"
+    },
+    {
+      "tree": "src/hooks",
+      "depth": 2
+    }
+  ]
+}

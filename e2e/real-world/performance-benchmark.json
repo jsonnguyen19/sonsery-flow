@@ -1,0 +1,33 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "performance",
+      "context": 5
+    },
+    {
+      "grep": "benchmark",
+      "context": 5
+    },
+    {
+      "grep": "measure",
+      "context": 4
+    },
+    {
+      "grep": "time",
+      "context": 4
+    },
+    {
+      "smart": "performance"
+    },
+    {
+      "file": "src/benchmarks/api.bench.ts"
+    },
+    {
+      "file": "src/benchmarks/db.bench.ts"
+    },
+    {
+      "run": "pnpm benchmark"
+    }
+  ]
+}

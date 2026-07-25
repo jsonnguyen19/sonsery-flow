@@ -1,0 +1,26 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "smart": "feature"
+    },
+    {
+      "grep": "TODO",
+      "context": 4
+    },
+    {
+      "grep": "FIXME",
+      "context": 4
+    },
+    {
+      "grep": "console.log",
+      "context": 3
+    },
+    {
+      "changes": true
+    },
+    {
+      "status": true
+    }
+  ]
+}

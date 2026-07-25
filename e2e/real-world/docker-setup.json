@@ -1,0 +1,17 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "Dockerfile.dev",
+      "content": "FROM node:20-alpine AS base\n\nWORKDIR /app\n\nFROM base AS dependencies\nCOPY package.json pnpm-lock.yaml .npmrc .\nRUN npm install -g pnpm && pnpm install --frozen-lockfile\n\nFROM base AS development\nCOPY --from=dependencies /app/node_modules ./node_modules\nCOPY . .\nEXPOSE 3000\nCMD [\"pnpm\", \"dev\"]\n"
+    },
+    {
+      "file": "docker-compose.override.yml",
+      "content": "version: '3.8'\n\nservices:\n  app:\n    build:\n      context: .\n      dockerfile: Dockerfile.dev\n    ports:\n      - \"3000:3000\"\n    volumes:\n      - .:/app\n      - /app/node_modules\n      - /app/.next\n    environment:\n      NODE_ENV: development\n      DATABASE_URL: postgresql://postgres:postgres@db:5432/app_dev\n    depends_on:\n      - db\n      - redis\n\n  db:\n    image: postgres:15-alpine\n    environment:\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: postgres\n      POSTGRES_DB: app_dev\n    ports:\n      - \"5432:5432\"\n    volumes:\n      - postgres_data:/var/lib/postgresql/data\n\n  redis:\n    image: redis:7-alpine\n    ports:\n      - \"6379:6379\"\n    volumes:\n      - redis_data:/data\n\n  pgadmin:\n    image: dpage/pgadmin4\n    environment:\n      PGADMIN_DEFAULT_EMAIL: admin@example.com\n      PGADMIN_DEFAULT_PASSWORD: admin\n    ports:\n      - \"5050:80\"\n    depends_on:\n      - db\n\nvolumes:\n  postgres_data:\n  redis_data:\n"
+    },
+    {
+      "file": "scripts/docker-dev.sh",
+      "content": "#!/bin/bash\nset -e\n\n# Build and start development environment\ndocker-compose -f docker-compose.yml -f docker-compose.override.yml up -d --build\n\necho \"🚀 Development environment started!\"\necho \"App: http://localhost:3000\"\necho \"PgAdmin: http://localhost:5050\"\necho \"Redis: localhost:6379\"\n\n# Watch for changes\ndocker-compose logs -f app\n"
+    }
+  ]
+}
