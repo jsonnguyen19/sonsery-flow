@@ -17,6 +17,8 @@ const agentctxBtn = document.getElementById('agentctxBtn');
 const pinTabBtn = document.getElementById('pinTabBtn');
 const setDevBtn = document.getElementById('setDevBtn');
 const setReviewerBtn = document.getElementById('setReviewerBtn');
+const injectDevBtn = document.getElementById('injectDevBtn');
+const injectReviewerBtn = document.getElementById('injectReviewerBtn');
 const roleStatus = document.getElementById('roleStatus');
 
 async function getActiveTab() {
@@ -633,7 +635,9 @@ async function setTabRole(role) {
   // Save role for this tab
   roles[tab.id] = role;
   
-  // Save URL pattern for this role (for recovery after reload)
+  // Save FULL URL pattern for this role (including session ID)
+  // This ensures exact match when switching tabs
+  // Keep the ENTIRE URL - do not remove anything
   const urlPattern = tab.url;
   urls[role] = urlPattern;
   
@@ -642,21 +646,78 @@ async function setTabRole(role) {
     tabUrls: urls
   });
   
-  // Inject context for this role
-  const contextText = role === 'dev' ? DEV_CONTEXT : REVIEWER_CONTEXT;
-  const injected = await injectContext(tab.id, contextText);
-  
   await renderRoleStatus();
-  if (injected) {
-    toastInTab(`✅ Set as ${role.charAt(0).toUpperCase() + role.slice(1)} + context injected`, 'success');
-  } else {
-    toastInTab(`✅ Set as ${role.charAt(0).toUpperCase() + role.slice(1)} (context copied to clipboard)`, 'info');
-  }
-  console.log(`📌 Saved ${role} URL:`, urlPattern);
+  console.log(`📌 Saved ${role} FULL URL pattern:`, urlPattern);
+  return { success: true, tabId: tab.id, role, urlPattern };
 }
 
-setDevBtn.addEventListener('click', () => setTabRole('dev'));
-setReviewerBtn.addEventListener('click', () => setTabRole('reviewer'));
+// Set role buttons (ONLY set role, no context injection)
+setDevBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) {
+    toastInTab('No active tab', 'error');
+    return;
+  }
+  const result = await setTabRole('dev');
+  if (!result?.success) {
+    toastInTab('❌ Failed to set role', 'error');
+  }
+});
+
+setReviewerBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) {
+    toastInTab('No active tab', 'error');
+    return;
+  }
+  const result = await setTabRole('reviewer');
+  if (!result?.success) {
+    toastInTab('❌ Failed to set role', 'error');
+  }
+});
+
+// Inject context buttons (ONLY inject context, no role set)
+injectDevBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) {
+    toastInTab('No active tab', 'error');
+    return;
+  }
+  
+  let contextText = DEV_CONTEXT;
+  if (!contextText || contextText.trim() === '') {
+    contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
+    toastInTab('⚠️ DEV_CONTEXT empty, using fallback', 'warn');
+  }
+  
+  const injected = await injectContext(tab.id, contextText);
+  if (injected) {
+    toastInTab('✅ Dev context injected', 'success');
+  } else {
+    toastInTab('📋 Dev context copied to clipboard (fallback)', 'info');
+  }
+});
+
+injectReviewerBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) {
+    toastInTab('No active tab', 'error');
+    return;
+  }
+  
+  let contextText = REVIEWER_CONTEXT;
+  if (!contextText || contextText.trim() === '') {
+    contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
+    toastInTab('⚠️ REVIEWER_CONTEXT empty, using fallback', 'warn');
+  }
+  
+  const injected = await injectContext(tab.id, contextText);
+  if (injected) {
+    toastInTab('✅ Reviewer context injected', 'success');
+  } else {
+    toastInTab('📋 Reviewer context copied to clipboard (fallback)', 'info');
+  }
+});
 
 async function render() {
   const state = await chrome.storage.local.get([

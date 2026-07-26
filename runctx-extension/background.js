@@ -63,22 +63,26 @@ async function handleSwitchTab(target, message) {
   
   // Get all tabs
   const tabs = await chrome.tabs.query({});
+  console.log('📋 All tabs:', tabs.map(t => ({ id: t.id, url: t.url, active: t.active, pinned: t.pinned })));
   
   // Get tab URLs from storage
   const state = await chrome.storage.local.get(['tabUrls']);
   const urls = state.tabUrls || {};
+  console.log('📌 Stored URLs:', urls);
   
   // Get URL pattern for target role
   const targetUrlPattern = urls[target];
   if (!targetUrlPattern) {
     return { ok: false, error: `No URL pattern found for role: ${target}. Please set up the tab role first.` };
   }
+  console.log('🎯 Target URL pattern:', targetUrlPattern);
   
   // Find tab with matching URL pattern
   let targetTab = null;
   for (const tab of tabs) {
     if (tab.url && tab.url.includes(targetUrlPattern)) {
       targetTab = tab;
+      console.log('✅ Found matching tab:', tab.id, tab.url);
       break;
     }
   }
@@ -88,9 +92,11 @@ async function handleSwitchTab(target, message) {
     // Extract session ID from pattern (e.g., /s/xxxx-xxxx-xxxx)
     const sessionMatch = targetUrlPattern.match(/\/s\/[a-f0-9-]+/);
     if (sessionMatch) {
+      console.log('🔍 Searching by session ID:', sessionMatch[0]);
       for (const tab of tabs) {
         if (tab.url && tab.url.includes(sessionMatch[0])) {
           targetTab = tab;
+          console.log('✅ Found tab by session ID:', tab.id, tab.url);
           break;
         }
       }
@@ -98,10 +104,12 @@ async function handleSwitchTab(target, message) {
   }
   
   if (!targetTab) {
+    console.log('❌ No tab found');
     return { ok: false, error: `No tab found matching URL: ${targetUrlPattern}. Please open the ${target} tab.` };
   }
   
   const targetTabId = targetTab.id;
+  console.log('🔄 Switching to tab:', targetTabId);
   
   // Switch to the tab
   await chrome.tabs.update(targetTabId, { active: true });
