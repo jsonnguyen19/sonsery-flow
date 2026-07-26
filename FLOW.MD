@@ -56,18 +56,9 @@ Responsibilities:
 
 ### Transports
 
-#### Clipboard Transport
-
-Used as fallback.
-
-Responsibilities:
-
-- Read clipboard
-- Write clipboard
-
 #### DOM Transport
 
-Primary injection mechanism.
+Primary injection mechanism for result.
 
 Responsibilities:
 
@@ -83,6 +74,15 @@ Endpoints:
 
 - GET /result - Get result without consuming
 - POST /result/consume - Consume (delete) result after successful injection
+
+#### Clipboard Transport (Payload only)
+
+Used exclusively for payload delivery from browser to watchctx.py.
+
+Responsibilities:
+
+- Write payload to clipboard (browser → watchctx)
+- Read payload from clipboard (watchctx only)
 
 ---
 
@@ -240,15 +240,13 @@ Example:
 
 ### Root Cause
 
-Clipboard fallback path depended on focus state.
+Browser cannot access clipboard without user interaction (click).
 
 ### Fix
 
-Bridge-first workflow now handles results without requiring active tab focus.
+Bridge-first workflow now handles results without requiring clipboard access.
 
-Additional diagnostics added:
-
-RESULT_CLIPBOARD_SKIPPED_NO_FOCUS
+Result is delivered via HTTP bridge, eliminating clipboard dependency for result injection.
 
 ---
 
