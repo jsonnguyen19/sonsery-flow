@@ -1,26 +1,26 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
-const RUNCTX_BRIDGE_RESULT_URL = 'http://127.0.0.1:8765/result';
-const RUNCTX_BRIDGE_CONSUME_URL = 'http://127.0.0.1:8765/result/consume';
-
 window.RunctxBridge.HttpBridgeTransport = {
   async getResult() {
     const logger = window.RunctxBridge.Logger;
 
     try {
-      const response = await fetch(`${RUNCTX_BRIDGE_RESULT_URL}?t=${Date.now()}`, {
-        method: 'GET',
-        cache: 'no-store',
+      const response = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage(
+          { type: 'RUNCTX_BRIDGE_GET_RESULT' },
+          (res) => {
+            if (chrome.runtime.lastError) {
+              reject(new Error(chrome.runtime.lastError.message));
+            } else if (res?.error) {
+              reject(new Error(res.error));
+            } else {
+              resolve(res);
+            }
+          }
+        );
       });
 
-      if (!response.ok) {
-        if (response.status >= 500) {
-          logger.warn('Bridge fetch returned server error', response.status);
-        }
-        return null;
-      }
-
-      const data = await response.json();
+      const data = response.data;
 
       if (!data?.result || !data?.hash) {
         return null;
@@ -37,12 +37,7 @@ window.RunctxBridge.HttpBridgeTransport = {
       };
     } catch (error) {
       const message = String(error?.message || '');
-
-      if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
-        return null;
-      }
-
-      logger.error('Bridge fetch failed unexpectedly', error);
+      logger.error('Bridge getResult failed', error);
       return null;
     }
   },
@@ -51,9 +46,19 @@ window.RunctxBridge.HttpBridgeTransport = {
     const logger = window.RunctxBridge.Logger;
 
     try {
-      const response = await fetch(RUNCTX_BRIDGE_CONSUME_URL, {
-        method: 'POST',
-        cache: 'no-store',
+      const response = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage(
+          { type: 'RUNCTX_BRIDGE_CONSUME_RESULT' },
+          (res) => {
+            if (chrome.runtime.lastError) {
+              reject(new Error(chrome.runtime.lastError.message));
+            } else if (res?.error) {
+              reject(new Error(res.error));
+            } else {
+              resolve(res);
+            }
+          }
+        );
       });
 
       if (!response.ok) {
@@ -65,10 +70,7 @@ window.RunctxBridge.HttpBridgeTransport = {
       return true;
     } catch (error) {
       const message = String(error?.message || '');
-      if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
-        return false;
-      }
-      logger.error('Bridge consume failed unexpectedly', error);
+      logger.error('Bridge consume failed', error);
       return false;
     }
   },
