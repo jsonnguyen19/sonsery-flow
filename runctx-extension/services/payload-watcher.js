@@ -6,7 +6,7 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
-const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move'];
+const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move', 'switch', 'done'];
 
 function hasRunctxTypeDeclaration(payload) {
   return RUNCTX_PAYLOAD_TYPES.some((type) => {
@@ -65,11 +65,15 @@ function getCodeBlocks() {
 
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
+  console.log('📦 Found code blocks:', blocks.length);
 
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
+    const isPayload = looksLikeRunctxPayload(blocks[i]);
+    console.log(`📦 Block ${i} is payload?`, isPayload, blocks[i].substring(0, 100));
+    if (isPayload) return blocks[i];
   }
 
+  console.log('📦 No payload block found');
   return null;
 }
 
@@ -104,7 +108,7 @@ function resetPendingPayload() {
 }
 
 window.RunctxBridge.PayloadWatcher = {
-  async copyPayloadIfNeeded({ getState, setState }) {
+  async copyPayloadIfNeeded({ getState, setState, onSwitch }) {
     const state = getState();
     if (!state.enabled) return;
 
@@ -127,6 +131,35 @@ window.RunctxBridge.PayloadWatcher = {
 
     if (stablePayload.hash === state.lastCodeHash) {
       return;
+    }
+
+    // Check for special payload types: switch, done
+    try {
+      const parsed = JSON.parse(stablePayload.payload);
+      console.log('🔍 Parsed payload type:', parsed.type);
+      if (parsed.type === 'switch') {
+        console.log('🔄 Switch payload detected, onSwitch exists?', !!onSwitch);
+        if (onSwitch) {
+          const handled = await onSwitch(stablePayload.payload);
+          console.log('🔄 Switch handled:', handled);
+          if (handled) {
+            // Reset pending payload after switch
+            resetPendingPayload();
+            window.RunctxBridge.showToast('🔄 Switch completed, resetting', 'info');
+            return;
+          }
+        } else {
+          console.warn('⚠️ onSwitch callback not provided');
+        }
+      }
+      if (parsed.type === 'done') {
+        window.RunctxBridge.showToast('✅ Task completed!', 'success');
+        resetPendingPayload();
+        return;
+      }
+    } catch (e) {
+      console.log('📝 Not JSON payload, proceeding with normal copy:', e.message);
+      // Not JSON or invalid, proceed with normal copy
     }
 
     const copied = await window.RunctxBridge.ClipboardTransport.write(stablePayload.payload);

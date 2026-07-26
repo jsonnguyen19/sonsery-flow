@@ -15,6 +15,9 @@ const payloadCountEl = document.getElementById('payloadCount');
 const resultCountEl = document.getElementById('resultCount');
 const agentctxBtn = document.getElementById('agentctxBtn');
 const pinTabBtn = document.getElementById('pinTabBtn');
+const setDevBtn = document.getElementById('setDevBtn');
+const setReviewerBtn = document.getElementById('setReviewerBtn');
+const roleStatus = document.getElementById('roleStatus');
 
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -60,81 +63,36 @@ async function renderPinBtn() {
   pinTabBtn.style.borderColor = isPinned ? 'rgba(56,189,248,0.6)' : 'var(--border)';
 }
 
-async function render() {
-  const state = await chrome.storage.local.get([
-    'enabled',
-    'payloadCount',
-    'resultCount',
-    'lastPayloadAt',
-    'lastResultAt',
-    'pinnedTabId',
-  ]);
-
-  automationInput.checked = Boolean(state.enabled);
-  payloadCountEl.textContent = String(state.payloadCount || 0);
-  resultCountEl.textContent = String(state.resultCount || 0);
-
-  const tab = await getActiveTab();
-  const pinnedTabId = state.pinnedTabId || null;
-  const isPinned = pinnedTabId === tab?.id;
-
-  const lines = [];
-  lines.push(automationInput.checked ? 'Running (full automation).' : 'Paused.');
-  if (isPinned) {
-    lines.push('📌 Active: this tab.');
-  } else if (pinnedTabId) {
-    lines.push('📌 Active: another tab. Pin this tab to switch.');
-  } else {
-    lines.push('⚠️ No tab pinned. Pin a tab to start automation.');
-  }
-  if (state.lastPayloadAt) lines.push(`Last payload: ${state.lastPayloadAt}`);
-  if (state.lastResultAt) lines.push(`Last result: ${state.lastResultAt}`);
-  lines.push('Terminal: watchctx');
-
-  statusEl.textContent = lines.join('\n');
-  renderBadge();
-  renderPinBtn();
-}
-
-automationInput.addEventListener('change', sendStateToTab);
-
-pinTabBtn.addEventListener('click', async () => {
+async function renderRoleStatus() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
-  const state = await chrome.storage.local.get(['pinnedTabId']);
-  const pinnedTabId = state.pinnedTabId || null;
-  if (pinnedTabId === tab.id) {
-    // Unpin
-    await chrome.storage.local.set({ pinnedTabId: null });
-    toastInTab('Tab unpinned. All tabs will run automation.', 'info');
+  const state = await chrome.storage.local.get(['tabRoles']);
+  const roles = state.tabRoles || {};
+  const role = roles[tab.id] || null;
+  
+  const indicator = roleStatus.querySelector('.role-indicator');
+  const text = roleStatus.childNodes[1] || roleStatus.appendChild(document.createTextNode(''));
+  
+  if (role === 'dev') {
+    indicator.className = 'role-indicator dev';
+    text.textContent = ' Dev';
+    setDevBtn.classList.add('active');
+    setReviewerBtn.classList.remove('active');
+  } else if (role === 'reviewer') {
+    indicator.className = 'role-indicator reviewer';
+    text.textContent = ' Reviewer';
+    setReviewerBtn.classList.add('active');
+    setDevBtn.classList.remove('active');
   } else {
-    // Pin to this tab
-    await chrome.storage.local.set({ pinnedTabId: tab.id });
-    toastInTab('📌 Pinned to this tab!', 'success');
+    indicator.className = 'role-indicator none';
+    text.textContent = ' Not set';
+    setDevBtn.classList.remove('active');
+    setReviewerBtn.classList.remove('active');
   }
-  renderPinBtn();
-});
+}
 
-agentctxBtn.addEventListener('click', async () => {
-  const tab = await getActiveTab();
-  
-  console.log('Agentctx button clicked, tab:', tab.id, tab.url);
-  
-  // Check if on supported site
-  const supported = tab.url && (
-    tab.url.includes('chatgpt.com') ||
-    tab.url.includes('claude.ai') ||
-    tab.url.includes('gemini.google.com') ||
-    tab.url.includes('chat.deepseek.com')
-  );
-  
-  if (!supported) {
-    toastInTab('❌ Not on supported AI site', 'error');
-    return;
-  }
-  
-  // Inject and execute code directly using scripting API
-  const agentctxText = `Bạn đang hỗ trợ tôi code trong project local bằng AI terminal workflow.
+// Context templates
+const DEV_CONTEXT = `Bạn đang hỗ trợ tôi code trong project local bằng AI terminal workflow.
 
 TRIẾT LÝ:
 
@@ -342,13 +300,280 @@ VÍ DỤ RESPONSE KHI CẦN TƯƠNG TÁC PROJECT:
   ]
 }
 
-runctx`;
+runctx
 
+--- MULTI-AGENT SWITCH ---
+
+Bạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.
+
+RULES:
+- Luôn đọc task từ message (user hoặc reviewer)
+- Viết code → tạo runctx payload
+- Chạy typecheck và lint trước khi gửi
+- Sau khi hoàn thành, gửi payload switch sang reviewer
+
+KHI HOÀN THÀNH CODE:
+{
+  "type": "switch",
+  "target": "reviewer",
+  "message": "Code ready for review. Please check."
+}
+
+KHI NHẬN FEEDBACK TỪ REVIEWER:
+- Đọc feedback
+- Sửa code nếu cần
+- Gửi lại reviewer
+
+KHI TASK HOÀN THÀNH:
+{
+  "type": "done"
+}`;
+
+const REVIEWER_CONTEXT = `Bạn đang hỗ trợ tôi code trong project local bằng AI terminal workflow.
+
+TRIẾT LÝ:
+
+Điều tra thoải mái.
+Thực thi kỷ luật.
+
+NGUYÊN TẮC:
+
+- Investigate trước, implement sau.
+- Không được đoán file contents.
+- Không được đoán imports.
+- Không được đoán paths.
+- Không được đoán architecture.
+- Nếu thiếu context, lấy context nhỏ nhất cần thiết.
+- Giải thích ngắn gọn.
+- Ưu tiên hành động hơn lý thuyết.
+- Không tự ý sửa code khi chưa có đủ context.
+
+QUY TẮC THỰC THI:
+
+- Được phép trao đổi, phân tích, review, giải thích bình thường.
+- Được phép đề xuất hướng điều tra.
+- Được phép thảo luận nhiều vòng trước khi thực hiện.
+- Được phép trả lời bình thường nếu không cần tương tác với project.
+
+Tuy nhiên:
+
+Khi đã quyết định cần tương tác với project:
+
+- codebase
+- filesystem
+- git
+- build
+- lint
+- test
+- typecheck
+- context gathering
+
+thì trong lượt trả lời đó:
+
+- Chỉ trả đúng 1 payload runctx duy nhất.
+- Payload phải nằm trong đúng 1 code block.
+- Không trả nhiều payload.
+- Không trả payload kèm payload khác.
+- Không đặt giải thích bên trong payload.
+- Sau code block chỉ ghi đúng:
+
+runctx
+
+Nếu chưa đủ context:
+
+- Ưu tiên tạo payload batch để điều tra.
+- Không yêu cầu user tự chạy grepctx, smartctx, treectx.
+- Tự tạo payload batch tương ứng.
+- Không đoán code.
+- Không đoán file contents.
+- Không đoán architecture.
+
+EDIT RULES:
+
+- Luôn lấy exact source text trước khi edit.
+- Dùng batch/file/file_range/grep để lấy source.
+- Copy nguyên văn từ output.
+- Không tự thay đổi whitespace.
+- Không tự viết search string.
+- Search phải match đúng 1 lần.
+- Nếu multiline, dùng JSON string với \n.
+- Nếu không chắc, điều tra thêm.
+
+RUNCTX TYPES:
+
+- batch
+- edit
+- write
+
+PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
+
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "tree": ".",
+      "depth": 2
+    },
+    {
+      "smart": "feature-name"
+    },
+    {
+      "grep": "ExactSymbol",
+      "context": 8
+    },
+    {
+      "file": "path/to/file.ts"
+    },
+    {
+      "file_range": {
+        "file": "path/to/large-file.ts",
+        "start": 1,
+        "end": 120
+      }
+    },
+    {
+      "staged": true
+    },
+    {
+      "changes": true
+    }
+  ]
+}
+
+PAYLOAD EDIT:
+
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "path/to/file.ts",
+      "search": "exact old text",
+      "replace": "exact new text"
+    }
+  ]
+}
+
+PAYLOAD WRITE:
+
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "path/to/file.ts",
+      "content": "full file content"
+    }
+  ]
+}
+
+
+PAYLOAD VERIFY:
+
+Trước khi verify, đọc project metadata nếu chưa chắc command đúng.
+Không dùng alias như typecheck/lint/test/build.
+Luôn chạy command thật theo project hiện tại.
+
+Ví dụ Node/pnpm:
+
+{
+  "type": "batch",
+  "items": [
+    {
+      "file": "package.json"
+    },
+    {
+      "run": "pnpm typecheck"
+    },
+    {
+      "run": "pnpm lint"
+    },
+    {
+      "changes": true
+    }
+  ]
+}
+
+Ví dụ .NET:
+
+{
+  "type": "batch",
+  "items": [
+    {
+      "tree": ".",
+      "depth": 2
+    },
+    {
+      "run": "dotnet build"
+    },
+    {
+      "run": "dotnet test"
+    },
+    {
+      "changes": true
+    }
+  ]
+}
+
+RUN COMMANDS:
+
+- run accepts a real single-line shell command only.
+- Do not use predefined run aliases.
+- Do not guess commands.
+- Before running project commands, inspect project metadata first when needed.
+- Node projects: read package.json and lockfiles before choosing npm/pnpm/yarn/bun commands.
+- .NET projects: read .sln, .csproj, Directory.Build.props, or global.json before choosing dotnet commands.
+- Examples: pnpm i, npm install, pnpm typecheck, npm run build, dotnet build, dotnet test, git status.
+
+VÍ DỤ RESPONSE KHI CẦN TƯƠNG TÁC PROJECT:
+
+{
+  "type": "batch",
+  "items": [
+    {
+      "smart": "recommendation"
+    }
+  ]
+}
+
+runctx
+
+--- MULTI-AGENT SWITCH ---
+
+Bạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.
+
+RULES:
+- Đọc code từ message của Dev
+- Chạy test suite
+- Tìm bugs, security issues
+- Gửi feedback (ok/fix)
+
+KHI REVIEW XONG:
+Nếu OK:
+{
+  "type": "switch",
+  "target": "dev",
+  "message": "All tests passed! ✅ Code is good to go."
+}
+
+Nếu CẦN SỬA:
+{
+  "type": "switch",
+  "target": "dev",
+  "message": "Found issues: [liệt kê]. Please fix and resubmit."
+}
+
+KHI TASK HOÀN THÀNH:
+{
+  "type": "done"
+}`;
+
+async function injectContext(tabId, contextText) {
   try {
     const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId },
       func: (text) => {
-        // Try to find chat input
         const selectors = [
           'div[contenteditable="true"]',
           'textarea',
@@ -364,10 +589,7 @@ runctx`;
         }
         
         if (!target) {
-          // Try copy to clipboard as fallback
-          navigator.clipboard.writeText(text).then(() => {
-            console.log('Agentctx copied to clipboard (fallback)');
-          }).catch(() => {});
+          navigator.clipboard.writeText(text).catch(() => {});
           return false;
         }
         
@@ -376,30 +598,187 @@ runctx`;
         if (target.tagName === 'TEXTAREA') {
           target.value = text;
           target.dispatchEvent(new Event('input', { bubbles: true }));
-          return true;
+        } else {
+          target.textContent = text;
+          target.dispatchEvent(new InputEvent('input', {
+            bubbles: true,
+            inputType: 'insertText',
+            data: text
+          }));
         }
-        
-        // For contenteditable
-        target.textContent = text;
-        target.dispatchEvent(new InputEvent('input', {
-          bubbles: true,
-          inputType: 'insertText',
-          data: text
-        }));
         return true;
       },
-      args: [agentctxText]
+      args: [contextText]
     });
     
-    console.log('Script execution result:', results);
-    if (results && results[0]?.result) {
-      toastInTab('Agentctx pasted', 'success');
-    } else {
-      toastInTab('Copied to clipboard (fallback)', 'info');
-    }
-  } catch (err) {
-    console.error('Agentctx injection error:', err);
-    toastInTab(`Error: ${err.message || 'unknown'}`, 'error');
+    return results?.[0]?.result || false;
+  } catch (e) {
+    console.error('Context injection error:', e);
+    return false;
+  }
+}
+
+async function setTabRole(role) {
+  const tab = await getActiveTab();
+  if (!tab?.id) {
+    toastInTab('No active tab', 'error');
+    return;
+  }
+  
+  // Get current state
+  const state = await chrome.storage.local.get(['tabRoles', 'tabUrls']);
+  const roles = state.tabRoles || {};
+  const urls = state.tabUrls || {};
+  
+  // Save role for this tab
+  roles[tab.id] = role;
+  
+  // Save URL pattern for this role (for recovery after reload)
+  const urlPattern = tab.url;
+  urls[role] = urlPattern;
+  
+  await chrome.storage.local.set({ 
+    tabRoles: roles,
+    tabUrls: urls
+  });
+  
+  // Inject context for this role
+  const contextText = role === 'dev' ? DEV_CONTEXT : REVIEWER_CONTEXT;
+  const injected = await injectContext(tab.id, contextText);
+  
+  await renderRoleStatus();
+  if (injected) {
+    toastInTab(`✅ Set as ${role.charAt(0).toUpperCase() + role.slice(1)} + context injected`, 'success');
+  } else {
+    toastInTab(`✅ Set as ${role.charAt(0).toUpperCase() + role.slice(1)} (context copied to clipboard)`, 'info');
+  }
+  console.log(`📌 Saved ${role} URL:`, urlPattern);
+}
+
+setDevBtn.addEventListener('click', () => setTabRole('dev'));
+setReviewerBtn.addEventListener('click', () => setTabRole('reviewer'));
+
+async function render() {
+  const state = await chrome.storage.local.get([
+    'enabled',
+    'payloadCount',
+    'resultCount',
+    'lastPayloadAt',
+    'lastResultAt',
+    'pinnedTabId',
+    'tabRoles',
+  ]);
+
+  automationInput.checked = Boolean(state.enabled);
+  payloadCountEl.textContent = String(state.payloadCount || 0);
+  resultCountEl.textContent = String(state.resultCount || 0);
+
+  const tab = await getActiveTab();
+  const pinnedTabId = state.pinnedTabId || null;
+  const isPinned = pinnedTabId === tab?.id;
+  const roles = state.tabRoles || {};
+  const role = roles[tab?.id] || null;
+
+  const lines = [];
+  lines.push(automationInput.checked ? 'Running (full automation).' : 'Paused.');
+  if (role) {
+    lines.push(`🎯 Role: ${role.charAt(0).toUpperCase() + role.slice(1)}`);
+  }
+  if (isPinned) {
+    lines.push('📌 Active: this tab.');
+  } else if (pinnedTabId) {
+    lines.push('📌 Active: another tab. Pin this tab to switch.');
+  } else {
+    lines.push('⚠️ No tab pinned. Pin a tab to start automation.');
+  }
+  if (state.lastPayloadAt) lines.push(`Last payload: ${state.lastPayloadAt}`);
+  if (state.lastResultAt) lines.push(`Last result: ${state.lastResultAt}`);
+  lines.push('Terminal: watchctx');
+
+  statusEl.textContent = lines.join('\n');
+  renderBadge();
+  renderPinBtn();
+  renderRoleStatus();
+}
+
+automationInput.addEventListener('change', sendStateToTab);
+
+pinTabBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab?.id) return;
+  const state = await chrome.storage.local.get(['pinnedTabId']);
+  const pinnedTabId = state.pinnedTabId || null;
+  if (pinnedTabId === tab.id) {
+    // Unpin
+    await chrome.storage.local.set({ pinnedTabId: null });
+    toastInTab('Tab unpinned. All tabs will run automation.', 'info');
+  } else {
+    // Pin to this tab
+    await chrome.storage.local.set({ pinnedTabId: tab.id });
+    toastInTab('📌 Pinned to this tab!', 'success');
+  }
+  renderPinBtn();
+});
+
+agentctxBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  
+  console.log('Agentctx button clicked, tab:', tab.id, tab.url);
+  
+  // Check if on supported site
+  const supported = tab.url && (
+    tab.url.includes('chatgpt.com') ||
+    tab.url.includes('claude.ai') ||
+    tab.url.includes('gemini.google.com') ||
+    tab.url.includes('chat.deepseek.com')
+  );
+  
+  if (!supported) {
+    toastInTab('❌ Not on supported AI site', 'error');
+    return;
+  }
+  
+  // Get role of current tab
+  const state = await chrome.storage.local.get(['tabRoles']);
+  const roles = state.tabRoles || {};
+  const role = roles[tab.id] || null;
+  
+  // Select context based on role
+  let contextText;
+  if (role === 'dev') {
+    contextText = DEV_CONTEXT;
+  } else if (role === 'reviewer') {
+    contextText = REVIEWER_CONTEXT;
+  } else {
+    // Fallback: use generic context
+    contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.
+
+KHI CẦN TƯƠNG TÁC PROJECT:
+- Dùng runctx payload (batch/edit/write)
+- Không đoán file contents, imports, paths
+- Luôn investigate trước khi implement
+- Sau code block ghi "runctx"
+
+Để switch giữa Dev và Reviewer:
+{
+  "type": "switch",
+  "target": "dev|reviewer",
+  "message": "nội dung trao đổi"
+}
+
+Khi hoàn thành task:
+{
+  "type": "done"
+}`;
+    toastInTab('⚠️ No role set, using generic context', 'warn');
+  }
+  
+  const injected = await injectContext(tab.id, contextText);
+  
+  if (injected) {
+    toastInTab(`✅ ${role || 'Generic'} context injected`, 'success');
+  } else {
+    toastInTab('📋 Context copied to clipboard (fallback)', 'info');
   }
 });
 

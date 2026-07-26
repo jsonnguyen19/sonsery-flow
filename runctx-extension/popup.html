@@ -166,6 +166,68 @@
         font-size: 12px;
         white-space: pre-wrap;
       }
+
+      .role-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .role-btn {
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(148, 163, 184, 0.08);
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 160ms ease;
+      }
+
+      .role-btn.active {
+        border-color: var(--accent);
+        background: rgba(56, 189, 248, 0.15);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.1);
+      }
+
+      .role-btn.dev.active {
+        border-color: #a78bfa;
+        background: rgba(167, 139, 250, 0.15);
+        box-shadow: 0 0 20px rgba(167, 139, 250, 0.1);
+      }
+
+      .role-btn.reviewer.active {
+        border-color: #34d399;
+        background: rgba(52, 211, 153, 0.15);
+        box-shadow: 0 0 20px rgba(52, 211, 153, 0.1);
+      }
+
+      .role-label {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .role-indicator {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 4px;
+      }
+
+      .role-indicator.dev {
+        background: #a78bfa;
+      }
+
+      .role-indicator.reviewer {
+        background: #34d399;
+      }
+
+      .role-indicator.none {
+        background: var(--muted);
+      }
     </style>
   </head>
   <body>
@@ -175,7 +237,7 @@
           <span>Runctx Bridge</span>
           <span id="badge" class="badge">OFF</span>
         </div>
-        <div class="subtitle">MVP loop: code block → clipboard → watchctx → result → paste → send.</div>
+        <div class="subtitle">Multi-agent: Dev ↔ Reviewer loop</div>
       </section>
 
       <section class="body">
@@ -186,15 +248,27 @@
             <button id="sendBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;">🚀 Send</button>
           </div>
         </div>
+
         <div class="row">
           <div class="label">
             <strong>Automation</strong>
-            <span>Enable full automation (copy → paste → send)</span>
+            <span>Enable full automation</span>
           </div>
           <label class="switch">
             <input id="automation" type="checkbox" />
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">🎯 Tab Role — setup once per tab</div>
+          <div class="role-buttons">
+            <button id="setDevBtn" class="role-btn dev">👨‍💻 Dev</button>
+            <button id="setReviewerBtn" class="role-btn reviewer">🔍 Reviewer</button>
+          </div>
+          <div id="roleStatus" style="margin-top:8px;font-size:11px;color:var(--muted);">
+            <span class="role-indicator none"></span> Not set
+          </div>
         </div>
 
         <button id="pinTabBtn" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:background 160ms ease;">
