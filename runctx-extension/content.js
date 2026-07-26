@@ -193,13 +193,11 @@ async function handleSwitchPayload(payload) {
         const parsed = JSON.parse(payload);
         if (parsed.type !== 'switch') return false;
         
-        const target = parsed.target; // 'dev' or 'reviewer'
+        const target = parsed.target;
         const message = parsed.message || '';
         
-        console.log('🔄 Switch payload detected:', { target, message });
         window.RunctxBridge.showToast(`🔄 Switching to ${target}...`, 'info');
         
-        // Send to background to handle tab switching
         const result = await new Promise((resolve, reject) => {
             chrome.runtime.sendMessage({
                 type: 'RUNCTX_SWITCH_TAB',
@@ -216,17 +214,17 @@ async function handleSwitchPayload(payload) {
         
         if (result?.ok) {
             window.RunctxBridge.showToast(`✅ Switched to ${target}`, 'success');
-            // Update state to avoid re-copying same payload
             const hash = window.RunctxBridge.HashUtils.hashText(payload);
             setRuntimeState({ lastCodeHash: hash });
             await chrome.storage.local.set({ lastCodeHash: hash });
             return true;
         } else {
             window.RunctxBridge.showToast(`❌ Switch failed: ${result?.error || 'unknown'}`, 'error');
+            window.RunctxBridge.Logger?.error('Switch failed', { error: result?.error });
             return false;
         }
     } catch (e) {
-        console.error('Switch payload parse error:', e);
+        window.RunctxBridge.Logger?.error('Switch payload parse error', e);
         return false;
     }
 }
@@ -235,7 +233,6 @@ setInterval(() => {
     if (payloadTickRunning) return;
     payloadTickRunning = true;
     isPinnedToThisTab().then((pinned) => {
-        console.log('📌 isPinnedToThisTab:', pinned, 'ownTabId:', ownTabId);
         if (!pinned) {
             payloadTickRunning = false;
             return;
@@ -246,9 +243,7 @@ setInterval(() => {
             onSwitch: handleSwitchPayload,
         });
     })
-        .catch((err) => {
-            console.error('Payload tick error:', err);
-        })
+        .catch(() => {})
         .finally(() => {
             payloadTickRunning = false;
         });

@@ -871,7 +871,6 @@ async function setTabRole(role) {
   });
   
   await renderRoleStatus();
-  console.log(`📌 Saved ${role} FULL URL pattern:`, urlPattern);
   return { success: true, tabId: tab.id, role, urlPattern };
 }
 
@@ -1008,7 +1007,7 @@ pinTabBtn.addEventListener('click', async () => {
 agentctxBtn.addEventListener('click', async () => {
   const tab = await getActiveTab();
   
-  console.log('Agentctx button clicked, tab:', tab.id, tab.url);
+
   
   // Check if on supported site
   const supported = tab.url && (

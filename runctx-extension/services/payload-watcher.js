@@ -65,15 +65,11 @@ function getCodeBlocks() {
 
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
-  console.log('📦 Found code blocks:', blocks.length);
 
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    const isPayload = looksLikeRunctxPayload(blocks[i]);
-    console.log(`📦 Block ${i} is payload?`, isPayload, blocks[i].substring(0, 100));
-    if (isPayload) return blocks[i];
+    if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
   }
 
-  console.log('📦 No payload block found');
   return null;
 }
 
@@ -136,20 +132,13 @@ window.RunctxBridge.PayloadWatcher = {
     // Check for special payload types: switch, done
     try {
       const parsed = JSON.parse(stablePayload.payload);
-      console.log('🔍 Parsed payload type:', parsed.type);
       if (parsed.type === 'switch') {
-        console.log('🔄 Switch payload detected, onSwitch exists?', !!onSwitch);
         if (onSwitch) {
           const handled = await onSwitch(stablePayload.payload);
-          console.log('🔄 Switch handled:', handled);
           if (handled) {
-            // Reset pending payload after switch
             resetPendingPayload();
-            window.RunctxBridge.showToast('🔄 Switch completed, resetting', 'info');
             return;
           }
-        } else {
-          console.warn('⚠️ onSwitch callback not provided');
         }
       }
       if (parsed.type === 'done') {
@@ -158,7 +147,6 @@ window.RunctxBridge.PayloadWatcher = {
         return;
       }
     } catch (e) {
-      console.log('📝 Not JSON payload, proceeding with normal copy:', e.message);
       // Not JSON or invalid, proceed with normal copy
     }
 
