@@ -1,0 +1,9 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "e2e/output/config.json",
+      "content": "{\n  \"version\": \"1.0.0\",\n  \"enabled\": true\n}"
+    }
+  ]
+}

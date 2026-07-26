@@ -1,0 +1,10 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "e2e/sample.txt",
+      "search": "this is a very long string that spans multiple words and needs exact matching for replacement",
+      "replace": "this has been replaced with new content"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "e2e/output/README.md",
+      "content": "# Generated README\n\n## Overview\n\nThis is auto-generated.\n\n## Features\n\n- Feature 1\n- Feature 2\n"
+    }
+  ]
+}

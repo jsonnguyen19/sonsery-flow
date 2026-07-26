@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"utils.ts","search":"const fn = () => null;","replace":"const fn = () => true;"}]}

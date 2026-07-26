@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"Component.ts","search":"class OldName {}","replace":"class NewName {}"}]}

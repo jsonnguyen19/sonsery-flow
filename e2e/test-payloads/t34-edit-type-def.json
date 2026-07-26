@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"types.ts","search":"type OldType = string;","replace":"type NewType = number;"}]}

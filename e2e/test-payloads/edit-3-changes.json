@@ -1,0 +1,20 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "e2e/sample.txt",
+      "search": "old value 1",
+      "replace": "new value 1"
+    },
+    {
+      "file": "e2e/sample.txt",
+      "search": "old value 2",
+      "replace": "new value 2"
+    },
+    {
+      "file": "e2e/sample.txt",
+      "search": "old value 3",
+      "replace": "new value 3"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"template.ts","search":"`old-${x}`","replace":"`new-${x}`"}]}

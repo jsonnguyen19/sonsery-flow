@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"handler.ts","search":"catch(e) { console.log(e) }","replace":"catch(e) { logger.error(e) }"}]}

@@ -1,0 +1,10 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "src/app.ts",
+      "search": "import { old } from './old';",
+      "replace": "import { new } from './new';"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "status": true
+    },
+    {
+      "changes": true
+    }
+  ]
+}

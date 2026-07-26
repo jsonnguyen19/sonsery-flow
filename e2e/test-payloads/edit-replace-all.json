@@ -1,0 +1,10 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "src/utils.ts",
+      "search": "console.log('debug')",
+      "replace": "// debug removed"
+    }
+  ]
+}

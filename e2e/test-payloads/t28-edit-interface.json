@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"types.ts","search":"interface OldInterface {}","replace":"interface NewInterface {}"}]}

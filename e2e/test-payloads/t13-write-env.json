@@ -1,0 +1,1 @@
+{"type":"write","files":[{"file":"output/.env","content":"API=http://localhost\nDEBUG=true"}]}

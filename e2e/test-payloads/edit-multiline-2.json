@@ -1,0 +1,10 @@
+{
+  "type": "edit",
+  "edits": [
+    {
+      "file": "src/main.ts",
+      "search": "function old() {\n  return null;\n}",
+      "replace": "function new() {\n  return true;\n}"
+    }
+  ]
+}

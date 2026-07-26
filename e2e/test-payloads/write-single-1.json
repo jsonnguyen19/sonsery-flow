@@ -1,0 +1,9 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "e2e/output/result-1.txt",
+      "content": "Test result 1"
+    }
+  ]
+}

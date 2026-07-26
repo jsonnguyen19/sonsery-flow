@@ -1,0 +1,9 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "e2e/output/index.html",
+      "content": "<!DOCTYPE html>\n<html>\n<head>\n  <title>Generated</title>\n</head>\n<body>\n  <h1>Auto Generated</h1>\n</body>\n</html>"
+    }
+  ]
+}

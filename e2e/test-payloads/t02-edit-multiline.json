@@ -1,0 +1,1 @@
+{"type":"edit","edits":[{"file":"test.ts","search":"function() {\n  return null;\n}","replace":"function() {\n  return true;\n}"}]}

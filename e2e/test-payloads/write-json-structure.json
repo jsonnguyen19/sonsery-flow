@@ -1,0 +1,9 @@
+{
+  "type": "write",
+  "files": [
+    {
+      "file": "e2e/output/data.json",
+      "content": "{\n  \"id\": 1,\n  \"name\": \"Test\",\n  \"items\": [\n    { \"key\": \"value\" }\n  ]\n}"
+    }
+  ]
+}
