@@ -908,7 +908,7 @@ injectDevBtn.addEventListener('click', async () => {
     return;
   }
   
-  let contextText = DEV_CONTEXT;
+  let contextText = DEV_CONTENT;
   if (!contextText || contextText.trim() === '') {
     contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
     toastInTab('⚠️ DEV_CONTEXT empty, using fallback', 'warn');
@@ -929,7 +929,7 @@ injectReviewerBtn.addEventListener('click', async () => {
     return;
   }
   
-  let contextText = REVIEWER_CONTEXT;
+  let contextText = REVIEWER_CONTENT;
   if (!contextText || contextText.trim() === '') {
     contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
     toastInTab('⚠️ REVIEWER_CONTEXT empty, using fallback', 'warn');
@@ -1023,19 +1023,11 @@ agentctxBtn.addEventListener('click', async () => {
     return;
   }
   
-  // Get role of current tab
-  const state = await chrome.storage.local.get(['tabRoles']);
-  const roles = state.tabRoles || {};
-  const role = roles[tab.id] || null;
+  // Use generic agentctx content
+  let contextText = AGENTCTX_CONTENT;
   
-  // Select context based on role
-  let contextText;
-  if (role === 'dev') {
-    contextText = DEV_CONTEXT;
-  } else if (role === 'reviewer') {
-    contextText = REVIEWER_CONTEXT;
-  } else {
-    // Fallback: use generic context
+  // If AGENTCTX_CONTENT is empty, use fallback
+  if (!contextText || contextText.trim() === '') {
     contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.
 
 KHI CẦN TƯƠNG TÁC PROJECT:
@@ -1055,7 +1047,7 @@ Khi hoàn thành task:
 {
   "type": "done"
 }`;
-    toastInTab('⚠️ No role set, using generic context', 'warn');
+    toastInTab('⚠️ AGENTCTX_CONTENT empty, using fallback', 'warn');
   }
   
   const injected = await injectContext(tab.id, contextText);
