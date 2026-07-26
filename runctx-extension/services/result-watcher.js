@@ -32,14 +32,6 @@ window.RunctxBridge.ResultWatcher = {
       return;
     }
 
-    const hash = window.RunctxBridge.HashUtils.hashText(trimmed);
-    if (hash === state.lastResultHash) {
-      window.RunctxBridge.showToast('⏭️ Result already processed (duplicate)', 'info');
-      return;
-    }
-
-    setState({ lastResultHash: hash });
-
     if (!state.enabled) {
       // Manual mode: notify only
       window.RunctxBridge.showToast('📋 Result ready — click Paste', 'info');
@@ -51,12 +43,10 @@ window.RunctxBridge.ResultWatcher = {
     
     logger.info('New result detected', {
       source: result.source,
-      hash,
       length: trimmed.length,
     });
 
     const resultCount = state.resultCount + 1;
-    setState({ lastResultHash: hash, resultCount });
 
     let injected = false;
     let injectionMethod = '';
@@ -97,8 +87,12 @@ window.RunctxBridge.ResultWatcher = {
     const consumed = await window.RunctxBridge.HttpBridgeTransport.consumeResult();
     if (consumed) {
       window.RunctxBridge.showToast('✅ Result consumed', 'success');
+      await chrome.storage.local.set({
+        resultCount,
+        lastResultAt: new Date().toLocaleTimeString(),
+      });
     } else {
-      window.RunctxBridge.showToast('⚠️ Failed to consume result', 'warn');
+      window.RunctxBridge.showToast('⚠️ Failed to consume result - will retry', 'warn');
     }
 
     if (injected) {
@@ -117,11 +111,5 @@ window.RunctxBridge.ResultWatcher = {
         });
       }, 250);
     }
-
-    await chrome.storage.local.set({
-      resultCount,
-      lastResultHash: hash,
-      lastResultAt: new Date().toLocaleTimeString(),
-    });
   },
 };
