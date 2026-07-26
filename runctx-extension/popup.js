@@ -73,21 +73,27 @@ async function renderRoleStatus() {
   const role = roles[tab.id] || null;
   
   const indicator = roleStatus.querySelector('.role-indicator');
-  const text = roleStatus.childNodes[1] || roleStatus.appendChild(document.createTextNode(''));
+  const text = roleStatus.querySelector('.role-text') || document.createTextNode('');
+  if (!roleStatus.querySelector('.role-text')) {
+    const span = document.createElement('span');
+    span.className = 'role-text';
+    roleStatus.appendChild(span);
+  }
+  const textSpan = roleStatus.querySelector('.role-text');
   
   if (role === 'dev') {
     indicator.className = 'role-indicator dev';
-    text.textContent = ' Dev';
+    textSpan.textContent = ' Dev';
     setDevBtn.classList.add('active');
     setReviewerBtn.classList.remove('active');
   } else if (role === 'reviewer') {
     indicator.className = 'role-indicator reviewer';
-    text.textContent = ' Reviewer';
+    textSpan.textContent = ' Reviewer';
     setReviewerBtn.classList.add('active');
     setDevBtn.classList.remove('active');
   } else {
     indicator.className = 'role-indicator none';
-    text.textContent = ' Not set';
+    textSpan.textContent = ' Not set';
     setDevBtn.classList.remove('active');
     setReviewerBtn.classList.remove('active');
   }
@@ -881,9 +887,24 @@ setDevBtn.addEventListener('click', async () => {
     toastInTab('No active tab', 'error');
     return;
   }
-  const result = await setTabRole('dev');
-  if (!result?.success) {
-    toastInTab('❌ Failed to set role', 'error');
+  
+  // Check current role
+  const state = await chrome.storage.local.get(['tabRoles']);
+  const roles = state.tabRoles || {};
+  const currentRole = roles[tab.id];
+  
+  if (currentRole === 'dev') {
+    // Unset role
+    delete roles[tab.id];
+    await chrome.storage.local.set({ tabRoles: roles });
+    await renderRoleStatus();
+    toastInTab('✅ Unset Dev role', 'info');
+  } else {
+    // Set role
+    const result = await setTabRole('dev');
+    if (!result?.success) {
+      toastInTab('❌ Failed to set role', 'error');
+    }
   }
 });
 
@@ -893,9 +914,24 @@ setReviewerBtn.addEventListener('click', async () => {
     toastInTab('No active tab', 'error');
     return;
   }
-  const result = await setTabRole('reviewer');
-  if (!result?.success) {
-    toastInTab('❌ Failed to set role', 'error');
+  
+  // Check current role
+  const state = await chrome.storage.local.get(['tabRoles']);
+  const roles = state.tabRoles || {};
+  const currentRole = roles[tab.id];
+  
+  if (currentRole === 'reviewer') {
+    // Unset role
+    delete roles[tab.id];
+    await chrome.storage.local.set({ tabRoles: roles });
+    await renderRoleStatus();
+    toastInTab('✅ Unset Reviewer role', 'info');
+  } else {
+    // Set role
+    const result = await setTabRole('reviewer');
+    if (!result?.success) {
+      toastInTab('❌ Failed to set role', 'error');
+    }
   }
 });
 
