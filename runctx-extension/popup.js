@@ -11,8 +11,7 @@ async function toastInTab(message, variant = 'info') {
 const automationInput = document.getElementById('automation');
 const badgeEl = document.getElementById('badge');
 const statusEl = document.getElementById('status');
-const payloadCountEl = document.getElementById('payloadCount');
-const resultCountEl = document.getElementById('resultCount');
+
 const agentctxBtn = document.getElementById('agentctxBtn');
 const pinTabBtn = document.getElementById('pinTabBtn');
 const setDevBtn = document.getElementById('setDevBtn');
@@ -1018,8 +1017,7 @@ async function render() {
   ]);
 
   automationInput.checked = Boolean(state.enabled);
-  payloadCountEl.textContent = String(state.payloadCount || 0);
-  resultCountEl.textContent = String(state.resultCount || 0);
+
 
   const tab = await getActiveTab();
   const pinnedTabId = state.pinnedTabId || null;
@@ -1039,9 +1037,6 @@ async function render() {
   } else {
     lines.push('⚠️ No tab pinned. Pin a tab to start automation.');
   }
-  if (state.lastPayloadAt) lines.push(`Last payload: ${state.lastPayloadAt}`);
-  if (state.lastResultAt) lines.push(`Last result: ${state.lastResultAt}`);
-  lines.push('Terminal: watchctx');
 
   statusEl.textContent = lines.join('\n');
   renderBadge();
