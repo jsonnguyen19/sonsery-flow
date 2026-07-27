@@ -1,2 +1,38 @@
 hello world
 this is a test file
+
+// User data for testing
+const user = {
+  name: 'John Doe',
+  email: 'john.doe@example.com',
+  website: 'https://example.com',
+  ip: '192.168.1.1'
+};
+
+// Sample comments in code
+// This is a single line comment
+
+/*
+ * This is a multiline comment
+ * with multiple lines
+ */
+
+export { user };
+export const config = {
+  apiUrl: 'https://api.example.com/v1',
+  timeout: 5000
+};
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+interface Admin extends User {
+  role: 'admin';
+  permissions: string[];
+}
+
+import { User } from './types';
+import defaultExport from './default';

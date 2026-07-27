@@ -1,0 +1,28 @@
+{
+  "type": "batch",
+  "items": [
+    {
+      "grep": "\\b[A-Z][a-z]+\\s+[A-Z][a-z]+\\b",
+      "context": 3
+    },
+    {
+      "grep": "^\\s*\\/\\/.*$",
+      "context": 2
+    },
+    {
+      "grep": "\\b\\d{4}-\\d{2}-\\d{2}\\b",
+      "context": 5
+    },
+    {
+      "grep": "^export\\s+\\{.*\\}\\s*$",
+      "context": 5
+    },
+    {
+      "file_range": {
+        "file": "e2e/sample.txt",
+        "start": 1,
+        "end": 50
+      }
+    }
+  ]
+}
