@@ -76,6 +76,15 @@ RUNCTX TYPES:
 - edit
 - write
 
+⚠️ QUAN TRỌNG: Khi tạo payload (batch/edit/write), LUÔN thêm trường "id" với giá trị timestamp (Date.now()) để đảm bảo mỗi payload là duy nhất.
+
+Ví dụ:
+{
+  "type": "batch",
+  "id": 1734567890123,
+  "items": [...]
+}
+
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
 {

@@ -176,6 +176,15 @@ RUNCTX TYPES:
 - edit
 - write
 
+⚠️ QUAN TRỌNG: Khi tạo payload (batch/edit/write), LUÔN thêm trường "id" với giá trị timestamp (Date.now()) để đảm bảo mỗi payload là duy nhất.
+
+Ví dụ:
+{
+  "type": "batch",
+  "id": 1734567890123,
+  "items": [...]
+}
+
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
 {
@@ -384,6 +393,15 @@ RUNCTX TYPES:
 - batch
 - edit
 - write
+
+⚠️ QUAN TRỌNG: Khi tạo payload (batch/edit/write), LUÔN thêm trường "id" với giá trị timestamp (Date.now()) để đảm bảo mỗi payload là duy nhất.
+
+Ví dụ:
+{
+  "type": "batch",
+  "id": 1734567890123,
+  "items": [...]
+}
 
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
@@ -631,6 +649,15 @@ RUNCTX TYPES:
 - edit
 - write
 
+⚠️ QUAN TRỌNG: Khi tạo payload (batch/edit/write), LUÔN thêm trường "id" với giá trị timestamp (Date.now()) để đảm bảo mỗi payload là duy nhất.
+
+Ví dụ:
+{
+  "type": "batch",
+  "id": 1734567890123,
+  "items": [...]
+}
+
 PAYLOAD ĐIỀU TRA ĐẦY ĐỦ:
 
 {
@@ -799,6 +826,7 @@ LUÔN KẾT THÚC BẰNG MỘT TRONG HAI PAYLOAD SAU:
 - Không bao giờ kết thúc phản hồi bằng text thông thường. Luôn dùng payload switch.
 - Reviewer chỉ gửi feedback, KHÔNG gửi \`done\`. Để Dev quyết định khi nào task hoàn thành.
 - Nếu Dev gửi lại code đã sửa, review lại và gửi feedback tiếp.`;
+
 
 
 async function injectContext(tabId, contextText) {

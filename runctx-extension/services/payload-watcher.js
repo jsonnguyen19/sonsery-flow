@@ -63,6 +63,16 @@ function getCodeBlocks() {
     .filter(Boolean);
 }
 
+function getPayloadId(payload) {
+  try {
+    const parsed = JSON.parse(payload);
+    if (parsed.id) {
+      return String(parsed.id);
+    }
+  } catch {}
+  return null;
+}
+
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
 
@@ -114,7 +124,14 @@ window.RunctxBridge.PayloadWatcher = {
       return;
     }
 
-    const payloadHash = window.RunctxBridge.HashUtils.hashText(payload);
+    // Ưu tiên hash theo id nếu có
+    let payloadHash;
+    const payloadId = getPayloadId(payload);
+    if (payloadId) {
+      payloadHash = window.RunctxBridge.HashUtils.hashText(payloadId);
+    } else {
+      payloadHash = window.RunctxBridge.HashUtils.hashText(payload);
+    }
 
     if (payloadHash === state.lastCodeHash) {
       return;
@@ -125,7 +142,16 @@ window.RunctxBridge.PayloadWatcher = {
       return;
     }
 
-    if (stablePayload.hash === state.lastCodeHash) {
+    // Kiểm tra lại với stable payload
+    let stableHash;
+    const stableId = getPayloadId(stablePayload.payload);
+    if (stableId) {
+      stableHash = window.RunctxBridge.HashUtils.hashText(stableId);
+    } else {
+      stableHash = window.RunctxBridge.HashUtils.hashText(stablePayload.payload);
+    }
+
+    if (stableHash === state.lastCodeHash) {
       return;
     }
 
@@ -161,19 +187,25 @@ window.RunctxBridge.PayloadWatcher = {
     }
 
     const payloadCount = state.payloadCount + 1;
+    const hasId = !!getPayloadId(stablePayload.payload);
 
-    window.RunctxBridge.showToast('Payload copied', 'success');
+    const shortHash = String(stableHash).slice(0, 8);
+    window.RunctxBridge.showToast(
+      hasId ? `📋 Payload copied (id: ${shortHash})` : '📋 Payload copied',
+      'success'
+    );
     window.RunctxBridge.Logger?.info('Payload copied after stable wait', {
-      hash: stablePayload.hash,
+      hash: stableHash,
+      hasId,
       length: stablePayload.payload.length,
       stableMs: PAYLOAD_STABLE_MS,
     });
 
-    setState({ lastCodeHash: stablePayload.hash, payloadCount });
+    setState({ lastCodeHash: stableHash, payloadCount });
 
     await chrome.storage.local.set({
       payloadCount,
-      lastCodeHash: stablePayload.hash,
+      lastCodeHash: stableHash,
       lastPayloadAt: new Date().toLocaleTimeString(),
     });
   },
