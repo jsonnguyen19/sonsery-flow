@@ -6,7 +6,7 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
-const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move'];
+const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move', 'switch', 'done'];
 
 function hasRunctxTypeDeclaration(payload) {
   return RUNCTX_PAYLOAD_TYPES.some((type) => {
@@ -104,7 +104,7 @@ function resetPendingPayload() {
 }
 
 window.RunctxBridge.PayloadWatcher = {
-  async copyPayloadIfNeeded({ getState, setState }) {
+  async copyPayloadIfNeeded({ getState, setState, onSwitch }) {
     const state = getState();
     if (!state.enabled) return;
 
@@ -127,6 +127,27 @@ window.RunctxBridge.PayloadWatcher = {
 
     if (stablePayload.hash === state.lastCodeHash) {
       return;
+    }
+
+    // Check for special payload types: switch, done
+    try {
+      const parsed = JSON.parse(stablePayload.payload);
+      if (parsed.type === 'switch') {
+        if (onSwitch) {
+          const handled = await onSwitch(stablePayload.payload);
+          if (handled) {
+            resetPendingPayload();
+            return;
+          }
+        }
+      }
+      if (parsed.type === 'done') {
+        window.RunctxBridge.showToast('✅ Task completed!', 'success');
+        resetPendingPayload();
+        return;
+      }
+    } catch (e) {
+      // Not JSON or invalid, proceed with normal copy
     }
 
     const copied = await window.RunctxBridge.ClipboardTransport.write(stablePayload.payload);
