@@ -67,32 +67,48 @@ async function renderPinBtn() {
 async function renderRoleStatus() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
-  const state = await chrome.storage.local.get(['tabRoles']);
+  const state = await chrome.storage.local.get(['tabRoles', 'tabUrls']);
   const roles = state.tabRoles || {};
+  const urls = state.tabUrls || {};
   const role = roles[tab.id] || null;
   
-  const indicator = roleStatus.querySelector('.role-indicator');
-  const text = roleStatus.querySelector('.role-text') || document.createTextNode('');
-  if (!roleStatus.querySelector('.role-text')) {
-    const span = document.createElement('span');
-    span.className = 'role-text';
-    roleStatus.appendChild(span);
+  // Clear existing content
+  roleStatus.innerHTML = '';
+  
+  const indicator = document.createElement('span');
+  indicator.className = 'role-indicator';
+  roleStatus.appendChild(indicator);
+  
+  const textSpan = document.createElement('span');
+  textSpan.className = 'role-text';
+  roleStatus.appendChild(textSpan);
+  
+  // Extract session ID from URL (DeepSeek format: /chat/s/{uuid})
+  const url = tab.url || '';
+  let sessionId = '';
+  
+  // DeepSeek pattern: /chat/s/[uuid]
+  const deepseekMatch = url.match(/\/chat\/s\/([a-f0-9-]+)/i);
+  if (deepseekMatch) {
+    sessionId = deepseekMatch[1].slice(-4); // Last 4 chars of UUID
+  } else {
+    // Fallback: use tab ID last 4 digits
+    sessionId = tab.id.toString().slice(-4);
   }
-  const textSpan = roleStatus.querySelector('.role-text');
   
   if (role === 'dev') {
     indicator.className = 'role-indicator dev';
-    textSpan.textContent = ' Dev';
+    textSpan.textContent = `Dev (ID: ${sessionId})`;
     setDevBtn.classList.add('active');
     setReviewerBtn.classList.remove('active');
   } else if (role === 'reviewer') {
     indicator.className = 'role-indicator reviewer';
-    textSpan.textContent = ' Reviewer';
+    textSpan.textContent = `Reviewer (ID: ${sessionId})`;
     setReviewerBtn.classList.add('active');
     setDevBtn.classList.remove('active');
   } else {
     indicator.className = 'role-indicator none';
-    textSpan.textContent = ' Not set';
+    textSpan.textContent = `Not set (ID: ${sessionId})`;
     setDevBtn.classList.remove('active');
     setReviewerBtn.classList.remove('active');
   }
