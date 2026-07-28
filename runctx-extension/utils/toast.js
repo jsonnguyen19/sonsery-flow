@@ -34,7 +34,7 @@ window.RunctxBridge.showToast = function showToast(message, variant = 'info') {
   toast.style.opacity = '0';
   toast.style.transition = 'opacity 160ms ease, transform 160ms ease';
 
-  toast.innerHTML = `<strong style="display:block;margin-bottom:2px;color:#f8fafc;">Runctx Bridge</strong><span style="color:#cbd5e1;">${message}</span>`;
+  toast.innerHTML = `<strong style="display:block;margin-bottom:2px;color:#f8fafc;">Sonsery Flow</strong><span style="color:#cbd5e1;">${message}</span>`;
   root.appendChild(toast);
 
   requestAnimationFrame(() => {
