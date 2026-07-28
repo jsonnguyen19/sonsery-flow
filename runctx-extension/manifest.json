@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Sonsery Flow",
+  "name": "Runctx Bridge",
   "version": "0.6.2",
   "permissions": [
     "activeTab",
