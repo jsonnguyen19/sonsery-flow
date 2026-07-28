@@ -1,4 +1,4 @@
-# Sonsery Flow
+# Runctx Bridge
 
 A lightweight automation bridge that connects AI chat applications (ChatGPT, Claude, Gemini, DeepSeek, etc.) with a local terminal workflow.
 
