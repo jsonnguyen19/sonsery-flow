@@ -83,6 +83,15 @@ function getLastPayloadBlock() {
   return null;
 }
 
+function isValidJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function trackStablePayload(payload) {
   const hash = window.RunctxBridge.HashUtils.hashText(payload);
 
@@ -98,6 +107,13 @@ function trackStablePayload(payload) {
   }
 
   if (Date.now() - pendingPayloadFirstSeenAt < PAYLOAD_STABLE_MS) {
+    return null;
+  }
+
+  // Only consider it stable if it's valid JSON
+  if (!isValidJson(pendingPayload)) {
+    window.RunctxBridge.Logger?.debug('Invalid JSON, waiting for complete payload');
+    resetPendingPayload();
     return null;
   }
 
