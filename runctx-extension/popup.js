@@ -794,6 +794,7 @@ const manualControls = document.getElementById('manualControls');
 const copyBtn = document.getElementById('copyBtn');
 const pasteBtn = document.getElementById('pasteBtn');
 const sendBtn = document.getElementById('sendBtn');
+const clearToolsBtn = document.getElementById('clearToolsBtn');
 
 function updateManualControls() {
   const isOn = automationInput.checked;
@@ -902,6 +903,62 @@ sendBtn.addEventListener('click', async () => {
     toastInTab('Message sent', 'success');
   } else {
     toastInTab('Send button not found', 'error');
+  }
+});
+
+clearToolsBtn.addEventListener('click', async () => {
+  clearToolsBtn.disabled = true;
+  clearToolsBtn.textContent = '⏳ ...';
+  
+  try {
+    // 1. Clear clipboard (browser side)
+    await navigator.clipboard.writeText('');
+    
+    // 2. Clear clipboard in the page via runInTab
+    await runInTab(() => {
+      try {
+        navigator.clipboard.writeText('').catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    
+    // 3. Clear result from watchctx via bridge API
+    try {
+      const response = await fetch('http://127.0.0.1:8765/result/consume', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (response.ok) {
+        console.log('✅ watchctx result cleared');
+      } else {
+        console.warn('⚠️ Failed to clear watchctx result:', response.status);
+      }
+    } catch (fetchError) {
+      // Bridge might not be running - that's fine, just log
+      console.log('ℹ️ watchctx bridge not available (result cleared from storage only)');
+    }
+    
+    // 4. Clear stored result state in extension
+    await chrome.storage.local.remove([
+      'payloadCount',
+      'resultCount',
+      'lastPayloadAt',
+      'lastResultAt'
+    ]);
+    
+    toastInTab('🧹 Cleared clipboard & watchctx result', 'success');
+    
+    // 5. Re-render to update UI
+    await render();
+  } catch (error) {
+    toastInTab('❌ Failed to clear: ' + error.message, 'error');
+  } finally {
+    clearToolsBtn.disabled = false;
+    clearToolsBtn.textContent = '🧹 Clear';
   }
 });
 
