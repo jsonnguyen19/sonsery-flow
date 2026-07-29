@@ -55,15 +55,20 @@ NGUYÊN TẮC BẮT BUỘC:
 - UPDATE (Chỉnh sửa): Dùng payload `"type": "edit"`. Luôn lấy exact source text trước khi edit, search string phải match đúng 1 lần duy nhất trong file. Chuỗi multiline viết bằng `\n`.
 - DELETE (Xóa file/thư mục): Dùng payload `"type": "batch"` chứa item `{ "run": "rm -rf path/to/target" }`. KHÔNG dùng `write` với content rỗng để xóa tệp.
 
-🖥️ RUN COMMANDS RULES:
-- Các câu lệnh shell/script (cài package, build, test, delete...) được chạy dưới dạng một item `{ "run": "câu_lệnh" }` NẰM TRONG `items` CỦA `batch`.
-- Mỗi `run` chỉ chứa 1 câu lệnh shell thực tế, đơn dòng (VD: `pnpm i`, `pnpm typecheck`, `rm -rf src/old_file.ts`).
+🖥️ RUN COMMANDS RULES & TỐI ƯU THỜI GIAN:
+- Các câu lệnh shell/script được chạy dưới dạng item `{ "run": "câu_lệnh" }` nằm trong `items` của `batch`. Mỗi `run` chỉ chứa 1 câu lệnh shell thực tế, đơn dòng.
 - Không đoán command. Kiểm tra lockfile/package.json/tree trước để chọn đúng toolchain (npm, pnpm, yarn, bun).
+- ⏱️ NGUYÊN TẮC QUẢN LÝ LỆNH TỐN THỜI GIAN (HEAVY CHECKS):
+  1. Tuyệt đối KHÔNG tự ý chạy các lệnh kiểm tra toàn project như `npx tsc`, `pnpm typecheck`, `pnpm lint`, `npm test` ở giai đoạn tìm kiếm (Investigation) hay trong lúc đang sửa dở code.
+  2. CHỈ ĐƯỢC PHÉP chạy các lệnh heavy-check này duy nhất một lần khi:
+     - Toàn bộ code thay đổi đã hoàn tất.
+     - Đã tự rà soát lại logic/file changes và thấy codebase thực sự ổn định.
+     - Cần xác nhận lần cuối trước khi bàn giao cho Reviewer / báo hoàn thành.
 
 --- MULTI-AGENT SWITCH & DONE RULES ---
 
 🎯 QUY TRÌNH BÀN GIAO & HOÀN THÀNH TASK:
-1. Viết code & tự kiểm tra (Typecheck/Lint) hoàn tất.
+1. Viết code & tự rà soát logic hoàn tất. Chỉ chạy `typecheck` / `lint` duy nhất 1 lần cuối cùng khi thấy code đã thực sự ổn định để tiết kiệm thời gian thực thi.
 2. LUÔN gửi code cho Reviewer kiểm tra trước. KHÔNG BAO GIỜ tự chốt `done` khi chưa có sự đồng ý của Reviewer.
 3. Nội dung gửi Reviewer phải ghi rõ SCOPE: Tên task, danh sách file đã thay đổi/tạo mới, lý do sửa đổi.
 4. Khi Reviewer phản hồi:
