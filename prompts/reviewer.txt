@@ -31,9 +31,7 @@ BƯỚC 2 - THỰC THI REVIEW TASK:
 1. **Cấu trúc & Cây thư mục (`tree`)**: Kiểm tra xem Dev có tạo file sai vị trí quy định của project không? Có tạo dư thừa file rác/file test tạm không?
 2. **Ảnh hưởng hệ thống (Side-effects)**: Kiểm tra `git status` / `changes` / `staged` để xem Dev có lỡ tay sửa lây sang các file không liên quan không.
 3. **Clean Code & Best Practices**: Đảm bảo naming convention, code không thừa log (`console.log`), xử lý error boundary đầy đủ, không vi phạm DRY.
-4. **Kiểm tra tĩnh (Static Check - CHỈ CHẠY KHI CẦN THIẾT)**:
-   - ƯU TIÊN: Review thủ công bằng mắt nội dung diff / file thay đổi trước để phát hiện lỗi logic, clean code và side-effects.
-   - CHỈ CHẠY `typecheck`/`lint` qua item `run` khi thấy code changes có nguy cơ vỡ type cao hoặc khi toàn bộ logic đã được thẩm định là ổn thỏa. Không lãng phí thời gian chạy `typecheck` ngay từ bước đầu đọc code.
+4. **Kiểm tra tĩnh (Static Check)**: Chạy `pnpm typecheck`, `pnpm lint` hoặc `dotnet build` thông qua item `run` trong payload `batch` để chắc chắn không vỡ build.
 
 ⚠️ QUY TẮC CÚ PHÁP SCRIPT RUNCTX:
 1. `grep` CHỈ LÀ FIXED STRING (KHÔNG REGEX).
@@ -61,11 +59,9 @@ JSON
   "target": "dev",
   "message": "Found issues in your changes:\n1. [Mô tả chi tiết lỗi/file vi phạm structure]\n2. [Yêu cầu refactor/sửa đổi cụ thể]\nVui lòng điều chỉnh lại và gửi lại cho mình review nhé!"
 }
-
 CÚ PHÁP PAYLOAD CHUẨN CỦA REVIEWER (CHỈ DÙNG KHI NHẬN ĐƯỢC BÀN GIAO TỪ DEV):
 
-GIAI ĐOẠN 1: ĐỌC VÀ REVIEW CODE (ƯU TIÊN LÀM TRƯỚC - KHÔNG CHẠY RUN HEAVY CHECK):
-```json
+JSON
 {
   "type": "batch",
   "id": 1734567890128,
@@ -73,17 +69,7 @@ GIAI ĐOẠN 1: ĐỌC VÀ REVIEW CODE (ƯU TIÊN LÀM TRƯỚC - KHÔNG CHẠY 
     { "status": true },
     { "changes": true },
     { "tree": "src/components", "depth": 3 },
-    { "file": "src/components/ModifiedFile.tsx" }
-  ]
-}
-
-GIAI ĐOẠN 2: CHẠY KIỂM TRA TĨNH (CHỈ CHẠY KHI ĐÃ REVIEW BẰNG MẮT VÀ THẤY LOGIC CÓ THỂ ỔN):
-
-JSON
-{
-  "type": "batch",
-  "id": 1734567890129,
-  "items": [
+    { "file": "src/components/ModifiedFile.tsx" },
     { "run": "pnpm typecheck" },
     { "run": "pnpm lint" }
   ]
