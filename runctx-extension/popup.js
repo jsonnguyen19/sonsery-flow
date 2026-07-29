@@ -783,8 +783,13 @@ Khi hoàn thành task:
   
   const injected = await injectContext(tab.id, contextText);
   
+  // Get role from storage again to avoid reference error
+  const state = await chrome.storage.local.get(['tabRoles']);
+  const roles = state.tabRoles || {};
+  const currentRole = roles[tab?.id] || null;
+  
   if (injected) {
-    toastInTab(`✅ ${role || 'Generic'} context injected`, 'success');
+    toastInTab(`✅ ${currentRole || 'Generic'} context injected`, 'success');
   } else {
     toastInTab('📋 Context copied to clipboard (fallback)', 'info');
   }
