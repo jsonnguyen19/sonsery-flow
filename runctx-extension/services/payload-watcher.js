@@ -1,6 +1,7 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
-const PAYLOAD_STABLE_MS = 1800;
+const PAYLOAD_STABLE_MS = 300;
+const PAYLOAD_STABLE_MIN_MS = 200;
 
 let pendingPayload = '';
 let pendingPayloadHash = '';
@@ -94,11 +95,12 @@ function isValidJson(text) {
 
 function trackStablePayload(payload) {
   const hash = window.RunctxBridge.HashUtils.hashText(payload);
+  const now = Date.now();
 
   if (hash !== pendingPayloadHash) {
     pendingPayload = payload;
     pendingPayloadHash = hash;
-    pendingPayloadFirstSeenAt = Date.now();
+    pendingPayloadFirstSeenAt = now;
     window.RunctxBridge.Logger?.debug('Payload candidate changed. Waiting for stable copy...', {
       hash,
       length: payload.length,
@@ -106,21 +108,40 @@ function trackStablePayload(payload) {
     return null;
   }
 
-  if (Date.now() - pendingPayloadFirstSeenAt < PAYLOAD_STABLE_MS) {
-    return null;
+  const elapsed = now - pendingPayloadFirstSeenAt;
+  
+  // EARLY DETECTION: if JSON is valid and stable for min time, copy immediately
+  if (isValidJson(pendingPayload) && elapsed >= PAYLOAD_STABLE_MIN_MS) {
+    window.RunctxBridge.Logger?.debug('Payload stable (early detection)', {
+      elapsedMs: elapsed,
+      hash,
+      length: pendingPayload.length,
+    });
+    return {
+      payload: pendingPayload,
+      hash: pendingPayloadHash,
+    };
   }
 
-  // Only consider it stable if it's valid JSON
-  if (!isValidJson(pendingPayload)) {
-    window.RunctxBridge.Logger?.debug('Invalid JSON, waiting for complete payload');
+  // Fallback: wait for max time
+  if (elapsed >= PAYLOAD_STABLE_MS) {
+    if (isValidJson(pendingPayload)) {
+      window.RunctxBridge.Logger?.debug('Payload stable (max timeout)', {
+        elapsedMs: elapsed,
+        hash,
+        length: pendingPayload.length,
+      });
+      return {
+        payload: pendingPayload,
+        hash: pendingPayloadHash,
+      };
+    }
+    window.RunctxBridge.Logger?.debug('Invalid JSON after max timeout, resetting');
     resetPendingPayload();
     return null;
   }
 
-  return {
-    payload: pendingPayload,
-    hash: pendingPayloadHash,
-  };
+  return null;
 }
 
 function resetPendingPayload() {
