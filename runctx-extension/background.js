@@ -190,3 +190,33 @@ async function handleSwitchTab(target, message) {
   
   return { ok: true, tabId: targetTabId };
 }
+
+// Handle keyboard shortcuts
+chrome.commands.onCommand.addListener(async (command) => {
+  console.log('Command received:', command);
+  
+  if (command === 'toggle-automation') {
+    // Get current state
+    const state = await chrome.storage.local.get(['enabled']);
+    const current = state.enabled || false;
+    const newState = !current;
+    
+    // Save state
+    await chrome.storage.local.set({ enabled: newState });
+    
+    // Notify all tabs about state change
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      try {
+        await chrome.tabs.sendMessage(tab.id, {
+          type: 'RUNCTX_SET_STATE',
+          enabled: newState,
+        });
+      } catch (e) {
+        // Tab might not have content script loaded
+      }
+    }
+    
+    console.log(`Toggle automation: ${newState ? 'ON' : 'OFF'}`);
+  }
+});
