@@ -2,6 +2,9 @@
   "manifest_version": 3,
   "name": "Sonsery Flow",
   "version": "0.6.2",
+  "icons": {
+    "48": "icons/48.png"
+  },
   "permissions": [
     "activeTab",
     "clipboardRead",
@@ -50,7 +53,8 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": "icons/48.png"
   },
   "commands": {
     "_execute_action": {
