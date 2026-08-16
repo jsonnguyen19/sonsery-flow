@@ -229,6 +229,42 @@ async function handleSwitchPayload(payload) {
     }
 }
 
+// ============================================================
+// TOKEN TRACKING - Send payload/result to background
+// ============================================================
+
+function trackPayload(payload, label) {
+    try {
+        chrome.runtime.sendMessage({
+            type: 'RUNCTX_TRACK_PAYLOAD',
+            payload: payload,
+            label: label || 'Payload sent'
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.warn('Track payload error:', chrome.runtime.lastError);
+            }
+        });
+    } catch (e) {
+        console.warn('Track payload failed:', e);
+    }
+}
+
+function trackResult(result, label) {
+    try {
+        chrome.runtime.sendMessage({
+            type: 'RUNCTX_TRACK_RESULT',
+            result: result,
+            label: label || 'Result received'
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.warn('Track result error:', chrome.runtime.lastError);
+            }
+        });
+    } catch (e) {
+        console.warn('Track result failed:', e);
+    }
+}
+
 setInterval(() => {
     if (payloadTickRunning) return;
     payloadTickRunning = true;

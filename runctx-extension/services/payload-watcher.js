@@ -238,6 +238,21 @@ window.RunctxBridge.PayloadWatcher = {
       stableMs: PAYLOAD_STABLE_MS,
     });
 
+    // Track token usage
+    try {
+      chrome.runtime.sendMessage({
+        type: 'RUNCTX_TRACK_PAYLOAD',
+        payload: stablePayload.payload,
+        label: hasId ? `Payload (${shortHash})` : 'Payload'
+      }, (response) => {
+        if (chrome.runtime.lastError) {
+          console.warn('Track payload error:', chrome.runtime.lastError);
+        }
+      });
+    } catch (e) {
+      console.warn('Track payload failed:', e);
+    }
+
     setState({ lastCodeHash: stableHash, payloadCount });
 
     await chrome.storage.local.set({

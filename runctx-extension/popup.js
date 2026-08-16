@@ -10,7 +10,7 @@ async function toastInTab(message, variant = 'info') {
 
 const automationInput = document.getElementById('automation');
 const badgeEl = document.getElementById('badge');
-const statusEl = document.getElementById('status');
+
 
 const agentctxBtn = document.getElementById('agentctxBtn');
 const pinTabBtn = document.getElementById('pinTabBtn');
@@ -115,6 +115,175 @@ async function renderRoleStatus() {
 }
 
 // Context templates - will be synced from prompts/*.txt via sync-prompts.py
+// ============================================================
+// TOKEN TRACKING
+// ============================================================
+
+const TOKEN_STORAGE_KEY = 'tokenTracking';
+
+function getDefaultTokenState() {
+  return {
+    total: 0,
+    session: 0,
+    input: 0,
+    output: 0,
+    operations: [],
+    sessionStart: Date.now()
+  };
+}
+
+async function getTokenState() {
+  const data = await chrome.storage.local.get([TOKEN_STORAGE_KEY]);
+  if (!data[TOKEN_STORAGE_KEY]) {
+    const defaultState = getDefaultTokenState();
+    await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: defaultState });
+    return defaultState;
+  }
+  return data[TOKEN_STORAGE_KEY];
+}
+
+async function updateTokenState(updates) {
+  const state = await getTokenState();
+  const newState = { ...state, ...updates };
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: newState });
+  return newState;
+}
+
+async function addTokenUsage({ input, output, label, type = 'operation' }) {
+  const state = await getTokenState();
+  const total = input + output;
+  
+  state.total += total;
+  state.session += total;
+  state.input += input;
+  state.output += output;
+  
+  state.operations.push({
+    timestamp: Date.now(),
+    label: label || `${type} ${state.operations.length + 1}`,
+    type,
+    input,
+    output,
+    total
+  });
+  
+  // Keep last 100 operations
+  if (state.operations.length > 100) {
+    state.operations = state.operations.slice(-100);
+  }
+  
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
+  return state;
+}
+
+async function resetTokenSession() {
+  const state = await getTokenState();
+  state.session = 0;
+  state.input = 0;
+  state.output = 0;
+  state.operations = [];
+  state.sessionStart = Date.now();
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
+  return state;
+}
+
+async function clearTokenHistory() {
+  const state = await getTokenState();
+  state.operations = [];
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
+  return state;
+}
+
+function estimateTokens(text) {
+  if (!text) return 0;
+  const charCount = text.length;
+  // Rough estimate: ~4 chars per token
+  return Math.max(1, Math.ceil(charCount / 4));
+}
+
+// ============================================================
+// RENDER FUNCTIONS
+// ============================================================
+
+async function renderTokenStats() {
+  const state = await getTokenState();
+  
+  const sessionEl = document.getElementById('sessionTokens');
+  const inputEl = document.getElementById('inputTokens');
+  const outputEl = document.getElementById('outputTokens');
+  const inputBar = document.getElementById('inputBar');
+  const outputBar = document.getElementById('outputBar');
+  const opCountEl = document.getElementById('opCount');
+  const avgEl = document.getElementById('avgTokens');
+  
+  if (sessionEl) sessionEl.textContent = state.session.toLocaleString();
+  
+  const total = state.input + state.output || 1;
+  const inputPct = Math.round((state.input / total) * 100);
+  const outputPct = Math.round((state.output / total) * 100);
+  
+  if (inputEl) inputEl.innerHTML = `${state.input.toLocaleString()} <span class="sub">(${inputPct}%)</span>`;
+  if (outputEl) outputEl.innerHTML = `${state.output.toLocaleString()} <span class="sub">(${outputPct}%)</span>`;
+  if (inputBar) {
+    inputBar.style.width = `${inputPct}%`;
+    inputBar.className = `fill input${inputPct === 0 ? ' zero' : ''}`;
+  }
+  if (outputBar) {
+    outputBar.style.width = `${outputPct}%`;
+    outputBar.className = `fill output${outputPct === 0 ? ' zero' : ''}`;
+  }
+  
+  const opCount = state.operations.length;
+  if (opCountEl) opCountEl.textContent = `${opCount} total operations`;
+  
+  if (avgEl) {
+    const avg = opCount > 0 ? Math.round(state.session / opCount) : 0;
+    avgEl.textContent = `${avg} avg`;
+  }
+}
+
+// ============================================================
+// TOAST NOTIFICATION (in popup)
+// ============================================================
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+
+function setupTabs() {
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabContents = {
+    flow: document.getElementById('tab-flow'),
+    stats: document.getElementById('tab-stats')
+  };
+  
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      // Update active tab button
+      tabBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      
+      // Update content
+      const tabName = btn.dataset.tab;
+      Object.entries(tabContents).forEach(([name, el]) => {
+        if (el) {
+          el.classList.toggle('active', name === tabName);
+        }
+      });
+      
+      // Refresh data when switching to stats/history
+      if (tabName === 'stats') {
+        await renderTokenStats();
+      }
+
+    });
+  });
+}
+
+// ============================================================
+// ORIGINAL CODE (keep as is, with modifications)
+// ============================================================
+
 const AGENTCTX_CONTENT = `Bạn hỗ trợ tôi làm việc với **project local thông qua terminal workflow**.
 
 ## 1. CORE ROLE
@@ -2435,11 +2604,19 @@ injectDevBtn.addEventListener('click', async () => {
     toastInTab('⚠️ DEV_CONTEXT empty, using fallback', 'warn');
   }
   
+  const tokens = estimateTokens(contextText);
+  await addTokenUsage({
+    input: tokens,
+    output: 0,
+    label: 'Dev context injected',
+    type: 'context'
+  });
+  
   const injected = await injectContext(tab.id, contextText);
   if (injected) {
-    toastInTab('✅ Dev context injected', 'success');
+    toastInTab(`✅ Dev context injected (${tokens} tokens)`, 'success');
   } else {
-    toastInTab('📋 Dev context copied to clipboard (fallback)', 'info');
+    toastInTab(`📋 Dev context copied (${tokens} tokens)`, 'info');
   }
 });
 
@@ -2456,11 +2633,19 @@ injectReviewerBtn.addEventListener('click', async () => {
     toastInTab('⚠️ REVIEWER_CONTEXT empty, using fallback', 'warn');
   }
   
+  const tokens = estimateTokens(contextText);
+  await addTokenUsage({
+    input: tokens,
+    output: 0,
+    label: 'Reviewer context injected',
+    type: 'context'
+  });
+  
   const injected = await injectContext(tab.id, contextText);
   if (injected) {
-    toastInTab('✅ Reviewer context injected', 'success');
+    toastInTab(`✅ Reviewer context injected (${tokens} tokens)`, 'success');
   } else {
-    toastInTab('📋 Reviewer context copied to clipboard (fallback)', 'info');
+    toastInTab(`📋 Reviewer context copied (${tokens} tokens)`, 'info');
   }
 });
 
@@ -2484,16 +2669,19 @@ async function render() {
   const roles = state.tabRoles || {};
   const role = roles[tab?.id] || null;
 
-  const lines = [];
-  lines.push(automationInput.checked ? 'Running (full automation).' : 'Paused.');
-  if (role) {
-    lines.push(`🎯 Role: ${role.charAt(0).toUpperCase() + role.slice(1)}`);
-  }
 
-  statusEl.textContent = lines.join('\n');
   renderBadge();
   renderPinBtn();
   renderRoleStatus();
+  
+  // Render token stats if stats tab is active
+  const activeTab = document.querySelector('.tab-btn.active');
+  if (activeTab) {
+    const tabName = activeTab.dataset.tab;
+    if (tabName === 'stats') {
+      await renderTokenStats();
+    }
+  }
 }
 
 automationInput.addEventListener('change', sendStateToTab);
@@ -2560,6 +2748,15 @@ Khi hoàn thành task:
     toastInTab('⚠️ AGENTCTX_CONTENT empty, using fallback', 'warn');
   }
   
+  // Track token usage
+  const tokens = estimateTokens(contextText);
+  await addTokenUsage({
+    input: tokens,
+    output: 0,
+    label: 'Agentctx injected',
+    type: 'context'
+  });
+  
   const injected = await injectContext(tab.id, contextText);
   
   // Get role from storage again to avoid reference error
@@ -2568,9 +2765,9 @@ Khi hoàn thành task:
   const currentRole = roles[tab?.id] || null;
   
   if (injected) {
-    toastInTab(`✅ ${currentRole || 'Generic'} context injected`, 'success');
+    toastInTab(`✅ ${currentRole || 'Generic'} context injected (${tokens} tokens)`, 'success');
   } else {
-    toastInTab('📋 Context copied to clipboard (fallback)', 'info');
+    toastInTab(`📋 Context copied to clipboard (${tokens} tokens)`, 'info');
   }
 });
 
@@ -2746,11 +2943,53 @@ clearToolsBtn.addEventListener('click', async () => {
   }
 });
 
+// ============================================================
+// TOKEN BUTTON HANDLERS
+// ============================================================
+
+const resetTokensBtn = document.getElementById('resetTokensBtn');
+
+
+
+if (resetTokensBtn) {
+  resetTokensBtn.addEventListener('click', async () => {
+    if (confirm('Reset session token count?')) {
+      await resetTokenSession();
+      await renderTokenStats();
+    }
+  });
+}
+
+
+
+
+
+// ============================================================
+// INIT
+// ============================================================
+
 const _origRenderBadge = renderBadge;
 renderBadge = function() {
   _origRenderBadge();
   updateManualControls();
 };
 
+// Setup tabs
+setupTabs();
+
+// Render initial state
 render();
+
+// Refresh stats/history periodically
+setInterval(async () => {
+  const activeTab = document.querySelector('.tab-btn.active');
+  if (activeTab) {
+    const tabName = activeTab.dataset.tab;
+    if (tabName === 'stats') {
+      await renderTokenStats();
+    }
+  }
+}, 5000);
+
+// Also refresh when popup opens
 setInterval(render, 1000);
