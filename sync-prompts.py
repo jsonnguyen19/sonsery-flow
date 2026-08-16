@@ -53,7 +53,7 @@ def main():
     
     # Read prompts
     prompts = {}
-    for name in ['agentctx', 'dev', 'reviewer']:
+    for name in ['agentctx', 'dev', 'reviewer', 'payload-skill', 'dev-skill', 'reviewer-skill']:
         filepath = prompts_dir / f'{name}.txt'
         if filepath.exists():
             prompts[name] = read_prompt_file(filepath)
@@ -71,6 +71,9 @@ def main():
 const AGENTCTX_CONTENT = `{prompts['agentctx']}`;
 const DEV_CONTENT = `{prompts['dev']}`;
 const REVIEWER_CONTENT = `{prompts['reviewer']}`;
+const PAYLOAD_SKILL_CONTENT = `{prompts['payload-skill']}`;
+const DEV_SKILL_CONTENT = `{prompts['dev-skill']}`;
+const REVIEWER_SKILL_CONTENT = `{prompts['reviewer-skill']}`;
 '''
     
     # Find the section to replace
@@ -110,6 +113,9 @@ const REVIEWER_CONTENT = `{prompts['reviewer']}`;
     print("  - agentctx.txt → AGENTCTX_CONTENT (generic)")
     print("  - dev.txt → DEV_CONTENT (agentctx + Dev role)")
     print("  - reviewer.txt → REVIEWER_CONTENT (agentctx + Reviewer role)")
+    print("  - payload-skill.txt → PAYLOAD_SKILL_CONTENT (payload generator)")
+    print("  - dev-skill.txt → DEV_SKILL_CONTENT (dev role skill)")
+    print("  - reviewer-skill.txt → REVIEWER_SKILL_CONTENT (reviewer role skill)")
     print("")
     print("🔄 Remember to reload extension after sync!")
 
