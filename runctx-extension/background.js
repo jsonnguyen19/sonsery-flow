@@ -90,23 +90,10 @@ async function handleSwitchTab(target, message) {
   // Switch to the tab
   await chrome.tabs.update(targetTabId, { active: true });
   
-  // Pin the tab
-  await chrome.tabs.update(targetTabId, { pinned: true });
-  
-  // Unpin old tab if any
-  const oldState = await chrome.storage.local.get(['pinnedTabId']);
-  if (oldState.pinnedTabId && oldState.pinnedTabId !== targetTabId) {
-    try {
-      await chrome.tabs.update(oldState.pinnedTabId, { pinned: false });
-    } catch (e) {
-      // Tab may not exist anymore
-    }
-  }
-  
-  // Pin new tab
-  await chrome.tabs.update(targetTabId, { pinned: true });
-  
-  // Save pinned tab id
+  // Save pinned tab id (extension's own pin, not Chrome's native pin)
+  // Note: We don't use chrome.tabs.update({ pinned: true/false }) because:
+  // - Chrome's native pin shrinks the tab, user doesn't want that
+  // - Extension's pin is just a marker in storage for automation targeting
   await chrome.storage.local.set({ pinnedTabId: targetTabId });
   
   // Update tabRoles with new tabId for consistency
