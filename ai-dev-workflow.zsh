@@ -13,25 +13,107 @@
 
 _sonsery_copy_utf8_to_clip() {
   local file="$1"
-  powershell.exe -NoProfile -NonInteractive -Command \
-    '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text' \
-    < "$file"
+  if [[ -s "$file" ]]; then
+    powershell.exe -NoProfile -NonInteractive -Command \
+      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text' \
+      < "$file"
+    return 0
+  else
+    echo "WARNING: No content to copy to clipboard"
+    return 1
+  fi
+}
+
+_sonsery_display_output() {
+  local file="$1"
+  local title="${2:-OUTPUT}"
+
+  if [[ ! -s "$file" ]]; then
+    echo ""
+    echo "╔══════════════════════════════════════════════════════════════════╗"
+    echo "║  $title"
+    echo "╚══════════════════════════════════════════════════════════════════╝"
+    echo ""
+    echo "  (no content)"
+    echo ""
+    echo "────────────────────────────────────────────────────────────────────"
+    return
+  fi
+
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════════════╗"
+  echo "║  $title"
+  echo "╚══════════════════════════════════════════════════════════════════╝"
+  echo ""
+  cat "$file"
+  echo ""
+  echo "────────────────────────────────────────────────────────────────────"
 }
 
 stagedctx() {
   local tmp="/tmp/stagedctx.txt"
+  local output_file="staged-changes-context.txt"
+  local display=false
+  local generate_file=false
+  local silent=false
+
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --output)
+        generate_file=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+    esac
+  done
 
   git --no-pager diff --cached --minimal --no-ext-diff > "$tmp"
-  _sonsery_copy_utf8_to_clip "$tmp"
 
-  [[ "$1" == "--output" ]] && cp "$tmp" staged-changes-context.txt
+  if [[ -s "$tmp" ]]; then
+    _sonsery_copy_utf8_to_clip "$tmp"
+    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
+
+    if [[ "$silent" == "true" ]]; then
+      echo "OK: copied staged context to clipboard"
+      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
+    else
+      _sonsery_display_output "$tmp" "STAGED CHANGES (copied to clipboard)"
+    fi
+  else
+    if [[ "$silent" == "true" ]]; then
+      echo "INFO: No staged changes"
+    else
+      _sonsery_display_output "$tmp" "STAGED CHANGES (no changes)"
+    fi
+  fi
+
   rm -f "$tmp"
-
-  echo "OK: copied staged context"
 }
 
 changesctx() {
   local tmp="/tmp/changesctx.txt"
+  local output_file="changes-context.txt"
+  local display=false
+  local generate_file=false
+  local silent=false
+
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --output)
+        generate_file=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+    esac
+  done
 
   git --no-pager diff --minimal --no-ext-diff -- . \
     ':(exclude)node_modules' \
@@ -42,19 +124,35 @@ changesctx() {
     ':(exclude)coverage' \
     > "$tmp"
 
-  _sonsery_copy_utf8_to_clip "$tmp"
+  if [[ -s "$tmp" ]]; then
+    _sonsery_copy_utf8_to_clip "$tmp"
+    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
 
-  [[ "$1" == "--output" ]] && cp "$tmp" changes-context.txt
+    if [[ "$silent" == "true" ]]; then
+      echo "OK: copied working context to clipboard"
+      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
+    else
+      _sonsery_display_output "$tmp" "UNSTAGED CHANGES (copied to clipboard)"
+    fi
+  else
+    if [[ "$silent" == "true" ]]; then
+      echo "INFO: No unstaged changes"
+    else
+      _sonsery_display_output "$tmp" "UNSTAGED CHANGES (no changes)"
+    fi
+  fi
+
   rm -f "$tmp"
-
-  echo "OK: copied working context"
 }
 
 grepctx() {
   local query="$1"
   local context="0"
-  local output="false"
   local tmp="/tmp/grepctx.txt"
+  local output_file="grep-context.txt"
+  local display=false
+  local generate_file=false
+  local silent=false
 
   shift || true
 
@@ -65,11 +163,19 @@ grepctx() {
         shift 2
         ;;
       --output)
-        output="true"
+        generate_file=true
+        shift
+        ;;
+      --display)
+        display=true
+        shift
+        ;;
+      --silent)
+        silent=true
         shift
         ;;
       *)
-        if [[ "$1" =~ '^[0-9]+$' ]]; then
+        if [[ "$1" =~ ^[0-9]+$ ]]; then
           context="$1"
         fi
         shift
@@ -82,68 +188,143 @@ grepctx() {
     return 1
   fi
 
-  if [[ "$context" =~ '^[0-9]+$' && "$context" -gt 0 ]]; then
-    rg -F -n -C "$context" --hidden \
-      --glob '!node_modules' \
-      --glob '!.git' \
-      --glob '!.next' \
-      --glob '!dist' \
-      --glob '!build' \
-      --glob '!coverage' \
-      --glob '!grep-context.txt' \
-      --glob '!tree-context.txt' \
-      --glob '!staged-changes-context.txt' \
-      --glob '!changes-context.txt' \
-      --glob '!ai-context.txt' \
-      -- "$query" . | head -n 300 > "$tmp"
+  local rg_args=(
+    -F -n --hidden
+    --glob '!node_modules'
+    --glob '!.git'
+    --glob '!.next'
+    --glob '!dist'
+    --glob '!build'
+    --glob '!coverage'
+    --glob '!grep-context.txt'
+    --glob '!tree-context.txt'
+    --glob '!staged-changes-context.txt'
+    --glob '!changes-context.txt'
+    --glob '!ai-context.txt'
+  )
+
+  if [[ "$context" =~ ^[0-9]+$ && "$context" -gt 0 ]]; then
+    rg_args+=(-C "$context")
+    rg "${rg_args[@]}" -- "$query" . | head -n 300 > "$tmp"
   else
-    rg -F -n --hidden \
-      --glob '!node_modules' \
-      --glob '!.git' \
-      --glob '!.next' \
-      --glob '!dist' \
-      --glob '!build' \
-      --glob '!coverage' \
-      --glob '!grep-context.txt' \
-      --glob '!tree-context.txt' \
-      --glob '!staged-changes-context.txt' \
-      --glob '!changes-context.txt' \
-      --glob '!ai-context.txt' \
-      -- "$query" . | head -n 200 > "$tmp"
+    rg "${rg_args[@]}" -- "$query" . | head -n 200 > "$tmp"
   fi
 
-  _sonsery_copy_utf8_to_clip "$tmp"
+  if [[ -s "$tmp" ]]; then
+    _sonsery_copy_utf8_to_clip "$tmp"
+    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
 
-  [[ "$output" == "true" ]] && cp "$tmp" grep-context.txt
+    if [[ "$silent" == "true" ]]; then
+      echo "OK: copied grep context to clipboard"
+      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
+    else
+      _sonsery_display_output "$tmp" "GREP: $query (copied to clipboard)"
+    fi
+  else
+    if [[ "$silent" == "true" ]]; then
+      echo "INFO: No matches found for: $query"
+    else
+      _sonsery_display_output "$tmp" "GREP: $query (no matches)"
+    fi
+  fi
+
   rm -f "$tmp"
-
-  echo "OK: copied grep context"
 }
 
 treectx() {
   local target="${1:-.}"
   local depth="${2:-3}"
   local tmp="/tmp/treectx.txt"
+  local output_file="tree-context.txt"
+  local display=false
+  local generate_file=false
+  local silent=false
+
+  # Parse flags
+  local args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --output)
+        generate_file=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+      *)
+        args+=("$arg")
+        ;;
+    esac
+  done
+
+  # Rebuild target and depth from args
+  if [[ ${#args[@]} -gt 0 ]]; then
+    target="${args[0]}"
+  fi
+  if [[ ${#args[@]} -gt 1 ]]; then
+    depth="${args[1]}"
+  fi
 
   tree "$target" \
     -L "$depth" \
     -I 'node_modules|.git|.next|dist|build|coverage' \
     --dirsfirst \
     --charset ascii \
-    > "$tmp"
+    > "$tmp" 2>/dev/null
 
-  _sonsery_copy_utf8_to_clip "$tmp"
+  if [[ -s "$tmp" ]]; then
+    _sonsery_copy_utf8_to_clip "$tmp"
+    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
 
-  [[ "$3" == "--output" ]] && cp "$tmp" tree-context.txt
+    if [[ "$silent" == "true" ]]; then
+      echo "OK: copied tree context to clipboard"
+      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
+    else
+      _sonsery_display_output "$tmp" "TREE: $target depth=$depth (copied to clipboard)"
+    fi
+  else
+    if [[ "$silent" == "true" ]]; then
+      echo "INFO: No tree output for: $target"
+    else
+      _sonsery_display_output "$tmp" "TREE: $target depth=$depth (no output)"
+    fi
+  fi
+
   rm -f "$tmp"
-
-  echo "OK: copied tree context"
 }
 
 smartctx() {
   local query="$*"
   local tmp="/tmp/smartctx.txt"
+  local output_file="smart-context.txt"
+  local display=false
+  local generate_file=false
+  local silent=false
   local basename_query=""
+
+  # Parse flags
+  local args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --output)
+        generate_file=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+      *)
+        args+=("$arg")
+        ;;
+    esac
+  done
+
+  # Rebuild query from args
+  query="${args[*]}"
 
   if [[ -n "$query" ]]; then
     basename_query="$(basename "$query")"
@@ -173,7 +354,7 @@ smartctx() {
     --glob '!staged-changes-context.txt' \
     --glob '!changes-context.txt' \
     --glob '!ai-context.txt' \
-    | rg -i -- "$query" | head -n 80 >> "$tmp"
+    2>/dev/null | rg -i -- "$query" | head -n 80 >> "$tmp"
   echo >> "$tmp"
 
   echo "===== GREP QUERY =====" >> "$tmp"
@@ -189,7 +370,7 @@ smartctx() {
     --glob '!staged-changes-context.txt' \
     --glob '!changes-context.txt' \
     --glob '!ai-context.txt' \
-    -- "$query" . | head -n 200 >> "$tmp"
+    2>/dev/null -- "$query" . | head -n 200 >> "$tmp"
   echo >> "$tmp"
 
   if [[ -n "$basename_query" && "$basename_query" != "$query" ]]; then
@@ -201,7 +382,7 @@ smartctx() {
       --glob '!dist' \
       --glob '!build' \
       --glob '!coverage' \
-      "$basename_query" . | head -n 200 >> "$tmp"
+      2>/dev/null "$basename_query" . | head -n 200 >> "$tmp"
     echo >> "$tmp"
   fi
 
@@ -215,10 +396,25 @@ smartctx() {
     ':(exclude)coverage' \
     >> "$tmp"
 
-  _sonsery_copy_utf8_to_clip "$tmp"
-  rm -f "$tmp"
+  if [[ -s "$tmp" ]]; then
+    _sonsery_copy_utf8_to_clip "$tmp"
+    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
 
-  echo "OK: copied smart context"
+    if [[ "$silent" == "true" ]]; then
+      echo "OK: copied smart context to clipboard"
+      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
+    else
+      _sonsery_display_output "$tmp" "SMART CONTEXT: $query (copied to clipboard)"
+    fi
+  else
+    if [[ "$silent" == "true" ]]; then
+      echo "INFO: No smart context output"
+    else
+      _sonsery_display_output "$tmp" "SMART CONTEXT: $query (no output)"
+    fi
+  fi
+
+  rm -f "$tmp"
 }
 
 runctx() {
@@ -601,20 +797,112 @@ PY
 }
 
 cnctx() {
-  rm -f \
-    staged-changes-context.txt \
-    changes-context.txt \
-    grep-context.txt \
-    tree-context.txt \
+  local display=false
+  local silent=false
+  local files=(
+    staged-changes-context.txt
+    changes-context.txt
+    grep-context.txt
+    tree-context.txt
+    smart-context.txt
     ai-context.txt
+  )
 
-  echo "OK: cleaned generated context files"
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+    esac
+  done
+
+  if [[ "$silent" == "true" ]]; then
+    rm -f "${files[@]}"
+    echo "OK: cleaned generated context files"
+  else
+    echo ""
+    echo "╔══════════════════════════════════════════════════════════════════╗"
+    echo "║  CLEANING CONTEXT FILES"
+    echo "╚══════════════════════════════════════════════════════════════════╝"
+    echo ""
+    for file in "${files[@]}"; do
+      if [[ -f "$file" ]]; then
+        echo "  ✓ removed: $file"
+        rm -f "$file"
+      fi
+    done
+    echo ""
+    echo "────────────────────────────────────────────────────────────────────"
+    echo "OK: cleaned generated context files"
+  fi
+}
+
+stagechanges() {
+  local display=false
+  local silent=false
+
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+    esac
+  done
+
+  if [[ "$silent" == "true" ]]; then
+    git add .
+    echo "OK: staged all changes"
+  else
+    echo ""
+    echo "╔══════════════════════════════════════════════════════════════════╗"
+    echo "║  STAGING ALL CHANGES"
+    echo "╚══════════════════════════════════════════════════════════════════╝"
+    echo ""
+    git add -v .
+    echo ""
+    echo "────────────────────────────────────────────────────────────────────"
+    echo "OK: staged all changes"
+  fi
 }
 
 undochanges() {
-  git restore .
-  echo "OK: reverted unstaged changes"
+  local display=false
+  local silent=false
+
+  for arg in "$@"; do
+    case "$arg" in
+      --display)
+        display=true
+        ;;
+      --silent)
+        silent=true
+        ;;
+    esac
+  done
+
+  if [[ "$silent" == "true" ]]; then
+    git restore .
+    echo "OK: reverted unstaged changes"
+  else
+    echo ""
+    echo "╔══════════════════════════════════════════════════════════════════╗"
+    echo "║  REVERTING UNSTAGED CHANGES"
+    echo "╚══════════════════════════════════════════════════════════════════╝"
+    echo ""
+    # Fix: git restore không có -v, dùng --verbose hoặc bỏ
+    git restore --verbose . 2>/dev/null || git restore .
+    echo ""
+    echo "────────────────────────────────────────────────────────────────────"
+    echo "OK: reverted unstaged changes"
+  fi
 }
 
-source ~/.config/sonsery/ai-dev-help.zsh
-source ~/.config/sonsery/ai-dev-agent.zsh
+# Source additional configs
+source ~/.config/sonsery/ai-dev-help.zsh 2>/dev/null || true
+source ~/.config/sonsery/ai-dev-agent.zsh 2>/dev/null || true
