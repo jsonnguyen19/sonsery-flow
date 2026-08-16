@@ -188,6 +188,18 @@ async function renderSkills() {
       label: '🔧 Project Check',
       description: 'How to check projects by tech stack (JS, Python, .NET, Go, Rust, Java)',
       content: `# Project Check Skill\n\nKhi cần verify/check project sau khi thay đổi, thực hiện theo quy trình dưới đây.\n\n## QUY TRÌNH CHUNG\n\n1. Xác định tech stack từ project-context hoặc package files\n2. Xác định loại thay đổi (nhẹ / nặng)\n3. Chạy các command check tương ứng\n4. Đọc output, nếu có lỗi → auto fix nếu có thể → chạy lại\n5. Báo kết quả cho user\n\n## PHÂN LOẠI COMMAND\n\n### NHẸ (chạy tự động, không cần confirm)\n\n- Format: prettier, black, gofmt, cargo fmt, dotnet format\n- Lint fix: eslint --fix, ruff check --fix\n- Typecheck nhanh: tsc --noEmit, mypy, cargo check, go build (nếu nhanh)\n- Lint: eslint, ruff, flake8, golangci-lint, clippy\n- Test nhanh: unit tests (nếu chạy < 30s)\n\n→ Chạy ngay, không hỏi.\n\n### NẶNG / LÂU (cần confirm user)\n\n- Build: tsc build, vite build, webpack, dotnet build, go build all, cargo build --release\n- Test toàn bộ: integration tests, E2E tests, test suite chạy > 1 phút\n- Dependency update: npm install, pnpm install, poetry install\n- Migration: database migration\n- Clean + rebuild: rm -rf dist && build\n\n→ HỎI USER trước khi chạy.\n\n## JAVASCRIPT / TYPESCRIPT\n\n### Xác định package manager\n- Có pnpm-lock.yaml → pnpm\n- Có yarn.lock → yarn\n- Có package-lock.json → npm\n\n### Check commands\n\nFormat (NHẸ - tự động):\nnpx prettier --write <files_changed>\n\nLint fix (NHẸ - tự động):\nnpx eslint --fix <files_changed>\n\nTypecheck (NHẸ - tự động):\npnpm typecheck || npm run typecheck || npx tsc --noEmit\n\nLint (NHẸ - tự động):\npnpm lint || npm run lint || npx eslint . --ext .ts,.tsx,.js,.jsx\n\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu):\npnpm test || npm test\n\nBuild (NẶNG - cần confirm):\npnpm build || npm run build\n\n## PYTHON\n\n### Xác định tool\n- Có poetry.lock → poetry\n- Có Pipfile → pipenv\n- Có requirements.txt → pip\n\n### Check commands\n\nFormat (NHẸ - tự động):\npoetry run black <files_changed> || black <files_changed>\n\nLint fix (NHẸ - tự động):\npoetry run ruff check --fix <files_changed> || ruff check --fix <files_changed>\n\nTypecheck (NHẸ - tự động):\npoetry run mypy . || mypy .\n\nLint (NHẸ - tự động):\npoetry run ruff check . || ruff check .\n\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu):\npoetry run pytest || pytest\n\n## .NET / C#\n\nFormat (NHẸ - tự động): dotnet format\nBuild (NẶNG - cần confirm): dotnet build\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): dotnet test\n\n## GO\n\nFormat (NHẸ - tự động): gofmt -w <files_changed>\nBuild (NHẸ nếu build nhanh, NẶNG nếu build lâu): go build ./...\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): go test ./...\nLint (NHẸ - tự động): golangci-lint run\n\n## RUST\n\nFormat (NHẸ - tự động): cargo fmt\nCheck (NHẸ - tự động): cargo check\nLint (NHẸ - tự động): cargo clippy -- -D warnings\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): cargo test\nBuild (NẶNG - cần confirm): cargo build\n\n## JAVA / KOTLIN\n\nGradle build (NẶNG - cần confirm): ./gradlew build\nGradle test (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): ./gradlew test\nMaven compile (NHẸ - tự động): mvn compile\nMaven test (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): mvn test\n\n## QUY TẮC ÁP DỤNG\n\n### Tự động chạy (không hỏi)\n1. Format\n2. Lint fix\n3. Typecheck nhanh\n4. Lint\n\n### Cần confirm user\n1. Build\n2. Test toàn bộ (> 30s)\n3. Dependency update\n4. Migration\n5. Clean + rebuild\n\n## THỨ TỰ CHECK\n\n1. Format\n2. Lint fix\n3. Lint\n4. Typecheck\n5. Test (tự động nếu < 30s, hỏi nếu lâu)\n6. Build (hỏi user)\n\n## LƯU Ý\n\n- Mặc định exclude: node_modules, dist, build, .next, coverage, target\n- Nếu command không có → không tự cài đặt\n- Nếu auto fix thành công → chạy lại check lần cuối\n- Nếu auto fix thất bại → báo lỗi và dừng`
+    },
+    {
+      id: 'test-writing-skill',
+      label: '🧪 Test Writing',
+      description: 'Write tests, run single file, coverage > 90%',
+      content: typeof TEST_WRITING_SKILL_CONTENT !== 'undefined' ? TEST_WRITING_SKILL_CONTENT : 'Write tests for project.'
+    },
+    {
+      id: 'refactor-skill',
+      label: '🔄 Refactor',
+      description: 'Safe refactoring with scope analysis and verification',
+      content: typeof REFACTOR_SKILL_CONTENT !== 'undefined' ? REFACTOR_SKILL_CONTENT : 'Refactor code safely.'
     }
   ];
   
@@ -3298,6 +3310,151 @@ Chạy coverage cho framework:
 - Coverage target > 90%
 - Test độc lập, không phụ thuộc lẫn nhau
 - Mô tả rõ ràng test đang kiểm tra gì`;
+const REFACTOR_SKILL_CONTENT = `Khi cần refactor code trong project.
+
+## QUY TRÌNH
+
+1. Xác định phạm vi refactor
+2. Điều tra kỹ các vị trí bị ảnh hưởng
+3. Chọn cách tiếp cận (script tự động hoặc sửa tay)
+4. Thực hiện refactor
+5. Kiểm tra và verify
+6. Xác định các phần cần test thủ công
+
+---
+
+## XÁC ĐỊNH PHẠM VI
+
+Trước khi refactor, phải biết:
+
+- **File/Module cần sửa**
+- **Các file phụ thuộc** (imports, exports)
+- **Các file sử dụng** (callers, consumers)
+- **API/Interface bị thay đổi**
+- **Có breaking change không**
+
+**Cách tìm:**
+- Dùng \`smart\` để tìm feature liên quan
+- Dùng \`grep\` để tìm pattern
+- Dùng \`file_range\` đọc các file nghi ngờ
+
+---
+
+## CHỌN CÁCH TIẾP CẬN
+
+### Dùng script tự động (khi)
+- Thay đổi đơn giản, lặp lại (đổi tên, đổi import)
+- Phạm vi rộng > 5 files
+- Pattern rõ ràng, an toàn
+
+**Cách viết script:**
+- Dùng \`sed\` cho thay đổi đơn giản
+- Dùng Python cho logic phức tạp
+- Chạy script → check diff → verify
+
+### Sửa tay từng file (khi)
+- Thay đổi logic phức tạp
+- Phạm vi nhỏ (< 5 files)
+- Cần suy luận context
+- Không thể pattern match đơn giản
+
+---
+
+## THỰC HIỆN
+
+1. **Đọc exact source** trước khi sửa
+2. **Sửa từng file** (edit hoặc write)
+3. **Commit từng bước** (nếu lớn)
+
+---
+
+## VERIFY
+
+Sau refactor:
+
+1. **Typecheck** (nếu có)
+2. **Lint** (nếu có)
+3. **Test** (chạy single file trước, sau đó toàn bộ)
+4. **Build** (hỏi user)
+
+---
+
+## PHẦN CẦN TEST THỦ CÔNG
+
+Sau khi verify tự động, xác định các phần cần test trên giao diện:
+
+### Web App
+
+**Format:**
+\`\`\`
+http://localhost:3000/<path>
+\`\`\`
+
+**Ví dụ:**
+- \`http://localhost:3000/dashboard\` → kiểm tra dashboard load
+- \`http://localhost:3000/profile/edit\` → kiểm tra form edit
+- \`http://localhost:3000/products?page=2\` → kiểm tra pagination
+
+**Cần test:**
+- Các page liên quan đến thay đổi
+- Các component bị ảnh hưởng
+- Flow chính (happy path)
+- Edge cases (error, empty, loading)
+
+### API
+
+**Format:**
+\`\`\`
+curl -X <method> http://localhost:3000/api/<path>
+\`\`\`
+
+**Ví dụ:**
+\`\`\`bash
+curl http://localhost:3000/api/users
+curl -X POST http://localhost:3000/api/users -d '{"name":"test"}'
+\`\`\`
+
+### Mobile App
+
+- Mô tả screen cần test
+- Flow cần kiểm tra
+
+---
+
+## VÍ DỤ
+
+**Task:** Đổi tên function \`getUser\` → \`fetchUser\`
+
+**Phạm vi:**
+- File định nghĩa: \`src/api/users.ts\`
+- Files sử dụng: \`src/pages/Profile.tsx\`, \`src/pages/Dashboard.tsx\`, \`src/hooks/useUser.ts\`
+
+**Cách làm:** Dùng script
+\`\`\`bash
+grep -r "getUser" src/ --include="*.ts" --include="*.tsx"
+
+\`\`\`
+
+**Verify:**
+- Typecheck: \`pnpm typecheck\`
+- Test: \`pnpm test src/api/users.test.ts\`
+- Build: \`pnpm build\` (hỏi user)
+
+**Test thủ công:**
+- \`http://localhost:3000/profile\` → kiểm tra user info load
+- \`http://localhost:3000/dashboard\` → kiểm tra dashboard data
+
+---
+
+## LƯU Ý
+
+- **Không đoán** → investigate trước
+- **Commit từng phần** nếu refactor lớn
+- **Script an toàn** → kiểm tra diff trước khi apply
+- **Không sửa quá nhiều** trong 1 lần
+- **Luôn verify** sau mỗi thay đổi`;
+
+
 
 
 
