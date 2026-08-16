@@ -39,31 +39,52 @@ async function updateTokenState(updates) {
   return newState;
 }
 
-async function addTokenUsage({ input, output, label, type = 'operation' }) {
-  const state = await getTokenState();
-  const total = input + output;
-  
-  state.total += total;
-  state.session += total;
-  state.input += input;
-  state.output += output;
-  
-  state.operations.push({
-    timestamp: Date.now(),
-    label: label || `${type} ${state.operations.length + 1}`,
-    type,
-    input,
-    output,
-    total
-  });
-  
-  // Keep last 100 operations
-  if (state.operations.length > 100) {
-    state.operations = state.operations.slice(-100);
+// addTokenUsage is now handled by background.js
+// Use chrome.runtime.sendMessage for token tracking
+
+// ============================================================
+// RENDER FUNCTIONS
+// ============================================================
+
+async function renderTokenStats() {
+  try {
+    const state = await getTokenState();
+    
+    const sessionEl = document.getElementById('sessionTokens');
+    const inputEl = document.getElementById('inputTokens');
+    const outputEl = document.getElementById('outputTokens');
+    const inputBar = document.getElementById('inputBar');
+    const outputBar = document.getElementById('outputBar');
+    const opCountEl = document.getElementById('opCount');
+    const avgEl = document.getElementById('avgTokens');
+    
+    if (sessionEl) sessionEl.textContent = state.session.toLocaleString();
+    
+    const total = state.input + state.output || 1;
+    const inputPct = Math.round((state.input / total) * 100);
+    const outputPct = Math.round((state.output / total) * 100);
+    
+    if (inputEl) inputEl.innerHTML = `${state.input.toLocaleString()} <span class="sub">(${inputPct}%)</span>`;
+    if (outputEl) outputEl.innerHTML = `${state.output.toLocaleString()} <span class="sub">(${outputPct}%)</span>`;
+    if (inputBar) {
+      inputBar.style.width = `${inputPct}%`;
+      inputBar.className = `fill input${inputPct === 0 ? ' zero' : ''}`;
+    }
+    if (outputBar) {
+      outputBar.style.width = `${outputPct}%`;
+      outputBar.className = `fill output${outputPct === 0 ? ' zero' : ''}`;
+    }
+    
+    const opCount = state.operations.length;
+    if (opCountEl) opCountEl.textContent = `${opCount} total operations`;
+    
+    if (avgEl) {
+      const avg = opCount > 0 ? Math.round(state.session / opCount) : 0;
+      avgEl.textContent = `${avg} avg`;
+    }
+  } catch (e) {
+    console.error('renderTokenStats error:', e);
   }
-  
-  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
-  return state;
 }
 
 async function toastInTab(message, variant = 'info') {
@@ -241,11 +262,10 @@ async function renderSkills() {
       }
       
       const tokens = estimateTokens(finalText);
-      await addTokenUsage({
-        input: tokens,
-        output: 0,
-        label: `Skill: ${skill.label}`,
-        type: 'context'
+      chrome.runtime.sendMessage({
+        type: 'RUNCTX_TRACK_PAYLOAD',
+        payload: finalText,
+        label: `Skill: ${skill.label}`
       });
       
       const injected = await injectContext(tab.id, finalText);
@@ -3357,11 +3377,10 @@ injectDevBtn.addEventListener('click', async () => {
   }
   
   const tokens = estimateTokens(contextText);
-  await addTokenUsage({
-    input: tokens,
-    output: 0,
-    label: 'Dev context injected',
-    type: 'context'
+  chrome.runtime.sendMessage({
+    type: 'RUNCTX_TRACK_PAYLOAD',
+    payload: contextText,
+    label: 'Dev context injected'
   });
   
   const injected = await injectContext(tab.id, contextText);
@@ -3386,11 +3405,10 @@ injectReviewerBtn.addEventListener('click', async () => {
   }
   
   const tokens = estimateTokens(contextText);
-  await addTokenUsage({
-    input: tokens,
-    output: 0,
-    label: 'Reviewer context injected',
-    type: 'context'
+  chrome.runtime.sendMessage({
+    type: 'RUNCTX_TRACK_PAYLOAD',
+    payload: contextText,
+    label: 'Reviewer context injected'
   });
   
   const injected = await injectContext(tab.id, contextText);
@@ -3502,11 +3520,10 @@ Khi hoàn thành task:
   
   // Track token usage
   const tokens = estimateTokens(contextText);
-  await addTokenUsage({
-    input: tokens,
-    output: 0,
-    label: 'Agentctx injected',
-    type: 'context'
+  chrome.runtime.sendMessage({
+    type: 'RUNCTX_TRACK_PAYLOAD',
+    payload: contextText,
+    label: 'Agentctx injected'
   });
   
   const injected = await injectContext(tab.id, contextText);
