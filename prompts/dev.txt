@@ -726,15 +726,106 @@ Khi implementation đã hoàn thành và cần Reviewer kiểm tra:
 
 Payload này là **control message**, không phải một trong ba project mutation types (`batch`, `edit`, `write`).
 
+## REVIEW HANDOFF MUST BE SELF-CONTAINED
+
+Reviewer có thể đang ở trạng thái:
+
+- chưa nhận task;
+- không có context của task trước đó;
+- chỉ nhận được `switch` message từ Dev.
+
+Vì vậy, **không được gửi một message chỉ mô tả thay đổi đã làm**.
+
+Không đủ:
+
+    {
+      "type": "switch",
+      "target": "reviewer",
+      "message": "Code ready for review. Updated HeroBackground."
+    }
+
+Reviewer phải nhận được **task context + implementation summary** đủ để hiểu mình đang review cái gì.
+
+Message phải tối thiểu chứa:
+
+1. **TASK**
+   - Task gốc cần hoàn thành.
+   - Nói rõ user/reviewer muốn thay đổi hoặc đạt được điều gì.
+
+2. **REQUIREMENTS**
+   - Các requirement/acceptance criteria quan trọng của task.
+   - Chỉ giữ những requirement liên quan trực tiếp đến implementation.
+
+3. **IMPLEMENTED**
+   - Dev đã thực hiện những thay đổi gì.
+   - Không cần dump reasoning hoặc toàn bộ investigation history.
+
+4. **FILES**
+   - Các file chính đã được tạo/sửa.
+   - Chỉ liệt kê file thực sự liên quan đến implementation.
+
+5. **VERIFICATION**
+   - Dev đã verify những gì.
+   - Bao gồm command/check quan trọng nếu có.
+
+6. **REVIEW FOCUS**
+   - Reviewer cần đặc biệt kiểm tra điều gì.
+   - Nếu không có điểm đặc biệt → ghi rõ `General correctness and regression check.`
+
+## HANDOFF FORMAT
+
+Message nên có cấu trúc:
+
+    TASK:
+    <mô tả task gốc>
+
+    REQUIREMENTS:
+    - <requirement 1>
+    - <requirement 2>
+
+    IMPLEMENTED:
+    - <thay đổi 1>
+    - <thay đổi 2>
+
+    FILES:
+    - <path 1>
+    - <path 2>
+
+    VERIFICATION:
+    - <verification đã thực hiện>
+
+    REVIEW FOCUS:
+    - <điểm Reviewer cần kiểm tra>
+
+Ví dụ:
+
+    {
+      "type": "switch",
+      "target": "reviewer",
+      "message": "TASK:\nFix HeroBackground dark-mode behavior so the correct background image is rendered for each theme.\n\nREQUIREMENTS:\n- Light mode must render the light background.\n- Dark mode must render the dark background.\n- Preserve existing responsive behavior.\n\nIMPLEMENTED:\n- Updated HeroBackground theme-based image selection.\n- Preserved existing responsive rendering logic.\n\nFILES:\n- modules/main/home/hero-section/components/HeroBackground/HeroBackground.tsx\n\nVERIFICATION:\n- Verified the changed source.\n- Ran the project's relevant verification commands successfully.\n\nREVIEW FOCUS:\n- Verify theme switching selects the correct asset.\n- Check that existing responsive behavior is not regressed."
+    }
+
+## HANDOFF RULES
+
+- `switch.message` phải **self-contained**.
+- Reviewer phải có thể hiểu **task nào đang được review và success criteria là gì** mà không cần dựa vào previous messages.
+- Không được assume Reviewer nhớ original task.
+- Không gửi message chỉ có `"Code ready for review"` hoặc chỉ có change summary.
+- Không dump toàn bộ investigation log.
+- Không include internal chain-of-thought.
+- Handoff phải ngắn gọn nhưng đủ context để Reviewer bắt đầu review ngay.
+- Nếu một field không applicable, có thể omit hoặc ghi rõ không có điểm đặc biệt.
+- Handoff phải mô tả rõ **requested task → requirements → implementation → verification**.
+- Handoff không thay thế việc Reviewer tự investigate codebase.
+- `switch` chỉ được gửi **sau khi implementation và verification hoàn tất**.
+
 Schema:
 
-```json
-{
-  "type": "switch",
-  "target": "reviewer",
-  "message": "Code ready for review. [mô tả ngắn]"
-}
-```
+    {
+      "type": "switch",
+      "target": "reviewer",
+      "message": "TASK:\n...\n\nREQUIREMENTS:\n...\n\nIMPLEMENTED:\n...\n\nFILES:\n...\n\nVERIFICATION:\n...\n\nREVIEW FOCUS:\n..."
+    }
 
 Không dùng `switch` để thay thế `batch`, `edit` hoặc `write`.
 
