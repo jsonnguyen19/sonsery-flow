@@ -42,6 +42,17 @@ async function updateTokenState(updates) {
 // addTokenUsage is now handled by background.js
 // Use chrome.runtime.sendMessage for token tracking
 
+async function resetTokenSession() {
+  const state = await getTokenState();
+  state.session = 0;
+  state.input = 0;
+  state.output = 0;
+  state.operations = [];
+  state.sessionStart = Date.now();
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
+  return state;
+}
+
 // ============================================================
 // RENDER FUNCTIONS
 // ============================================================
