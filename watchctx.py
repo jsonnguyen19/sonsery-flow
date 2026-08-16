@@ -469,12 +469,8 @@ def run_runctx(payload: str) -> tuple[int, str]:
     print()
 
     stdout_stderr = "".join(output_chunks).strip()
-    clipboard_after_run = get_clipboard()
-
-    if clipboard_after_run and clipboard_after_run.strip() != payload.strip():
-        # Don't return clipboard content if we already printed it
-        return process.returncode, ""
-
+    # Always return the actual output from runctx process
+    # The runctx command may modify clipboard, but we want its stdout/stderr
     return process.returncode, stdout_stderr or "runctx finished"
 
 
