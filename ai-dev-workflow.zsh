@@ -221,10 +221,14 @@ grepctx() {
       _sonsery_display_output "$tmp" "GREP: $query (copied to clipboard)"
     fi
   else
+    echo "No matches found for: $query" > /tmp/no_match.txt
+    _sonsery_copy_utf8_to_clip /tmp/no_match.txt
+    rm -f /tmp/no_match.txt
+
     if [[ "$silent" == "true" ]]; then
-      echo "INFO: No matches found for: $query"
+      echo "INFO: No matches found for: $query (copied to clipboard)"
     else
-      _sonsery_display_output "$tmp" "GREP: $query (no matches)"
+      _sonsery_display_output "$tmp" "GREP: $query (no matches - copied to clipboard)"
     fi
   fi
 
