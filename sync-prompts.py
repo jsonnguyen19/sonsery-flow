@@ -53,7 +53,7 @@ def main():
     
     # Read prompts
     prompts = {}
-    for name in ['agentctx', 'dev', 'reviewer', 'payload-skill', 'dev-skill', 'reviewer-skill', 'project-check-skill', 'test-writing-skill', 'refactor-skill']:
+    for name in ['agentctx', 'dev', 'reviewer', 'payload-skill', 'dev-skill', 'reviewer-skill', 'project-check-skill', 'test-writing-skill', 'refactor-skill', 'debugging-skill']:
         filepath = prompts_dir / f'{name}.txt'
         if filepath.exists():
             prompts[name] = read_prompt_file(filepath)
@@ -77,6 +77,7 @@ const REVIEWER_SKILL_CONTENT = `{prompts['reviewer-skill']}`;
 const PROJECT_CHECK_SKILL_CONTENT = `{prompts['project-check-skill']}`;
 const TEST_WRITING_SKILL_CONTENT = `{prompts['test-writing-skill']}`;
 const REFACTOR_SKILL_CONTENT = `{prompts['refactor-skill']}`;
+const DEBUGGING_SKILL_CONTENT = `{prompts['debugging-skill']}`;
 '''
     
     # Find the section to replace
@@ -122,6 +123,7 @@ const REFACTOR_SKILL_CONTENT = `{prompts['refactor-skill']}`;
     print("  - project-check-skill.txt → PROJECT_CHECK_SKILL_CONTENT (project check skill)")
     print("  - test-writing-skill.txt → TEST_WRITING_SKILL_CONTENT (test writing skill)")
     print("  - refactor-skill.txt → REFACTOR_SKILL_CONTENT (refactor skill)")
+    print("  - debugging-skill.txt → DEBUGGING_SKILL_CONTENT (debugging skill)")
     print("")
     print("🔄 Remember to reload extension after sync!")
 

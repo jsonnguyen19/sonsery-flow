@@ -1,0 +1,126 @@
+# Debugging Skill
+
+Khi cần debug lỗi trong project.
+
+## QUY TRÌNH
+
+1. Đọc lỗi/stack trace
+2. Xác định vị trí lỗi (file, dòng)
+3. Thêm logs để kiểm tra data/flow
+4. Phân tích logs → tìm nguyên nhân
+5. Fix và verify
+
+---
+
+## ĐỌC LỖI
+
+- **Đọc message lỗi** - thường có gợi ý nguyên nhân
+- **Tìm file/dòng** trong stack trace (file của project, không phải dependency)
+- **Xác định loại lỗi**:
+  - Lỗi kiểu dữ liệu → sai type, undefined, null
+  - Lỗi tham chiếu → biến chưa định nghĩa
+  - Lỗi cú pháp → viết sai code
+  - Lỗi network → gọi API thất bại
+  - Lỗi logic → kết quả không đúng mong đợi
+
+---
+
+## DEBUG BẰNG LOGS
+
+### Chiến lược logs
+
+1. **Log input** - kiểm tra dữ liệu vào
+2. **Log flow** - kiểm tra flow có chạy đúng không
+3. **Log output** - kiểm tra kết quả trả về
+4. **Log state** - kiểm tra state thay đổi như thế nào
+
+### Các loại logs cần thêm
+
+```
+// Kiểm tra giá trị
+log('value:', value)
+
+// Kiểm tra kiểu dữ liệu
+log('type:', typeof value)
+
+// Kiểm tra flow
+log('→ Step 1: before action')
+log('→ Step 2: after action, result:', result)
+
+// Kiểm tra object/array
+log('Full data:', JSON.stringify(data))
+log('Length:', data.length)
+log('First item:', data[0])
+
+// Kiểm tra điều kiện
+log('Condition:', condition)
+log('If branch:', isTrue ? 'TRUE' : 'FALSE')
+```
+
+### Có cấu trúc
+
+```
+[DEBUG] Module/Function: what happening
+[WARN] Something suspicious
+[ERROR] Something failed: details
+```
+
+---
+
+## CÁC LOẠI LỖI THƯỜNG GẶP
+
+### 1. Lỗi undefined/null
+**Triệu chứng:** Không đọc được property của undefined
+
+**Debug:** Log data đó xem có tồn tại không, nếu không thì tại sao
+
+**Fix:** Kiểm tra data trước khi dùng, thêm fallback
+
+### 2. Lỗi sai logic
+**Triệu chứng:** Kết quả không đúng mong đợi
+
+**Debug:** Log input, điều kiện, output để so sánh với mong đợi
+
+**Fix:** Sửa logic theo đúng mong đợi
+
+### 3. Lỗi API/Network
+**Triệu chứng:** Request fail, timeout, 404, 500
+
+**Debug:** Log URL, method, body, response, status
+
+**Fix:** Kiểm tra request/response, sửa cho đúng
+
+### 4. Lỗi environment
+**Triệu chứng:** Chạy local ok, production lỗi
+
+**Debug:** Log environment variables, versions
+
+**Fix:** Set đúng biến môi trường, đúng version
+
+---
+
+## VÍ DỤ DEBUG COMPLETE
+
+**Lỗi:** `Cannot read property 'name' of undefined`
+
+**Stack trace:** `at UserProfile.render (src/components/UserProfile.tsx:42)`
+
+**Debug:**
+
+1. Thêm log ở dòng lỗi và trước đó
+2. Chạy lại → xem logs
+3. Thấy data undefined → kiểm tra API response
+4. Thấy API chưa trả về → thêm loading state
+5. Fix và verify
+
+---
+
+## LƯU Ý
+
+- **Đọc lỗi kỹ** trước khi thêm logs
+- **Thêm logs có mục đích** - để kiểm tra giả thuyết
+- **Xóa logs** sau khi debug xong
+- **Không log sensitive data** (password, token)
+- **Log đủ context** để hiểu vấn đề
+- **Phân tích logs** → tìm nguyên nhân gốc rễ
+- **Fix từng lỗi** một, không fix nhiều lỗi cùng lúc
