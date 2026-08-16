@@ -1,0 +1,52 @@
+# Project Check Skill
+
+Khi cần verify/check project sau khi thay đổi.
+
+## QUY TRÌNH
+
+1. Xác định tech stack từ package files (package.json, pyproject.toml, go.mod, Cargo.toml, *.csproj, etc.)
+2. Xác định loại thay đổi (nhẹ / nặng)
+3. Chạy các command check tương ứng
+4. Auto fix nếu có thể → chạy lại
+
+## PHÂN LOẠI
+
+### NHẸ (tự động, không cần confirm)
+- Format: prettier, black, gofmt, cargo fmt, dotnet format
+- Lint fix: eslint --fix, ruff check --fix
+- Typecheck nhanh: tsc --noEmit, mypy, cargo check
+- Lint: eslint, ruff, golangci-lint, clippy
+
+### NẶNG (cần confirm user)
+- Build: tsc build, vite build, dotnet build, cargo build
+- Test toàn bộ (chạy > 30s)
+- Dependency update
+- Migration
+
+## CÁCH CHẠY
+
+1. Đọc package file → tìm scripts/commands
+2. Ưu tiên script có sẵn (pnpm build, npm test, etc.)
+3. Nếu không có script → dùng command mặc định của stack
+4. Chạy format → lint fix → lint → typecheck → test (nếu nhanh)
+5. Build → hỏi user
+
+## AUTO FIX
+
+Luôn chạy fix trước:
+- prettier --write, eslint --fix
+- black, ruff check --fix
+- gofmt -w, cargo fmt
+- dotnet format
+
+Sau fix → chạy lại check để xác nhận.
+
+## SKIP KHI
+- Chỉ sửa docs/comments
+- User yêu cầu skip
+- Đang draft
+
+## LƯU Ý
+- Exclude: node_modules, dist, build, .next, coverage, target
+- Không tự cài đặt nếu command không có
+- Nếu auto fix fail → báo lỗi, không tự sửa tay

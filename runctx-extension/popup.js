@@ -182,6 +182,12 @@ async function renderSkills() {
       label: '📦 Payload Generator',
       description: 'Remind how to generate correct payloads',
       content: typeof PAYLOAD_SKILL_CONTENT !== 'undefined' ? PAYLOAD_SKILL_CONTENT : '# Payload Generator\n\n## PAYLOAD TYPES\n- batch - investigation\n- edit - partial changes\n- write - new/full files\n\n## RULES\n- batch.items only: tree, smart, file, file_range, run\n- Read exact source before edit\n- Search must match exactly once\n- id = Unix timestamp milliseconds\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK'
+    },
+    {
+      id: 'project-check-skill',
+      label: '🔧 Project Check',
+      description: 'How to check projects by tech stack (JS, Python, .NET, Go, Rust, Java)',
+      content: `# Project Check Skill\n\nKhi cần verify/check project sau khi thay đổi, thực hiện theo quy trình dưới đây.\n\n## QUY TRÌNH CHUNG\n\n1. Xác định tech stack từ project-context hoặc package files\n2. Xác định loại thay đổi (nhẹ / nặng)\n3. Chạy các command check tương ứng\n4. Đọc output, nếu có lỗi → auto fix nếu có thể → chạy lại\n5. Báo kết quả cho user\n\n## PHÂN LOẠI COMMAND\n\n### NHẸ (chạy tự động, không cần confirm)\n\n- Format: prettier, black, gofmt, cargo fmt, dotnet format\n- Lint fix: eslint --fix, ruff check --fix\n- Typecheck nhanh: tsc --noEmit, mypy, cargo check, go build (nếu nhanh)\n- Lint: eslint, ruff, flake8, golangci-lint, clippy\n- Test nhanh: unit tests (nếu chạy < 30s)\n\n→ Chạy ngay, không hỏi.\n\n### NẶNG / LÂU (cần confirm user)\n\n- Build: tsc build, vite build, webpack, dotnet build, go build all, cargo build --release\n- Test toàn bộ: integration tests, E2E tests, test suite chạy > 1 phút\n- Dependency update: npm install, pnpm install, poetry install\n- Migration: database migration\n- Clean + rebuild: rm -rf dist && build\n\n→ HỎI USER trước khi chạy.\n\n## JAVASCRIPT / TYPESCRIPT\n\n### Xác định package manager\n- Có pnpm-lock.yaml → pnpm\n- Có yarn.lock → yarn\n- Có package-lock.json → npm\n\n### Check commands\n\nFormat (NHẸ - tự động):\nnpx prettier --write <files_changed>\n\nLint fix (NHẸ - tự động):\nnpx eslint --fix <files_changed>\n\nTypecheck (NHẸ - tự động):\npnpm typecheck || npm run typecheck || npx tsc --noEmit\n\nLint (NHẸ - tự động):\npnpm lint || npm run lint || npx eslint . --ext .ts,.tsx,.js,.jsx\n\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu):\npnpm test || npm test\n\nBuild (NẶNG - cần confirm):\npnpm build || npm run build\n\n## PYTHON\n\n### Xác định tool\n- Có poetry.lock → poetry\n- Có Pipfile → pipenv\n- Có requirements.txt → pip\n\n### Check commands\n\nFormat (NHẸ - tự động):\npoetry run black <files_changed> || black <files_changed>\n\nLint fix (NHẸ - tự động):\npoetry run ruff check --fix <files_changed> || ruff check --fix <files_changed>\n\nTypecheck (NHẸ - tự động):\npoetry run mypy . || mypy .\n\nLint (NHẸ - tự động):\npoetry run ruff check . || ruff check .\n\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu):\npoetry run pytest || pytest\n\n## .NET / C#\n\nFormat (NHẸ - tự động): dotnet format\nBuild (NẶNG - cần confirm): dotnet build\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): dotnet test\n\n## GO\n\nFormat (NHẸ - tự động): gofmt -w <files_changed>\nBuild (NHẸ nếu build nhanh, NẶNG nếu build lâu): go build ./...\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): go test ./...\nLint (NHẸ - tự động): golangci-lint run\n\n## RUST\n\nFormat (NHẸ - tự động): cargo fmt\nCheck (NHẸ - tự động): cargo check\nLint (NHẸ - tự động): cargo clippy -- -D warnings\nTest (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): cargo test\nBuild (NẶNG - cần confirm): cargo build\n\n## JAVA / KOTLIN\n\nGradle build (NẶNG - cần confirm): ./gradlew build\nGradle test (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): ./gradlew test\nMaven compile (NHẸ - tự động): mvn compile\nMaven test (NHẸ nếu unit test < 30s, NẶNG nếu chạy lâu): mvn test\n\n## QUY TẮC ÁP DỤNG\n\n### Tự động chạy (không hỏi)\n1. Format\n2. Lint fix\n3. Typecheck nhanh\n4. Lint\n\n### Cần confirm user\n1. Build\n2. Test toàn bộ (> 30s)\n3. Dependency update\n4. Migration\n5. Clean + rebuild\n\n## THỨ TỰ CHECK\n\n1. Format\n2. Lint fix\n3. Lint\n4. Typecheck\n5. Test (tự động nếu < 30s, hỏi nếu lâu)\n6. Build (hỏi user)\n\n## LƯU Ý\n\n- Mặc định exclude: node_modules, dist, build, .next, coverage, target\n- Nếu command không có → không tự cài đặt\n- Nếu auto fix thành công → chạy lại check lần cuối\n- Nếu auto fix thất bại → báo lỗi và dừng`
     }
   ];
   
@@ -3190,6 +3196,113 @@ Khi có blocking issue (bug, regression, security, type issue, missing behavior)
 - Reviewer luôn kết thúc với \`switch → dev\`
 - Không over-investigate
 - Feedback phải cụ thể và actionable`;
+const PROJECT_CHECK_SKILL_CONTENT = `Khi cần verify/check project sau khi thay đổi.
+
+## QUY TRÌNH
+
+1. Xác định tech stack từ package files (package.json, pyproject.toml, go.mod, Cargo.toml, *.csproj, etc.)
+2. Xác định loại thay đổi (nhẹ / nặng)
+3. Chạy các command check tương ứng
+4. Auto fix nếu có thể → chạy lại
+
+## PHÂN LOẠI
+
+### NHẸ (tự động, không cần confirm)
+- Format: prettier, black, gofmt, cargo fmt, dotnet format
+- Lint fix: eslint --fix, ruff check --fix
+- Typecheck nhanh: tsc --noEmit, mypy, cargo check
+- Lint: eslint, ruff, golangci-lint, clippy
+
+### NẶNG (cần confirm user)
+- Build: tsc build, vite build, dotnet build, cargo build
+- Test toàn bộ (chạy > 30s)
+- Dependency update
+- Migration
+
+## CÁCH CHẠY
+
+1. Đọc package file → tìm scripts/commands
+2. Ưu tiên script có sẵn (pnpm build, npm test, etc.)
+3. Nếu không có script → dùng command mặc định của stack
+4. Chạy format → lint fix → lint → typecheck → test (nếu nhanh)
+5. Build → hỏi user
+
+## AUTO FIX
+
+Luôn chạy fix trước:
+- prettier --write, eslint --fix
+- black, ruff check --fix
+- gofmt -w, cargo fmt
+- dotnet format
+
+Sau fix → chạy lại check để xác nhận.
+
+## SKIP KHI
+- Chỉ sửa docs/comments
+- User yêu cầu skip
+- Đang draft
+
+## LƯU Ý
+- Exclude: node_modules, dist, build, .next, coverage, target
+- Không tự cài đặt nếu command không có
+- Nếu auto fix fail → báo lỗi, không tự sửa tay`;
+const TEST_WRITING_SKILL_CONTENT = `Khi cần viết tests cho project.
+
+## QUY TRÌNH
+
+1. Xác định test framework từ package files
+2. Viết tests cho file/module cần test
+3. Chạy test **single file** để kiểm tra nhanh
+4. Fix lỗi → pass
+5. Coverage > 90%
+6. Chạy toàn bộ tests confirm
+
+## XÁC ĐỊNH TEST FRAMEWORK
+
+Đọc package files để biết:
+- package.json → vitest, jest, mocha, ava
+- pyproject.toml → pytest, unittest
+- go.mod → testing package
+- Cargo.toml → cargo test
+- *.csproj → xUnit, NUnit, MSTest
+
+## CHẠY SINGLE FILE
+
+Tìm cách chạy single file cho framework đó:
+- vitest: \`npx vitest run file.test.ts\`
+- jest: \`npx jest file.test.ts\`
+- pytest: \`pytest tests/test_file.py -v\`
+- go: \`go test -v ./path/to/file_test.go\`
+- cargo: \`cargo test test_function_name\`
+- dotnet: \`dotnet test --filter FullyQualifiedName=...\`
+
+## COVERAGE
+
+Chạy coverage cho framework:
+- vitest/jest: \`--coverage\`
+- pytest: \`pytest --cov=.\`
+- go: \`go test -cover\`
+- cargo: \`cargo tarpaulin\` hoặc \`cargo llvm-cov\`
+- dotnet: \`dotnet test --collect:"XPlat Code Coverage"\`
+
+## VIẾT TEST
+
+- Happy path
+- Edge cases
+- Error handling
+- Boundary conditions
+- Mock external dependencies
+
+## LƯU Ý
+- Chạy single file trước → nhanh hơn
+- Coverage target > 90%
+- Test độc lập, không phụ thuộc lẫn nhau
+- Mô tả rõ ràng test đang kiểm tra gì`;
+
+
+
+
+
 
 
 
