@@ -5,7 +5,6 @@ AI-powered terminal workflow for local development.
 ## Features
 
 - `smartctx` - collect relevant project context
-- `grepctx` - search codebase
 - `treectx` - inspect project structure
 - `stagedctx` - copy staged diff
 - `changesctx` - copy working diff

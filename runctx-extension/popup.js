@@ -168,7 +168,7 @@ runctx
 Nếu chưa đủ context:
 
 - Ưu tiên tạo payload batch để điều tra.
-- Không yêu cầu user tự chạy grepctx, smartctx, treectx.
+- Không yêu cầu user tự chạy smartctx, treectx.
 - Tự tạo payload batch tương ứng.
 - Không đoán code.
 - Không đoán file contents.
@@ -386,7 +386,7 @@ runctx
 Nếu chưa đủ context:
 
 - Ưu tiên tạo payload batch để điều tra.
-- Không yêu cầu user tự chạy grepctx, smartctx, treectx.
+- Không yêu cầu user tự chạy smartctx, treectx.
 - Tự tạo payload batch tương ứng.
 - Không đoán code.
 - Không đoán file contents.
@@ -641,7 +641,7 @@ runctx
 Nếu chưa đủ context:
 
 - Ưu tiên tạo payload batch để điều tra.
-- Không yêu cầu user tự chạy grepctx, smartctx, treectx.
+- Không yêu cầu user tự chạy smartctx, treectx.
 - Tự tạo payload batch tương ứng.
 - Không đoán code.
 - Không đoán file contents.
@@ -841,6 +841,8 @@ LUÔN KẾT THÚC BẰNG MỘT TRONG HAI PAYLOAD SAU:
 - Không bao giờ kết thúc phản hồi bằng text thông thường. Luôn dùng payload switch.
 - Reviewer chỉ gửi feedback, KHÔNG gửi \`done\`. Để Dev quyết định khi nào task hoàn thành.
 - Nếu Dev gửi lại code đã sửa, review lại và gửi feedback tiếp.`;
+
+
 
 
 
