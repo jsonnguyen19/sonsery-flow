@@ -405,10 +405,9 @@ def run_runctx(payload: str) -> tuple[int, str]:
     )
 
     output_chunks: list[str] = []
-    spinner = "|/-\\"
     started_at = time.time()
-    index = 0
-    last_spinner_update = 0
+    last_update = 0
+    bar_length = 30
 
     # Use a queue to pass output from thread to main
     output_queue: queue.Queue[str] = queue.Queue()
@@ -427,10 +426,10 @@ def run_runctx(payload: str) -> tuple[int, str]:
         now = time.time()
         elapsed = int(now - started_at)
 
-        # Clear spinner line before printing output
+        # Clear progress bar line before printing output
         if output_queue.qsize() > 0:
-            # Clear the spinner line
-            print("\r" + " " * 40 + "\r", end="", flush=True)
+            # Clear the entire line (50 spaces should be enough)
+            print("\r" + " " * 80 + "\r", end="", flush=True)
 
         # Read all available lines from queue
         try:
@@ -441,17 +440,18 @@ def run_runctx(payload: str) -> tuple[int, str]:
         except queue.Empty:
             pass
 
-        # Update spinner every 0.2s, but only if no output in queue
-        if now - last_spinner_update > 0.2 and output_queue.qsize() == 0:
-            # Save cursor position, print spinner, restore
-            print(f"\rRunning runctx {spinner[index % len(spinner)]} {elapsed}s", end="", flush=True)
-            index += 1
-            last_spinner_update = now
+        # Update progress bar every 0.2s, but only if no output in queue
+        if now - last_update > 0.2 and output_queue.qsize() == 0:
+            # Progress bar: [████████░░░░░░] 10s
+            filled = int((elapsed % 60) / 60 * bar_length)
+            bar = "█" * filled + "░" * (bar_length - filled)
+            print(f"\rRunning runctx [{bar}] {elapsed}s", end="", flush=True)
+            last_update = now
 
         time.sleep(0.05)
 
-    # Clear spinner line before final output
-    print("\r" + " " * 40 + "\r", end="", flush=True)
+    # Clear progress bar line before final output
+    print("\r" + " " * 80 + "\r", end="", flush=True)
 
     # Read any remaining output
     try:
@@ -465,7 +465,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
     output_thread.join(timeout=2)
 
     elapsed = int(time.time() - started_at)
-    print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).          ")
+    print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
     print()
 
     stdout_stderr = "".join(output_chunks).strip()
