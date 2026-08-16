@@ -82,6 +82,21 @@ window.RunctxBridge.ResultWatcher = {
 
     window.RunctxBridge.showToast('✅ Result injected via ' + injectionMethod, 'success');
 
+    // Track token usage
+    try {
+      chrome.runtime.sendMessage({
+        type: 'RUNCTX_TRACK_RESULT',
+        result: trimmed,
+        label: 'Result from bridge'
+      }, (response) => {
+        if (chrome.runtime.lastError) {
+          console.warn('Track result error:', chrome.runtime.lastError);
+        }
+      });
+    } catch (e) {
+      console.warn('Track result failed:', e);
+    }
+
     // Consume the result only after successful injection
     window.RunctxBridge.showToast('🗑️ Consuming result from bridge...', 'info');
     const consumed = await window.RunctxBridge.HttpBridgeTransport.consumeResult();
