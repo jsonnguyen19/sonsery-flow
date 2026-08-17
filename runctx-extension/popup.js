@@ -99,6 +99,9 @@ async function renderTokenStats() {
 }
 
 async function toastInTab(message, variant = 'info') {
+  const state = await chrome.storage.local.get(['showToasts']);
+  const showToasts = state.showToasts !== false;
+  if (!showToasts) return;
   const tab = await getActiveTab();
   if (!tab?.id) return;
   chrome.scripting.executeScript({
@@ -119,6 +122,7 @@ const setReviewerBtn = document.getElementById('setReviewerBtn');
 const injectDevBtn = document.getElementById('injectDevBtn');
 const injectReviewerBtn = document.getElementById('injectReviewerBtn');
 const roleStatus = document.getElementById('roleStatus');
+const statusEl = document.getElementById('statusEl');
 
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -360,7 +364,8 @@ function setupTabs() {
   const tabContents = {
     flow: document.getElementById('tab-flow'),
     skills: document.getElementById('tab-skills'),
-    stats: document.getElementById('tab-stats')
+    stats: document.getElementById('tab-stats'),
+    settings: document.getElementById('tab-settings')
   };
   
   tabBtns.forEach(btn => {
@@ -3957,6 +3962,22 @@ const copyBtn = document.getElementById('copyBtn');
 const pasteBtn = document.getElementById('pasteBtn');
 const sendBtn = document.getElementById('sendBtn');
 const clearToolsBtn = document.getElementById('clearToolsBtn');
+const showToastsToggle = document.getElementById('showToasts');
+
+// Load showToasts state
+async function loadShowToastsState() {
+  const state = await chrome.storage.local.get(['showToasts']);
+  const showToasts = state.showToasts !== false;
+  if (showToastsToggle) {
+    showToastsToggle.checked = showToasts;
+  }
+}
+
+// Save showToasts state
+showToastsToggle?.addEventListener('change', async () => {
+  const checked = showToastsToggle.checked;
+  await chrome.storage.local.set({ showToasts: checked });
+});
 
 function updateManualControls() {
   const isOn = automationInput.checked;
@@ -4157,6 +4178,9 @@ renderBadge = function() {
 
 // Setup tabs
 setupTabs();
+
+// Load showToasts state
+loadShowToastsState();
 
 // Render initial state
 render();
