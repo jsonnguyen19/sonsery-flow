@@ -1,5 +1,10 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
+window.RunctxBridge.shouldShowToasts = async function() {
+  const state = await chrome.storage.local.get(['showToasts']);
+  return state.showToasts !== false;
+};
+
 window.RunctxBridge.showToast = function showToast(message, variant = 'info') {
   const existing = document.getElementById('runctx-bridge-toast-root');
   const root = existing || document.createElement('div');

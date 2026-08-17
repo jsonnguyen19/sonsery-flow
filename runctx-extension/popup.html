@@ -390,6 +390,7 @@
           <span id="badge" class="badge">OFF</span>
         </div>
         <div class="subtitle">Multi-agent: Dev ↔ Reviewer loop</div>
+        <div id="statusEl" style="margin-top:6px;font-size:11px;color:var(--muted);">Ready</div>
       </section>
 
       <!-- Tabs -->
@@ -402,6 +403,9 @@
         </button>
         <button class="tab-btn" data-tab="stats">
           <span class="tab-icon">📊</span> Stats
+        </button>
+        <button class="tab-btn" data-tab="settings">
+          <span class="tab-icon">⚙️</span> Settings
         </button>
       </div>
 
@@ -494,6 +498,20 @@
 
         <div class="btn-group">
           <button id="resetTokensBtn" class="action-btn danger">🔄 Reset Session</button>
+        </div>
+      </div>
+
+      <!-- Tab: Settings -->
+      <div id="tab-settings" class="tab-content">
+        <div class="row">
+          <div class="label">
+            <strong>Show Toasts</strong>
+            <span>Show/hide toast notifications during automation</span>
+          </div>
+          <label class="switch">
+            <input id="showToasts" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
         </div>
       </div>
 

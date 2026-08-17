@@ -80,7 +80,9 @@ window.RunctxBridge.AdapterRegistry = {
 
       if (busyReason) {
         if (!hasShownWaitingToast) {
-          window.RunctxBridge.showToast(`${busyReason}. Waiting to send...`, 'warn');
+          if (await window.RunctxBridge.shouldShowToasts()) {
+              window.RunctxBridge.showToast(`${busyReason}. Waiting to send...`, 'warn');
+          }
           hasShownWaitingToast = true;
         }
         await window.RunctxBridge.sleep(intervalMs);
