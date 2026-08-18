@@ -283,3 +283,6 @@ function trackResult(result, label) {
 
 // Intervals are started via startIntervals() above
 // These duplicate intervals have been removed to prevent race conditions
+
+// Start intervals on load
+startIntervals();
