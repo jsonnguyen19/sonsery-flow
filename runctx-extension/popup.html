@@ -67,12 +67,54 @@
         line-height: 1.4;
       }
 
-      .body {
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.4);
+      }
+
+      .tab-btn {
+        flex: 1;
+        padding: 10px 8px 8px;
+        border: none;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 160ms ease;
+      }
+
+      .tab-btn:hover {
+        color: var(--text);
+      }
+
+      .tab-btn.active {
+        color: var(--text);
+        border-bottom-color: var(--accent);
+      }
+
+      .tab-btn .tab-icon {
+        display: block;
+        font-size: 16px;
+        margin-bottom: 2px;
+      }
+
+      .tab-content {
+        display: none;
         padding: 16px;
+      }
+
+      .tab-content.active {
         display: grid;
         gap: 12px;
       }
 
+      /* Common */
       .row {
         display: flex;
         align-items: center;
@@ -133,10 +175,44 @@
         transform: translateX(20px);
       }
 
-      .stats {
+      .stats-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 10px;
+      }
+
+      .skill-item {
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.6);
+        cursor: pointer;
+        transition: all 160ms ease;
+      }
+
+      .skill-item:hover {
+        border-color: rgba(56, 189, 248, 0.6);
+        background: rgba(56, 189, 248, 0.08);
+      }
+
+      .skill-item .skill-label {
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .skill-item .skill-badge {
+        font-size: 10px;
+        color: var(--muted);
+        opacity: 0.5;
+      }
+
+      .skill-item .skill-desc {
+        font-size: 11px;
+        color: var(--muted);
       }
 
       .stat {
@@ -157,15 +233,50 @@
         font-weight: 800;
       }
 
-      .status {
-        min-height: 34px;
-        padding: 10px;
-        border-radius: 12px;
-        background: rgba(15, 23, 42, 0.72);
+      .stat .sub {
+        font-size: 11px;
+        font-weight: 400;
         color: var(--muted);
-        font-size: 12px;
-        white-space: pre-wrap;
       }
+
+      .stat-bar {
+        margin-top: 6px;
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(148, 163, 184, 0.15);
+        overflow: visible;
+      }
+
+      .stat-bar .fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 300ms ease;
+      }
+
+      .stat-bar .fill.input {
+        background: #a78bfa !important;
+      }
+
+      .stat-bar .fill.output {
+        background: #34d399 !important;
+      }
+
+      #inputBar.fill.input {
+        background: #a78bfa !important;
+      }
+
+      #outputBar.fill.output {
+        background: #34d399 !important;
+      }
+
+      .stat-bar .fill.input.zero {
+        background: #334155 !important;
+      }
+
+      .stat-bar .fill.output.zero {
+        background: #334155 !important;
+      }
+
 
       .role-buttons {
         display: grid;
@@ -203,12 +314,6 @@
         box-shadow: 0 0 20px rgba(52, 211, 153, 0.1);
       }
 
-      .role-label {
-        font-size: 10px;
-        color: var(--muted);
-        margin-top: 4px;
-      }
-
       .role-indicator {
         display: inline-block;
         width: 8px;
@@ -228,6 +333,53 @@
       .role-indicator.none {
         background: var(--muted);
       }
+
+      .action-btn {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(148, 163, 184, 0.08);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 160ms ease;
+      }
+
+      .action-btn:hover {
+        background: rgba(148, 163, 184, 0.16);
+      }
+
+      .action-btn.danger {
+        background: rgba(251, 113, 133, 0.15);
+        color: #fb7185;
+        border-color: rgba(251, 113, 133, 0.3);
+      }
+
+      .action-btn.danger:hover {
+        background: rgba(251, 113, 133, 0.25);
+      }
+
+      .action-btn.primary {
+        background: rgba(56, 189, 248, 0.15);
+        color: var(--accent);
+        border-color: rgba(56, 189, 248, 0.3);
+      }
+
+      .action-btn.primary:hover {
+        background: rgba(56, 189, 248, 0.25);
+      }
+
+
+      .btn-group {
+        display: flex;
+        gap: 8px;
+      }
+
+      .btn-group .action-btn {
+        flex: 1;
+      }
     </style>
   </head>
   <body>
@@ -238,14 +390,32 @@
           <span id="badge" class="badge">OFF</span>
         </div>
         <div class="subtitle">Multi-agent: Dev ↔ Reviewer loop</div>
+        <div id="statusEl" style="margin-top:6px;font-size:11px;color:var(--muted);">Ready</div>
       </section>
 
-      <section class="body">
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="flow">
+          <span class="tab-icon">⚡</span> Flow
+        </button>
+        <button class="tab-btn" data-tab="skills">
+          <span class="tab-icon">🧠</span> Skills
+        </button>
+        <button class="tab-btn" data-tab="stats">
+          <span class="tab-icon">📊</span> Stats
+        </button>
+        <button class="tab-btn" data-tab="settings">
+          <span class="tab-icon">⚙️</span> Settings
+        </button>
+      </div>
+
+      <!-- Tab: Flow -->
+      <div id="tab-flow" class="tab-content active">
         <div id="manualControls" style="display:none;">
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <button id="copyBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;">📋 Copy</button>
-            <button id="pasteBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;">📥 Paste</button>
-            <button id="sendBtn" style="padding:8px 4px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:background 160ms ease;">🚀 Send</button>
+            <button id="copyBtn" class="action-btn" style="padding:8px 4px;">📋 Copy</button>
+            <button id="pasteBtn" class="action-btn" style="padding:8px 4px;">📥 Paste</button>
+            <button id="sendBtn" class="action-btn" style="padding:8px 4px;">🚀 Send</button>
           </div>
         </div>
 
@@ -265,7 +435,7 @@
             <strong>Clear Tools</strong>
             <span>Clear clipboard &amp; result state</span>
           </div>
-          <button id="clearToolsBtn" style="padding:6px 16px;border:1px solid var(--border);border-radius:12px;background:rgba(251,113,133,0.15);color:#fb7185;font-size:12px;font-weight:600;cursor:pointer;transition:all 160ms ease;border-color:rgba(251,113,133,0.3);">🧹 Clear</button>
+          <button id="clearToolsBtn" class="action-btn danger" style="padding:6px 16px;width:auto;">🧹 Clear</button>
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:12px;">
@@ -287,17 +457,64 @@
           </div>
         </div>
 
-        <button id="pinTabBtn" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:12px;background:rgba(148,163,184,0.08);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:background 160ms ease;">
-          📌 Pin Tab
-        </button>
+        <button id="pinTabBtn" class="action-btn">📌 Pin Tab</button>
+        <button id="agentctxBtn" class="action-btn primary">📋 Agentctx</button>
+      </div>
 
-        <button id="agentctxBtn" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:12px;background:rgba(56,189,248,0.12);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:background 160ms ease;">
-          📋 Agentctx
-        </button>
+      <!-- Tab: Skills -->
+      <div id="tab-skills" class="tab-content">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">🧠 Click a skill to inject it into the chat</div>
+        <div id="skillsList" style="display:flex;flex-direction:column;gap:8px;">
+          <!-- Skills will be rendered here -->
+        </div>
+      </div>
 
-        <div id="status" class="status">Loading...</div>
+      <!-- Tab: Stats -->
+      <div id="tab-stats" class="tab-content">
+        <div class="stats-grid">
+          <div class="stat" style="grid-column: span 2;">
+            <div>This Session</div>
+            <div id="sessionTokens">0</div>
+          </div>
+          <div class="stat">
+            <div>Input</div>
+            <div id="inputTokens">0 <span class="sub">(0%)</span></div>
+            <div class="stat-bar"><div class="fill input" id="inputBar" style="width:0%"></div></div>
+          </div>
+          <div class="stat">
+            <div>Output</div>
+            <div id="outputTokens">0 <span class="sub">(0%)</span></div>
+            <div class="stat-bar"><div class="fill output" id="outputBar" style="width:0%"></div></div>
+          </div>
+        </div>
 
-      </section>
+        <div class="row" style="border-top:1px solid var(--border);padding-top:12px;">
+          <div class="label">
+            <strong>Operations</strong>
+            <span id="opCount">0 total operations</span>
+          </div>
+          <div style="font-size:14px;font-weight:600;" id="avgTokens">0 avg</div>
+        </div>
+
+        <div class="btn-group">
+          <button id="resetTokensBtn" class="action-btn danger">🔄 Reset Session</button>
+        </div>
+      </div>
+
+      <!-- Tab: Settings -->
+      <div id="tab-settings" class="tab-content">
+        <div class="row">
+          <div class="label">
+            <strong>Show Toasts</strong>
+            <span>Show/hide toast notifications during automation</span>
+          </div>
+          <label class="switch">
+            <input id="showToasts" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
     </main>
 
     <script src="popup.js"></script>

@@ -19,15 +19,6 @@ CONTEXT COMMANDS
   changesctx --output
     Also generate changes-context.txt
 
-  grepctx <query>
-    Search project using ripgrep.
-
-    Example:
-      grepctx CircleLoading
-
-  grepctx <query> --output
-    Also generate grep-context.txt
-
   treectx
     Copy tree of current directory.
 

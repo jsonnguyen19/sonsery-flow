@@ -72,6 +72,10 @@ chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
     ownTabId = res?.tabId ?? null;
 });
 
+// Constants
+const PAYLOAD_INTERVAL_MS = 700;
+const RESULT_INTERVAL_MS = 1000;
+
 // Track interval IDs for cleanup
 let payloadIntervalId = null;
 let resultIntervalId = null;
@@ -140,7 +144,7 @@ function startIntervals() {
             .finally(() => {
                 payloadTickRunning = false;
             });
-    }, 700);
+    }, PAYLOAD_INTERVAL_MS);
     
     resultIntervalId = setInterval(() => {
         if (!isContextValid()) {
@@ -162,7 +166,7 @@ function startIntervals() {
             .finally(() => {
                 resultTickRunning = false;
             });
-    }, 1000);
+    }, RESULT_INTERVAL_MS);
     
     console.log('✅ Intervals started');
 }
@@ -196,7 +200,11 @@ async function handleSwitchPayload(payload) {
         const target = parsed.target;
         const message = parsed.message || '';
         
-        window.RunctxBridge.showToast(`🔄 Switching to ${target}...`, 'info');
+        const showToastsState = await chrome.storage.local.get(['showToasts']);
+        const showToasts = showToastsState.showToasts !== false;
+        if (showToasts) {
+            window.RunctxBridge.showToast(`🔄 Switching to ${target}...`, 'info');
+        }
         
         const result = await new Promise((resolve, reject) => {
             chrome.runtime.sendMessage({
@@ -213,13 +221,21 @@ async function handleSwitchPayload(payload) {
         });
         
         if (result?.ok) {
-            window.RunctxBridge.showToast(`✅ Switched to ${target}`, 'success');
+            const showToastsState = await chrome.storage.local.get(['showToasts']);
+            const showToasts = showToastsState.showToasts !== false;
+            if (showToasts) {
+                window.RunctxBridge.showToast(`✅ Switched to ${target}`, 'success');
+            }
             const hash = window.RunctxBridge.HashUtils.hashText(payload);
             setRuntimeState({ lastCodeHash: hash });
             await chrome.storage.local.set({ lastCodeHash: hash });
             return true;
         } else {
-            window.RunctxBridge.showToast(`❌ Switch failed: ${result?.error || 'unknown'}`, 'error');
+            const showToastsState = await chrome.storage.local.get(['showToasts']);
+            const showToasts = showToastsState.showToasts !== false;
+            if (showToasts) {
+                window.RunctxBridge.showToast(`❌ Switch failed: ${result?.error || 'unknown'}`, 'error');
+            }
             window.RunctxBridge.Logger?.error('Switch failed', { error: result?.error });
             return false;
         }
@@ -229,38 +245,44 @@ async function handleSwitchPayload(payload) {
     }
 }
 
-setInterval(() => {
-    if (payloadTickRunning) return;
-    payloadTickRunning = true;
-    isPinnedToThisTab().then((pinned) => {
-        if (!pinned) {
-            payloadTickRunning = false;
-            return;
-        }
-        return RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
-            getState: getRuntimeState,
-            setState: setRuntimeState,
-            onSwitch: handleSwitchPayload,
-        });
-    })
-        .catch(() => {})
-        .finally(() => {
-            payloadTickRunning = false;
-        });
-}, 700);
+// ============================================================
+// TOKEN TRACKING - Send payload/result to background
+// ============================================================
 
-setInterval(() => {
-    if (resultTickRunning) return;
-    resultTickRunning = true;
-    isPinnedToThisTab().then((pinned) => {
-        if (!pinned) return;
-        return RunctxBridge.ResultWatcher.pasteResultIfNeeded({
-            getState: getRuntimeState,
-            setState: setRuntimeState,
+function trackPayload(payload, label) {
+    try {
+        chrome.runtime.sendMessage({
+            type: 'RUNCTX_TRACK_PAYLOAD',
+            payload: payload,
+            label: label || 'Payload sent'
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.warn('Track payload error:', chrome.runtime.lastError);
+            }
         });
-    })
-        .catch(() => {})
-        .finally(() => {
-            resultTickRunning = false;
+    } catch (e) {
+        console.warn('Track payload failed:', e);
+    }
+}
+
+function trackResult(result, label) {
+    try {
+        chrome.runtime.sendMessage({
+            type: 'RUNCTX_TRACK_RESULT',
+            result: result,
+            label: label || 'Result received'
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.warn('Track result error:', chrome.runtime.lastError);
+            }
         });
-}, 1000);
+    } catch (e) {
+        console.warn('Track result failed:', e);
+    }
+}
+
+// Intervals are started via startIntervals() above
+// These duplicate intervals have been removed to prevent race conditions
+
+// Start intervals on load
+startIntervals();

@@ -389,6 +389,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
     env["LC_ALL"] = "C.UTF-8"
+    env["PYTHONUNBUFFERED"] = "1"
 
     process = subprocess.Popen(
         "zsh -ic runctx",
@@ -400,41 +401,76 @@ def run_runctx(payload: str) -> tuple[int, str]:
         encoding="utf-8",
         errors="replace",
         env=env,
+        bufsize=1,  # Line buffered
     )
 
     output_chunks: list[str] = []
+    started_at = time.time()
+    last_update = 0
+    bar_length = 30
+
+    # Use a queue to pass output from thread to main
+    output_queue: queue.Queue[str] = queue.Queue()
 
     def read_output() -> None:
         if process.stdout is None:
             return
 
         for line in process.stdout:
-            output_chunks.append(line)
+            output_queue.put(line)
 
     output_thread = threading.Thread(target=read_output, daemon=True)
     output_thread.start()
 
-    spinner = "|/-\\"
-    started_at = time.time()
-    index = 0
-
     while process.poll() is None:
-        elapsed = int(time.time() - started_at)
-        print(f"\rRunning runctx {spinner[index % len(spinner)]} {elapsed}s", end="", flush=True)
-        index += 1
-        time.sleep(0.2)
+        now = time.time()
+        elapsed = int(now - started_at)
+
+        # Clear progress bar line before printing output
+        if output_queue.qsize() > 0:
+            # Clear the entire line (50 spaces should be enough)
+            print("\r" + " " * 80 + "\r", end="", flush=True)
+
+        # Read all available lines from queue
+        try:
+            while True:
+                line = output_queue.get_nowait()
+                print(line, end="", flush=True)
+                output_chunks.append(line)
+        except queue.Empty:
+            pass
+
+        # Update progress bar every 0.2s, but only if no output in queue
+        if now - last_update > 0.2 and output_queue.qsize() == 0:
+            # Progress bar: [████████░░░░░░] 10s
+            filled = int((elapsed % 60) / 60 * bar_length)
+            bar = "█" * filled + "░" * (bar_length - filled)
+            print(f"\rRunning runctx [{bar}] {elapsed}s", end="", flush=True)
+            last_update = now
+
+        time.sleep(0.05)
+
+    # Clear progress bar line before final output
+    print("\r" + " " * 80 + "\r", end="", flush=True)
+
+    # Read any remaining output
+    try:
+        while True:
+            line = output_queue.get_nowait()
+            print(line, end="", flush=True)
+            output_chunks.append(line)
+    except queue.Empty:
+        pass
 
     output_thread.join(timeout=2)
 
     elapsed = int(time.time() - started_at)
-    print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).          ")
+    print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
+    print()
 
     stdout_stderr = "".join(output_chunks).strip()
-    clipboard_after_run = get_clipboard()
-
-    if clipboard_after_run and clipboard_after_run.strip() != payload.strip():
-        return process.returncode, clipboard_after_run.strip()
-
+    # Always return the actual output from runctx process
+    # The runctx command may modify clipboard, but we want its stdout/stderr
     return process.returncode, stdout_stderr or "runctx finished"
 
 
