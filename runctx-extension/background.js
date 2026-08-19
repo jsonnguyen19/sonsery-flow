@@ -90,23 +90,10 @@ async function handleSwitchTab(target, message) {
   // Switch to the tab
   await chrome.tabs.update(targetTabId, { active: true });
   
-  // Pin the tab
-  await chrome.tabs.update(targetTabId, { pinned: true });
-  
-  // Unpin old tab if any
-  const oldState = await chrome.storage.local.get(['pinnedTabId']);
-  if (oldState.pinnedTabId && oldState.pinnedTabId !== targetTabId) {
-    try {
-      await chrome.tabs.update(oldState.pinnedTabId, { pinned: false });
-    } catch (e) {
-      // Tab may not exist anymore
-    }
-  }
-  
-  // Pin new tab
-  await chrome.tabs.update(targetTabId, { pinned: true });
-  
-  // Save pinned tab id
+  // Save pinned tab id (extension's own pin, not Chrome's native pin)
+  // Note: We don't use chrome.tabs.update({ pinned: true/false }) because:
+  // - Chrome's native pin shrinks the tab, user doesn't want that
+  // - Extension's pin is just a marker in storage for automation targeting
   await chrome.storage.local.set({ pinnedTabId: targetTabId });
   
   // Update tabRoles with new tabId for consistency
@@ -218,5 +205,96 @@ chrome.commands.onCommand.addListener(async (command) => {
     }
     
     console.log(`Toggle automation: ${newState ? 'ON' : 'OFF'}`);
+  }
+});
+
+// ============================================================
+// TOKEN TRACKING - Auto track payload/result
+// ============================================================
+
+const TOKEN_STORAGE_KEY = 'tokenTracking';
+
+function estimateTokens(text) {
+  if (!text) return 0;
+  const charCount = typeof text === 'string' ? text.length : JSON.stringify(text).length;
+  return Math.max(1, Math.ceil(charCount / 4));
+}
+
+async function getTokenState() {
+  const data = await chrome.storage.local.get([TOKEN_STORAGE_KEY]);
+  if (!data[TOKEN_STORAGE_KEY]) {
+    const defaultState = {
+      total: 0,
+      session: 0,
+      input: 0,
+      output: 0,
+      operations: [],
+      sessionStart: Date.now()
+    };
+    await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: defaultState });
+    return defaultState;
+  }
+  return data[TOKEN_STORAGE_KEY];
+}
+
+async function addTokenUsage({ input, output, label, type = 'operation' }) {
+  const state = await getTokenState();
+  const total = (input || 0) + (output || 0);
+  
+  state.total += total;
+  state.session += total;
+  state.input += (input || 0);
+  state.output += (output || 0);
+  
+  state.operations.push({
+    timestamp: Date.now(),
+    label: label || `${type} ${state.operations.length + 1}`,
+    type,
+    input: input || 0,
+    output: output || 0,
+    total
+  });
+  
+  // Keep last 100 operations
+  if (state.operations.length > 100) {
+    state.operations = state.operations.slice(-100);
+  }
+  
+  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: state });
+  return state;
+}
+
+// Listen for payload/result messages from content scripts
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'RUNCTX_TRACK_PAYLOAD') {
+    const payloadText = message.payload || '';
+    const tokens = estimateTokens(payloadText);
+    addTokenUsage({
+      input: tokens,
+      output: 0,
+      label: message.label || 'Payload sent',
+      type: 'payload'
+    }).then(() => {
+      sendResponse({ ok: true, tokens });
+    }).catch(() => {
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+  
+  if (message?.type === 'RUNCTX_TRACK_RESULT') {
+    const resultText = message.result || '';
+    const tokens = estimateTokens(resultText);
+    addTokenUsage({
+      input: 0,
+      output: tokens,
+      label: message.label || 'Result received',
+      type: 'result'
+    }).then(() => {
+      sendResponse({ ok: true, tokens });
+    }).catch(() => {
+      sendResponse({ ok: false });
+    });
+    return true;
   }
 });

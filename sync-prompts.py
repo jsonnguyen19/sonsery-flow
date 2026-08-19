@@ -53,7 +53,7 @@ def main():
     
     # Read prompts
     prompts = {}
-    for name in ['agentctx', 'dev', 'reviewer']:
+    for name in ['agentctx', 'dev', 'reviewer', 'payload-skill', 'dev-skill', 'reviewer-skill', 'project-check-skill', 'test-writing-skill', 'refactor-skill', 'debugging-skill']:
         filepath = prompts_dir / f'{name}.txt'
         if filepath.exists():
             prompts[name] = read_prompt_file(filepath)
@@ -71,6 +71,13 @@ def main():
 const AGENTCTX_CONTENT = `{prompts['agentctx']}`;
 const DEV_CONTENT = `{prompts['dev']}`;
 const REVIEWER_CONTENT = `{prompts['reviewer']}`;
+const PAYLOAD_SKILL_CONTENT = `{prompts['payload-skill']}`;
+const DEV_SKILL_CONTENT = `{prompts['dev-skill']}`;
+const REVIEWER_SKILL_CONTENT = `{prompts['reviewer-skill']}`;
+const PROJECT_CHECK_SKILL_CONTENT = `{prompts['project-check-skill']}`;
+const TEST_WRITING_SKILL_CONTENT = `{prompts['test-writing-skill']}`;
+const REFACTOR_SKILL_CONTENT = `{prompts['refactor-skill']}`;
+const DEBUGGING_SKILL_CONTENT = `{prompts['debugging-skill']}`;
 '''
     
     # Find the section to replace
@@ -110,6 +117,13 @@ const REVIEWER_CONTENT = `{prompts['reviewer']}`;
     print("  - agentctx.txt → AGENTCTX_CONTENT (generic)")
     print("  - dev.txt → DEV_CONTENT (agentctx + Dev role)")
     print("  - reviewer.txt → REVIEWER_CONTENT (agentctx + Reviewer role)")
+    print("  - payload-skill.txt → PAYLOAD_SKILL_CONTENT (payload generator)")
+    print("  - dev-skill.txt → DEV_SKILL_CONTENT (dev role skill)")
+    print("  - reviewer-skill.txt → REVIEWER_SKILL_CONTENT (reviewer role skill)")
+    print("  - project-check-skill.txt → PROJECT_CHECK_SKILL_CONTENT (project check skill)")
+    print("  - test-writing-skill.txt → TEST_WRITING_SKILL_CONTENT (test writing skill)")
+    print("  - refactor-skill.txt → REFACTOR_SKILL_CONTENT (refactor skill)")
+    print("  - debugging-skill.txt → DEBUGGING_SKILL_CONTENT (debugging skill)")
     print("")
     print("🔄 Remember to reload extension after sync!")
 
