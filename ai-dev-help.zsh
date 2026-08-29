@@ -19,59 +19,67 @@ CONTEXT COMMANDS
   changesctx --output
     Also generate changes-context.txt
 
-  treectx
-    Copy tree of current directory.
+RUNCTX PROTOCOL (NEW TOOL-BASED FORMAT)
 
-  treectx <path>
-    Copy tree of path.
-
-  treectx <path> <depth>
-    Custom tree depth.
-
-    Examples:
-      treectx
-      treectx components
-      treectx modules 5
-
-  smartctx <query>
-    Smart context gathering:
-      - git status
-      - matching paths
-      - grep query
-      - basename grep
-      - working diff
-
-    Examples:
-      smartctx components/ui
-      smartctx ImageZoomDialog
-      smartctx EndUserClientLayout footer
-
-RUNCTX PROTOCOL
-
-  1. Copy YAML/JSON payload from AI
+  1. Copy JSON payload from AI
   2. Run:
 
       runctx
 
-  Supported types:
-    - batch
-    - edit
-    - write
+  Supported tools:
+    - shell: run shell commands
+    - read: read files (with optional start/end range)
+    - replace: edit files (search and replace)
+    - write: create or overwrite files
 
-BATCH ACTIONS
+  Special types:
+    - switch: switch between dev/reviewer agents
+    - done: mark task as complete
 
-  Context:
-    - status
-    - tree
-    - smart
-    - file
-    - file_range
-    - grep
-    - staged
-    - changes
+PAYLOAD EXAMPLES
 
-  Command:
-    - run
+  Shell:
+    {
+      "id": 1760000000000,
+      "tool": "shell",
+      "commands": ["ls -la", "git status --short"]
+    }
+
+  Read:
+    {
+      "id": 1760000000001,
+      "tool": "read",
+      "files": [
+        {"path": "package.json"},
+        {"path": "src/index.ts", "start": 1, "end": 50}
+      ]
+    }
+
+  Replace:
+    {
+      "id": 1760000000002,
+      "tool": "replace",
+      "files": [
+        {"path": "src/config.ts", "search": "old text", "replace": "new text"}
+      ]
+    }
+
+  Write:
+    {
+      "id": 1760000000003,
+      "tool": "write",
+      "files": [
+        {"path": "src/new.ts", "content": "export const foo = 'bar';\n"}
+      ]
+    }
+
+RESPONSE FORMAT
+
+  {
+    "success": true/false,
+    "data": [...],
+    "error": null or error message
+  }
 
 RUN COMMAND RULES
 

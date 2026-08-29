@@ -11,8 +11,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUNCTX_TYPES = {"batch", "edit", "write"}
-BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
+RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
+READ_KEYS = {"path", "start", "end"}
+SHELL_KEYS = {"commands"}
+REPLACE_KEYS = {"path", "search", "replace"}
+WRITE_KEYS = {"path", "content"}
 
 CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
@@ -27,7 +30,7 @@ latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
 
-CLIPBOARD_LISTENER_PS1 = r'''
+CLIPBOARD_LISTENER_PS1 = r"""
 Add-Type -AssemblyName System.Windows.Forms
 
 Add-Type @"
@@ -75,7 +78,7 @@ $listener.add_ClipboardChanged({
 
 Write-Output "###LISTENER_READY###"
 [System.Windows.Forms.Application]::Run($listener)
-'''
+"""
 
 
 def start_clipboard_listener() -> subprocess.Popen | None:
@@ -208,6 +211,7 @@ def get_latest_result_payload() -> dict[str, str | bool]:
             "result": latest_result,
         }
 
+
 def consume_latest_result() -> None:
     global latest_result, latest_result_hash
     with latest_result_lock:
@@ -271,7 +275,9 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     try:
         server = ThreadingHTTPServer((BRIDGE_HOST, BRIDGE_PORT), BridgeHandler)
     except OSError as exc:
-        print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
+        print(
+            f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}"
+        )
         return None
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -298,17 +304,13 @@ def extract_code_fence(text: str) -> str:
 
 
 def invalid_result(reason: str, *, hint: str = "") -> str:
-    lines = [
-        "RUNCTX_RESULT",
-        "status: ignored",
-        "",
-        f"Reason: {reason}",
-    ]
+    error_data = {"success": False, "data": [], "error": reason}
 
+    # Add hint if provided
     if hint:
-        lines.extend(["", f"Hint: {hint}"])
+        error_data["hint"] = hint
 
-    return "\n".join(lines).strip()
+    return json.dumps(error_data, ensure_ascii=False)
 
 
 def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
@@ -321,6 +323,7 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
 
     try:
         import yaml
+
         data = yaml.safe_load(payload)
     except Exception as exc:
         return None, f"YAML/JSON parse failed: {exc}"
@@ -328,57 +331,89 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
     if not isinstance(data, dict):
         return None, "Payload root must be an object"
 
-    ctx_type = data.get("type")
-    if ctx_type not in RUNCTX_TYPES:
-        return None, f"Unsupported or missing type: {ctx_type!r}"
+    # Check for required id field
+    if "id" not in data:
+        return None, "Payload must include an 'id' field"
+    if not isinstance(data["id"], int):
+        return None, "Payload 'id' must be an integer"
 
-    if ctx_type == "batch":
-        items = data.get("items")
-        if not isinstance(items, list) or not items:
-            return None, "Batch payload must include a non-empty items array"
-        allowed = BATCH_ACTION_KEYS | {"context", "depth", "start", "end"}
-        for index, item in enumerate(items):
-            if not isinstance(item, dict):
-                return None, f"Batch item #{index + 1} must be an object"
-            unsupported = [key for key in item if key not in allowed]
-            if unsupported:
-                return None, f"Batch item #{index + 1} contains unsupported keys: {', '.join(unsupported)}"
-            actions = [key for key in BATCH_ACTION_KEYS if key in item]
-            if len(actions) != 1:
-                return None, f"Batch item #{index + 1} must contain exactly one action key: {', '.join(sorted(BATCH_ACTION_KEYS))}"
-            if "run" in item:
-                if not isinstance(item["run"], str) or not item["run"].strip():
-                    return None, "Run command must be a non-empty string"
-                if "\n" in item["run"] or "\r" in item["run"]:
-                    return None, "Run command must be a single-line command"
+    tool = data.get("tool")
+    if tool not in RUNCTX_TOOLS:
+        return None, f"Unsupported or missing tool: {tool!r}"
+
+    if tool == "shell":
+        commands = data.get("commands")
+        if not isinstance(commands, list) or not commands:
+            return None, "Shell tool must include a non-empty commands array"
+        for index, cmd in enumerate(commands):
+            if not isinstance(cmd, str) or not cmd.strip():
+                return None, f"Shell command #{index + 1} must be a non-empty string"
+            if "\n" in cmd or "\r" in cmd:
+                return None, f"Shell command #{index + 1} must be a single-line command"
         return data, ""
 
-    if ctx_type == "edit":
-        edits = data.get("edits")
-        if not isinstance(edits, list) or not edits:
-            return None, "Edit payload must include a non-empty edits array"
-        for index, edit in enumerate(edits):
-            if not isinstance(edit, dict):
-                return None, f"Edit item #{index + 1} must be an object"
-            if set(edit.keys()) != {"file", "search", "replace"}:
-                return None, f"Edit item #{index + 1} must contain only file, search, replace"
-            if not isinstance(edit["file"], str) or not isinstance(edit["search"], str) or not isinstance(edit["replace"], str):
-                return None, f"Edit item #{index + 1} fields must be strings"
-        return data, ""
-
-    if ctx_type == "write":
+    if tool == "read":
         files = data.get("files")
         if not isinstance(files, list) or not files:
-            return None, "Write payload must include a non-empty files array"
+            return None, "Read tool must include a non-empty files array"
+        for index, item in enumerate(files):
+            if not isinstance(item, dict):
+                return None, f"Read item #{index + 1} must be an object"
+            if "path" not in item:
+                return None, f"Read item #{index + 1} must include 'path'"
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return None, f"Read item #{index + 1} 'path' must be a non-empty string"
+            if "start" in item and not isinstance(item["start"], int):
+                return None, f"Read item #{index + 1} 'start' must be an integer"
+            if "end" in item and not isinstance(item["end"], int):
+                return None, f"Read item #{index + 1} 'end' must be an integer"
+            if "start" in item and "end" in item and item["start"] > item["end"]:
+                return None, f"Read item #{index + 1} 'start' must be <= 'end'"
+        return data, ""
+
+    if tool == "replace":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None, "Replace tool must include a non-empty files array"
+        for index, item in enumerate(files):
+            if not isinstance(item, dict):
+                return None, f"Replace item #{index + 1} must be an object"
+            if set(item.keys()) != {"path", "search", "replace"}:
+                return (
+                    None,
+                    f"Replace item #{index + 1} must contain only path, search, replace",
+                )
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return (
+                    None,
+                    f"Replace item #{index + 1} 'path' must be a non-empty string",
+                )
+            if not isinstance(item["search"], str):
+                return None, f"Replace item #{index + 1} 'search' must be a string"
+            if not isinstance(item["replace"], str):
+                return None, f"Replace item #{index + 1} 'replace' must be a string"
+        return data, ""
+
+    if tool == "write":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None, "Write tool must include a non-empty files array"
         for index, item in enumerate(files):
             if not isinstance(item, dict):
                 return None, f"Write item #{index + 1} must be an object"
-            if set(item.keys()) != {"file", "content"}:
-                return None, f"Write item #{index + 1} must contain only file and content"
-            if not isinstance(item["file"], str) or not isinstance(item["content"], str):
-                return None, f"Write item #{index + 1} fields must be strings"
+            if set(item.keys()) != {"path", "content"}:
+                return (
+                    None,
+                    f"Write item #{index + 1} must contain only path and content",
+                )
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return (
+                    None,
+                    f"Write item #{index + 1} 'path' must be a non-empty string",
+                )
+            if not isinstance(item["content"], str):
+                return None, f"Write item #{index + 1} 'content' must be a string"
         return data, ""
-
 
     return None, "Unknown runctx payload error"
 
@@ -483,9 +518,13 @@ def main() -> int:
     event_driven = listener_process is not None
 
     if event_driven:
-        print("Mode: event-driven clipboard listener (no polling) + localhost result bridge")
+        print(
+            "Mode: event-driven clipboard listener (no polling) + localhost result bridge"
+        )
     else:
-        print("Mode: polling fallback (clipboard listener unavailable) + localhost result bridge")
+        print(
+            "Mode: polling fallback (clipboard listener unavailable) + localhost result bridge"
+        )
 
     print("Waiting for runctx payload in clipboard...")
 
@@ -497,7 +536,9 @@ def main() -> int:
             try:
                 if event_driven:
                     if listener_process.poll() is not None:
-                        print("WARN: clipboard listener process died, falling back to polling")
+                        print(
+                            "WARN: clipboard listener process died, falling back to polling"
+                        )
                         event_driven = False
                         text = get_clipboard()
                     else:
@@ -515,14 +556,22 @@ def main() -> int:
                     and current_hash != last_input_hash
                     and current_hash != last_output_hash
                 ):
-                    # Strict check: valid type declaration must be at the very beginning lines
+                    # Strict check: valid tool declaration must be at the very beginning lines
                     cleaned_text = extract_code_fence(text)
                     first_lines = "\n".join(cleaned_text.splitlines()[:3])
-                    has_valid_type = any(
-                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
-                        for t in RUNCTX_TYPES
+                    has_valid_tool = any(
+                        any(
+                            pats in first_lines
+                            for pats in [
+                                f'"tool": "{t}"',
+                                f'"tool":"{t}"',
+                                f"tool: {t}",
+                                f"tool:  {t}",
+                            ]
+                        )
+                        for t in RUNCTX_TOOLS
                     )
-                    if not has_valid_type:
+                    if not has_valid_tool:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
                         time.sleep(0.5)
@@ -533,7 +582,10 @@ def main() -> int:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
-                        if invalid_reason == "Clipboard contains a previous RUNCTX_RESULT":
+                        if (
+                            invalid_reason
+                            == "Clipboard contains a previous RUNCTX_RESULT"
+                        ):
                             time.sleep(0.5)
                             continue
 
@@ -566,16 +618,46 @@ def main() -> int:
                     print("===================================")
 
                     code, output = run_runctx(payload)
-                    status = "success" if code == 0 else "failed"
+                    success = code == 0
 
-                    wrapped_output = "\n".join(
-                        [
-                            "RUNCTX_RESULT",
-                            f"status: {status}",
-                            "",
-                            output,
-                        ]
-                    ).strip()
+                    # Parse output into structured format
+                    data_items = []
+                    error_msg = None
+
+                    if success:
+                        # Parse output as structured data
+                        try:
+                            # Check if output is already JSON (from batch processing)
+                            if output.strip().startswith(
+                                "["
+                            ) or output.strip().startswith("{"):
+                                parsed = json.loads(output)
+                                data_items = (
+                                    parsed if isinstance(parsed, list) else [parsed]
+                                )
+                            else:
+                                # Split by newlines for shell commands
+                                lines = [
+                                    line.strip()
+                                    for line in output.strip().split("\n")
+                                    if line.strip()
+                                ]
+                                data_items = (
+                                    lines
+                                    if lines
+                                    else [output]
+                                    if output.strip()
+                                    else []
+                                )
+                        except Exception:
+                            data_items = [output] if output.strip() else []
+                    else:
+                        error_msg = output or "Command failed"
+
+                    wrapped_output = json.dumps(
+                        {"success": success, "data": data_items, "error": error_msg},
+                        ensure_ascii=False,
+                    )
 
                     set_latest_result(wrapped_output)
 

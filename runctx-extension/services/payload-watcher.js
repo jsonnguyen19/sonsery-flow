@@ -7,10 +7,29 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
-const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move', 'switch', 'done'];
+const RUNCTX_TOOLS = ['shell', 'read', 'replace', 'write'];
+const RUNCTX_SPECIAL_TYPES = ['switch', 'done'];
 
-function hasRunctxTypeDeclaration(payload) {
-  return RUNCTX_PAYLOAD_TYPES.some((type) => {
+function hasRunctxToolDeclaration(payload) {
+  // Check for tool-based payload
+  const hasTool = RUNCTX_TOOLS.some((tool) => {
+    const jsonToolWithSpace = `"tool": "${tool}"`;
+    const jsonToolNoSpace = `"tool":"${tool}"`;
+    const singleQuoteToolWithSpace = `'tool': '${tool}'`;
+    const singleQuoteToolNoSpace = `'tool':'${tool}'`;
+    const yamlTool = new RegExp(`^tool:\\s*${tool}\\s*$`, 'm');
+
+    return (
+      payload.includes(jsonToolWithSpace) ||
+      payload.includes(jsonToolNoSpace) ||
+      payload.includes(singleQuoteToolWithSpace) ||
+      payload.includes(singleQuoteToolNoSpace) ||
+      yamlTool.test(payload)
+    );
+  });
+  
+  // Check for special types
+  const hasSpecial = RUNCTX_SPECIAL_TYPES.some((type) => {
     const jsonTypeWithSpace = `"type": "${type}"`;
     const jsonTypeNoSpace = `"type":"${type}"`;
     const singleQuoteTypeWithSpace = `'type': '${type}'`;
@@ -25,13 +44,16 @@ function hasRunctxTypeDeclaration(payload) {
       yamlType.test(payload)
     );
   });
+  
+  return hasTool || hasSpecial;
 }
 
 function looksLikeRunctxPayload(text) {
   const payload = window.RunctxBridge.HashUtils.cleanCodeBlock(text);
   if (!payload) return false;
-  if (!(payload.includes('"type"') || payload.includes("'type'") || /^type:\s*/m.test(payload))) return false;
-  return hasRunctxTypeDeclaration(payload);
+  if (!(payload.includes('"tool"') || payload.includes("'tool'") || /^tool:\\s*/m.test(payload) ||
+        payload.includes('"type"') || payload.includes("'type'") || /^type:\\s*/m.test(payload))) return false;
+  return hasRunctxToolDeclaration(payload);
 }
 
 function isAssistantOwnedBlock(node) {
@@ -212,6 +234,10 @@ window.RunctxBridge.PayloadWatcher = {
         }
         resetPendingPayload();
         return;
+      }
+      // Also check for tool-based payloads with special handling
+      if (parsed.tool && RUNCTX_TOOLS.includes(parsed.tool)) {
+        // Valid tool payload, proceed with normal copy
       }
     } catch (e) {
       // Not JSON or invalid, proceed with normal copy

@@ -55,7 +55,7 @@ runctx
 Nếu chưa đủ context:
 
 - Ưu tiên tạo payload batch để điều tra.
-- Không yêu cầu user tự chạy smartctx, treectx.
+- Không yêu cầu user tự chạy các tool context cũ (đã thay thế bằng tool-based payload).
 - Tự tạo payload batch tương ứng.
 - Không đoán code.
 - Không đoán file contents.

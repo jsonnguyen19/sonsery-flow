@@ -145,191 +145,7 @@ changesctx() {
   rm -f "$tmp"
 }
 
-treectx() {
-  local target="${1:-.}"
-  local depth="${2:-3}"
-  local tmp="/tmp/treectx.txt"
-  local output_file="tree-context.txt"
-  local display=false
-  local generate_file=false
-  local silent=false
-
-  # Parse flags
-  local args=()
-  for arg in "$@"; do
-    case "$arg" in
-      --display)
-        display=true
-        ;;
-      --output)
-        generate_file=true
-        ;;
-      --silent)
-        silent=true
-        ;;
-      *)
-        args+=("$arg")
-        ;;
-    esac
-  done
-
-  # Rebuild target and depth from args
-  if [[ ${#args[@]} -gt 0 ]]; then
-    target="${args[0]}"
-  fi
-  if [[ ${#args[@]} -gt 1 ]]; then
-    depth="${args[1]}"
-  fi
-
-  tree "$target" \
-    -L "$depth" \
-    -I 'node_modules|.git|.next|dist|build|coverage' \
-    --dirsfirst \
-    --charset ascii \
-    > "$tmp" 2>/dev/null
-
-  if [[ -s "$tmp" ]]; then
-    _sonsery_copy_utf8_to_clip "$tmp"
-    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
-
-    if [[ "$silent" == "true" ]]; then
-      echo "OK: copied tree context to clipboard"
-      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
-    else
-      _sonsery_display_output "$tmp" "TREE: $target depth=$depth (copied to clipboard)"
-    fi
-  else
-    if [[ "$silent" == "true" ]]; then
-      echo "INFO: No tree output for: $target"
-    else
-      _sonsery_display_output "$tmp" "TREE: $target depth=$depth (no output)"
-    fi
-  fi
-
-  rm -f "$tmp"
-}
-
-smartctx() {
-  local query="$*"
-  local tmp="/tmp/smartctx.txt"
-  local output_file="smart-context.txt"
-  local display=false
-  local generate_file=false
-  local silent=false
-  local basename_query=""
-
-  # Parse flags
-  local args=()
-  for arg in "$@"; do
-    case "$arg" in
-      --display)
-        display=true
-        ;;
-      --output)
-        generate_file=true
-        ;;
-      --silent)
-        silent=true
-        ;;
-      *)
-        args+=("$arg")
-        ;;
-    esac
-  done
-
-  # Rebuild query from args
-  query="${args[*]}"
-
-  if [[ -n "$query" ]]; then
-    basename_query="$(basename "$query")"
-    basename_query="${basename_query%.*}"
-  fi
-
-  : > "$tmp"
-
-  echo "===== QUERY =====" >> "$tmp"
-  echo "$query" >> "$tmp"
-  echo >> "$tmp"
-
-  echo "===== GIT STATUS =====" >> "$tmp"
-  git status --short >> "$tmp"
-  echo >> "$tmp"
-
-  echo "===== MATCHING FILE PATHS =====" >> "$tmp"
-  rg --files \
-    --glob '!node_modules' \
-    --glob '!.git' \
-    --glob '!.next' \
-    --glob '!dist' \
-    --glob '!build' \
-    --glob '!coverage' \
-    --glob '!grep-context.txt' \
-    --glob '!tree-context.txt' \
-    --glob '!staged-changes-context.txt' \
-    --glob '!changes-context.txt' \
-    --glob '!ai-context.txt' \
-    2>/dev/null | rg -i -- "$query" | head -n 80 >> "$tmp"
-  echo >> "$tmp"
-
-  echo "===== GREP QUERY =====" >> "$tmp"
-  rg -n --hidden \
-    --glob '!node_modules' \
-    --glob '!.git' \
-    --glob '!.next' \
-    --glob '!dist' \
-    --glob '!build' \
-    --glob '!coverage' \
-    --glob '!grep-context.txt' \
-    --glob '!tree-context.txt' \
-    --glob '!staged-changes-context.txt' \
-    --glob '!changes-context.txt' \
-    --glob '!ai-context.txt' \
-    2>/dev/null -- "$query" . | head -n 200 >> "$tmp"
-  echo >> "$tmp"
-
-  if [[ -n "$basename_query" && "$basename_query" != "$query" ]]; then
-    echo "===== GREP BASENAME: $basename_query =====" >> "$tmp"
-    rg -n --hidden \
-      --glob '!node_modules' \
-      --glob '!.git' \
-      --glob '!.next' \
-      --glob '!dist' \
-      --glob '!build' \
-      --glob '!coverage' \
-      2>/dev/null "$basename_query" . | head -n 200 >> "$tmp"
-    echo >> "$tmp"
-  fi
-
-  echo "===== WORKING DIFF =====" >> "$tmp"
-  git --no-pager diff --minimal --no-ext-diff -- . \
-    ':(exclude)node_modules' \
-    ':(exclude).git' \
-    ':(exclude).next' \
-    ':(exclude)dist' \
-    ':(exclude)build' \
-    ':(exclude)coverage' \
-    >> "$tmp"
-
-  if [[ -s "$tmp" ]]; then
-    _sonsery_copy_utf8_to_clip "$tmp"
-    [[ "$generate_file" == "true" ]] && cp "$tmp" "$output_file"
-
-    if [[ "$silent" == "true" ]]; then
-      echo "OK: copied smart context to clipboard"
-      [[ "$generate_file" == "true" ]] && echo "OK: generated $output_file"
-    else
-      _sonsery_display_output "$tmp" "SMART CONTEXT: $query (copied to clipboard)"
-    fi
-  else
-    if [[ "$silent" == "true" ]]; then
-      echo "INFO: No smart context output"
-    else
-      _sonsery_display_output "$tmp" "SMART CONTEXT: $query (no output)"
-    fi
-  fi
-
-  rm -f "$tmp"
-}
+# treectx and smartctx removed - no longer used (replaced by tool-based payloads)
 
 runctx() {
   local input="/tmp/runctx-input.txt"
@@ -500,149 +316,7 @@ def write_batch(data):
                 out.write(f"===== INVALID ITEM =====\n{item!r}\n\n")
                 continue
 
-            if item.get("status"):
-                out.write("===== GIT STATUS =====\n")
-                code, output = run_shell("git status --short")
-                out.write(output)
-                out.write("\n")
-
-            elif "tree" in item:
-                target = str(item.get("tree") or ".")
-                depth = int(item.get("depth", 3))
-                out.write(f"===== TREE: {target} depth={depth} =====\n")
-
-                code, output = run_args([
-                    "tree",
-                    target,
-                    "-L",
-                    str(depth),
-                    "-I",
-                    "node_modules|.git|.next|dist|build|coverage",
-                    "--dirsfirst",
-                    "--charset",
-                    "ascii",
-                ])
-
-                out.write(output)
-                out.write("\n")
-
-            elif "smart" in item:
-                query = str(item["smart"])
-                out.write(f"===== SMART: {query} =====\n")
-
-                out.write("===== GIT STATUS =====\n")
-                _code, output = run_shell("git status --short")
-                out.write(output)
-                out.write("\n")
-
-                out.write("===== MATCHING FILE PATHS =====\n")
-                _code, output = run_shell(
-                    "rg --files --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' --glob '!coverage' "
-                    f"| rg -i {query!r} | head -n 80"
-                )
-                out.write(output)
-                out.write("\n")
-
-                out.write("===== GREP QUERY =====\n")
-                _code, output = run_shell(
-                    "rg -n --hidden --glob '!node_modules' --glob '!.git' --glob '!.next' --glob '!dist' --glob '!build' --glob '!coverage' "
-                    f"{query!r} . | head -n 200"
-                )
-                out.write(output)
-                out.write("\n")
-
-                out.write("===== WORKING DIFF =====\n")
-                _code, output = run_shell(
-                    "git --no-pager diff --minimal --no-ext-diff -- . "
-                    "':(exclude)node_modules' ':(exclude).git' ':(exclude).next' "
-                    "':(exclude)dist' ':(exclude)build' ':(exclude)coverage'"
-                )
-                out.write(output)
-                out.write("\n")
-
-            elif "file" in item:
-                path = safe_path(str(item["file"]))
-                out.write(f"===== FILE: {path} =====\n")
-
-                if not path.exists():
-                    out.write(f"SKIPPED: missing {path}\n\n")
-                    continue
-
-                content = read_text(path)
-                out.write(normalize_output(content, MAX_FILE_CHARS))
-                out.write("\n\n")
-
-            elif "file_range" in item:
-                spec = item["file_range"]
-
-                if isinstance(spec, str):
-                    path = safe_path(spec)
-                    start = item.get("start")
-                    end = item.get("end")
-                else:
-                    path = safe_path(str(spec["file"]))
-                    start = spec.get("start")
-                    end = spec.get("end")
-
-                out.write(f"===== FILE RANGE: {path} {start or 1}-{end or 'EOF'} =====\n")
-
-                if not path.exists():
-                    out.write(f"SKIPPED: missing {path}\n\n")
-                    continue
-
-                out.write(read_file_range(path, start, end))
-                out.write("\n\n")
-
-            elif "grep" in item:
-                query = str(item["grep"])
-                context = int(item.get("context", 0))
-                out.write(f"===== GREP: {query} =====\n")
-
-                args = ["rg", "-F", "-n"]
-
-                if context > 0:
-                    args.extend(["-C", str(context)])
-
-                args.extend([
-                    "--hidden",
-                    "--glob", "!node_modules",
-                    "--glob", "!.git",
-                    "--glob", "!.next",
-                    "--glob", "!dist",
-                    "--glob", "!build",
-                    "--glob", "!coverage",
-                    "--glob", "!grep-context.txt",
-                    "--glob", "!tree-context.txt",
-                    "--glob", "!staged-changes-context.txt",
-                    "--glob", "!changes-context.txt",
-                    "--glob", "!ai-context.txt",
-                    "--",
-                    query,
-                    ".",
-                ])
-
-                _code, output = run_args(args)
-                limit = 300 if context > 0 else 200
-                out.write("\n".join(output.splitlines()[:limit]))
-                out.write("\n")
-
-            elif item.get("staged"):
-                out.write("===== STAGED DIFF =====\n")
-                _code, output = run_shell("git --no-pager diff --cached --minimal --no-ext-diff")
-                out.write(output)
-                out.write("\n")
-
-            elif item.get("changes"):
-                out.write("===== WORKING DIFF =====\n")
-                _code, output = run_shell(
-                    "git --no-pager diff --minimal --no-ext-diff -- . "
-                    "':(exclude)node_modules' ':(exclude).git' ':(exclude).next' "
-                    "':(exclude)dist' ':(exclude)build' ':(exclude)coverage'"
-                )
-                out.write(output)
-                out.write("\n")
-
-            elif "run" in item:
+            if "run" in item:
                 cmd = str(item["run"]).strip()
 
                 out.write(f"===== RUN: {cmd} =====\n")
@@ -653,6 +327,91 @@ def write_batch(data):
                 out.write(output)
                 out.write("\n")
 
+            elif "file_range" in item:
+                spec = item["file_range"]
+                if isinstance(spec, str):
+                    path = safe_path(spec)
+                    start = item.get("start")
+                    end = item.get("end")
+                else:
+                    path = safe_path(str(spec.get("file", "")))
+                    start = spec.get("start")
+                    end = spec.get("end")
+
+                out.write(f"===== FILE RANGE: {path} {start or 1}-{end or 'EOF'} =====\n")
+                if not path.exists():
+                    out.write(f"SKIPPED: missing {path}\n\n")
+                else:
+                    lines = read_text(path).splitlines()
+                    start_line = max(1, int(start or 1))
+                    end_line = min(len(lines), int(end or len(lines)))
+                    if start_line > end_line:
+                        out.write("SKIPPED: start > end\n\n")
+                    else:
+                        selected = lines[start_line - 1:end_line]
+                        out.write("\n".join(f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line)))
+                        out.write("\n\n")
+
+            elif "shell" in item:
+                commands = item["shell"]
+                if isinstance(commands, str):
+                    commands = [commands]
+                for cmd in commands:
+                    out.write(f"===== SHELL: {cmd} =====\n")
+                    out.write(f"COMMAND: {cmd}\n")
+                    code, output = run_shell(cmd)
+                    out.write(f"EXIT_CODE: {code}\n")
+                    out.write("===== OUTPUT =====\n")
+                    out.write(output)
+                    out.write("\n")
+
+            elif "read" in item:
+                read_spec = item["read"]
+                if isinstance(read_spec, str):
+                    path = safe_path(read_spec)
+                    start = item.get("start")
+                    end = item.get("end")
+                else:
+                    path = safe_path(str(read_spec.get("path", "")))
+                    start = read_spec.get("start")
+                    end = read_spec.get("end")
+
+                out.write(f"===== READ: {path} {start or 1}-{end or 'EOF'} =====\n")
+                if not path.exists():
+                    out.write(f"SKIPPED: missing {path}\n\n")
+                else:
+                    content = read_text(path)
+                    out.write(normalize_output(content, MAX_FILE_CHARS))
+                    out.write("\n\n")
+
+            elif "replace" in item:
+                replace_spec = item["replace"]
+                path = safe_path(str(replace_spec.get("path", "")))
+                search = replace_spec.get("search", "")
+                replace = replace_spec.get("replace", "")
+
+                out.write(f"===== REPLACE: {path} =====\n")
+                if not path.exists():
+                    out.write(f"SKIPPED: missing {path}\n\n")
+                else:
+                    content = read_text(path)
+                    count = content.count(search)
+                    if count != 1:
+                        out.write(f"ERROR: search matched {count} times\n")
+                        out.write(f"SEARCH: {search!r}\n\n")
+                    else:
+                        write_text(path, content.replace(search, replace))
+                        out.write(f"OK: updated {path}\n\n")
+
+            elif "write" in item:
+                write_spec = item["write"]
+                path = safe_path(str(write_spec.get("path", "")))
+                content = str(write_spec.get("content", "")).rstrip() + "\n"
+
+                out.write(f"===== WRITE: {path} =====\n")
+                write_text(path, content)
+                out.write(f"OK: wrote {path}\n\n")
+
             else:
                 out.write(f"===== UNKNOWN ITEM =====\n{item!r}\n\n")
 
@@ -661,43 +420,111 @@ def write_batch(data):
 
 raw = input_path.read_text(encoding="utf-8", errors="replace").strip()
 data = load_payload(raw)
-ctx_type = data.get("type")
 
-if ctx_type == "batch":
-    write_batch(data)
+# Check for new tool-based format first
+if "tool" in data and data["tool"] in ["shell", "read", "replace", "write"]:
+    tool = data["tool"]
 
-elif ctx_type == "edit":
-    for edit in data.get("edits", []):
-        path = safe_path(str(edit["file"]))
-        old = edit["search"]
-        new = edit["replace"]
+    if tool == "shell":
+        commands = data.get("commands", [])
+        for cmd in commands:
+            print(f"===== SHELL: {cmd} =====")
+            code, output = run_shell(cmd)
+            print(output)
 
-        if not path.exists():
-            print(f"ERROR: missing file: {path}")
-            sys.exit(1)
+    elif tool == "read":
+        files = data.get("files", [])
+        for item in files:
+            path = safe_path(str(item["path"]))
+            start = item.get("start")
+            end = item.get("end")
 
-        content = read_text(path)
-        count = content.count(old)
+            print(f"===== READ: {path} {start or 1}-{end or 'EOF'} =====")
+            if not path.exists():
+                print(f"SKIPPED: missing {path}")
+            else:
+                if start is not None or end is not None:
+                    output = read_file_range(path, start, end)
+                    print(output)
+                else:
+                    content = read_text(path)
+                    print(normalize_output(content, MAX_FILE_CHARS))
 
-        if count != 1:
-            print(f"ERROR: {path} search matched {count} times")
-            print(f"SEARCH: {old!r}")
-            sys.exit(1)
+    elif tool == "replace":
+        files = data.get("files", [])
+        for item in files:
+            path = safe_path(str(item["path"]))
+            search = item["search"]
+            replace = item["replace"]
 
-        write_text(path, content.replace(old, new))
-        print(f"OK: updated {path}")
+            print(f"===== REPLACE: {path} =====")
+            if not path.exists():
+                print(f"ERROR: missing file: {path}")
+                sys.exit(1)
 
-elif ctx_type == "write":
-    for item in data.get("files", []):
-        path = safe_path(str(item["file"]))
-        content = str(item.get("content", "")).rstrip() + "\n"
+            content = read_text(path)
+            count = content.count(search)
 
-        write_text(path, content)
-        print(f"OK: wrote {path}")
+            if count != 1:
+                print(f"ERROR: {path} search matched {count} times")
+                print(f"SEARCH: {search!r}")
+                sys.exit(1)
 
+            write_text(path, content.replace(search, replace))
+            print(f"OK: updated {path}")
+
+    elif tool == "write":
+        files = data.get("files", [])
+        for item in files:
+            path = safe_path(str(item["path"]))
+            content = str(item.get("content", "")).rstrip() + "\n"
+
+            print(f"===== WRITE: {path} =====")
+            write_text(path, content)
+            print(f"OK: wrote {path}")
+
+# Check for old format (batch/edit/write)
+elif "type" in data and data["type"] in ["batch", "edit", "write"]:
+    ctx_type = data["type"]
+
+    if ctx_type == "batch":
+        write_batch(data)
+
+    elif ctx_type == "edit":
+        for edit in data.get("edits", []):
+            # Support both old (file) and new (path) format
+            path_key = "path" if "path" in edit else "file"
+            path = safe_path(str(edit[path_key]))
+            old = edit["search"]
+            new = edit["replace"]
+
+            if not path.exists():
+                print(f"ERROR: missing file: {path}")
+                sys.exit(1)
+
+            content = read_text(path)
+            count = content.count(old)
+
+            if count != 1:
+                print(f"ERROR: {path} search matched {count} times")
+                print(f"SEARCH: {old!r}")
+                sys.exit(1)
+
+            write_text(path, content.replace(old, new))
+            print(f"OK: updated {path}")
+
+    elif ctx_type == "write":
+        for item in data.get("files", []):
+            # Support both old (file) and new (path) format
+            path_key = "path" if "path" in item else "file"
+            path = safe_path(str(item[path_key]))
+            content = str(item.get("content", "")).rstrip() + "\n"
+
+            write_text(path, content)
+            print(f"OK: wrote {path}")
 
 else:
-    print(f"ERROR: Unknown type: {ctx_type}")
+    print(f"ERROR: Unknown payload format. Missing 'tool' or 'type' field.")
     sys.exit(1)
 PY
 
@@ -717,8 +544,6 @@ cnctx() {
     staged-changes-context.txt
     changes-context.txt
     grep-context.txt
-    tree-context.txt
-    smart-context.txt
     ai-context.txt
   )
 
