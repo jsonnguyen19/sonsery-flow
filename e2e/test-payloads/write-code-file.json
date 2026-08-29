@@ -1,9 +1,0 @@
-{
-  "type": "write",
-  "files": [
-    {
-      "file": "e2e/output/generated.ts",
-      "content": "export const generated = () => {\n  return 'auto-generated';\n};\n"
-    }
-  ]
-}

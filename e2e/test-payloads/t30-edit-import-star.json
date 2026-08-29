@@ -1,1 +1,0 @@
-{"type":"edit","edits":[{"file":"loader.ts","search":"import * as old from 'x'","replace":"import * as new from 'y'"}]}

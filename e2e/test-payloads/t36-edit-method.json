@@ -1,1 +1,0 @@
-{"type":"edit","edits":[{"file":"class.ts","search":"oldMethod() { }","replace":"newMethod() { }"}]}
