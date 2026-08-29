@@ -2,8 +2,8 @@
 module.exports = {
     appName: 'TestApp',
     version: '1.0.0',
-    port: 3000,
-    env: 'development',
+    port: 5000,
+    env: 'production',
     debug: true,
     database: {
         host: 'localhost',
