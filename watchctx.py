@@ -23,6 +23,7 @@ CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
+PID_FILE = STATE_DIR / "watchctx.pid"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
 
@@ -629,7 +630,58 @@ def run_runctx(payload: str) -> tuple[int, str]:
     return process.returncode, stdout_stderr or "runctx finished"
 
 
+def is_process_running(pid: int) -> bool:
+    """Check if a process with given PID is running."""
+    try:
+        # Send signal 0 to check if process exists
+        import signal
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+    except Exception:
+        return False
+
+def shutdown_old_watchctx() -> None:
+    """Shutdown previous watchctx process if exists."""
+    pid_file = PID_FILE
+    if not pid_file.exists():
+        return
+    
+    try:
+        old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+        if is_process_running(old_pid):
+            print(f"Shutting down old watchctx process (PID: {old_pid})...")
+            import signal
+            try:
+                os.kill(old_pid, signal.SIGTERM)
+                # Wait a moment for graceful shutdown
+                time.sleep(0.5)
+                if is_process_running(old_pid):
+                    # Force kill if still running
+                    os.kill(old_pid, signal.SIGKILL)
+                    print(f"Force killed old process (PID: {old_pid})")
+                else:
+                    print(f"Successfully shut down old process (PID: {old_pid})")
+            except OSError:
+                pass
+    except (ValueError, FileNotFoundError):
+        pass
+    
+    # Remove stale PID file
+    try:
+        pid_file.unlink(missing_ok=True)
+    except Exception:
+        pass
+
 def main() -> int:
+    # Shutdown any previous watchctx process
+    shutdown_old_watchctx()
+    
+    # Write current PID
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    
     server = start_bridge_server()
 
     print("watchctx started")
@@ -798,6 +850,11 @@ def main() -> int:
                 print(f"WARN: watchctx loop error: {exc}")
                 time.sleep(0.5)
     finally:
+        # Remove PID file on exit
+        try:
+            PID_FILE.unlink(missing_ok=True)
+        except Exception:
+            pass
         if server:
             server.shutdown()
         if listener_process and listener_process.poll() is None:
