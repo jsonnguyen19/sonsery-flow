@@ -114,19 +114,57 @@ def read_file_range(path: Path, start: Optional[int], end: Optional[int]) -> str
 # ============ CORE EXECUTION FUNCTIONS ============
 
 def run_shell(cmd: str) -> Tuple[int, str]:
-    """Execute a shell command and return (exit_code, output)."""
+    """Execute a shell command and return (exit_code, output). Cross-platform."""
+    import platform
+    
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
     env["LC_ALL"] = "C.UTF-8"
     
+    system = platform.system()
+    
+    # Choose shell based on OS
+    if system == "Windows":
+        # Use PowerShell or cmd
+        shell_cmd = ["powershell.exe", "-NoProfile", "-Command", cmd]
+    elif system == "Darwin":
+        # macOS - use zsh (default on modern macOS)
+        shell_cmd = ["zsh", "-ic", cmd]
+    else:
+        # Linux/Unix - try bash, fallback to sh
+        for shell in ["bash", "sh"]:
+            try:
+                process = subprocess.Popen(
+                    [shell, "-c", cmd],
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    bufsize=1,
+                    env=env,
+                )
+                chunks = []
+                assert process.stdout is not None
+                for line in process.stdout:
+                    print(line, end="")
+                    chunks.append(line)
+                code = process.wait()
+                return code, normalize_output("".join(chunks))
+            except FileNotFoundError:
+                continue
+        # Fallback to sh
+        shell_cmd = ["sh", "-c", cmd]
+    
     process = subprocess.Popen(
-        ["zsh", "-ic", cmd],
+        shell_cmd,
         text=True,
         encoding="utf-8",
         errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,  # Prevent interactive prompts
+        stdin=subprocess.DEVNULL,
         bufsize=1,
         env=env,
     )

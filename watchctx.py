@@ -10,6 +10,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import platform
+import sys
 
 RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
 READ_KEYS = {"path", "start", "end"}
@@ -30,7 +32,123 @@ latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
 
-CLIPBOARD_LISTENER_PS1 = r"""
+def _get_clipboard_linux() -> str:
+    """Get clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in ["xclip -selection clipboard -o", "wl-paste"]:
+        try:
+            result = subprocess.run(
+                cmd, shell=True, text=True, capture_output=True, timeout=2
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                return result.stdout.strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _set_clipboard_linux(text: str) -> bool:
+    """Set clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in ["xclip -selection clipboard", "wl-copy"]:
+        try:
+            subprocess.run(
+                cmd, input=text, text=True, shell=True, timeout=2, check=True
+            )
+            return True
+        except Exception:
+            pass
+    return False
+
+
+def _get_clipboard_macos() -> str:
+    """Get clipboard on macOS using pbpaste."""
+    try:
+        result = subprocess.run(
+            ["pbpaste"], text=True, capture_output=True, timeout=2
+        )
+        return result.stdout.strip() if result.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _set_clipboard_macos(text: str) -> bool:
+    """Set clipboard on macOS using pbcopy."""
+    try:
+        subprocess.run(["pbcopy"], input=text, text=True, timeout=2, check=True)
+        return True
+    except Exception:
+        return False
+
+
+def _get_clipboard_windows() -> str:
+    """Get clipboard on Windows using PowerShell."""
+    try:
+        result = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-Command",
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
+            ],
+            text=True,
+            capture_output=True,
+            timeout=2,
+        )
+        return result.stdout.replace("\r", "").strip() if result.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _set_clipboard_windows(text: str) -> bool:
+    """Set clipboard on Windows using PowerShell."""
+    try:
+        subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
+            ],
+            input=text,
+            text=True,
+            encoding="utf-8",
+            timeout=2,
+            check=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def get_clipboard() -> str:
+    """Cross-platform clipboard getter."""
+    system = platform.system()
+    if system == "Windows":
+        return _get_clipboard_windows()
+    elif system == "Darwin":
+        return _get_clipboard_macos()
+    else:
+        return _get_clipboard_linux()
+
+
+def set_clipboard(text: str) -> None:
+    """Cross-platform clipboard setter."""
+    system = platform.system()
+    if system == "Windows":
+        _set_clipboard_windows(text)
+    elif system == "Darwin":
+        _set_clipboard_macos(text)
+    else:
+        _set_clipboard_linux(text)
+
+
+def start_clipboard_listener() -> subprocess.Popen | None:
+    """Start clipboard listener - only supported on Windows."""
+    if platform.system() != "Windows":
+        print("INFO: Clipboard listener only supported on Windows, using polling")
+        return None
+
+    CLIPBOARD_LISTENER_PS1 = r"""
 Add-Type -AssemblyName System.Windows.Forms
 
 Add-Type @"
@@ -80,8 +198,6 @@ Write-Output "###LISTENER_READY###"
 [System.Windows.Forms.Application]::Run($listener)
 """
 
-
-def start_clipboard_listener() -> subprocess.Popen | None:
     try:
         process = subprocess.Popen(
             [
@@ -149,35 +265,6 @@ def start_clipboard_listener() -> subprocess.Popen | None:
         return None
 
     return process
-
-
-def get_clipboard() -> str:
-    result = subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-Command",
-            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
-        ],
-        text=True,
-        capture_output=True,
-    )
-    return result.stdout.replace("\r", "").strip()
-
-
-def set_clipboard(text: str) -> None:
-    subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
-        ],
-        input=text,
-        text=True,
-        encoding="utf-8",
-    )
 
 
 def sha(text: str) -> str:
