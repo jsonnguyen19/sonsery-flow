@@ -437,18 +437,39 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env["LC_ALL"] = "C.UTF-8"
     env["PYTHONUNBUFFERED"] = "1"
 
-    process = subprocess.Popen(
-        "zsh -ic runctx",
-        shell=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        executable="/bin/bash",
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=env,
-        bufsize=1,  # Line buffered
-    )
+    # Check if we're on Windows
+    import sys
+    if sys.platform == "win32":
+        # On Windows, run ctx.py directly
+        config_dir = Path.home() / ".config" / "sonsery"
+        ctx_script = config_dir / "ctx.py"
+        if not ctx_script.exists():
+            ctx_script = Path(__file__).parent / "ctx.py"
+        
+        process = subprocess.Popen(
+            [sys.executable, str(ctx_script), "runctx"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            bufsize=1,
+        )
+    else:
+        # On Unix/WSL, use zsh
+        process = subprocess.Popen(
+            "zsh -ic runctx",
+            shell=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            executable="/bin/bash",
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            bufsize=1,  # Line buffered
+        )
 
     output_chunks: list[str] = []
     started_at = time.time()
