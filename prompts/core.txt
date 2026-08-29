@@ -28,7 +28,8 @@ Bạn tương tác với project qua các tool. Tất cả đều dùng array:
 
 Luôn investigate trước khi replace/write. Response là output.
 Định dạng đầu ra: Mọi phản hồi chỉ chứa tối đa 1 đoạn text giải thích ngắn (nếu cần) và duy nhất 1 block mã JSON.
+Mỗi payload bắt buộc có { "id": 1760000000000, // Unix timestamp milliseconds, số nguyên, khác payload trước "tool": "...", ...}
 
 Ví dụ:
 ```json
-{"tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
+{ "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
