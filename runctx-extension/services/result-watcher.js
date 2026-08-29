@@ -14,6 +14,8 @@ async function getResultFromBridge() {
   return null;
 }
 
+let _lastInjectedResultHash = '';
+
 window.RunctxBridge.ResultWatcher = {
   async pasteResultIfNeeded({ getState, setState }) {
     const logger = window.RunctxBridge.Logger;
@@ -21,6 +23,11 @@ window.RunctxBridge.ResultWatcher = {
 
     const result = await getResultFromBridge();
     if (!result?.text) {
+      return;
+    }
+
+    // Deduplicate: skip if same result hash already injected
+    if (result.hash && result.hash === _lastInjectedResultHash) {
       return;
     }
 
@@ -125,6 +132,11 @@ window.RunctxBridge.ResultWatcher = {
       });
     } catch (e) {
       console.warn('Track result failed:', e);
+    }
+
+    // Mark as injected in-memory IMMEDIATELY to prevent re-injection on next tick
+    if (result.hash) {
+      _lastInjectedResultHash = result.hash;
     }
 
     // Consume the result only after successful injection

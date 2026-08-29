@@ -111,13 +111,11 @@ function stopAllIntervals() {
         clearInterval(resultIntervalId);
         resultIntervalId = null;
     }
-    console.log('🛑 Stopped all intervals due to context invalidation');
 }
 
 // Listen for context restoration
 chrome.runtime.onConnect.addListener((port) => {
     if (port.name === 'contextRestored') {
-        console.log('🔄 Extension context restored, reinitializing...');
         isContextValidFlag = true;
         startIntervals();
     }
@@ -137,7 +135,6 @@ function startIntervals() {
         if (payloadTickRunning) return;
         payloadTickRunning = true;
         isPinnedToThisTab().then((pinned) => {
-            console.log('📌 isPinnedToThisTab:', pinned, 'ownTabId:', ownTabId);
             if (!pinned) {
                 payloadTickRunning = false;
                 return;
@@ -178,7 +175,6 @@ function startIntervals() {
             });
     }, RESULT_INTERVAL_MS);
     
-    console.log('✅ Intervals started');
 }
 
 // Modified isPinnedToThisTab to check context
@@ -205,7 +201,7 @@ async function isPinnedToThisTab() {
 async function handleSwitchPayload(payload) {
     try {
         const parsed = JSON.parse(payload);
-        if (parsed.type !== 'switch') return false;
+        if (parsed.type !== 'switch' && parsed.tool !== 'switch') return false;
         
         const target = parsed.target;
         const message = parsed.message || '';
@@ -236,7 +232,17 @@ async function handleSwitchPayload(payload) {
             if (showToasts) {
                 window.RunctxBridge.showToast(`✅ Switched to ${target}`, 'success');
             }
-            const hash = window.RunctxBridge.HashUtils.hashText(payload);
+            // Hash phải dùng id giống payload-watcher để dedup đúng
+            let hash;
+            try {
+                if (parsed.id) {
+                    hash = window.RunctxBridge.HashUtils.hashText(String(parsed.id));
+                } else {
+                    hash = window.RunctxBridge.HashUtils.hashText(payload);
+                }
+            } catch {
+                hash = window.RunctxBridge.HashUtils.hashText(payload);
+            }
             setRuntimeState({ lastCodeHash: hash });
             await chrome.storage.local.set({ lastCodeHash: hash });
             return true;
