@@ -133,27 +133,27 @@ def start_clipboard_listener() -> subprocess.Popen | None:
             for line in process.stdout:
                 line = line.rstrip("\r\n")
 
-            if line == "###LISTENER_READY###":
-                ready.set()
-                continue
+                if line == "###LISTENER_READY###":
+                    ready.set()
+                    continue
 
-            if line == "###CLIP_START###":
-                capturing = True
-                buffer = []
-                continue
+                if line == "###CLIP_START###":
+                    capturing = True
+                    buffer = []
+                    continue
 
-            if line == "###CLIP_END###":
-                capturing = False
-                b64_data = "".join(buffer)
-                try:
-                    text = base64.b64decode(b64_data).decode("utf-8", errors="replace")
-                    clipboard_event_queue.put(text)
-                except Exception:
-                    pass
-                continue
+                if line == "###CLIP_END###":
+                    capturing = False
+                    b64_data = "".join(buffer)
+                    try:
+                        text = base64.b64decode(b64_data).decode("utf-8", errors="replace")
+                        clipboard_event_queue.put(text)
+                    except Exception:
+                        pass
+                    continue
 
-            if capturing:
-                buffer.append(line)
+                if capturing:
+                    buffer.append(line)
         except Exception:
             pass
 
