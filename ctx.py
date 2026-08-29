@@ -40,15 +40,18 @@ def run_git(args: list[str], check: bool = False) -> subprocess.CompletedProcess
 def get_clipboard_text() -> str:
     """Get text from clipboard (cross-platform)."""
     if sys.platform == "win32":
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command", 
-             "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        return result.stdout.replace("\r", "").strip()
+        try:
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command", 
+                 "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+            )
+            return result.stdout.replace("\r", "").strip()
+        except Exception:
+            return ""
     elif sys.platform == "darwin":
         result = subprocess.run(["pbpaste"], capture_output=True, text=True, encoding="utf-8")
         return result.stdout.strip()
@@ -67,11 +70,25 @@ def get_clipboard_text() -> str:
 def set_clipboard_text(text: str) -> None:
     """Set text to clipboard (cross-platform)."""
     if sys.platform == "win32":
-        subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command",
-             f"[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Set-Clipboard -Value @'{text}'@"],
-            check=False,
-        )
+        # Use a here-string with proper escaping
+        escaped = text.replace("'", "''")
+        # Write to temp file to avoid command line length limits and escaping issues
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+            f.write(text)
+            temp_file = f.name
+        try:
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command",
+                 f"Get-Content -Path '{temp_file}' -Raw | Set-Clipboard"],
+                check=False,
+                capture_output=True,
+            )
+        finally:
+            try:
+                Path(temp_file).unlink()
+            except Exception:
+                pass
     elif sys.platform == "darwin":
         subprocess.run(["pbcopy"], input=text, text=True, encoding="utf-8", check=False)
     else:  # Linux/WSL
