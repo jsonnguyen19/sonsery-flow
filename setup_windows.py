@@ -55,14 +55,10 @@ def create_profile_aliases() -> None:
     print(f"  Profile path: {profile_path}")
     profile_path.parent.mkdir(parents=True, exist_ok=True)
     
-    aliases = f"""
+    config_dir = get_home() / '.config' / 'sonsery'
+    aliases = f'''
 # Sonsery AI Workflow aliases
-$SONSERY_HOME = "{get_home() / '.config' / 'sonsery'}"
-
-# Fix for WSL path access
-if ($env:WSL_DISTRO_NAME) {
-    $SONSERY_HOME = $SONSERY_HOME -replace '\\\\', '/'
-}
+$SONSERY_HOME = "{config_dir}"
 
 function watchctx {{ python $SONSERY_HOME\\watchctx.py }}
 function stagedctx {{ python $SONSERY_HOME\\ctx.py stagedctx @args }}
@@ -77,7 +73,7 @@ function helpctx {{ python $SONSERY_HOME\\ctx.py helpctx @args }}
 
 # Export functions
 Export-ModuleMember -Function *
-"""
+'''
     
     # Check if aliases already exist
     if profile_path.exists():
