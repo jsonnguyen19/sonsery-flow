@@ -70,9 +70,6 @@ function stagechanges {{ python $SONSERY_HOME\\ctx.py stagechanges @args }}
 function undochanges {{ python $SONSERY_HOME\\ctx.py undochanges @args }}
 function runctx {{ python $SONSERY_HOME\\ctx.py runctx @args }}
 function helpctx {{ python $SONSERY_HOME\\ctx.py helpctx @args }}
-
-# Export functions
-Export-ModuleMember -Function *
 '''
     
     # Check if aliases already exist
