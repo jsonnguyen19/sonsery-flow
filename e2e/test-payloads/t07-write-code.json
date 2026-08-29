@@ -1,1 +1,0 @@
-{"type":"write","files":[{"file":"output/index.ts","content":"export const fn = () => 'result';"}]}

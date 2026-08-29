@@ -1,1 +1,0 @@
-{"type":"write","files":[{"file":"output/query.sql","content":"SELECT * FROM users WHERE id = 1;"}]}

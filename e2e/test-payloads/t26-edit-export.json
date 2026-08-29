@@ -1,1 +1,0 @@
-{"type":"edit","edits":[{"file":"index.ts","search":"export { OldType }","replace":"export { NewType }"}]}

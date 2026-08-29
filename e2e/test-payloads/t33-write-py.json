@@ -1,1 +1,0 @@
-{"type":"write","files":[{"file":"output/script.py","content":"def hello():\n    return 'world'"}]}

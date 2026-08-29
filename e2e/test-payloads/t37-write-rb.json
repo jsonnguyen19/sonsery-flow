@@ -1,1 +1,0 @@
-{"type":"write","files":[{"file":"output/app.rb","content":"def hello\n  puts 'world'\nend"}]}
