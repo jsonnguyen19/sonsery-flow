@@ -8,11 +8,12 @@ let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
 const RUNCTX_TOOLS = ['shell', 'read', 'replace', 'write'];
-const RUNCTX_SPECIAL_TYPES = ['switch', 'done'];
+const RUNCTX_SPECIAL_TYPES = ['switch'];
 
 function hasRunctxToolDeclaration(payload) {
-  // Check for tool-based payload
-  const hasTool = RUNCTX_TOOLS.some((tool) => {
+  // Check for tool-based payload (including switch)
+  const allTools = [...RUNCTX_TOOLS, 'switch'];
+  const hasTool = allTools.some((tool) => {
     const jsonToolWithSpace = `"tool": "${tool}"`;
     const jsonToolNoSpace = `"tool":"${tool}"`;
     const singleQuoteToolWithSpace = `'tool': '${tool}'`;
@@ -98,11 +99,9 @@ function getPayloadId(payload) {
 
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
-
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
     if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
   }
-
   return null;
 }
 
@@ -214,10 +213,10 @@ window.RunctxBridge.PayloadWatcher = {
       return;
     }
 
-    // Check for special payload types: switch, done
+    // Check for switch payload
     try {
       const parsed = JSON.parse(stablePayload.payload);
-      if (parsed.type === 'switch') {
+      if (parsed.type === 'switch' || parsed.tool === 'switch') {
         if (onSwitch) {
           const handled = await onSwitch(stablePayload.payload);
           if (handled) {
@@ -225,19 +224,6 @@ window.RunctxBridge.PayloadWatcher = {
             return;
           }
         }
-      }
-      if (parsed.type === 'done') {
-        const showToastsState = await chrome.storage.local.get(['showToasts']);
-        const showToasts = showToastsState.showToasts !== false;
-        if (showToasts) {
-            window.RunctxBridge.showToast('✅ Task completed!', 'success');
-        }
-        resetPendingPayload();
-        return;
-      }
-      // Also check for tool-based payloads with special handling
-      if (parsed.tool && RUNCTX_TOOLS.includes(parsed.tool)) {
-        // Valid tool payload, proceed with normal copy
       }
     } catch (e) {
       // Not JSON or invalid, proceed with normal copy
