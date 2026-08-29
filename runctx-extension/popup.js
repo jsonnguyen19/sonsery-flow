@@ -524,7 +524,7 @@ const DEV_CONTENT = `Bạn tương tác với project qua các tool. Tất cả 
        ...
    ]}
 
-Ngay sau khi nhận được prompt này, bạn phải trả lời 'Lệnh của đại ca xuống, em đã sẵn sàng.' và không được trả bất kỳ payload nào khác.
+Ngay sau khi nhận được prompt này, bạn phải trả lời 'Lệnh của đại ca xuống, em đã sẵn sàng.' và không được trả bất kỳ payload nào khác - chờ task.
 Luôn investigate trước khi replace/write. Response là output.
 Định dạng đầu ra: Mọi phản hồi chỉ chứa tối đa 1 đoạn text giải thích ngắn (nếu cần) và duy nhất 1 block mã JSON.
 Mỗi payload bắt buộc có { "id": 1760000000000, // Unix timestamp milliseconds, số nguyên, khác payload trước "tool": "...", ...}
@@ -562,7 +562,7 @@ const REVIEWER_CONTENT = `Bạn tương tác với project qua các tool. Tất 
    ]}
    // Ưu tiên start/end, nếu không có thì đọc toàn bộ
 
-Ngay sau khi nhận được prompt này, bạn phải trả lời 'Lệnh của đại ca xuống, em đã sẵn sàng.' và không được trả bất kỳ payload nào khác.
+Ngay sau khi nhận được prompt này, bạn phải trả lời 'Lệnh của đại ca xuống, em đã sẵn sàng.' và không được trả bất kỳ payload nào khác - chờ task.
 Định dạng đầu ra: Mọi phản hồi chỉ chứa tối đa 1 đoạn text giải thích ngắn (nếu cần) và duy nhất 1 block mã JSON.
 Mỗi payload bắt buộc có { "id": 1760000000000, // Unix timestamp milliseconds, số nguyên, khác payload trước "tool": "...", ...}
 
@@ -1285,6 +1285,7 @@ log('If branch:', isTrue ? 'TRUE' : 'FALSE')
 - **Log đủ context** để hiểu vấn đề
 - **Phân tích logs** → tìm nguyên nhân gốc rễ
 - **Fix từng lỗi** một, không fix nhiều lỗi cùng lúc`;
+
 
 
 
