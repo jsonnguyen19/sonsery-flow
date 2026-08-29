@@ -342,39 +342,94 @@ def cmd_undochanges(args: list[str]) -> None:
 
 def cmd_runctx(args: list[str]) -> None:
     """Execute runctx payload from clipboard."""
-    # This is a simplified version - the main watchctx.py handles the full protocol
-    # This wrapper just calls the Python script with clipboard content
-    
     # Get clipboard content
     content = get_clipboard_text()
     if not content:
         print("ERROR: Clipboard is empty")
         sys.exit(1)
     
-    # Write to temp file
-    import tempfile
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
-        f.write(content)
-        temp_file = f.name
-    
+    # Parse payload
     try:
-        # Call runctx Python script
-        script_path = Path.home() / ".config" / "sonsery" / "watchctx.py"
-        if not script_path.exists():
-            print(f"ERROR: watchctx.py not found at {script_path}")
-            sys.exit(1)
-        
-        result = subprocess.run(
-            [sys.executable, str(script_path), temp_file],
-            capture_output=False,
-            text=True,
-            encoding="utf-8",
-        )
-    finally:
-        try:
-            Path(temp_file).unlink()
-        except Exception:
-            pass
+        import yaml
+        data = yaml.safe_load(content)
+    except Exception as e:
+        print(f"ERROR: Failed to parse payload: {e}")
+        sys.exit(1)
+    
+    ctx_type = data.get("type")
+    if ctx_type == "batch":
+        # Process batch items
+        for item in data.get("items", []):
+            if "tree" in item:
+                # Call treectx
+                depth = item.get("depth", 3)
+                path = item.get("tree", ".")
+                cmd_treectx([str(path), str(depth), "--silent"])
+            elif "run" in item:
+                # Execute shell command
+                cmd = item["run"]
+                print(f"Running: {cmd}")
+                result = subprocess.run(
+                    cmd,
+                    shell=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                )
+                print(result.stdout)
+                if result.stderr:
+                    print(result.stderr)
+            elif "file" in item:
+                # Read file
+                file_path = Path(item["file"])
+                if file_path.exists():
+                    content = file_path.read_text(encoding="utf-8", errors="replace")
+                    print(f"===== FILE: {file_path} =====")
+                    print(content[:5000])
+                    if len(content) > 5000:
+                        print("... truncated ...")
+                else:
+                    print(f"File not found: {file_path}")
+            elif "status" in item:
+                result = run_git(["status", "--short"])
+                print(result.stdout)
+            elif "staged" in item:
+                result = run_git(["--no-pager", "diff", "--cached", "--minimal", "--no-ext-diff"])
+                print(result.stdout)
+            elif "changes" in item:
+                exclude = ["node_modules", ".git", ".next", "dist", "build", "coverage"]
+                git_args = ["--no-pager", "diff", "--minimal", "--no-ext-diff", "--", "."]
+                for e in exclude:
+                    git_args.append(f":(exclude){e}")
+                result = run_git(git_args)
+                print(result.stdout)
+            else:
+                print(f"Unsupported item: {item}")
+    elif ctx_type == "edit":
+        for edit in data.get("edits", []):
+            file_path = Path(edit["file"])
+            if not file_path.exists():
+                print(f"ERROR: File not found: {file_path}")
+                continue
+            content = file_path.read_text(encoding="utf-8", errors="replace")
+            search = edit["search"]
+            replace = edit["replace"]
+            count = content.count(search)
+            if count != 1:
+                print(f"ERROR: {file_path} search matched {count} times")
+                continue
+            new_content = content.replace(search, replace)
+            file_path.write_text(new_content, encoding="utf-8", newline="\n")
+            print(f"OK: updated {file_path}")
+    elif ctx_type == "write":
+        for item in data.get("files", []):
+            file_path = Path(item["file"])
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+            file_path.write_text(item["content"], encoding="utf-8", newline="\n")
+            print(f"OK: wrote {file_path}")
+    else:
+        print(f"ERROR: Unknown type: {ctx_type}")
 
 
 def cmd_helpctx(args: list[str]) -> None:
