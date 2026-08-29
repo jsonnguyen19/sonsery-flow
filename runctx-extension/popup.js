@@ -185,7 +185,7 @@ async function renderSkills() {
       id: 'payload-skill',
       label: '📦 Payload Generator',
       description: 'Remind how to generate correct payloads',
-      content: typeof PAYLOAD_SKILL_CONTENT !== 'undefined' ? PAYLOAD_SKILL_CONTENT : '# Payload Generator\n\n## PAYLOAD TYPES\n- batch - investigation\n- edit - partial changes\n- write - new/full files\n\n## RULES\n- batch.items only: tree, smart, file, file_range, run\n- Read exact source before edit\n- Search must match exactly once\n- id = Unix timestamp milliseconds\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK'
+      content: typeof PAYLOAD_SKILL_CONTENT !== 'undefined' ? PAYLOAD_SKILL_CONTENT : '# Payload Generator\n\n## PAYLOAD TYPES\n- shell: run shell commands\n- read: read files (with optional range)\n- replace: edit files (search and replace)\n- write: create/overwrite files\n\n## RULES\n- Each payload must have id (Unix timestamp ms)\n- Read exact source before replace\n- Search must match exactly once\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK'
     },
     {
       id: 'project-check-skill',

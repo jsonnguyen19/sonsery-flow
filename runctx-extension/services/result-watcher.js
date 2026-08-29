@@ -29,11 +29,21 @@ window.RunctxBridge.ResultWatcher = {
     }
 
     const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(result.text);
-    if (!trimmed.startsWith('RUNCTX_RESULT')) {
-      if (await window.RunctxBridge.shouldShowToasts()) {
-          window.RunctxBridge.showToast('⚠️ Invalid result format (missing RUNCTX_RESULT)', 'warn');
+    // Check if it's valid JSON with success/error structure
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed.success !== 'boolean') {
+        throw new Error('Missing success field');
       }
-      return;
+      // Valid new format
+    } catch (e) {
+      // Check for old format
+      if (!trimmed.startsWith('RUNCTX_RESULT')) {
+        if (await window.RunctxBridge.shouldShowToasts()) {
+            window.RunctxBridge.showToast('⚠️ Invalid result format', 'warn');
+        }
+        return;
+      }
     }
 
     if (!state.enabled) {

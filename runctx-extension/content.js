@@ -32,6 +32,16 @@ function getRuntimeState() {
     };
 }
 
+// Helper to check if payload uses new tool format
+function isToolBasedPayload(payload) {
+    try {
+        const parsed = JSON.parse(payload);
+        return parsed.tool && ['shell', 'read', 'replace', 'write'].includes(parsed.tool);
+    } catch {
+        return false;
+    }
+}
+
 function setRuntimeState(patch) {
     if (Object.prototype.hasOwnProperty.call(patch, "enabled"))
         enabled = Boolean(patch.enabled);
