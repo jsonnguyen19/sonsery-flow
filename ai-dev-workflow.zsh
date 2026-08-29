@@ -13,15 +13,34 @@
 
 _sonsery_copy_utf8_to_clip() {
   local file="$1"
-  if [[ -s "$file" ]]; then
-    powershell.exe -NoProfile -NonInteractive -Command \
-      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text' \
-      < "$file"
-    return 0
-  else
+  if [[ ! -s "$file" ]]; then
     echo "WARNING: No content to copy to clipboard"
     return 1
   fi
+
+  # Detect platform and use appropriate clipboard command
+  if command -v powershell.exe &>/dev/null; then
+    # Windows or WSL
+    powershell.exe -NoProfile -NonInteractive -Command \
+      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text' \
+      < "$file"
+  elif command -v pbcopy &>/dev/null; then
+    # macOS
+    pbcopy < "$file"
+  elif [[ -n "$WAYLAND_DISPLAY" ]] && command -v wl-copy &>/dev/null; then
+    # Linux Wayland
+    wl-copy < "$file"
+  elif [[ -n "$DISPLAY" ]] && command -v xclip &>/dev/null; then
+    # Linux X11 (xclip)
+    xclip -selection clipboard < "$file"
+  elif [[ -n "$DISPLAY" ]] && command -v xsel &>/dev/null; then
+    # Linux X11 (xsel)
+    xsel --clipboard --input < "$file"
+  else
+    echo "WARNING: No clipboard backend found (install xclip, xsel, or wl-clipboard)"
+    return 1
+  fi
+  return 0
 }
 
 _sonsery_display_output() {
@@ -332,12 +351,24 @@ smartctx() {
 }
 
 runctx() {
+  # Cross-platform: delegate entirely to runctx.py
+  # runctx.py handles clipboard read/write and shell detection per platform
+  local script="${SONSERY_CONFIG_DIR:-$HOME/.config/sonsery}/runctx.py"
+
+  if [[ ! -f "$script" ]]; then
+    echo "ERROR: runctx.py not found at $script"
+    return 1
+  fi
+
+  python3 "$script"
+}
+
+_runctx_legacy() {
+  # Legacy heredoc mode kept for reference — no longer used
   local input="/tmp/runctx-input.txt"
   local tmp="/tmp/runctx-output.txt"
 
-  powershell.exe -NoProfile -Command \
-    "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard" \
-    | tr -d '\r' > "$input"
+  _sonsery_get_clipboard > "$input"
 
   python3 - "$input" "$tmp" <<'PY'
 from pathlib import Path
@@ -708,6 +739,25 @@ PY
   fi
 
   rm -f "$input" "$tmp"
+}
+
+_sonsery_get_clipboard() {
+  # Cross-platform clipboard read to stdout
+  if command -v powershell.exe &>/dev/null; then
+    powershell.exe -NoProfile -Command \
+      "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard" \
+      | tr -d '\r'
+  elif command -v pbpaste &>/dev/null; then
+    pbpaste
+  elif [[ -n "$WAYLAND_DISPLAY" ]] && command -v wl-paste &>/dev/null; then
+    wl-paste --no-newline
+  elif [[ -n "$DISPLAY" ]] && command -v xclip &>/dev/null; then
+    xclip -selection clipboard -o
+  elif [[ -n "$DISPLAY" ]] && command -v xsel &>/dev/null; then
+    xsel --clipboard --output
+  else
+    echo ""
+  fi
 }
 
 cnctx() {

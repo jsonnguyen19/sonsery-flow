@@ -1,3 +1,14 @@
+"""watchctx – cross-platform clipboard agent loop.
+
+Detects runctx payloads in the clipboard, executes them via runctx.py,
+and writes the result back to the clipboard.
+
+Platform support:
+  Windows / WSL : event-driven via PowerShell WM_CLIPBOARDUPDATE listener
+  macOS         : polling (pbpaste)
+  Linux (GUI)   : polling via xclip / xsel / wl-paste
+  Linux (TTY)   : polling (no clipboard → stdin fallback)
+"""
 from __future__ import annotations
 
 import base64
@@ -6,10 +17,35 @@ import json
 import os
 import queue
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Import clipboard helpers from runctx.py (same directory)
+# ---------------------------------------------------------------------------
+
+_SELF_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_SELF_DIR))
+
+from runctx import (  # noqa: E402
+    get_clipboard,
+    set_clipboard,
+    _USE_POWERSHELL,
+    _IS_MACOS,
+    extract_code_fence,
+    parse_runctx_payload,
+    invalid_result,
+)
+
+# Re-export for clarity
+_IS_WSL_OR_WIN = _USE_POWERSHELL
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
 
 RUNCTX_TYPES = {"batch", "edit", "write"}
 BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
@@ -21,11 +57,19 @@ LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
 
+# ---------------------------------------------------------------------------
+# Shared state
+# ---------------------------------------------------------------------------
+
 latest_result = ""
 latest_result_hash = ""
 latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
+
+# ---------------------------------------------------------------------------
+# PowerShell clipboard listener (Windows / WSL only)
+# ---------------------------------------------------------------------------
 
 CLIPBOARD_LISTENER_PS1 = r'''
 Add-Type -AssemblyName System.Windows.Forms
@@ -78,7 +122,8 @@ Write-Output "###LISTENER_READY###"
 '''
 
 
-def start_clipboard_listener() -> subprocess.Popen | None:
+def start_clipboard_listener_windows() -> subprocess.Popen | None:
+    """Start the PowerShell WM_CLIPBOARDUPDATE listener (Windows/WSL only)."""
     try:
         process = subprocess.Popen(
             [
@@ -105,22 +150,17 @@ def start_clipboard_listener() -> subprocess.Popen | None:
     def read_listener_output() -> None:
         if process.stdout is None:
             return
-
         buffer: list[str] = []
         capturing = False
-
         for line in process.stdout:
             line = line.rstrip("\r\n")
-
             if line == "###LISTENER_READY###":
                 ready.set()
                 continue
-
             if line == "###CLIP_START###":
                 capturing = True
                 buffer = []
                 continue
-
             if line == "###CLIP_END###":
                 capturing = False
                 b64_data = "".join(buffer)
@@ -130,7 +170,6 @@ def start_clipboard_listener() -> subprocess.Popen | None:
                 except Exception:
                     pass
                 continue
-
             if capturing:
                 buffer.append(line)
 
@@ -148,34 +187,17 @@ def start_clipboard_listener() -> subprocess.Popen | None:
     return process
 
 
-def get_clipboard() -> str:
-    result = subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-Command",
-            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
-        ],
-        text=True,
-        capture_output=True,
-    )
-    return result.stdout.replace("\r", "").strip()
+def start_clipboard_listener() -> subprocess.Popen | None:
+    """Start an event-driven clipboard listener if supported by the platform."""
+    if _IS_WSL_OR_WIN:
+        return start_clipboard_listener_windows()
+    # macOS and Linux: use polling loop — no event listener needed
+    return None
 
 
-def set_clipboard(text: str) -> None:
-    subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
-        ],
-        input=text,
-        text=True,
-        encoding="utf-8",
-    )
-
+# ---------------------------------------------------------------------------
+# Hash helpers
+# ---------------------------------------------------------------------------
 
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
@@ -193,6 +215,10 @@ def write_hash(path: Path, value: str) -> None:
     path.write_text(value, encoding="utf-8")
 
 
+# ---------------------------------------------------------------------------
+# Shared result store
+# ---------------------------------------------------------------------------
+
 def set_latest_result(text: str) -> None:
     global latest_result, latest_result_hash
     with latest_result_lock:
@@ -208,6 +234,7 @@ def get_latest_result_payload() -> dict[str, str | bool]:
             "result": latest_result,
         }
 
+
 def consume_latest_result() -> None:
     global latest_result, latest_result_hash
     with latest_result_lock:
@@ -215,39 +242,29 @@ def consume_latest_result() -> None:
         latest_result_hash = ""
 
 
+# ---------------------------------------------------------------------------
+# HTTP bridge server
+# ---------------------------------------------------------------------------
+
 class BridgeHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.startswith("/result"):
             self.send_json(get_latest_result_payload())
             return
-
-        self.send_response(404)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
-        self.end_headers()
+        self._not_found()
 
     def do_POST(self) -> None:
         if self.path.startswith("/result/consume"):
             consume_latest_result()
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "*")
+            self._cors_headers()
             self.end_headers()
             return
-
-        self.send_response(404)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
-        self.end_headers()
+        self._not_found()
 
     def do_OPTIONS(self) -> None:
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self._cors_headers()
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -256,12 +273,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self._cors_headers()
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(payload)
+
+    def _cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+
+    def _not_found(self) -> None:
+        self.send_response(404)
+        self._cors_headers()
+        self.end_headers()
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -273,7 +298,6 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     except OSError as exc:
         print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
         return None
-
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     print(f"Bridge: http://{BRIDGE_HOST}:{BRIDGE_PORT}/result")
@@ -281,110 +305,26 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     return server
 
 
-def extract_code_fence(text: str) -> str:
-    trimmed = text.strip()
-    if not trimmed.startswith("```"):
-        return trimmed
-
-    lines = trimmed.splitlines()
-    if len(lines) < 2:
-        return trimmed
-
-    lines = lines[1:]
-    if lines and lines[-1].strip() == "```":
-        lines = lines[:-1]
-
-    return "\n".join(lines).strip()
-
-
-def invalid_result(reason: str, *, hint: str = "") -> str:
-    lines = [
-        "RUNCTX_RESULT",
-        "status: ignored",
-        "",
-        f"Reason: {reason}",
-    ]
-
-    if hint:
-        lines.extend(["", f"Hint: {hint}"])
-
-    return "\n".join(lines).strip()
-
-
-def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
-    payload = extract_code_fence(text)
-    if not payload:
-        return None, "Clipboard is empty after extracting code fence"
-
-    if payload.startswith("RUNCTX_RESULT"):
-        return None, "Clipboard contains a previous RUNCTX_RESULT"
-
-    try:
-        import yaml
-        data = yaml.safe_load(payload)
-    except Exception as exc:
-        return None, f"YAML/JSON parse failed: {exc}"
-
-    if not isinstance(data, dict):
-        return None, "Payload root must be an object"
-
-    ctx_type = data.get("type")
-    if ctx_type not in RUNCTX_TYPES:
-        return None, f"Unsupported or missing type: {ctx_type!r}"
-
-    if ctx_type == "batch":
-        items = data.get("items")
-        if not isinstance(items, list) or not items:
-            return None, "Batch payload must include a non-empty items array"
-        allowed = BATCH_ACTION_KEYS | {"context", "depth", "start", "end"}
-        for index, item in enumerate(items):
-            if not isinstance(item, dict):
-                return None, f"Batch item #{index + 1} must be an object"
-            unsupported = [key for key in item if key not in allowed]
-            if unsupported:
-                return None, f"Batch item #{index + 1} contains unsupported keys: {', '.join(unsupported)}"
-            actions = [key for key in BATCH_ACTION_KEYS if key in item]
-            if len(actions) != 1:
-                return None, f"Batch item #{index + 1} must contain exactly one action key: {', '.join(sorted(BATCH_ACTION_KEYS))}"
-            if "run" in item:
-                if not isinstance(item["run"], str) or not item["run"].strip():
-                    return None, "Run command must be a non-empty string"
-                if "\n" in item["run"] or "\r" in item["run"]:
-                    return None, "Run command must be a single-line command"
-        return data, ""
-
-    if ctx_type == "edit":
-        edits = data.get("edits")
-        if not isinstance(edits, list) or not edits:
-            return None, "Edit payload must include a non-empty edits array"
-        for index, edit in enumerate(edits):
-            if not isinstance(edit, dict):
-                return None, f"Edit item #{index + 1} must be an object"
-            if set(edit.keys()) != {"file", "search", "replace"}:
-                return None, f"Edit item #{index + 1} must contain only file, search, replace"
-            if not isinstance(edit["file"], str) or not isinstance(edit["search"], str) or not isinstance(edit["replace"], str):
-                return None, f"Edit item #{index + 1} fields must be strings"
-        return data, ""
-
-    if ctx_type == "write":
-        files = data.get("files")
-        if not isinstance(files, list) or not files:
-            return None, "Write payload must include a non-empty files array"
-        for index, item in enumerate(files):
-            if not isinstance(item, dict):
-                return None, f"Write item #{index + 1} must be an object"
-            if set(item.keys()) != {"file", "content"}:
-                return None, f"Write item #{index + 1} must contain only file and content"
-            if not isinstance(item["file"], str) or not isinstance(item["content"], str):
-                return None, f"Write item #{index + 1} fields must be strings"
-        return data, ""
-
-
-    return None, "Unknown runctx payload error"
-
+# ---------------------------------------------------------------------------
+# runctx executor
+# ---------------------------------------------------------------------------
 
 def run_runctx(payload: str) -> tuple[int, str]:
-    set_clipboard(payload)
+    """Execute a runctx payload via runctx.py and return (exit_code, output)."""
+    import tempfile
+
+    runctx_script = _SELF_DIR / "runctx.py"
+
+    # Write payload to a temp file so runctx.py can read it without clipboard
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".json",
+        delete=False,
+        encoding="utf-8",
+        newline="\n",
+    ) as tmp_in:
+        tmp_in.write(payload)
+        tmp_in_path = Path(tmp_in.name)
 
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
@@ -392,30 +332,25 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env["PYTHONUNBUFFERED"] = "1"
 
     process = subprocess.Popen(
-        "zsh -ic runctx",
-        shell=True,
+        [sys.executable, str(runctx_script), str(tmp_in_path)],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        executable="/bin/bash",
         text=True,
         encoding="utf-8",
         errors="replace",
         env=env,
-        bufsize=1,  # Line buffered
+        bufsize=1,
     )
 
     output_chunks: list[str] = []
     started_at = time.time()
-    last_update = 0
+    last_update = 0.0
     bar_length = 30
-
-    # Use a queue to pass output from thread to main
     output_queue: queue.Queue[str] = queue.Queue()
 
     def read_output() -> None:
         if process.stdout is None:
             return
-
         for line in process.stdout:
             output_queue.put(line)
 
@@ -426,12 +361,9 @@ def run_runctx(payload: str) -> tuple[int, str]:
         now = time.time()
         elapsed = int(now - started_at)
 
-        # Clear progress bar line before printing output
         if output_queue.qsize() > 0:
-            # Clear the entire line (50 spaces should be enough)
             print("\r" + " " * 80 + "\r", end="", flush=True)
 
-        # Read all available lines from queue
         try:
             while True:
                 line = output_queue.get_nowait()
@@ -440,20 +372,16 @@ def run_runctx(payload: str) -> tuple[int, str]:
         except queue.Empty:
             pass
 
-        # Update progress bar every 0.2s, but only if no output in queue
         if now - last_update > 0.2 and output_queue.qsize() == 0:
-            # Progress bar: [████████░░░░░░] 10s
             filled = int((elapsed % 60) / 60 * bar_length)
-            bar = "█" * filled + "░" * (bar_length - filled)
+            bar = "\u2588" * filled + "\u2591" * (bar_length - filled)
             print(f"\rRunning runctx [{bar}] {elapsed}s", end="", flush=True)
             last_update = now
 
         time.sleep(0.05)
 
-    # Clear progress bar line before final output
     print("\r" + " " * 80 + "\r", end="", flush=True)
 
-    # Read any remaining output
     try:
         while True:
             line = output_queue.get_nowait()
@@ -464,15 +392,22 @@ def run_runctx(payload: str) -> tuple[int, str]:
 
     output_thread.join(timeout=2)
 
+    try:
+        tmp_in_path.unlink(missing_ok=True)
+    except Exception:
+        pass
+
     elapsed = int(time.time() - started_at)
     print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
     print()
 
     stdout_stderr = "".join(output_chunks).strip()
-    # Always return the actual output from runctx process
-    # The runctx command may modify clipboard, but we want its stdout/stderr
     return process.returncode, stdout_stderr or "runctx finished"
 
+
+# ---------------------------------------------------------------------------
+# Main loop
+# ---------------------------------------------------------------------------
 
 def main() -> int:
     server = start_bridge_server()
@@ -483,9 +418,9 @@ def main() -> int:
     event_driven = listener_process is not None
 
     if event_driven:
-        print("Mode: event-driven clipboard listener (no polling) + localhost result bridge")
+        print("Mode: event-driven clipboard listener (Windows/WSL) + localhost result bridge")
     else:
-        print("Mode: polling fallback (clipboard listener unavailable) + localhost result bridge")
+        print("Mode: polling (macOS/Linux) + localhost result bridge")
 
     print("Waiting for runctx payload in clipboard...")
 
@@ -515,11 +450,18 @@ def main() -> int:
                     and current_hash != last_input_hash
                     and current_hash != last_output_hash
                 ):
-                    # Strict check: valid type declaration must be at the very beginning lines
                     cleaned_text = extract_code_fence(text)
                     first_lines = "\n".join(cleaned_text.splitlines()[:3])
                     has_valid_type = any(
-                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
+                        any(
+                            pats in first_lines
+                            for pats in [
+                                f'"type": "{t}"',
+                                f'"type":"{t}"',
+                                f"type: {t}",
+                                f"type:  {t}",
+                            ]
+                        )
                         for t in RUNCTX_TYPES
                     )
                     if not has_valid_type:
@@ -537,7 +479,7 @@ def main() -> int:
                             time.sleep(0.5)
                             continue
 
-                        print(f"\n⚠️  Invalid payload: {invalid_reason}")
+                        print(f"\n\u26a0\ufe0f  Invalid payload: {invalid_reason}")
 
                         ignored_output = invalid_result(
                             invalid_reason,
@@ -545,7 +487,6 @@ def main() -> int:
                         )
 
                         set_latest_result(ignored_output)
-
                         set_clipboard(ignored_output)
                         print("\n" + ignored_output)
                         print("OK: copied invalid result to clipboard")
@@ -578,7 +519,6 @@ def main() -> int:
                     ).strip()
 
                     set_latest_result(wrapped_output)
-
                     set_clipboard(wrapped_output)
                     last_output_hash = sha(wrapped_output)
                     write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)

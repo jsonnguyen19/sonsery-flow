@@ -1,3 +1,4 @@
 watchctx() {
-  python3 ~/.config/sonsery/watchctx.py
+  local script="${SONSERY_CONFIG_DIR:-$HOME/.config/sonsery}/watchctx.py"
+  python3 "$script"
 }
