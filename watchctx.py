@@ -426,17 +426,28 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env["LC_ALL"] = "C.UTF-8"
     env["PYTHONUNBUFFERED"] = "1"
 
+    # Use pure Python runctx_core instead of zsh
+    import tempfile
+    import runctx_core
+    
+    # Write payload to temp file
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+        f.write(payload)
+        input_file = f.name
+    
+    output_file = tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8')
+    output_file.close()
+    
+    # Call runctx_core as subprocess
     process = subprocess.Popen(
-        "zsh -ic runctx",
-        shell=True,
+        ["python3", "-m", "runctx_core", input_file, output_file.name],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        executable="/bin/bash",
         text=True,
         encoding="utf-8",
         errors="replace",
         env=env,
-        bufsize=1,  # Line buffered
+        bufsize=1,
     )
 
     output_chunks: list[str] = []
@@ -502,6 +513,28 @@ def run_runctx(payload: str) -> tuple[int, str]:
     elapsed = int(time.time() - started_at)
     print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
     print()
+
+    # Read output from the output file
+    try:
+        with open(output_file.name, 'r', encoding='utf-8') as f:
+            output_content = f.read().strip()
+        # Clean up temp files
+        try:
+            os.unlink(input_file)
+            os.unlink(output_file.name)
+        except:
+            pass
+        
+        return process.returncode, output_content
+    except Exception as e:
+        print(f"ERROR: Failed to read output: {e}")
+        # Clean up temp files
+        try:
+            os.unlink(input_file)
+            os.unlink(output_file.name)
+        except:
+            pass
+        return process.returncode, f"ERROR: Failed to read output: {e}"
 
     stdout_stderr = "".join(output_chunks).strip()
     # Always return the actual output from runctx process
