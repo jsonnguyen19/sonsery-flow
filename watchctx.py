@@ -80,22 +80,42 @@ Write-Output "###LISTENER_READY###"
 
 def start_clipboard_listener() -> subprocess.Popen | None:
     try:
-        process = subprocess.Popen(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Sta",
-                "-Command",
-                CLIPBOARD_LISTENER_PS1,
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-        )
+        # Use utf-8 encoding for Windows
+        import sys
+        if sys.platform == "win32":
+            process = subprocess.Popen(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Sta",
+                    "-Command",
+                    CLIPBOARD_LISTENER_PS1,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                bufsize=1,
+            )
+        else:
+            process = subprocess.Popen(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Sta",
+                    "-Command",
+                    CLIPBOARD_LISTENER_PS1,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+            )
     except Exception as exc:
         print(f"WARN: clipboard listener failed to start: {exc}")
         return None
@@ -109,8 +129,9 @@ def start_clipboard_listener() -> subprocess.Popen | None:
         buffer: list[str] = []
         capturing = False
 
-        for line in process.stdout:
-            line = line.rstrip("\r\n")
+        try:
+            for line in process.stdout:
+                line = line.rstrip("\r\n")
 
             if line == "###LISTENER_READY###":
                 ready.set()
@@ -133,11 +154,13 @@ def start_clipboard_listener() -> subprocess.Popen | None:
 
             if capturing:
                 buffer.append(line)
+        except Exception:
+            pass
 
     reader_thread = threading.Thread(target=read_listener_output, daemon=True)
     reader_thread.start()
 
-    if not ready.wait(timeout=5):
+    if not ready.wait(timeout=3):
         print("WARN: clipboard listener did not become ready, falling back to polling")
         try:
             process.terminate()
@@ -149,32 +172,44 @@ def start_clipboard_listener() -> subprocess.Popen | None:
 
 
 def get_clipboard() -> str:
-    result = subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-Command",
-            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
-        ],
-        text=True,
-        capture_output=True,
-    )
-    return result.stdout.replace("\r", "").strip()
+    try:
+        result = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-Command",
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
+            ],
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+        return result.stdout.replace("\r", "").strip()
+    except Exception:
+        return ""
 
 
 def set_clipboard(text: str) -> None:
-    subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
-        ],
-        input=text,
-        text=True,
-        encoding="utf-8",
-    )
+    try:
+        # Escape text for PowerShell
+        escaped = text.replace("'", "''")
+        cmd = f"Set-Clipboard -Value @'{escaped}'@"
+        subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                cmd,
+            ],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            capture_output=True,
+        )
+    except Exception:
+        pass
 
 
 def sha(text: str) -> str:
@@ -298,6 +333,17 @@ def extract_code_fence(text: str) -> str:
 
 
 def invalid_result(reason: str, *, hint: str = "") -> str:
+    # Handle missing yaml module specially
+    if "No module named 'yaml'" in reason:
+        return """RUNCTX_RESULT
+status: ignored
+
+Reason: Missing PyYAML module
+
+Fix: pip install pyyaml
+
+Hint: Install PyYAML and try again."""
+    
     lines = [
         "RUNCTX_RESULT",
         "status: ignored",
