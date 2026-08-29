@@ -45,15 +45,24 @@ def copy_scripts(project_root: Path, config_dir: Path) -> None:
 
 def create_profile_aliases() -> None:
     """Create PowerShell profile with aliases."""
-    profile_path = Path(os.environ.get("PROFILE", ""))
-    if not profile_path:
+    profile_env = os.environ.get("PROFILE", "")
+    # Check if PROFILE is valid (not just "." or empty)
+    if profile_env and profile_env != "." and Path(profile_env).exists():
+        profile_path = Path(profile_env)
+    else:
         profile_path = get_home() / "Documents" / "WindowsPowerShell" / "Microsoft.PowerShell_profile.ps1"
     
+    print(f"  Profile path: {profile_path}")
     profile_path.parent.mkdir(parents=True, exist_ok=True)
     
     aliases = f"""
 # Sonsery AI Workflow aliases
 $SONSERY_HOME = "{get_home() / '.config' / 'sonsery'}"
+
+# Fix for WSL path access
+if ($env:WSL_DISTRO_NAME) {
+    $SONSERY_HOME = $SONSERY_HOME -replace '\\\\', '/'
+}
 
 function watchctx {{ python $SONSERY_HOME\\watchctx.py }}
 function stagedctx {{ python $SONSERY_HOME\\ctx.py stagedctx @args }}
@@ -93,16 +102,28 @@ def create_cmd_aliases() -> None:
 REM Sonsery AI Workflow aliases
 set SONSERY_HOME={config_dir}
 
-watchctx
-stagedctx
-changesctx
-treectx
-smartctx
-cnctx
-stagechanges
-undochanges
-runctx
-helpctx
+REM Usage: call aliases.cmd to load aliases
+
+:watchctx
+python %SONSERSY_HOME%\\watchctx.py
+:stagedctx
+python %SONSERSY_HOME%\\ctx.py stagedctx %*
+:changesctx
+python %SONSERSY_HOME%\\ctx.py changesctx %*
+:treectx
+python %SONSERSY_HOME%\\ctx.py treectx %*
+:smartctx
+python %SONSERSY_HOME%\\ctx.py smartctx %*
+:cnctx
+python %SONSERSY_HOME%\\ctx.py cnctx %*
+:stagechanges
+python %SONSERSY_HOME%\\ctx.py stagechanges %*
+:undochanges
+python %SONSERSY_HOME%\\ctx.py undochanges %*
+:runctx
+python %SONSERSY_HOME%\\ctx.py runctx %*
+:helpctx
+python %SONSERSY_HOME%\\ctx.py helpctx %*
 """
     
     aliases_path.write_text(content, encoding="utf-8")
@@ -132,6 +153,19 @@ fi
 echo "" >> "$SHELL_RC"
 echo "# Sonsery AI Workflow" >> "$SHELL_RC"
 echo "export SONSERY_CONFIG_DIR={config_dir}" >> "$SHELL_RC"
+echo "export PATH=\$SONSERY_CONFIG_DIR:\$PATH" >> "$SHELL_RC"
+echo "" >> "$SHELL_RC"
+echo "# Alias cho các lệnh" >> "$SHELL_RC"
+echo "alias watchctx='python3 \$SONSERY_CONFIG_DIR/watchctx.py'" >> "$SHELL_RC"
+echo "alias stagedctx='python3 \$SONSERY_CONFIG_DIR/ctx.py stagedctx'" >> "$SHELL_RC"
+echo "alias changesctx='python3 \$SONSERY_CONFIG_DIR/ctx.py changesctx'" >> "$SHELL_RC"
+echo "alias treectx='python3 \$SONSERY_CONFIG_DIR/ctx.py treectx'" >> "$SHELL_RC"
+echo "alias smartctx='python3 \$SONSERY_CONFIG_DIR/ctx.py smartctx'" >> "$SHELL_RC"
+echo "alias cnctx='python3 \$SONSERY_CONFIG_DIR/ctx.py cnctx'" >> "$SHELL_RC"
+echo "alias stagechanges='python3 \$SONSERY_CONFIG_DIR/ctx.py stagechanges'" >> "$SHELL_RC"
+echo "alias undochanges='python3 \$SONSERY_CONFIG_DIR/ctx.py undochanges'" >> "$SHELL_RC"
+echo "alias runctx='python3 \$SONSERY_CONFIG_DIR/ctx.py runctx'" >> "$SHELL_RC"
+echo "alias helpctx='python3 \$SONSERY_CONFIG_DIR/ctx.py helpctx'" >> "$SHELL_RC"
 echo "export PATH=\$SONSERY_CONFIG_DIR:\$PATH" >> "$SHELL_RC"
 echo "" >> "$SHELL_RC"
 echo "# Alias cho các lệnh" >> "$SHELL_RC"
