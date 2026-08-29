@@ -404,6 +404,84 @@ def cmd_runctx(args: list[str]) -> None:
                     git_args.append(f":(exclude){e}")
                 result = run_git(git_args)
                 print(result.stdout)
+            elif "smart" in item:
+                # Smart context gathering
+                query = item["smart"]
+                print(f"===== SMART: {query} =====")
+                
+                # Git status
+                print("===== GIT STATUS =====")
+                result = run_git(["status", "--short"])
+                print(result.stdout)
+                
+                # Matching file paths
+                print("===== MATCHING FILE PATHS =====")
+                try:
+                    if sys.platform == "win32":
+                        result = subprocess.run(
+                            ["cmd", "/c", f"dir /s /b | findstr /i {query}"],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                        )
+                        print(result.stdout[:5000])
+                    else:
+                        result = subprocess.run(
+                            ["find", ".", "-type", "f"],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                        )
+                        if result.stdout:
+                            grep_result = subprocess.run(
+                                ["grep", "-i", query],
+                                input=result.stdout,
+                                capture_output=True,
+                                text=True,
+                                encoding="utf-8",
+                                errors="replace",
+                            )
+                            print(grep_result.stdout[:5000])
+                except Exception as e:
+                    print(f"  (no file search available: {e})")
+                
+                # Grep query
+                print("===== GREP QUERY =====")
+                try:
+                    if sys.platform == "win32":
+                        result = subprocess.run(
+                            ["cmd", "/c", f"findstr /s /i {query} *.*"],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                        )
+                        print(result.stdout[:5000])
+                    else:
+                        # Use grep
+                        grep_cmd = f"grep -r -n --color=never -i {query} ."
+                        result = subprocess.run(
+                            grep_cmd,
+                            shell=True,
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                        )
+                        print(result.stdout[:5000])
+                except Exception as e:
+                    print(f"  (no grep available: {e})")
+                
+                # Working diff
+                print("===== WORKING DIFF =====")
+                exclude = ["node_modules", ".git", ".next", "dist", "build", "coverage"]
+                git_args = ["--no-pager", "diff", "--minimal", "--no-ext-diff", "--", "."]
+                for e in exclude:
+                    git_args.append(f":(exclude){e}")
+                result = run_git(git_args)
+                print(result.stdout)
             else:
                 print(f"Unsupported item: {item}")
     elif ctx_type == "edit":
