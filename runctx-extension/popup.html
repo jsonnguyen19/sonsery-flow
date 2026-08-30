@@ -516,6 +516,73 @@
             <span class="slider"></span>
           </label>
         </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">🌍 Environment Context</div>
+          
+          <div class="row" style="margin-bottom:8px;">
+            <div class="label">
+              <strong>Shell</strong>
+              <span>Default shell for commands</span>
+            </div>
+            <select id="shellSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+              <option value="auto">🔍 Auto-detect</option>
+              <option value="bash">🐚 Bash</option>
+              <option value="zsh">🦈 Zsh</option>
+              <option value="powershell">🪟 PowerShell</option>
+              <option value="cmd">💻 CMD</option>
+              <option value="gitbash">🐙 Git Bash</option>
+            </select>
+          </div>
+
+          <div class="row" style="margin-bottom:8px;">
+            <div class="label">
+              <strong>Tech Stack</strong>
+              <span>Primary language/framework</span>
+            </div>
+            <select id="techStackSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+              <option value="auto">🔍 Auto-detect</option>
+              <option value="node">🟢 Node.js</option>
+              <option value="react">⚛️ React</option>
+              <option value="vue">🟩 Vue</option>
+              <option value="angular">🅰️ Angular</option>
+              <option value="python">🐍 Python</option>
+              <option value="dotnet">🔷 .NET</option>
+              <option value="go">🐹 Go</option>
+              <option value="rust">🦀 Rust</option>
+              <option value="java">☕ Java</option>
+              <option value="php">🐘 PHP</option>
+              <option value="ruby">💎 Ruby</option>
+              <option value="other">📦 Other</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="label">
+              <strong>Package Manager</strong>
+              <span>npm, pnpm, yarn, poetry, pip, etc.</span>
+            </div>
+            <select id="pmSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+              <option value="auto">🔍 Auto-detect</option>
+              <option value="npm">📦 npm</option>
+              <option value="pnpm">📦 pnpm</option>
+              <option value="yarn">🧶 yarn</option>
+              <option value="pip">🐍 pip</option>
+              <option value="poetry">📜 poetry</option>
+              <option value="pipenv">🔒 pipenv</option>
+              <option value="dotnet">🔷 dotnet</option>
+              <option value="go">🐹 go mod</option>
+              <option value="cargo">🦀 cargo</option>
+              <option value="gradle">📦 gradle</option>
+              <option value="maven">📦 maven</option>
+              <option value="composer">📦 composer</option>
+              <option value="bundler">💎 bundler</option>
+              <option value="other">📦 Other</option>
+            </select>
+          </div>
+        </div>
+
+
       </div>
 
     </main>

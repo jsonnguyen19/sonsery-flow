@@ -1476,6 +1476,200 @@ setReviewerBtn.addEventListener('click', async () => {
   }
 });
 
+// ============================================================
+// SETTINGS MANAGEMENT
+// ============================================================
+
+const SETTINGS_KEY = 'envSettings';
+
+async function getEnvSettings() {
+  const data = await chrome.storage.local.get([SETTINGS_KEY]);
+  const defaultSettings = {
+    shell: 'auto',
+    techStack: 'auto',
+    packageManager: 'auto',
+    autoInject: true
+  };
+  if (!data[SETTINGS_KEY]) {
+    await chrome.storage.local.set({ [SETTINGS_KEY]: defaultSettings });
+    return defaultSettings;
+  }
+  return { ...defaultSettings, ...data[SETTINGS_KEY] };
+}
+
+async function saveEnvSettings(settings) {
+  await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+}
+
+function getShellDisplay(shell) {
+  const map = {
+    'auto': 'Auto-detect',
+    'bash': 'Bash',
+    'zsh': 'Zsh',
+    'powershell': 'PowerShell',
+    'cmd': 'CMD',
+    'gitbash': 'Git Bash'
+  };
+  return map[shell] || shell;
+}
+
+function getTechDisplay(tech) {
+  const map = {
+    'auto': 'Auto-detect',
+    'node': 'Node.js',
+    'react': 'React',
+    'vue': 'Vue',
+    'angular': 'Angular',
+    'python': 'Python',
+    'dotnet': '.NET',
+    'go': 'Go',
+    'rust': 'Rust',
+    'java': 'Java',
+    'php': 'PHP',
+    'ruby': 'Ruby',
+    'other': 'Other'
+  };
+  return map[tech] || tech;
+}
+
+function getPmDisplay(pm) {
+  const map = {
+    'auto': 'Auto-detect',
+    'npm': 'npm',
+    'pnpm': 'pnpm',
+    'yarn': 'yarn',
+    'pip': 'pip',
+    'poetry': 'poetry',
+    'pipenv': 'pipenv',
+    'dotnet': 'dotnet',
+    'go': 'go mod',
+    'cargo': 'cargo',
+    'gradle': 'gradle',
+    'maven': 'maven',
+    'composer': 'composer',
+    'bundler': 'bundler',
+    'other': 'Other'
+  };
+  return map[pm] || pm;
+}
+
+function getShellEmoji(shell) {
+  const map = {
+    'auto': '🔍',
+    'bash': '🐚',
+    'zsh': '🦈',
+    'powershell': '🪟',
+    'cmd': '💻',
+    'gitbash': '🐙'
+  };
+  return map[shell] || '';
+}
+
+function getTechEmoji(tech) {
+  const map = {
+    'auto': '🔍',
+    'node': '🟢',
+    'react': '⚛️',
+    'vue': '🟩',
+    'angular': '🅰️',
+    'python': '🐍',
+    'dotnet': '🔷',
+    'go': '🐹',
+    'rust': '🦀',
+    'java': '☕',
+    'php': '🐘',
+    'ruby': '💎',
+    'other': '📦'
+  };
+  return map[tech] || '';
+}
+
+function getPmEmoji(pm) {
+  const map = {
+    'auto': '🔍',
+    'npm': '📦',
+    'pnpm': '📦',
+    'yarn': '🧶',
+    'pip': '🐍',
+    'poetry': '📜',
+    'pipenv': '🔒',
+    'dotnet': '🔷',
+    'go': '🐹',
+    'cargo': '🦀',
+    'gradle': '📦',
+    'maven': '📦',
+    'composer': '📦',
+    'bundler': '💎',
+    'other': '📦'
+  };
+  return map[pm] || '';
+}
+
+function buildEnvironmentContext(settings) {
+  const parts = [];
+  
+  // Only add if NOT auto and value exists
+  if (settings?.shell && settings.shell !== 'auto') {
+    const shellName = getShellDisplay(settings.shell);
+    if (shellName) parts.push(`shell=${shellName}`);
+  }
+  if (settings?.techStack && settings.techStack !== 'auto') {
+    const techName = getTechDisplay(settings.techStack);
+    if (techName) parts.push(`stack=${techName}`);
+  }
+  if (settings?.packageManager && settings.packageManager !== 'auto') {
+    const pmName = getPmDisplay(settings.packageManager);
+    if (pmName) parts.push(`pm=${pmName}`);
+  }
+  
+  if (parts.length === 0) return '';
+  return `\n\n[ENV: ${parts.join(', ')}]`;
+}
+
+async function updateSettingsFromUI() {
+  const shellSelect = document.getElementById('shellSelect');
+  const techSelect = document.getElementById('techStackSelect');
+  const pmSelect = document.getElementById('pmSelect');
+  
+  // Validate elements exist before accessing value
+  const settings = {
+    shell: shellSelect?.value || 'auto',
+    techStack: techSelect?.value || 'auto',
+    packageManager: pmSelect?.value || 'auto'
+  };
+  
+  await saveEnvSettings(settings);
+  
+  // Show brief feedback
+  const selectors = [shellSelect, techSelect, pmSelect].filter(Boolean);
+  selectors.forEach(el => {
+    const origBorder = el.style.borderColor;
+    el.style.borderColor = '#22c55e';
+    el.style.transition = 'border-color 300ms ease';
+    setTimeout(() => {
+      el.style.borderColor = origBorder || 'var(--border)';
+    }, 600);
+  });
+  
+  return settings;
+}
+
+async function loadSettingsToUI() {
+  const settings = await getEnvSettings();
+  
+  const shellSelect = document.getElementById('shellSelect');
+  const techSelect = document.getElementById('techStackSelect');
+  const pmSelect = document.getElementById('pmSelect');
+  
+  if (shellSelect) shellSelect.value = settings.shell || 'auto';
+  if (techSelect) techSelect.value = settings.techStack || 'auto';
+  if (pmSelect) pmSelect.value = settings.packageManager || 'auto';
+}
+
+// ============================================================
+// ENHANCED INJECT CONTEXT WITH ENVIRONMENT
+// ============================================================
+
 // Inject context buttons (ONLY inject context, no role set)
 // Inject button handler (combined dropdown)
 const injectBtn = document.getElementById('injectBtn');
@@ -1490,6 +1684,8 @@ if (injectBtn) {
     }
     
     const selected = injectSelect?.value || 'agentctx';
+    const settings = await getEnvSettings();
+    const envContext = buildEnvironmentContext(settings);
     
     let contextText = '';
     let label = '';
@@ -1536,6 +1732,12 @@ Khi hoàn thành task:
       }
     }
     
+    // Append environment context if there are non-auto settings
+    if (envContext) {
+      contextText = contextText + envContext;
+      label += ' + env';
+    }
+    
     const tokens = estimateTokens(contextText);
     chrome.runtime.sendMessage({
       type: 'RUNCTX_TRACK_PAYLOAD',
@@ -1551,6 +1753,38 @@ Khi hoàn thành task:
     }
   });
 }
+
+// ============================================================
+// SETTINGS EVENT HANDLERS - Auto-save on change
+// ============================================================
+
+// Setup auto-save for all settings controls
+function setupSettingsAutoSave() {
+  const shellSelect = document.getElementById('shellSelect');
+  const techSelect = document.getElementById('techStackSelect');
+  const pmSelect = document.getElementById('pmSelect');
+  const autoInjectToggle = document.getElementById('autoInjectSettings');
+  
+  const saveAndUpdate = async () => {
+    await updateSettingsFromUI();
+  };
+  
+  if (shellSelect) {
+    shellSelect.addEventListener('change', saveAndUpdate);
+  }
+  if (techSelect) {
+    techSelect.addEventListener('change', saveAndUpdate);
+  }
+  if (pmSelect) {
+    pmSelect.addEventListener('change', saveAndUpdate);
+  }
+  if (autoInjectToggle) {
+    autoInjectToggle.addEventListener('change', saveAndUpdate);
+  }
+}
+
+// Call this after DOM is ready
+setupSettingsAutoSave();
 
 async function render() {
   const state = await chrome.storage.local.get([
@@ -1576,6 +1810,9 @@ async function render() {
   renderBadge();
   renderPinBtn();
   renderRoleStatus();
+  
+  // Load settings into UI
+  await loadSettingsToUI();
   
   // Render token stats if stats tab is active
   const activeTab = document.querySelector('.tab-btn.active');
@@ -1832,6 +2069,11 @@ setupTabs();
 
 // Load showToasts state
 loadShowToastsState();
+
+// Load settings after DOM is ready
+setTimeout(() => {
+  loadSettingsToUI();
+}, 100);
 
 // Render initial state
 render();
