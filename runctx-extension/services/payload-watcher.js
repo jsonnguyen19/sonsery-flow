@@ -7,10 +7,30 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
-const RUNCTX_PAYLOAD_TYPES = ['batch', 'edit', 'write', 'delete', 'move', 'switch', 'done'];
+const RUNCTX_TOOLS = ['shell', 'read', 'replace', 'write'];
+const RUNCTX_SPECIAL_TYPES = ['switch'];
 
-function hasRunctxTypeDeclaration(payload) {
-  return RUNCTX_PAYLOAD_TYPES.some((type) => {
+function hasRunctxToolDeclaration(payload) {
+  // Check for tool-based payload (including switch)
+  const allTools = [...RUNCTX_TOOLS, 'switch'];
+  const hasTool = allTools.some((tool) => {
+    const jsonToolWithSpace = `"tool": "${tool}"`;
+    const jsonToolNoSpace = `"tool":"${tool}"`;
+    const singleQuoteToolWithSpace = `'tool': '${tool}'`;
+    const singleQuoteToolNoSpace = `'tool':'${tool}'`;
+    const yamlTool = new RegExp(`^tool:\\s*${tool}\\s*$`, 'm');
+
+    return (
+      payload.includes(jsonToolWithSpace) ||
+      payload.includes(jsonToolNoSpace) ||
+      payload.includes(singleQuoteToolWithSpace) ||
+      payload.includes(singleQuoteToolNoSpace) ||
+      yamlTool.test(payload)
+    );
+  });
+  
+  // Check for special types
+  const hasSpecial = RUNCTX_SPECIAL_TYPES.some((type) => {
     const jsonTypeWithSpace = `"type": "${type}"`;
     const jsonTypeNoSpace = `"type":"${type}"`;
     const singleQuoteTypeWithSpace = `'type': '${type}'`;
@@ -25,13 +45,16 @@ function hasRunctxTypeDeclaration(payload) {
       yamlType.test(payload)
     );
   });
+  
+  return hasTool || hasSpecial;
 }
 
 function looksLikeRunctxPayload(text) {
   const payload = window.RunctxBridge.HashUtils.cleanCodeBlock(text);
   if (!payload) return false;
-  if (!(payload.includes('"type"') || payload.includes("'type'") || /^type:\s*/m.test(payload))) return false;
-  return hasRunctxTypeDeclaration(payload);
+  if (!(payload.includes('"tool"') || payload.includes("'tool'") || /^tool:\\s*/m.test(payload) ||
+        payload.includes('"type"') || payload.includes("'type'") || /^type:\\s*/m.test(payload))) return false;
+  return hasRunctxToolDeclaration(payload);
 }
 
 function isAssistantOwnedBlock(node) {
@@ -76,11 +99,9 @@ function getPayloadId(payload) {
 
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
-
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
     if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
   }
-
   return null;
 }
 
@@ -192,10 +213,10 @@ window.RunctxBridge.PayloadWatcher = {
       return;
     }
 
-    // Check for special payload types: switch, done
+    // Check for switch payload
     try {
       const parsed = JSON.parse(stablePayload.payload);
-      if (parsed.type === 'switch') {
+      if (parsed.type === 'switch' || parsed.tool === 'switch') {
         if (onSwitch) {
           const handled = await onSwitch(stablePayload.payload);
           if (handled) {
@@ -203,15 +224,6 @@ window.RunctxBridge.PayloadWatcher = {
             return;
           }
         }
-      }
-      if (parsed.type === 'done') {
-        const showToastsState = await chrome.storage.local.get(['showToasts']);
-        const showToasts = showToastsState.showToasts !== false;
-        if (showToasts) {
-            window.RunctxBridge.showToast('✅ Task completed!', 'success');
-        }
-        resetPendingPayload();
-        return;
       }
     } catch (e) {
       // Not JSON or invalid, proceed with normal copy
