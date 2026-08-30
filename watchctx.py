@@ -391,8 +391,12 @@ def extract_code_fence(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def invalid_result(reason: str, *, hint: str = "") -> str:
+def invalid_result(reason: str, *, hint: str = "", payload_id=None) -> str:
     error_data = {"success": False, "data": [], "error": reason}
+
+    # Add id if provided
+    if payload_id is not None:
+        error_data["id"] = payload_id
 
     # Add hint if provided
     if hint:
@@ -821,9 +825,20 @@ def main() -> int:
 
                         print(f"\n⚠️  Invalid payload: {invalid_reason}")
 
+                        # Try to extract id from text for error response
+                        payload_id = None
+                        try:
+                            import yaml
+                            tentative = yaml.safe_load(extract_code_fence(text))
+                            if isinstance(tentative, dict):
+                                payload_id = tentative.get("id")
+                        except Exception:
+                            pass
+
                         ignored_output = invalid_result(
                             invalid_reason,
                             hint="Fix the runctx payload, then copy it again.",
+                            payload_id=payload_id,
                         )
 
                         set_latest_result(ignored_output)
@@ -884,10 +899,12 @@ def main() -> int:
                     else:
                         error_msg = output or "Command failed"
 
-                    wrapped_output = json.dumps(
-                        {"success": success, "data": data_items, "error": error_msg},
-                        ensure_ascii=False,
-                    )
+                    # Include id in output if present
+                    output_obj = {"success": success, "data": data_items, "error": error_msg}
+                    if parsed_payload and parsed_payload.get("id") is not None:
+                        output_obj["id"] = parsed_payload.get("id")
+                    
+                    wrapped_output = json.dumps(output_obj, ensure_ascii=False)
 
                     set_latest_result(wrapped_output)
 
