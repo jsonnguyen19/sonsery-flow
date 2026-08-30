@@ -10,14 +10,20 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import platform
+import sys
 
-RUNCTX_TYPES = {"batch", "edit", "write"}
-BATCH_ACTION_KEYS = {"status", "tree", "smart", "file", "file_range", "grep", "staged", "changes", "run"}
+RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
+READ_KEYS = {"path", "start", "end"}
+SHELL_KEYS = {"commands"}
+REPLACE_KEYS = {"path", "search", "replace"}
+WRITE_KEYS = {"path", "content"}
 
 CONFIG_DIR = Path.home() / ".config" / "sonsery"
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
+PID_FILE = STATE_DIR / "watchctx.pid"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
 
@@ -27,7 +33,123 @@ latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
 
-CLIPBOARD_LISTENER_PS1 = r'''
+def _get_clipboard_linux() -> str:
+    """Get clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in ["xclip -selection clipboard -o", "wl-paste"]:
+        try:
+            result = subprocess.run(
+                cmd, shell=True, text=True, capture_output=True, timeout=2
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                return result.stdout.strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _set_clipboard_linux(text: str) -> bool:
+    """Set clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in ["xclip -selection clipboard", "wl-copy"]:
+        try:
+            subprocess.run(
+                cmd, input=text, text=True, shell=True, timeout=2, check=True
+            )
+            return True
+        except Exception:
+            pass
+    return False
+
+
+def _get_clipboard_macos() -> str:
+    """Get clipboard on macOS using pbpaste."""
+    try:
+        result = subprocess.run(
+            ["pbpaste"], text=True, capture_output=True, timeout=2
+        )
+        return result.stdout.strip() if result.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _set_clipboard_macos(text: str) -> bool:
+    """Set clipboard on macOS using pbcopy."""
+    try:
+        subprocess.run(["pbcopy"], input=text, text=True, timeout=2, check=True)
+        return True
+    except Exception:
+        return False
+
+
+def _get_clipboard_windows() -> str:
+    """Get clipboard on Windows using PowerShell."""
+    try:
+        result = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-Command",
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
+            ],
+            text=True,
+            capture_output=True,
+            timeout=2,
+        )
+        return result.stdout.replace("\r", "").strip() if result.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _set_clipboard_windows(text: str) -> bool:
+    """Set clipboard on Windows using PowerShell."""
+    try:
+        subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
+            ],
+            input=text,
+            text=True,
+            encoding="utf-8",
+            timeout=2,
+            check=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def get_clipboard() -> str:
+    """Cross-platform clipboard getter."""
+    system = platform.system()
+    if system == "Windows":
+        return _get_clipboard_windows()
+    elif system == "Darwin":
+        return _get_clipboard_macos()
+    else:
+        return _get_clipboard_linux()
+
+
+def set_clipboard(text: str) -> None:
+    """Cross-platform clipboard setter."""
+    system = platform.system()
+    if system == "Windows":
+        _set_clipboard_windows(text)
+    elif system == "Darwin":
+        _set_clipboard_macos(text)
+    else:
+        _set_clipboard_linux(text)
+
+
+def start_clipboard_listener() -> subprocess.Popen | None:
+    """Start clipboard listener - only supported on Windows."""
+    if platform.system() != "Windows":
+        print("INFO: Clipboard listener only supported on Windows, using polling")
+        return None
+
+    CLIPBOARD_LISTENER_PS1 = r"""
 Add-Type -AssemblyName System.Windows.Forms
 
 Add-Type @"
@@ -75,10 +197,8 @@ $listener.add_ClipboardChanged({
 
 Write-Output "###LISTENER_READY###"
 [System.Windows.Forms.Application]::Run($listener)
-'''
+"""
 
-
-def start_clipboard_listener() -> subprocess.Popen | None:
     try:
         process = subprocess.Popen(
             [
@@ -148,35 +268,6 @@ def start_clipboard_listener() -> subprocess.Popen | None:
     return process
 
 
-def get_clipboard() -> str:
-    result = subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-Command",
-            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-Clipboard",
-        ],
-        text=True,
-        capture_output=True,
-    )
-    return result.stdout.replace("\r", "").strip()
-
-
-def set_clipboard(text: str) -> None:
-    subprocess.run(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text",
-        ],
-        input=text,
-        text=True,
-        encoding="utf-8",
-    )
-
-
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
@@ -207,6 +298,7 @@ def get_latest_result_payload() -> dict[str, str | bool]:
             "hash": latest_result_hash,
             "result": latest_result,
         }
+
 
 def consume_latest_result() -> None:
     global latest_result, latest_result_hash
@@ -271,7 +363,9 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     try:
         server = ThreadingHTTPServer((BRIDGE_HOST, BRIDGE_PORT), BridgeHandler)
     except OSError as exc:
-        print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
+        print(
+            f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}"
+        )
         return None
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -298,17 +392,13 @@ def extract_code_fence(text: str) -> str:
 
 
 def invalid_result(reason: str, *, hint: str = "") -> str:
-    lines = [
-        "RUNCTX_RESULT",
-        "status: ignored",
-        "",
-        f"Reason: {reason}",
-    ]
+    error_data = {"success": False, "data": [], "error": reason}
 
+    # Add hint if provided
     if hint:
-        lines.extend(["", f"Hint: {hint}"])
+        error_data["hint"] = hint
 
-    return "\n".join(lines).strip()
+    return json.dumps(error_data, ensure_ascii=False)
 
 
 def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
@@ -321,6 +411,7 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
 
     try:
         import yaml
+
         data = yaml.safe_load(payload)
     except Exception as exc:
         return None, f"YAML/JSON parse failed: {exc}"
@@ -328,57 +419,89 @@ def parse_runctx_payload(text: str) -> tuple[dict | None, str]:
     if not isinstance(data, dict):
         return None, "Payload root must be an object"
 
-    ctx_type = data.get("type")
-    if ctx_type not in RUNCTX_TYPES:
-        return None, f"Unsupported or missing type: {ctx_type!r}"
+    # Check for required id field
+    if "id" not in data:
+        return None, "Payload must include an 'id' field"
+    if not isinstance(data["id"], int):
+        return None, "Payload 'id' must be an integer"
 
-    if ctx_type == "batch":
-        items = data.get("items")
-        if not isinstance(items, list) or not items:
-            return None, "Batch payload must include a non-empty items array"
-        allowed = BATCH_ACTION_KEYS | {"context", "depth", "start", "end"}
-        for index, item in enumerate(items):
-            if not isinstance(item, dict):
-                return None, f"Batch item #{index + 1} must be an object"
-            unsupported = [key for key in item if key not in allowed]
-            if unsupported:
-                return None, f"Batch item #{index + 1} contains unsupported keys: {', '.join(unsupported)}"
-            actions = [key for key in BATCH_ACTION_KEYS if key in item]
-            if len(actions) != 1:
-                return None, f"Batch item #{index + 1} must contain exactly one action key: {', '.join(sorted(BATCH_ACTION_KEYS))}"
-            if "run" in item:
-                if not isinstance(item["run"], str) or not item["run"].strip():
-                    return None, "Run command must be a non-empty string"
-                if "\n" in item["run"] or "\r" in item["run"]:
-                    return None, "Run command must be a single-line command"
+    tool = data.get("tool")
+    if tool not in RUNCTX_TOOLS:
+        return None, f"Unsupported or missing tool: {tool!r}"
+
+    if tool == "shell":
+        commands = data.get("commands")
+        if not isinstance(commands, list) or not commands:
+            return None, "Shell tool must include a non-empty commands array"
+        for index, cmd in enumerate(commands):
+            if not isinstance(cmd, str) or not cmd.strip():
+                return None, f"Shell command #{index + 1} must be a non-empty string"
+            if "\n" in cmd or "\r" in cmd:
+                return None, f"Shell command #{index + 1} must be a single-line command"
         return data, ""
 
-    if ctx_type == "edit":
-        edits = data.get("edits")
-        if not isinstance(edits, list) or not edits:
-            return None, "Edit payload must include a non-empty edits array"
-        for index, edit in enumerate(edits):
-            if not isinstance(edit, dict):
-                return None, f"Edit item #{index + 1} must be an object"
-            if set(edit.keys()) != {"file", "search", "replace"}:
-                return None, f"Edit item #{index + 1} must contain only file, search, replace"
-            if not isinstance(edit["file"], str) or not isinstance(edit["search"], str) or not isinstance(edit["replace"], str):
-                return None, f"Edit item #{index + 1} fields must be strings"
-        return data, ""
-
-    if ctx_type == "write":
+    if tool == "read":
         files = data.get("files")
         if not isinstance(files, list) or not files:
-            return None, "Write payload must include a non-empty files array"
+            return None, "Read tool must include a non-empty files array"
+        for index, item in enumerate(files):
+            if not isinstance(item, dict):
+                return None, f"Read item #{index + 1} must be an object"
+            if "path" not in item:
+                return None, f"Read item #{index + 1} must include 'path'"
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return None, f"Read item #{index + 1} 'path' must be a non-empty string"
+            if "start" in item and not isinstance(item["start"], int):
+                return None, f"Read item #{index + 1} 'start' must be an integer"
+            if "end" in item and not isinstance(item["end"], int):
+                return None, f"Read item #{index + 1} 'end' must be an integer"
+            if "start" in item and "end" in item and item["start"] > item["end"]:
+                return None, f"Read item #{index + 1} 'start' must be <= 'end'"
+        return data, ""
+
+    if tool == "replace":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None, "Replace tool must include a non-empty files array"
+        for index, item in enumerate(files):
+            if not isinstance(item, dict):
+                return None, f"Replace item #{index + 1} must be an object"
+            if set(item.keys()) != {"path", "search", "replace"}:
+                return (
+                    None,
+                    f"Replace item #{index + 1} must contain only path, search, replace",
+                )
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return (
+                    None,
+                    f"Replace item #{index + 1} 'path' must be a non-empty string",
+                )
+            if not isinstance(item["search"], str):
+                return None, f"Replace item #{index + 1} 'search' must be a string"
+            if not isinstance(item["replace"], str):
+                return None, f"Replace item #{index + 1} 'replace' must be a string"
+        return data, ""
+
+    if tool == "write":
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            return None, "Write tool must include a non-empty files array"
         for index, item in enumerate(files):
             if not isinstance(item, dict):
                 return None, f"Write item #{index + 1} must be an object"
-            if set(item.keys()) != {"file", "content"}:
-                return None, f"Write item #{index + 1} must contain only file and content"
-            if not isinstance(item["file"], str) or not isinstance(item["content"], str):
-                return None, f"Write item #{index + 1} fields must be strings"
+            if set(item.keys()) != {"path", "content"}:
+                return (
+                    None,
+                    f"Write item #{index + 1} must contain only path and content",
+                )
+            if not isinstance(item["path"], str) or not item["path"].strip():
+                return (
+                    None,
+                    f"Write item #{index + 1} 'path' must be a non-empty string",
+                )
+            if not isinstance(item["content"], str):
+                return None, f"Write item #{index + 1} 'content' must be a string"
         return data, ""
-
 
     return None, "Unknown runctx payload error"
 
@@ -391,17 +514,28 @@ def run_runctx(payload: str) -> tuple[int, str]:
     env["LC_ALL"] = "C.UTF-8"
     env["PYTHONUNBUFFERED"] = "1"
 
+    # Use pure Python runctx_core instead of zsh
+    import tempfile
+    import runctx_core
+    
+    # Write payload to temp file
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+        f.write(payload)
+        input_file = f.name
+    
+    output_file = tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8')
+    output_file.close()
+    
+    # Call runctx_core as subprocess
     process = subprocess.Popen(
-        "zsh -ic runctx",
-        shell=True,
+        ["python3", "-m", "runctx_core", input_file, output_file.name],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        executable="/bin/bash",
         text=True,
         encoding="utf-8",
         errors="replace",
         env=env,
-        bufsize=1,  # Line buffered
+        bufsize=1,
     )
 
     output_chunks: list[str] = []
@@ -468,13 +602,144 @@ def run_runctx(payload: str) -> tuple[int, str]:
     print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
     print()
 
+    # Read output from the output file
+    try:
+        with open(output_file.name, 'r', encoding='utf-8') as f:
+            output_content = f.read().strip()
+        # Clean up temp files
+        try:
+            os.unlink(input_file)
+            os.unlink(output_file.name)
+        except:
+            pass
+        
+        return process.returncode, output_content
+    except Exception as e:
+        print(f"ERROR: Failed to read output: {e}")
+        # Clean up temp files
+        try:
+            os.unlink(input_file)
+            os.unlink(output_file.name)
+        except:
+            pass
+        return process.returncode, f"ERROR: Failed to read output: {e}"
+
     stdout_stderr = "".join(output_chunks).strip()
     # Always return the actual output from runctx process
     # The runctx command may modify clipboard, but we want its stdout/stderr
     return process.returncode, stdout_stderr or "runctx finished"
 
 
+def is_process_running(pid: int) -> bool:
+    """Check if a process with given PID is running."""
+    if platform.system() == "Windows":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if handle:
+                kernel32.CloseHandle(handle)
+                return True
+            return False
+        except Exception:
+            return False
+    else:
+        try:
+            import signal
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+        except Exception:
+            return False
+
+def shutdown_old_watchctx() -> None:
+    """Shutdown previous watchctx process if exists. Cross-platform."""
+    pid_file = PID_FILE
+    if not pid_file.exists():
+        return
+    
+    try:
+        old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+        if is_process_running(old_pid):
+            print(f"Shutting down old watchctx process (PID: {old_pid})...")
+            
+            if platform.system() == "Windows":
+                # Use Windows API to terminate process
+                try:
+                    import ctypes
+                    from ctypes import wintypes
+                    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+                    PROCESS_TERMINATE = 0x0001
+                    handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, old_pid)
+                    if handle:
+                        # Send WM_CLOSE first for graceful shutdown
+                        try:
+                            import ctypes
+                            user32 = ctypes.WinDLL('user32', use_last_error=True)
+                            # Enumerate windows to find and close the process
+                            # Simple approach: just terminate after small delay
+                            time.sleep(0.5)
+                        except Exception:
+                            pass
+                        # Terminate process
+                        kernel32.TerminateProcess(handle, 0)
+                        kernel32.CloseHandle(handle)
+                        time.sleep(0.5)
+                        if is_process_running(old_pid):
+                            # Try harder - use taskkill
+                            subprocess.run(
+                                ["taskkill", "/F", "/PID", str(old_pid)],
+                                capture_output=True,
+                                timeout=5
+                            )
+                        print(f"Successfully shut down old process (PID: {old_pid})")
+                    else:
+                        # Fallback to taskkill
+                        subprocess.run(
+                            ["taskkill", "/F", "/PID", str(old_pid)],
+                            capture_output=True,
+                            timeout=5
+                        )
+                except Exception as e:
+                    print(f"WARN: Failed to terminate process: {e}")
+                    # Last resort
+                    try:
+                        subprocess.run(["taskkill", "/F", "/PID", str(old_pid)], capture_output=True, timeout=5)
+                    except Exception:
+                        pass
+            else:
+                # UNIX/Linux/macOS
+                import signal
+                try:
+                    os.kill(old_pid, signal.SIGTERM)
+                    time.sleep(0.5)
+                    if is_process_running(old_pid):
+                        os.kill(old_pid, signal.SIGKILL)
+                        print(f"Force killed old process (PID: {old_pid})")
+                    else:
+                        print(f"Successfully shut down old process (PID: {old_pid})")
+                except OSError:
+                    pass
+    except (ValueError, FileNotFoundError) as e:
+        print(f"WARN: Failed to read PID file: {e}")
+    
+    # Remove stale PID file
+    try:
+        pid_file.unlink(missing_ok=True)
+    except Exception:
+        pass
+
 def main() -> int:
+    # Shutdown any previous watchctx process
+    shutdown_old_watchctx()
+    
+    # Write current PID
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    
     server = start_bridge_server()
 
     print("watchctx started")
@@ -483,9 +748,13 @@ def main() -> int:
     event_driven = listener_process is not None
 
     if event_driven:
-        print("Mode: event-driven clipboard listener (no polling) + localhost result bridge")
+        print(
+            "Mode: event-driven clipboard listener (no polling) + localhost result bridge"
+        )
     else:
-        print("Mode: polling fallback (clipboard listener unavailable) + localhost result bridge")
+        print(
+            "Mode: polling fallback (clipboard listener unavailable) + localhost result bridge"
+        )
 
     print("Waiting for runctx payload in clipboard...")
 
@@ -497,7 +766,9 @@ def main() -> int:
             try:
                 if event_driven:
                     if listener_process.poll() is not None:
-                        print("WARN: clipboard listener process died, falling back to polling")
+                        print(
+                            "WARN: clipboard listener process died, falling back to polling"
+                        )
                         event_driven = False
                         text = get_clipboard()
                     else:
@@ -515,14 +786,22 @@ def main() -> int:
                     and current_hash != last_input_hash
                     and current_hash != last_output_hash
                 ):
-                    # Strict check: valid type declaration must be at the very beginning lines
+                    # Strict check: valid tool declaration must be at the very beginning lines
                     cleaned_text = extract_code_fence(text)
                     first_lines = "\n".join(cleaned_text.splitlines()[:3])
-                    has_valid_type = any(
-                        any(pats in first_lines for pats in [f'"type": "{t}"', f'"type":"{t}"', f'type: {t}', f'type:  {t}'])
-                        for t in RUNCTX_TYPES
+                    has_valid_tool = any(
+                        any(
+                            pats in first_lines
+                            for pats in [
+                                f'"tool": "{t}"',
+                                f'"tool":"{t}"',
+                                f"tool: {t}",
+                                f"tool:  {t}",
+                            ]
+                        )
+                        for t in RUNCTX_TOOLS
                     )
-                    if not has_valid_type:
+                    if not has_valid_tool:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
                         time.sleep(0.5)
@@ -533,7 +812,10 @@ def main() -> int:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
-                        if invalid_reason == "Clipboard contains a previous RUNCTX_RESULT":
+                        if (
+                            invalid_reason
+                            == "Clipboard contains a previous RUNCTX_RESULT"
+                        ):
                             time.sleep(0.5)
                             continue
 
@@ -566,16 +848,46 @@ def main() -> int:
                     print("===================================")
 
                     code, output = run_runctx(payload)
-                    status = "success" if code == 0 else "failed"
+                    success = code == 0
 
-                    wrapped_output = "\n".join(
-                        [
-                            "RUNCTX_RESULT",
-                            f"status: {status}",
-                            "",
-                            output,
-                        ]
-                    ).strip()
+                    # Parse output into structured format
+                    data_items = []
+                    error_msg = None
+
+                    if success:
+                        # Parse output as structured data
+                        try:
+                            # Check if output is already JSON (from batch processing)
+                            if output.strip().startswith(
+                                "["
+                            ) or output.strip().startswith("{"):
+                                parsed = json.loads(output)
+                                data_items = (
+                                    parsed if isinstance(parsed, list) else [parsed]
+                                )
+                            else:
+                                # Split by newlines for shell commands
+                                lines = [
+                                    line.strip()
+                                    for line in output.strip().split("\n")
+                                    if line.strip()
+                                ]
+                                data_items = (
+                                    lines
+                                    if lines
+                                    else [output]
+                                    if output.strip()
+                                    else []
+                                )
+                        except Exception:
+                            data_items = [output] if output.strip() else []
+                    else:
+                        error_msg = output or "Command failed"
+
+                    wrapped_output = json.dumps(
+                        {"success": success, "data": data_items, "error": error_msg},
+                        ensure_ascii=False,
+                    )
 
                     set_latest_result(wrapped_output)
 
@@ -596,6 +908,11 @@ def main() -> int:
                 print(f"WARN: watchctx loop error: {exc}")
                 time.sleep(0.5)
     finally:
+        # Remove PID file on exit
+        try:
+            PID_FILE.unlink(missing_ok=True)
+        except Exception:
+            pass
         if server:
             server.shutdown()
         if listener_process and listener_process.poll() is None:
