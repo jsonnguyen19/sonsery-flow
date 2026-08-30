@@ -7,6 +7,9 @@ let pendingPayload = '';
 let pendingPayloadHash = '';
 let pendingPayloadFirstSeenAt = 0;
 
+// Toast debounce trackers
+window._lastPayloadToast = 0;
+
 const RUNCTX_TOOLS = ['shell', 'read', 'replace', 'write'];
 const RUNCTX_SPECIAL_TYPES = ['switch'];
 
@@ -247,19 +250,34 @@ window.RunctxBridge.PayloadWatcher = {
     const hasId = !!getPayloadId(stablePayload.payload);
 
     const shortHash = String(stableHash).slice(0, 8);
-    const showToastsState2 = await chrome.storage.local.get(['showToasts']);
+    
+    // Only show toast if automation is enabled and not recently shown
+    const showToastsState2 = await chrome.storage.local.get(['showToasts', 'enabled']);
     const showToasts2 = showToastsState2.showToasts !== false;
+    const isAutomation = showToastsState2.enabled === true;
+    
     if (showToasts2) {
+      // For automation: only show concise "📤 Payload sent" once
+      if (isAutomation) {
+        const now = Date.now();
+        if (!window._lastPayloadToast || now - window._lastPayloadToast > 3000) {
+          window.RunctxBridge.showToast('📤 Payload sent', 'info');
+          window._lastPayloadToast = now;
+        }
+      } else {
+        // For manual: show detailed toast with id
         window.RunctxBridge.showToast(
-            hasId ? `📋 Payload copied (id: ${shortHash})` : '📋 Payload copied',
-            'success'
+          hasId ? `📋 Payload copied (id: ${shortHash})` : '📋 Payload copied',
+          'success'
         );
+      }
     }
     window.RunctxBridge.Logger?.info('Payload copied after stable wait', {
       hash: stableHash,
       hasId,
       length: stablePayload.payload.length,
       stableMs: PAYLOAD_STABLE_MS,
+      automation: isAutomation,
     });
 
     // Track token usage
