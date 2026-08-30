@@ -115,12 +115,9 @@ const automationInput = document.getElementById('automation');
 const badgeEl = document.getElementById('badge');
 
 
-const agentctxBtn = document.getElementById('agentctxBtn');
 const pinTabBtn = document.getElementById('pinTabBtn');
 const setDevBtn = document.getElementById('setDevBtn');
 const setReviewerBtn = document.getElementById('setReviewerBtn');
-const injectDevBtn = document.getElementById('injectDevBtn');
-const injectReviewerBtn = document.getElementById('injectReviewerBtn');
 const roleStatus = document.getElementById('roleStatus');
 const statusEl = document.getElementById('statusEl');
 
@@ -1308,6 +1305,7 @@ log('If branch:', isTrue ? 'TRUE' : 'FALSE')
 
 
 
+
 async function injectContext(tabId, contextText) {
   try {
     const results = await chrome.scripting.executeScript({
@@ -1479,61 +1477,80 @@ setReviewerBtn.addEventListener('click', async () => {
 });
 
 // Inject context buttons (ONLY inject context, no role set)
-injectDevBtn.addEventListener('click', async () => {
-  const tab = await getActiveTab();
-  if (!tab?.id) {
-    toastInTab('No active tab', 'error');
-    return;
-  }
-  
-  let contextText = DEV_CONTENT;
-  if (!contextText || contextText.trim() === '') {
-    contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-    toastInTab('⚠️ DEV_CONTEXT empty, using fallback', 'warn');
-  }
-  
-  const tokens = estimateTokens(contextText);
-  chrome.runtime.sendMessage({
-    type: 'RUNCTX_TRACK_PAYLOAD',
-    payload: contextText,
-    label: 'Dev context injected'
-  });
-  
-  const injected = await injectContext(tab.id, contextText);
-  if (injected) {
-    toastInTab(`✅ Dev context injected (${tokens} tokens)`, 'success');
-  } else {
-    toastInTab(`📋 Dev context copied (${tokens} tokens)`, 'info');
-  }
-});
+// Inject button handler (combined dropdown)
+const injectBtn = document.getElementById('injectBtn');
+const injectSelect = document.getElementById('injectSelect');
 
-injectReviewerBtn.addEventListener('click', async () => {
-  const tab = await getActiveTab();
-  if (!tab?.id) {
-    toastInTab('No active tab', 'error');
-    return;
-  }
-  
-  let contextText = REVIEWER_CONTENT;
-  if (!contextText || contextText.trim() === '') {
-    contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-    toastInTab('⚠️ REVIEWER_CONTEXT empty, using fallback', 'warn');
-  }
-  
-  const tokens = estimateTokens(contextText);
-  chrome.runtime.sendMessage({
-    type: 'RUNCTX_TRACK_PAYLOAD',
-    payload: contextText,
-    label: 'Reviewer context injected'
+if (injectBtn) {
+  injectBtn.addEventListener('click', async () => {
+    const tab = await getActiveTab();
+    if (!tab?.id) {
+      toastInTab('No active tab', 'error');
+      return;
+    }
+    
+    const selected = injectSelect?.value || 'agentctx';
+    
+    let contextText = '';
+    let label = '';
+    
+    if (selected === 'dev') {
+      contextText = DEV_CONTENT;
+      label = 'Dev context injected';
+      if (!contextText || contextText.trim() === '') {
+        contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
+        toastInTab('⚠️ DEV_CONTENT empty, using fallback', 'warn');
+      }
+    } else if (selected === 'reviewer') {
+      contextText = REVIEWER_CONTENT;
+      label = 'Reviewer context injected';
+      if (!contextText || contextText.trim() === '') {
+        contextText = AGENTCTX_CONTENT + '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
+        toastInTab('⚠️ REVIEWER_CONTENT empty, using fallback', 'warn');
+      }
+    } else {
+      // agentctx (default)
+      contextText = AGENTCTX_CONTENT;
+      label = 'Agentctx injected';
+      if (!contextText || contextText.trim() === '') {
+        contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.
+
+KHI CẦN TƯƠNG TÁC PROJECT:
+- Dùng runctx payload (batch/edit/write)
+- Không đoán file contents, imports, paths
+- Luôn investigate trước khi implement
+- Sau code block ghi "runctx"
+
+Để switch giữa Dev và Reviewer:
+{
+  "type": "switch",
+  "target": "dev|reviewer",
+  "message": "nội dung trao đổi"
+}
+
+Khi hoàn thành task:
+{
+  "type": "done"
+}`;
+        toastInTab('⚠️ AGENTCTX_CONTENT empty, using fallback', 'warn');
+      }
+    }
+    
+    const tokens = estimateTokens(contextText);
+    chrome.runtime.sendMessage({
+      type: 'RUNCTX_TRACK_PAYLOAD',
+      payload: contextText,
+      label: label
+    });
+    
+    const injected = await injectContext(tab.id, contextText);
+    if (injected) {
+      toastInTab(`✅ ${label} (${tokens} tokens)`, 'success');
+    } else {
+      toastInTab(`📋 ${label} copied (${tokens} tokens)`, 'info');
+    }
   });
-  
-  const injected = await injectContext(tab.id, contextText);
-  if (injected) {
-    toastInTab(`✅ Reviewer context injected (${tokens} tokens)`, 'success');
-  } else {
-    toastInTab(`📋 Reviewer context copied (${tokens} tokens)`, 'info');
-  }
-});
+}
 
 async function render() {
   const state = await chrome.storage.local.get([
@@ -1589,72 +1606,7 @@ pinTabBtn.addEventListener('click', async () => {
   renderPinBtn();
 });
 
-agentctxBtn.addEventListener('click', async () => {
-  const tab = await getActiveTab();
-  
-
-  
-  // Check if on supported site
-  const supported = tab.url && (
-    tab.url.includes('chatgpt.com') ||
-    tab.url.includes('claude.ai') ||
-    tab.url.includes('gemini.google.com') ||
-    tab.url.includes('chat.deepseek.com')
-  );
-  
-  if (!supported) {
-    toastInTab('❌ Not on supported AI site', 'error');
-    return;
-  }
-  
-  // Use generic agentctx content
-  let contextText = AGENTCTX_CONTENT;
-  
-  // If AGENTCTX_CONTENT is empty, use fallback
-  if (!contextText || contextText.trim() === '') {
-    contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.
-
-KHI CẦN TƯƠNG TÁC PROJECT:
-- Dùng runctx payload (batch/edit/write)
-- Không đoán file contents, imports, paths
-- Luôn investigate trước khi implement
-- Sau code block ghi "runctx"
-
-Để switch giữa Dev và Reviewer:
-{
-  "type": "switch",
-  "target": "dev|reviewer",
-  "message": "nội dung trao đổi"
-}
-
-Khi hoàn thành task:
-{
-  "type": "done"
-}`;
-    toastInTab('⚠️ AGENTCTX_CONTENT empty, using fallback', 'warn');
-  }
-  
-  // Track token usage
-  const tokens = estimateTokens(contextText);
-  chrome.runtime.sendMessage({
-    type: 'RUNCTX_TRACK_PAYLOAD',
-    payload: contextText,
-    label: 'Agentctx injected'
-  });
-  
-  const injected = await injectContext(tab.id, contextText);
-  
-  // Get role from storage again to avoid reference error
-  const state = await chrome.storage.local.get(['tabRoles']);
-  const roles = state.tabRoles || {};
-  const currentRole = roles[tab?.id] || null;
-  
-  if (injected) {
-    toastInTab(`✅ ${currentRole || 'Generic'} context injected (${tokens} tokens)`, 'success');
-  } else {
-    toastInTab(`📋 Context copied to clipboard (${tokens} tokens)`, 'info');
-  }
-});
+// agentctxBtn listener removed - replaced by injectBtn dropdown
 
 const manualControls = document.getElementById('manualControls');
 const copyBtn = document.getElementById('copyBtn');
