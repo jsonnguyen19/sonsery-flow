@@ -4,14 +4,14 @@ import base64
 import hashlib
 import json
 import os
+import platform
 import queue
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import platform
-import sys
 
 RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
 READ_KEYS = {"path", "start", "end"}
@@ -32,6 +32,7 @@ latest_result_hash = ""
 latest_result_lock = threading.Lock()
 
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
+
 
 def _get_clipboard_linux() -> str:
     """Get clipboard on Linux using xclip or wl-clipboard."""
@@ -63,9 +64,7 @@ def _set_clipboard_linux(text: str) -> bool:
 def _get_clipboard_macos() -> str:
     """Get clipboard on macOS using pbpaste."""
     try:
-        result = subprocess.run(
-            ["pbpaste"], text=True, capture_output=True, timeout=2
-        )
+        result = subprocess.run(["pbpaste"], text=True, capture_output=True, timeout=2)
         return result.stdout.strip() if result.returncode == 0 else ""
     except Exception:
         return ""
@@ -520,19 +519,23 @@ def run_runctx(payload: str) -> tuple[int, str]:
 
     # Use pure Python runctx_core instead of zsh
     import tempfile
-    import runctx_core
-    
+
     # Write payload to temp file
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".txt", delete=False, encoding="utf-8"
+    ) as f:
         f.write(payload)
         input_file = f.name
-    
-    output_file = tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8')
+
+    output_file = tempfile.NamedTemporaryFile(
+        mode="w", suffix=".txt", delete=False, encoding="utf-8"
+    )
     output_file.close()
-    
-    # Call runctx_core as subprocess
+
+    # Call runctx_core as subprocess - use absolute path to runctx_core.py
+    runctx_core_path = os.path.join(os.path.dirname(__file__), "runctx_core.py")
     process = subprocess.Popen(
-        ["python3", "-m", "runctx_core", input_file, output_file.name],
+        ["python3", runctx_core_path, input_file, output_file.name],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -608,7 +611,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
 
     # Read output from the output file
     try:
-        with open(output_file.name, 'r', encoding='utf-8') as f:
+        with open(output_file.name, "r", encoding="utf-8") as f:
             output_content = f.read().strip()
         # Clean up temp files
         try:
@@ -616,7 +619,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
             os.unlink(output_file.name)
         except:
             pass
-        
+
         return process.returncode, output_content
     except Exception as e:
         print(f"ERROR: Failed to read output: {e}")
@@ -640,7 +643,8 @@ def is_process_running(pid: int) -> bool:
         try:
             import ctypes
             from ctypes import wintypes
-            kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
             handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
             if handle:
@@ -652,6 +656,7 @@ def is_process_running(pid: int) -> bool:
     else:
         try:
             import signal
+
             os.kill(pid, 0)
             return True
         except OSError:
@@ -659,30 +664,33 @@ def is_process_running(pid: int) -> bool:
         except Exception:
             return False
 
+
 def shutdown_old_watchctx() -> None:
     """Shutdown previous watchctx process if exists. Cross-platform."""
     pid_file = PID_FILE
     if not pid_file.exists():
         return
-    
+
     try:
         old_pid = int(pid_file.read_text(encoding="utf-8").strip())
         if is_process_running(old_pid):
             print(f"Shutting down old watchctx process (PID: {old_pid})...")
-            
+
             if platform.system() == "Windows":
                 # Use Windows API to terminate process
                 try:
                     import ctypes
                     from ctypes import wintypes
-                    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+                    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
                     PROCESS_TERMINATE = 0x0001
                     handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, old_pid)
                     if handle:
                         # Send WM_CLOSE first for graceful shutdown
                         try:
                             import ctypes
-                            user32 = ctypes.WinDLL('user32', use_last_error=True)
+
+                            user32 = ctypes.WinDLL("user32", use_last_error=True)
                             # Enumerate windows to find and close the process
                             # Simple approach: just terminate after small delay
                             time.sleep(0.5)
@@ -697,7 +705,7 @@ def shutdown_old_watchctx() -> None:
                             subprocess.run(
                                 ["taskkill", "/F", "/PID", str(old_pid)],
                                 capture_output=True,
-                                timeout=5
+                                timeout=5,
                             )
                         print(f"Successfully shut down old process (PID: {old_pid})")
                     else:
@@ -705,18 +713,23 @@ def shutdown_old_watchctx() -> None:
                         subprocess.run(
                             ["taskkill", "/F", "/PID", str(old_pid)],
                             capture_output=True,
-                            timeout=5
+                            timeout=5,
                         )
                 except Exception as e:
                     print(f"WARN: Failed to terminate process: {e}")
                     # Last resort
                     try:
-                        subprocess.run(["taskkill", "/F", "/PID", str(old_pid)], capture_output=True, timeout=5)
+                        subprocess.run(
+                            ["taskkill", "/F", "/PID", str(old_pid)],
+                            capture_output=True,
+                            timeout=5,
+                        )
                     except Exception:
                         pass
             else:
                 # UNIX/Linux/macOS
                 import signal
+
                 try:
                     os.kill(old_pid, signal.SIGTERM)
                     time.sleep(0.5)
@@ -729,21 +742,22 @@ def shutdown_old_watchctx() -> None:
                     pass
     except (ValueError, FileNotFoundError) as e:
         print(f"WARN: Failed to read PID file: {e}")
-    
+
     # Remove stale PID file
     try:
         pid_file.unlink(missing_ok=True)
     except Exception:
         pass
 
+
 def main() -> int:
     # Shutdown any previous watchctx process
     shutdown_old_watchctx()
-    
+
     # Write current PID
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
-    
+
     server = start_bridge_server()
 
     print("watchctx started")
@@ -829,6 +843,7 @@ def main() -> int:
                         payload_id = None
                         try:
                             import yaml
+
                             tentative = yaml.safe_load(extract_code_fence(text))
                             if isinstance(tentative, dict):
                                 payload_id = tentative.get("id")
@@ -900,10 +915,14 @@ def main() -> int:
                         error_msg = output or "Command failed"
 
                     # Include id in output if present
-                    output_obj = {"success": success, "data": data_items, "error": error_msg}
+                    output_obj = {
+                        "success": success,
+                        "data": data_items,
+                        "error": error_msg,
+                    }
                     if parsed_payload and parsed_payload.get("id") is not None:
                         output_obj["id"] = parsed_payload.get("id")
-                    
+
                     wrapped_output = json.dumps(output_obj, ensure_ascii=False)
 
                     set_latest_result(wrapped_output)
