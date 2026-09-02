@@ -120,6 +120,9 @@ def run_shell(cmd: str) -> Tuple[int, str]:
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
     env["LC_ALL"] = "C.UTF-8"
+    env["FORCE_COLOR"] = "1"
+    env["TERM"] = "xterm-256color"
+    env["COLORTERM"] = "truecolor"
     
     system = platform.system()
     
