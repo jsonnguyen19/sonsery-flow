@@ -210,6 +210,13 @@ async function renderSkills() {
     }
   ];
   
+  // Sort skills by label (alphabetical order, ignoring emoji)
+  skills.sort((a, b) => {
+    const labelA = a.label.replace(/[^\w\s]/g, '').trim();
+    const labelB = b.label.replace(/[^\w\s]/g, '').trim();
+    return labelA.localeCompare(labelB);
+  });
+  
   // Create skill items
   for (const skill of skills) {
     const item = document.createElement('div');
@@ -2104,3 +2111,4 @@ setInterval(async () => {
 
 // Also refresh when popup opens
 setInterval(render, 1000);
+
