@@ -1622,6 +1622,12 @@ function buildEnvironmentContext(settings) {
     if (pmName) parts.push(`pm=${pmName}`);
   }
   
+  // Add max response length limit if set (> 0)
+  const maxLen = settings?.maxResponseLength || 0;
+  if (maxLen > 0) {
+    parts.push(`maxResponse=${maxLen}`);
+  }
+  
   if (parts.length === 0) return '';
   return `\n\n[ENV: ${parts.join(', ')}]`;
 }
@@ -1630,28 +1636,18 @@ async function updateSettingsFromUI() {
   const shellSelect = document.getElementById('shellSelect');
   const techSelect = document.getElementById('techStackSelect');
   const pmSelect = document.getElementById('pmSelect');
+  const maxLengthSelect = document.getElementById('maxResponseLength');
   
-  // Validate elements exist before accessing value
   const settings = {
     shell: shellSelect?.value || 'auto',
     techStack: techSelect?.value || 'auto',
-    packageManager: pmSelect?.value || 'auto'
+    packageManager: pmSelect?.value || 'auto',
+    maxResponseLength: parseInt(maxLengthSelect?.value) || 0
   };
   
-  await saveEnvSettings(settings);
-  
-  // Show brief feedback
-  const selectors = [shellSelect, techSelect, pmSelect].filter(Boolean);
-  selectors.forEach(el => {
-    const origBorder = el.style.borderColor;
-    el.style.borderColor = '#22c55e';
-    el.style.transition = 'border-color 300ms ease';
-    setTimeout(() => {
-      el.style.borderColor = origBorder || 'var(--border)';
-    }, 600);
-  });
-  
-  return settings;
+  const existing = await getEnvSettings();
+  const merged = { ...existing, ...settings };
+  await saveEnvSettings(merged);
 }
 
 async function loadSettingsToUI() {
@@ -1660,10 +1656,23 @@ async function loadSettingsToUI() {
   const shellSelect = document.getElementById('shellSelect');
   const techSelect = document.getElementById('techStackSelect');
   const pmSelect = document.getElementById('pmSelect');
+  const maxLengthSelect = document.getElementById('maxResponseLength');
   
-  if (shellSelect) shellSelect.value = settings.shell || 'auto';
-  if (techSelect) techSelect.value = settings.techStack || 'auto';
-  if (pmSelect) pmSelect.value = settings.packageManager || 'auto';
+  if (shellSelect) {
+    shellSelect.value = settings.shell || 'auto';
+  }
+  if (techSelect) {
+    techSelect.value = settings.techStack || 'auto';
+  }
+  if (pmSelect) {
+    pmSelect.value = settings.packageManager || 'auto';
+  }
+  if (maxLengthSelect) {
+    const val = settings.maxResponseLength || 0;
+    maxLengthSelect.value = String(val);
+    // Force refresh select display
+    maxLengthSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 }
 
 // ============================================================
@@ -1763,6 +1772,7 @@ function setupSettingsAutoSave() {
   const shellSelect = document.getElementById('shellSelect');
   const techSelect = document.getElementById('techStackSelect');
   const pmSelect = document.getElementById('pmSelect');
+  const maxLengthSelect = document.getElementById('maxResponseLength');
   const autoInjectToggle = document.getElementById('autoInjectSettings');
   
   const saveAndUpdate = async () => {
@@ -1777,6 +1787,9 @@ function setupSettingsAutoSave() {
   }
   if (pmSelect) {
     pmSelect.addEventListener('change', saveAndUpdate);
+  }
+  if (maxLengthSelect) {
+    maxLengthSelect.addEventListener('change', saveAndUpdate);
   }
   if (autoInjectToggle) {
     autoInjectToggle.addEventListener('change', saveAndUpdate);

@@ -283,7 +283,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   
   if (message?.type === 'RUNCTX_TRACK_RESULT') {
-    const resultText = message.result || '';
+    let resultText = message.result || '';
     const tokens = estimateTokens(resultText);
     addTokenUsage({
       input: 0,
@@ -298,3 +298,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
