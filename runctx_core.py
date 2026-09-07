@@ -134,11 +134,41 @@ def run_shell(cmd: str) -> Tuple[int, str]:
         # macOS - use zsh (default on modern macOS)
         shell_cmd = ["zsh", "-ic", cmd]
     else:
-        # Linux/Unix - try bash, fallback to sh
+        # Linux - force load NVM then run command
+        # Always use zsh with login shell to load NVM
+        try:
+            # Wrap command to source NVM first
+            nvm_cmd = f"source ~/.nvm/nvm.sh && {cmd}"
+            process = subprocess.Popen(
+                ["zsh", "-l", "-c", nvm_cmd],
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                bufsize=1,
+                env=env,
+            )
+            
+            chunks = []
+            assert process.stdout is not None
+            for line in process.stdout:
+                print(line, end="")
+                chunks.append(line)
+            code = process.wait()
+            return code, normalize_output("".join(chunks))
+        except FileNotFoundError:
+            # Fallback to bash if zsh not found
+            pass
+        
+        # Fallback to bash/sh
         for shell in ["bash", "sh"]:
             try:
+                # Try to source NVM in bash too
+                nvm_cmd = f"source ~/.nvm/nvm.sh 2>/dev/null && {cmd}"
                 process = subprocess.Popen(
-                    [shell, "-c", cmd],
+                    [shell, "-c", nvm_cmd],
                     text=True,
                     encoding="utf-8",
                     errors="replace",
@@ -148,6 +178,7 @@ def run_shell(cmd: str) -> Tuple[int, str]:
                     bufsize=1,
                     env=env,
                 )
+                
                 chunks = []
                 assert process.stdout is not None
                 for line in process.stdout:
@@ -157,8 +188,8 @@ def run_shell(cmd: str) -> Tuple[int, str]:
                 return code, normalize_output("".join(chunks))
             except FileNotFoundError:
                 continue
-        # Fallback to sh
-        shell_cmd = ["sh", "-c", cmd]
+        # If all shells fail
+        return 127, "No shell found to execute command"
     
     process = subprocess.Popen(
         shell_cmd,
