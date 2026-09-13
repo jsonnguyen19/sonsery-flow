@@ -1,0 +1,107 @@
+# ============================================================
+# Sonsery Flow - Python project config
+# ============================================================
+
+[project]
+name = "sonsery-flow"
+version = "0.6.2"
+description = "AI workflow automation: bridge AI chat (ChatGPT/Claude/Gemini/DeepSeek) voi terminal"
+requires-python = ">=3.8"
+readme = "README.md"
+
+# ============================================================
+# Ruff - Linter + Formatter (thay the Flake8 + Black + isort)
+# ============================================================
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+# Rule sets: E/W (pycodestyle), F (pyflakes), I (isort),
+# B (bugbear), UP (pyupgrade), SIM (simplify), RUF (ruff-specific)
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific
+]
+ignore = [
+    "E501",  # line too long (de formatter lo)
+    "E402",  # module import not at top (can thiet cho setup.py)
+    "B008",  # function call in default arg
+    "SIM105",  # try/except/pass - doi khi co y (swallow loi cu the)
+    "SIM108",  # ternary - khong phai luc nao cung ro hon if/else
+    "SIM115",  # open without context - doi khi can giu file handle lau
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test cho phep dung assert, magic value, long lines
+"tests/**/*.py" = ["S101", "PLR2004", "E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+# ============================================================
+# BasedPyright - Type checker (nghiem hon pyright)
+# ============================================================
+[tool.basedpyright]
+include = ["runctx_core.py", "watchctx.py", "tests/python"]
+exclude = [
+    ".venv-test",
+    "venv",
+    "__pycache__",
+    "runctx-extension",
+]
+
+# Type checking mode: "off" | "basic" | "standard" | "strict" | "all"
+# "basic" = kiem tra type co ban, phu hop de adopt dan vao du an cu.
+typeCheckingMode = "basic"
+
+# Python version target
+pythonVersion = "3.8"
+
+# Venv path de resolve imports (pytest, pyyaml, ...)
+venvPath = "."
+venv = ".venv-test"
+
+# --- Rule quan trong: bat that loi, tat noise ---
+
+# reportOptionalMemberAccess = loi dai ca thay -> BAT (error)
+reportOptionalMemberAccess = "error"
+reportOptionalSubscript = "error"
+reportOptionalCall = "error"
+reportOptionalIterable = "error"
+
+# --- Cac rule gay nhieu (Unknown/Any) -> TAT ---
+# Ly do: project chua co type hints day du, bat se ra hang tram warning vo nghia.
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportUnknownParameterType = false
+reportUnknownLambdaType = false
+reportAny = false
+reportUnusedImport = "warning"
+reportUnusedVariable = "warning"
+reportUnusedCallResult = false
+reportUnreachable = "warning"
+
+# --- Strict them 1 so rule huu ich ---
+reportMissingImports = "warning"
+reportMissingModuleSource = "warning"
+
+# ============================================================
+# Pytest config
+# ============================================================
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+addopts = "-v --tb=short"

@@ -7,7 +7,6 @@ import os
 import platform
 import queue
 import subprocess
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,16 +30,14 @@ latest_result = ""
 latest_result_hash = ""
 latest_result_lock = threading.Lock()
 
-clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
+clipboard_event_queue: queue.Queue[str] = queue.Queue()
 
 
 def _get_clipboard_linux() -> str:
     """Get clipboard on Linux using xclip or wl-clipboard."""
     for cmd in ["xclip -selection clipboard -o", "wl-paste"]:
         try:
-            result = subprocess.run(
-                cmd, shell=True, text=True, capture_output=True, timeout=2
-            )
+            result = subprocess.run(cmd, shell=True, text=True, capture_output=True, timeout=2)
             if result.returncode == 0 and result.stdout.strip():
                 return result.stdout.strip()
         except Exception:
@@ -52,9 +49,7 @@ def _set_clipboard_linux(text: str) -> bool:
     """Set clipboard on Linux using xclip or wl-clipboard."""
     for cmd in ["xclip -selection clipboard", "wl-copy"]:
         try:
-            subprocess.run(
-                cmd, input=text, text=True, shell=True, timeout=2, check=True
-            )
+            subprocess.run(cmd, input=text, text=True, shell=True, timeout=2, check=True)
             return True
         except Exception:
             pass
@@ -362,9 +357,7 @@ def start_bridge_server() -> ThreadingHTTPServer | None:
     try:
         server = ThreadingHTTPServer((BRIDGE_HOST, BRIDGE_PORT), BridgeHandler)
     except OSError as exc:
-        print(
-            f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}"
-        )
+        print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
         return None
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -521,9 +514,7 @@ def run_runctx(payload: str) -> tuple[int, str]:
     import tempfile
 
     # Write payload to temp file
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".txt", delete=False, encoding="utf-8"
-    ) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(payload)
         input_file = f.name
 
@@ -611,13 +602,13 @@ def run_runctx(payload: str) -> tuple[int, str]:
 
     # Read output from the output file
     try:
-        with open(output_file.name, "r", encoding="utf-8") as f:
+        with open(output_file.name, encoding="utf-8") as f:
             output_content = f.read().strip()
         # Clean up temp files
         try:
             os.unlink(input_file)
             os.unlink(output_file.name)
-        except:
+        except OSError:
             pass
 
         return process.returncode, output_content
@@ -627,14 +618,12 @@ def run_runctx(payload: str) -> tuple[int, str]:
         try:
             os.unlink(input_file)
             os.unlink(output_file.name)
-        except:
+        except OSError:
             pass
         return process.returncode, f"ERROR: Failed to read output: {e}"
 
-    stdout_stderr = "".join(output_chunks).strip()
-    # Always return the actual output from runctx process
-    # The runctx command may modify clipboard, but we want its stdout/stderr
-    return process.returncode, stdout_stderr or "runctx finished"
+    # Note: code below is unreachable vi moi nhanh da return o tren.
+    # Giu lai de tham chieu, se xoa khi refactor run_runctx().
 
 
 def is_process_running(pid: int) -> bool:
@@ -642,7 +631,6 @@ def is_process_running(pid: int) -> bool:
     if platform.system() == "Windows":
         try:
             import ctypes
-            from ctypes import wintypes
 
             kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -655,8 +643,6 @@ def is_process_running(pid: int) -> bool:
             return False
     else:
         try:
-            import signal
-
             os.kill(pid, 0)
             return True
         except OSError:
@@ -680,7 +666,6 @@ def shutdown_old_watchctx() -> None:
                 # Use Windows API to terminate process
                 try:
                     import ctypes
-                    from ctypes import wintypes
 
                     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
                     PROCESS_TERMINATE = 0x0001
@@ -690,7 +675,7 @@ def shutdown_old_watchctx() -> None:
                         try:
                             import ctypes
 
-                            user32 = ctypes.WinDLL("user32", use_last_error=True)
+                            ctypes.WinDLL("user32", use_last_error=True)
                             # Enumerate windows to find and close the process
                             # Simple approach: just terminate after small delay
                             time.sleep(0.5)
@@ -766,13 +751,9 @@ def main() -> int:
     event_driven = listener_process is not None
 
     if event_driven:
-        print(
-            "Mode: event-driven clipboard listener (no polling) + localhost result bridge"
-        )
+        print("Mode: event-driven clipboard listener (no polling) + localhost result bridge")
     else:
-        print(
-            "Mode: polling fallback (clipboard listener unavailable) + localhost result bridge"
-        )
+        print("Mode: polling fallback (clipboard listener unavailable) + localhost result bridge")
 
     print("Waiting for runctx payload in clipboard...")
 
@@ -782,11 +763,9 @@ def main() -> int:
     try:
         while True:
             try:
-                if event_driven:
+                if event_driven and listener_process is not None:
                     if listener_process.poll() is not None:
-                        print(
-                            "WARN: clipboard listener process died, falling back to polling"
-                        )
+                        print("WARN: clipboard listener process died, falling back to polling")
                         event_driven = False
                         text = get_clipboard()
                     else:
@@ -799,11 +778,7 @@ def main() -> int:
 
                 current_hash = sha(text)
 
-                if (
-                    text
-                    and current_hash != last_input_hash
-                    and current_hash != last_output_hash
-                ):
+                if text and current_hash != last_input_hash and current_hash != last_output_hash:
                     # Strict check: valid tool declaration must be at the very beginning lines
                     cleaned_text = extract_code_fence(text)
                     first_lines = "\n".join(cleaned_text.splitlines()[:3])
@@ -830,10 +805,7 @@ def main() -> int:
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
-                        if (
-                            invalid_reason
-                            == "Clipboard contains a previous RUNCTX_RESULT"
-                        ):
+                        if invalid_reason == "Clipboard contains a previous RUNCTX_RESULT":
                             time.sleep(0.5)
                             continue
 
@@ -888,13 +860,9 @@ def main() -> int:
                         # Parse output as structured data
                         try:
                             # Check if output is already JSON (from batch processing)
-                            if output.strip().startswith(
-                                "["
-                            ) or output.strip().startswith("{"):
+                            if output.strip().startswith("[") or output.strip().startswith("{"):
                                 parsed = json.loads(output)
-                                data_items = (
-                                    parsed if isinstance(parsed, list) else [parsed]
-                                )
+                                data_items = parsed if isinstance(parsed, list) else [parsed]
                             else:
                                 # Split by newlines for shell commands
                                 lines = [
@@ -902,13 +870,7 @@ def main() -> int:
                                     for line in output.strip().split("\n")
                                     if line.strip()
                                 ]
-                                data_items = (
-                                    lines
-                                    if lines
-                                    else [output]
-                                    if output.strip()
-                                    else []
-                                )
+                                data_items = lines if lines else [output] if output.strip() else []
                         except Exception:
                             data_items = [output] if output.strip() else []
                     else:

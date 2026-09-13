@@ -106,3 +106,9 @@ dmypy.json
 RUNCTX_RESULT_*
 *.clipboard
 *.output
+
+# Node / pnpm (chi dung cho dev scripts, khong co deps that)
+node_modules/
+pnpm-lock.yaml
+.npm/
+.pnpm-store/

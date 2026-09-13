@@ -1,8 +1,11 @@
 """Test HTTP bridge server (GET /result, POST /result/consume)."""
+
 import json
 import threading
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from typing import cast
 
 import pytest
 
@@ -15,7 +18,8 @@ def bridge_server():
     server = ThreadingHTTPServer(("127.0.0.1", 0), watchctx.BridgeHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    host, port = server.server_address
+    address = cast("tuple[str, int]", server.server_address)
+    host, port = address
     yield f"http://{host}:{port}"
     server.shutdown()
     server.server_close()
@@ -48,14 +52,15 @@ class TestBridgeGetResult:
         watchctx.consume_latest_result()
 
     def test_cors_header_present(self, bridge_server):
-        status, body, headers = _get(f"{bridge_server}/result")
+        _status, _body, headers = _get(f"{bridge_server}/result")
         assert headers.get("Access-Control-Allow-Origin") == "*"
 
     def test_unknown_get_404(self, bridge_server):
         import urllib.error
+
         try:
             _get(f"{bridge_server}/nope")
-            assert False, "Expected 404"
+            raise AssertionError("Expected 404")
         except urllib.error.HTTPError as e:
             assert e.code == 404
 

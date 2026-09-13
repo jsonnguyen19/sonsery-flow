@@ -1,7 +1,4 @@
 """Test các handler: read / replace / write / shell."""
-from pathlib import Path
-
-import pytest
 
 import runctx_core as core
 
@@ -14,9 +11,7 @@ class TestHandleRead:
         assert "line1" in results[0]["content"]
 
     def test_read_range(self, sample_file):
-        results = core.handle_read([
-            {"path": str(sample_file.name), "start": 2, "end": 3}
-        ])
+        results = core.handle_read([{"path": str(sample_file.name), "start": 2, "end": 3}])
         assert results[0]["success"] is True
         assert "2: line2" in results[0]["content"]
 
@@ -37,18 +32,14 @@ class TestHandleReplace:
     def test_replace_single_match_ok(self, tmp_project):
         p = tmp_project / "f.txt"
         p.write_text("hello world\n", encoding="utf-8")
-        results = core.handle_replace([
-            {"path": "f.txt", "search": "world", "replace": "there"}
-        ])
+        results = core.handle_replace([{"path": "f.txt", "search": "world", "replace": "there"}])
         assert results[0]["success"] is True
         assert p.read_text(encoding="utf-8") == "hello there\n"
 
     def test_replace_zero_match_fails(self, tmp_project):
         p = tmp_project / "f.txt"
         p.write_text("hello\n", encoding="utf-8")
-        results = core.handle_replace([
-            {"path": "f.txt", "search": "xyz", "replace": "abc"}
-        ])
+        results = core.handle_replace([{"path": "f.txt", "search": "xyz", "replace": "abc"}])
         assert results[0]["success"] is False
         assert "0 times" in results[0]["error"]
         assert p.read_text(encoding="utf-8") == "hello\n"
@@ -56,33 +47,25 @@ class TestHandleReplace:
     def test_replace_multiple_match_fails(self, tmp_project):
         p = tmp_project / "f.txt"
         p.write_text("aa aa aa\n", encoding="utf-8")
-        results = core.handle_replace([
-            {"path": "f.txt", "search": "aa", "replace": "bb"}
-        ])
+        results = core.handle_replace([{"path": "f.txt", "search": "aa", "replace": "bb"}])
         assert results[0]["success"] is False
         assert "3 times" in results[0]["error"]
 
     def test_replace_missing_file(self):
-        results = core.handle_replace([
-            {"path": "nope.txt", "search": "a", "replace": "b"}
-        ])
+        results = core.handle_replace([{"path": "nope.txt", "search": "a", "replace": "b"}])
         assert results[0]["success"] is False
 
     def test_replace_empty_search_matches_many(self, tmp_project):
         p = tmp_project / "f.txt"
         p.write_text("abc\n", encoding="utf-8")
-        results = core.handle_replace([
-            {"path": "f.txt", "search": "", "replace": "X"}
-        ])
+        results = core.handle_replace([{"path": "f.txt", "search": "", "replace": "X"}])
         # search rỗng match nhiều lần -> phải fail
         assert results[0]["success"] is False
 
 
 class TestHandleWrite:
     def test_write_new_file(self, tmp_project):
-        results = core.handle_write([
-            {"path": "new.txt", "content": "hello"}
-        ])
+        results = core.handle_write([{"path": "new.txt", "content": "hello"}])
         assert results[0]["success"] is True
         assert (tmp_project / "new.txt").read_text(encoding="utf-8") == "hello\n"
 
@@ -93,9 +76,7 @@ class TestHandleWrite:
         assert p.read_text(encoding="utf-8") == "new\n"
 
     def test_write_creates_parent_dirs(self, tmp_project):
-        core.handle_write([
-            {"path": "a/b/c.txt", "content": "deep"}
-        ])
+        core.handle_write([{"path": "a/b/c.txt", "content": "deep"}])
         assert (tmp_project / "a/b/c.txt").read_text(encoding="utf-8") == "deep\n"
 
     def test_write_empty_content_ok(self, tmp_project):

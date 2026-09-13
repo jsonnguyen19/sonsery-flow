@@ -1,6 +1,8 @@
 # Server Payload Response Format
 
-Tài liệu mô tả format response trả về từ `watchctx` cho mọi tool.
+Tài liệu mô tả format response trả về từ `runctx_core` / `watchctx` cho mọi tool.
+
+> **Lưu ý:** Tool-based format (`tool: shell|read|replace|write`) yêu cầu payload **phải có `id` (integer)**. Format cũ (`type: edit|write|batch`) không bắt buộc `id` (backward compat).
 
 ---
 
@@ -41,20 +43,22 @@ Response trả về **luôn** có dạng:
 {
     "success": true,
     "data": [
-        {
-            "path": "config.js",
-            "content": "export const API = '...'",
-            "line_count": 45,
-            "error": null
-        },
-        {
-            "path": "package.json",
-            "content": "{...}",
-            "line_count": 30,
-            "error": null
-        }
+        { "path": "config.js", "success": true, "content": "export const API = '...'" },
+        { "path": "package.json", "success": true, "content": "{...}" }
     ],
     "error": null
+}
+```
+
+Khi file không tồn tại (top-level `success` = false, `error` có message):
+
+```json
+{
+    "success": false,
+    "data": [
+        { "path": "missing.js", "success": false, "error": "File not found: missing.js" }
+    ],
+    "error": "Some files failed to read"
 }
 ```
 
@@ -62,18 +66,33 @@ Response trả về **luôn** có dạng:
 
 ## 3. Replace response
 
+Thành công (search match đúng 1 lần):
+
 ```json
 {
     "success": true,
     "data": [
-        { "path": "file1.js", "status": "updated", "error": null },
-        {
-            "path": "file2.js",
-            "status": "error",
-            "error": "Search string not found"
-        }
+        { "path": "file1.js", "success": true, "message": "Updated file1.js" }
     ],
     "error": null
+}
+```
+
+Thất bại (match 0 hoặc >1 lần, hoặc file không tồn tại):
+
+```json
+{
+    "success": false,
+    "data": [
+        {
+            "path": "file2.js",
+            "success": false,
+            "error": "Search matched 0 times (expected exactly 1)",
+            "search": "old string",
+            "matches": 0
+        }
+    ],
+    "error": "Some replacements failed"
 }
 ```
 
@@ -85,8 +104,8 @@ Response trả về **luôn** có dạng:
 {
     "success": true,
     "data": [
-        { "path": "file1.js", "status": "created", "error": null },
-        { "path": "file2.js", "status": "updated", "error": null }
+        { "path": "file1.js", "success": true, "message": "Wrote file1.js" },
+        { "path": "file2.js", "success": true, "message": "Wrote file2.js" }
     ],
     "error": null
 }
