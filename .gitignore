@@ -107,8 +107,8 @@ RUNCTX_RESULT_*
 *.clipboard
 *.output
 
-# Node / pnpm (chi dung cho dev scripts, khong co deps that)
+# Node / pnpm (dev tooling: eslint, prettier)
 node_modules/
-pnpm-lock.yaml
 .npm/
 .pnpm-store/
+# pnpm-lock.yaml duoc commit de dam bao reproducible installs
