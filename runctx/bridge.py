@@ -8,39 +8,43 @@ from .constants import BRIDGE_HOST, BRIDGE_PORT
 from .state import consume_latest_result, get_latest_result_payload
 
 
+def _cors_headers() -> list:
+    """Headers CORS chuan cho moi response."""
+    return [
+        ("Access-Control-Allow-Origin", "*"),
+        ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+        ("Access-Control-Allow-Headers", "*"),
+    ]
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
+    def _send_cors_headers(self) -> None:
+        for key, value in _cors_headers():
+            self.send_header(key, value)
+
+    def _send_empty(self, status: int) -> None:
+        self.send_response(status)
+        self._send_cors_headers()
+        self.end_headers()
+
     def do_GET(self) -> None:
         if self.path.startswith("/result"):
             self.send_json(get_latest_result_payload())
             return
 
-        self.send_response(404)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
-        self.end_headers()
+        self._send_empty(404)
 
     def do_POST(self) -> None:
         if self.path.startswith("/result/consume"):
             consume_latest_result()
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "*")
-            self.end_headers()
+            self._send_empty(204)
             return
 
-        self.send_response(404)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
-        self.end_headers()
+        self._send_empty(404)
 
     def do_OPTIONS(self) -> None:
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self._send_cors_headers()
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -49,9 +53,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self._send_cors_headers()
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(payload)

@@ -1,14 +1,16 @@
 """Payload dispatcher: process_payload + process_batch.
 
 Giu nguyen hanh vi cu, bao gom `_internal` flag cho old format convert.
+
+`process_batch` delegate read/replace/write cho handlers de tranh duplicate;
+wrapper `_tag` them key "type" de giu nguyen output shape cu.
 """
 
 from typing import Any, Dict, List, Optional, Tuple
 
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .shell_runner import run_shell
-from .utils.fs import read_file_range, read_text, safe_path, write_text
-from .utils.output import normalize_output
+from .utils.fs import read_file_range, safe_path
 
 
 def process_payload(
@@ -112,6 +114,11 @@ def process_payload(
         return False, [], str(e)
 
 
+def _tag(items: List[Dict[str, Any]], tag: str) -> List[Dict[str, Any]]:
+    """Them key "type" vao moi result de giu nguyen output shape cu cua batch."""
+    return [{**item, "type": tag} for item in items]
+
+
 def process_batch(items: List[Dict]) -> Tuple[bool, List[Any], Optional[str]]:
     """Process old-format batch items."""
     results = []
@@ -186,92 +193,54 @@ def process_batch(items: List[Dict]) -> Tuple[bool, List[Any], Optional[str]]:
         elif "read" in item:
             read_spec = item["read"]
             if isinstance(read_spec, str):
-                path = safe_path(read_spec)
-                start = item.get("start")
-                end = item.get("end")
+                read_item = {"path": read_spec}
+                if "start" in item:
+                    read_item["start"] = item["start"]
+                if "end" in item:
+                    read_item["end"] = item["end"]
             else:
-                path = safe_path(str(read_spec.get("path", "")))
-                start = read_spec.get("start")
-                end = read_spec.get("end")
-
-            print(f"===== READ: {path} {start or 1}-{end or 'EOF'} =====")
-            if not path.exists():
-                print(f"SKIPPED: missing {path}")
-                results.append(
-                    {
-                        "type": "read",
-                        "path": str(path),
-                        "success": False,
-                        "error": f"File not found: {path}",
-                    }
-                )
+                read_item = {
+                    "path": str(read_spec.get("path", "")),
+                    "start": read_spec.get("start"),
+                    "end": read_spec.get("end"),
+                }
+            read_result = _tag(handle_read([read_item]), "read")[0]
+            if not read_result.get("success"):
                 all_success = False
-            else:
-                content = read_text(path)
-                content = normalize_output(content, 50000)
-                print(content)
-                results.append(
-                    {"type": "read", "path": str(path), "success": True, "content": content}
-                )
+            results.append(read_result)
 
         elif "replace" in item:
             replace_spec = item["replace"]
-            path = safe_path(str(replace_spec.get("path", "")))
-            search = replace_spec.get("search", "")
-            replace = replace_spec.get("replace", "")
-
-            print(f"===== REPLACE: {path} =====")
-            if not path.exists():
-                print(f"SKIPPED: missing {path}")
-                results.append(
-                    {
-                        "type": "replace",
-                        "path": str(path),
-                        "success": False,
-                        "error": f"File not found: {path}",
-                    }
-                )
+            replace_result = _tag(
+                handle_replace(
+                    [
+                        {
+                            "path": str(replace_spec.get("path", "")),
+                            "search": replace_spec.get("search", ""),
+                            "replace": replace_spec.get("replace", ""),
+                        }
+                    ]
+                ),
+                "replace",
+            )[0]
+            if not replace_result.get("success"):
                 all_success = False
-            else:
-                content = read_text(path)
-                count = content.count(search)
-                if count != 1:
-                    print(f"ERROR: search matched {count} times")
-                    print(f"SEARCH: {search!r}")
-                    results.append(
-                        {
-                            "type": "replace",
-                            "path": str(path),
-                            "success": False,
-                            "error": f"Search matched {count} times (expected exactly 1)",
-                            "search": search,
-                            "matches": count,
-                        }
-                    )
-                    all_success = False
-                else:
-                    write_text(path, content.replace(search, replace))
-                    print(f"OK: updated {path}")
-                    results.append(
-                        {
-                            "type": "replace",
-                            "path": str(path),
-                            "success": True,
-                            "message": f"Updated {path}",
-                        }
-                    )
+            results.append(replace_result)
 
         elif "write" in item:
             write_spec = item["write"]
-            path = safe_path(str(write_spec.get("path", "")))
-            content = str(write_spec.get("content", "")).rstrip() + "\n"
-
-            print(f"===== WRITE: {path} =====")
-            write_text(path, content)
-            print(f"OK: wrote {path}")
-            results.append(
-                {"type": "write", "path": str(path), "success": True, "message": f"Wrote {path}"}
-            )
+            write_result = _tag(
+                handle_write(
+                    [
+                        {
+                            "path": str(write_spec.get("path", "")),
+                            "content": str(write_spec.get("content", "")),
+                        }
+                    ]
+                ),
+                "write",
+            )[0]
+            results.append(write_result)
 
         else:
             results.append({"error": f"Unknown item type: {item!r}"})
