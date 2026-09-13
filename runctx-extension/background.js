@@ -1,6 +1,13 @@
 // Bridge proxy to bypass Private Network Access (PNA) restriction
 const BRIDGE_URL = 'http://127.0.0.1:8765';
 
+// ============================================================
+// SIDE PANEL - Open panel on action icon click
+// ============================================================
+chrome.sidePanel
+  .setPanelBehavior({ openPanelOnActionClick: true })
+  .catch((error) => console.error('sidePanel.setPanelBehavior failed:', error));
+
 async function proxyBridgeRequest(endpoint, options = {}) {
   const url = `${BRIDGE_URL}${endpoint}`;
   const response = await fetch(url, {
