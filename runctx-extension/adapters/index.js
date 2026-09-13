@@ -114,7 +114,7 @@ window.RunctxBridge.AdapterRegistry = {
     try {
       return Boolean(adapter.collapseSidebar());
     } catch (e) {
-      console.warn('collapseSidebar failed:', e);
+      window.RunctxBridge.Logger?.warn('collapseSidebar failed:', e);
       return false;
     }
   },

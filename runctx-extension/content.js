@@ -32,16 +32,6 @@ function getRuntimeState() {
     };
 }
 
-// Helper to check if payload uses new tool format
-function isToolBasedPayload(payload) {
-    try {
-        const parsed = JSON.parse(payload);
-        return parsed.tool && ['shell', 'read', 'replace', 'write'].includes(parsed.tool);
-    } catch {
-        return false;
-    }
-}
-
 function setRuntimeState(patch) {
     if (Object.prototype.hasOwnProperty.call(patch, "enabled"))
         enabled = Boolean(patch.enabled);
@@ -112,14 +102,6 @@ function stopAllIntervals() {
         resultIntervalId = null;
     }
 }
-
-// Listen for context restoration
-chrome.runtime.onConnect.addListener((port) => {
-    if (port.name === 'contextRestored') {
-        isContextValidFlag = true;
-        startIntervals();
-    }
-});
 
 function startIntervals() {
     if (payloadIntervalId) clearInterval(payloadIntervalId);
@@ -227,8 +209,6 @@ async function handleSwitchPayload(payload) {
         });
         
         if (result?.ok) {
-            const showToastsState = await chrome.storage.local.get(['showToasts']);
-            const showToasts = showToastsState.showToasts !== false;
             if (showToasts) {
                 window.RunctxBridge.showToast(`✅ Switched to ${target}`, 'success');
             }
@@ -247,8 +227,6 @@ async function handleSwitchPayload(payload) {
             await chrome.storage.local.set({ lastCodeHash: hash });
             return true;
         } else {
-            const showToastsState = await chrome.storage.local.get(['showToasts']);
-            const showToasts = showToastsState.showToasts !== false;
             if (showToasts) {
                 window.RunctxBridge.showToast(`❌ Switch failed: ${result?.error || 'unknown'}`, 'error');
             }
@@ -260,45 +238,6 @@ async function handleSwitchPayload(payload) {
         return false;
     }
 }
-
-// ============================================================
-// TOKEN TRACKING - Send payload/result to background
-// ============================================================
-
-function trackPayload(payload, label) {
-    try {
-        chrome.runtime.sendMessage({
-            type: 'RUNCTX_TRACK_PAYLOAD',
-            payload: payload,
-            label: label || 'Payload sent'
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.warn('Track payload error:', chrome.runtime.lastError);
-            }
-        });
-    } catch (e) {
-        console.warn('Track payload failed:', e);
-    }
-}
-
-function trackResult(result, label) {
-    try {
-        chrome.runtime.sendMessage({
-            type: 'RUNCTX_TRACK_RESULT',
-            result: result,
-            label: label || 'Result received'
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.warn('Track result error:', chrome.runtime.lastError);
-            }
-        });
-    } catch (e) {
-        console.warn('Track result failed:', e);
-    }
-}
-
-// Intervals are started via startIntervals() above
-// These duplicate intervals have been removed to prevent race conditions
 
 // Start intervals on load
 startIntervals();
