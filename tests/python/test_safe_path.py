@@ -1,4 +1,5 @@
 """Test safe_path - chống directory traversal."""
+
 from pathlib import Path
 
 import pytest

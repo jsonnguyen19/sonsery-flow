@@ -1,5 +1,4 @@
 """Test các utility function trong runctx_core.py."""
-from pathlib import Path
 
 import pytest
 
@@ -30,7 +29,7 @@ class TestStripCodeFence:
         assert core.strip_code_fence(raw) == '{"tool": "shell"}'
 
     def test_fence_without_lang(self):
-        raw = '```\nhello\n```'
+        raw = "```\nhello\n```"
         assert core.strip_code_fence(raw) == "hello"
 
     def test_runctx_result_marker_exits(self):
