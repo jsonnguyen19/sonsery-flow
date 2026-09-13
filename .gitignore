@@ -29,6 +29,8 @@ ENV/
 env.bak/
 venv.bak/
 .venv/
+.venv-test/
+venv-test/
 pythonenv*
 
 # IDE
@@ -58,6 +60,7 @@ pythonenv*
 *.temp
 *.txt
 !requirements.txt
+!requirements-dev.txt
 !*.md
 *.log
 *.out
