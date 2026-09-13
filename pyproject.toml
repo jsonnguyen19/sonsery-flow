@@ -41,6 +41,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Test cho phep dung assert, magic value, long lines
 "tests/**/*.py" = ["S101", "PLR2004", "E501"]
+# Facade re-export co chu y -> F401 + __all__ phan nhom -> bo qua
+"watchctx.py" = ["F401", "RUF022"]
+"runctx_core.py" = ["F401", "RUF022"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -51,7 +54,7 @@ line-ending = "lf"
 # BasedPyright - Type checker (nghiem hon pyright)
 # ============================================================
 [tool.basedpyright]
-include = ["runctx_core.py", "watchctx.py", "tests/python"]
+include = ["runctx_core.py", "watchctx.py", "runctx", "tests/python"]
 exclude = [
     ".venv-test",
     "venv",
@@ -87,10 +90,15 @@ reportUnknownArgumentType = false
 reportUnknownParameterType = false
 reportUnknownLambdaType = false
 reportAny = false
-reportUnusedImport = "warning"
+reportUnusedImport = false
 reportUnusedVariable = "warning"
 reportUnusedCallResult = false
 reportUnreachable = "warning"
+
+# False positive: ham private trong leaf module (vd `clipboard/linux.py`) duoc
+# dung boi `clipboard/__init__.py` -> basedpyright khi mo rieng file bao unused.
+# Cac module nay da khai bao `__all__` explicit.
+reportUnusedFunction = false
 
 # --- Strict them 1 so rule huu ich ---
 reportMissingImports = "warning"
