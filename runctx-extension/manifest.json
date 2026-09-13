@@ -43,6 +43,8 @@
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",
+        "services/payload-detector.js",
+        "services/payload-stability.js",
         "services/payload-watcher.js",
         "services/result-watcher.js",
         "content.js"
