@@ -105,4 +105,17 @@ window.RunctxBridge.AdapterRegistry = {
     button.click();
     return true;
   },
+
+  // Collapse the site sidebar if the current adapter supports it.
+  // Returns true if a collapse click was performed.
+  collapseSidebar() {
+    const adapter = this.getCurrentAdapter();
+    if (typeof adapter.collapseSidebar !== 'function') return false;
+    try {
+      return Boolean(adapter.collapseSidebar());
+    } catch (e) {
+      console.warn('collapseSidebar failed:', e);
+      return false;
+    }
+  },
 };

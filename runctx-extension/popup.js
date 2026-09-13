@@ -126,6 +126,37 @@ async function getActiveTab() {
   return tab;
 }
 
+// Auto-collapse the site sidebar (if any) so the web content and the
+// extension side panel can be used side-by-side without overlap.
+// Uses the adapter registry of the content script.
+async function autoCollapseSidebar() {
+  try {
+    const tab = await getActiveTab();
+    if (!tab?.id || !tab.url) return false;
+
+    const supported =
+      tab.url.includes('chatgpt.com') ||
+      tab.url.includes('claude.ai') ||
+      tab.url.includes('gemini.google.com') ||
+      tab.url.includes('chat.deepseek.com');
+    if (!supported) return false;
+
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const registry = window.RunctxBridge?.AdapterRegistry;
+        if (!registry || typeof registry.collapseSidebar !== 'function') return false;
+        return registry.collapseSidebar();
+      },
+    });
+
+    return Boolean(results?.[0]?.result);
+  } catch (e) {
+    console.warn('[popup] autoCollapseSidebar failed:', e);
+    return false;
+  }
+}
+
 async function sendStateToTab() {
   const tab = await getActiveTab();
   const enabled = automationInput.checked;
@@ -2102,6 +2133,10 @@ setTimeout(() => {
 
 // Render initial state
 render();
+
+// When the side panel opens, collapse the web sidebar (if any)
+// so web content and the panel can be used simultaneously.
+autoCollapseSidebar();
 
 // Refresh stats/history periodically
 setInterval(async () => {

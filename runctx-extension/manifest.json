@@ -10,6 +10,7 @@
     "clipboardRead",
     "clipboardWrite",
     "scripting",
+    "sidePanel",
     "storage",
     "tabs"
   ],
@@ -53,8 +54,10 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": "icons/48.png"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
   },
   "commands": {
     "_execute_action": {
@@ -62,7 +65,7 @@
         "default": "Ctrl+Shift+Space",
         "mac": "Command+Shift+Space"
       },
-      "description": "Open extension popup"
+      "description": "Open extension side panel"
     },
     "toggle-automation": {
       "suggested_key": {
