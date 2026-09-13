@@ -6,6 +6,8 @@ import queue
 import subprocess
 import threading
 
+from ..constants import CLIPBOARD_TIMEOUT
+
 clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
 
 
@@ -21,7 +23,7 @@ def _get_clipboard_windows() -> str:
             ],
             text=True,
             capture_output=True,
-            timeout=2,
+            timeout=CLIPBOARD_TIMEOUT,
         )
         return result.stdout.replace("\r", "").strip() if result.returncode == 0 else ""
     except Exception:
@@ -42,7 +44,7 @@ def _set_clipboard_windows(text: str) -> bool:
             input=text,
             text=True,
             encoding="utf-8",
-            timeout=2,
+            timeout=CLIPBOARD_TIMEOUT,
             check=True,
         )
         return True
