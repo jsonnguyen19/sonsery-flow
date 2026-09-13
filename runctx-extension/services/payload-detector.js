@@ -74,22 +74,65 @@ function isAssistantOwnedBlock(node) {
 }
 
 function getLatestAssistantMessage() {
-  const selectors = ['[data-message-author-role="assistant"]', ".font-claude-response"];
+  const selectors = [
+    // ChatGPT
+    '[data-message-author-role="assistant"]',
+    // Claude
+    ".font-claude-response",
+    // Qwen (chat.qwen.ai) - try several common wrappers
+    '[data-role="assistant"]',
+    '[data-message-role="assistant"]',
+    '[class*="assistant-message"]',
+    '[class*="assistant"]',
+    ".qwen-markdown",
+    ".markdown-body",
+  ];
 
   const messages = selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector)));
   return messages.at(-1) || null;
 }
 
-function getCodeBlocks() {
-  const latestAssistantMessage = getLatestAssistantMessage();
-  const root = latestAssistantMessage || document;
+// Extract text from a Monaco-rendered code block (Qwen).
+// Monaco renders each line as a <div class="view-line"> inside .view-lines.
+function extractMonacoCodeText(container) {
+  const lineNodes = container.querySelectorAll(".view-line");
+  if (!lineNodes.length) return "";
+  return Array.from(lineNodes)
+    .map((line) => (line.innerText || line.textContent || "").replace(/\u00a0/g, " "))
+    .join("\n");
+}
 
-  return Array.from(root.querySelectorAll("pre code, pre"))
+function getCodeBlocks() {
+  // Always scan the WHOLE document. Relying on an "assistant message" root is
+  // fragile: Qwen/DeepSeek wrappers change, and a wrong root hides new payloads
+  // (exactly the "only first payload copied" bug). Document-wide scan + hash
+  // dedup downstream is safe because we only pick blocks that declare a
+  // runctx tool.
+  const blocks = [];
+
+  const seen = new Set();
+  const pushBlock = (text) => {
+    if (!text) return;
+    if (seen.has(text)) return;
+    seen.add(text);
+    blocks.push(text);
+  };
+
+  // Standard markdown code blocks (ChatGPT / Claude / Gemini)
+  Array.from(document.querySelectorAll("pre code, pre"))
     .filter((node) => isAssistantOwnedBlock(node))
-    .map((node) =>
-      window.RunctxBridge.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
-    )
-    .filter(Boolean);
+    .forEach((node) => {
+      pushBlock(
+        window.RunctxBridge.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
+      );
+    });
+
+  // Qwen Monaco-rendered code blocks
+  Array.from(document.querySelectorAll(".qwen-markdown-code-body")).forEach((node) => {
+    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractMonacoCodeText(node)));
+  });
+
+  return blocks;
 }
 
 function getPayloadId(payload) {
