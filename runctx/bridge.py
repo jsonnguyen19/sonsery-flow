@@ -71,6 +71,4 @@ def start_bridge_server():
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    print(f"Bridge: http://{BRIDGE_HOST}:{BRIDGE_PORT}/result")
-    print(f"Bridge consume: POST http://{BRIDGE_HOST}:{BRIDGE_PORT}/result/consume")
     return server
