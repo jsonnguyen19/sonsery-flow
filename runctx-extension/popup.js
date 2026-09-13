@@ -32,13 +32,6 @@ async function getTokenState() {
   return data[TOKEN_STORAGE_KEY];
 }
 
-async function updateTokenState(updates) {
-  const state = await getTokenState();
-  const newState = { ...state, ...updates };
-  await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: newState });
-  return newState;
-}
-
 // addTokenUsage is now handled by background.js
 // Use chrome.runtime.sendMessage for token tracking
 
@@ -1398,42 +1391,6 @@ async function injectContext(tabId, contextText) {
   }
 }
 
-async function getCurrentInputContent(tabId) {
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: () => {
-        const selectors = [
-          'div[contenteditable="true"]',
-          'textarea',
-          '[contenteditable="true"]',
-          '#prompt-textarea',
-          '[data-testid="prompt-textarea"]'
-        ];
-        
-        let target = null;
-        for (const selector of selectors) {
-          target = document.querySelector(selector);
-          if (target) break;
-        }
-        
-        if (!target) return '';
-        
-        if (target.tagName === 'TEXTAREA') {
-          return target.value || '';
-        } else {
-          return target.textContent || '';
-        }
-      }
-    });
-    
-    return results?.[0]?.result || '';
-  } catch (e) {
-    console.error('Get current content error:', e);
-    return '';
-  }
-}
-
 async function setTabRole(role) {
   const tab = await getActiveTab();
   if (!tab?.id) {
@@ -1594,58 +1551,6 @@ function getPmDisplay(pm) {
     'other': 'Other'
   };
   return map[pm] || pm;
-}
-
-function getShellEmoji(shell) {
-  const map = {
-    'auto': '🔍',
-    'bash': '🐚',
-    'zsh': '🦈',
-    'powershell': '🪟',
-    'cmd': '💻',
-    'gitbash': '🐙'
-  };
-  return map[shell] || '';
-}
-
-function getTechEmoji(tech) {
-  const map = {
-    'auto': '🔍',
-    'node': '🟢',
-    'react': '⚛️',
-    'vue': '🟩',
-    'angular': '🅰️',
-    'python': '🐍',
-    'dotnet': '🔷',
-    'go': '🐹',
-    'rust': '🦀',
-    'java': '☕',
-    'php': '🐘',
-    'ruby': '💎',
-    'other': '📦'
-  };
-  return map[tech] || '';
-}
-
-function getPmEmoji(pm) {
-  const map = {
-    'auto': '🔍',
-    'npm': '📦',
-    'pnpm': '📦',
-    'yarn': '🧶',
-    'pip': '🐍',
-    'poetry': '📜',
-    'pipenv': '🔒',
-    'dotnet': '🔷',
-    'go': '🐹',
-    'cargo': '🦀',
-    'gradle': '📦',
-    'maven': '📦',
-    'composer': '📦',
-    'bundler': '💎',
-    'other': '📦'
-  };
-  return map[pm] || '';
 }
 
 function buildEnvironmentContext(settings) {
@@ -1816,7 +1721,6 @@ function setupSettingsAutoSave() {
   const techSelect = document.getElementById('techStackSelect');
   const pmSelect = document.getElementById('pmSelect');
   const maxLengthSelect = document.getElementById('maxResponseLength');
-  const autoInjectToggle = document.getElementById('autoInjectSettings');
   
   const saveAndUpdate = async () => {
     await updateSettingsFromUI();
@@ -1834,12 +1738,8 @@ function setupSettingsAutoSave() {
   if (maxLengthSelect) {
     maxLengthSelect.addEventListener('change', saveAndUpdate);
   }
-  if (autoInjectToggle) {
-    autoInjectToggle.addEventListener('change', saveAndUpdate);
-  }
 }
 
-// Call this after DOM is ready
 setupSettingsAutoSave();
 
 async function render() {
@@ -1898,8 +1798,6 @@ pinTabBtn.addEventListener('click', async () => {
   }
   renderPinBtn();
 });
-
-// agentctxBtn listener removed - replaced by injectBtn dropdown
 
 const manualControls = document.getElementById('manualControls');
 const copyBtn = document.getElementById('copyBtn');
@@ -2095,8 +1993,6 @@ clearToolsBtn.addEventListener('click', async () => {
 
 const resetTokensBtn = document.getElementById('resetTokensBtn');
 
-
-
 if (resetTokensBtn) {
   resetTokensBtn.addEventListener('click', async () => {
     if (confirm('Reset session token count?')) {
@@ -2105,10 +2001,6 @@ if (resetTokensBtn) {
     }
   });
 }
-
-
-
-
 
 // ============================================================
 // INIT

@@ -113,9 +113,9 @@ window.RunctxBridge.AppAdapters.deepseek = {
       firePointer('pointerup');
       fireMouse('mouseup');
       fireMouse('click');
-      console.log('[DS-collapse] full event sequence dispatched ✅');
+      window.RunctxBridge.Logger?.debug('[DS-collapse] full event sequence dispatched');
     } catch (e) {
-      console.warn('[DS-collapse] event dispatch failed, fallback .click():', e);
+      window.RunctxBridge.Logger?.warn('[DS-collapse] event dispatch failed, fallback .click():', e);
       btn.click();
     }
 
