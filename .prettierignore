@@ -1,0 +1,10 @@
+node_modules/
+.venv-test/
+venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+runctx-extension/popup/prompts.js
+pnpm-lock.yaml
+*.min.js
+*.md

@@ -1,0 +1,113 @@
+// ESLint flat config cho runctx-extension
+// Chay: pnpm lint:js
+//
+// Luu y: cac script trong runctx-extension dung chung global scope
+// (khong dung ES modules), nen can declare tat ca cross-file globals.
+
+import js from "@eslint/js";
+import globals from "globals";
+
+// Cac ham/const duoc expose qua window.* va duoc dung cross-file
+const runctxGlobals = {
+  // popup/prompts.js (auto-gen)
+  AGENTCTX_CONTENT: "readonly",
+  DEV_CONTENT: "readonly",
+  REVIEWER_CONTENT: "readonly",
+  PAYLOAD_SKILL_CONTENT: "readonly",
+  DEV_SKILL_CONTENT: "readonly",
+  REVIEWER_SKILL_CONTENT: "readonly",
+  PROJECT_CHECK_SKILL_CONTENT: "readonly",
+  TEST_WRITING_SKILL_CONTENT: "readonly",
+  REFACTOR_SKILL_CONTENT: "readonly",
+  DEBUGGING_SKILL_CONTENT: "readonly",
+  // popup/tokens.js
+  TOKEN_STORAGE_KEY: "readonly",
+  estimateTokens: "readonly",
+  getDefaultTokenState: "readonly",
+  getTokenState: "readonly",
+  resetTokenSession: "readonly",
+  renderTokenStats: "readonly",
+  // popup/settings.js
+  SETTINGS_KEY: "readonly",
+  getEnvSettings: "readonly",
+  saveEnvSettings: "readonly",
+  getShellDisplay: "readonly",
+  getTechDisplay: "readonly",
+  getPmDisplay: "readonly",
+  buildEnvironmentContext: "readonly",
+  updateSettingsFromUI: "readonly",
+  loadSettingsToUI: "readonly",
+  setupSettingsAutoSave: "readonly",
+  // popup/helpers.js
+  getActiveTab: "readonly",
+  autoCollapseSidebar: "readonly",
+  toastInTab: "readonly",
+  runInTab: "readonly",
+  injectContext: "readonly",
+  getCurrentInputContent: "readonly",
+  // popup/skills.js
+  renderSkills: "readonly",
+  // popup/roles.js
+  renderRoleStatus: "readonly",
+  setTabRole: "readonly",
+  // popup/tabs.js
+  setupTabs: "readonly",
+  renderPinBtn: "readonly",
+  updateManualControls: "readonly",
+  renderBadge: "readonly",
+  render: "readonly",
+  // popup/actions.js
+  sendStateToTab: "readonly",
+  setupRoleButtons: "readonly",
+  setupPinButton: "readonly",
+  setupManualControls: "readonly",
+  setupInjectButton: "readonly",
+  setupShowToastsToggle: "readonly",
+  loadShowToastsState: "readonly",
+  setupResetTokensButton: "readonly",
+};
+
+export default [
+  {
+    ignores: [
+      "node_modules/**",
+      ".venv-test/**",
+      "venv/**",
+      "runctx-extension/popup/prompts.js", // AUTO-GEN boi sync-prompts.py
+      "**/*.min.js",
+    ],
+  },
+  js.configs.recommended,
+  {
+    files: ["runctx-extension/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: {
+        ...globals.browser,
+        // Chrome Extension APIs
+        chrome: "readonly",
+        // Global bridge namespace
+        RunctxBridge: "writable",
+        // Cross-file globals
+        ...runctxGlobals,
+      },
+    },
+    rules: {
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-cond-assign": "warn",
+      eqeqeq: ["warn", "smart"],
+      "no-var": "warn",
+      "prefer-const": "warn",
+      // Cac script khong dung ES modules ma share global scope -> tat no-redeclare
+      // cho cac global duoc khai bao o tren (intentional cross-file globals).
+      "no-redeclare": ["error", { builtinGlobals: false }],
+      // Rule moi cua ESLint 10, qua aggressive voi control flow phuc tap -> tat.
+      "no-useless-assignment": "off",
+    },
+  },
+];
