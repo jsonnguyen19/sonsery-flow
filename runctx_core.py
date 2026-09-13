@@ -3,8 +3,8 @@
 SONSERY RUNCTX CORE ENGINE - FACADE
 
 Toan bo logic da duoc tach sang package `runctx`. File nay chi con
-re-export public API cu (giu nguyen cho tests + extension + setup.py)
-va chay entry point khi goi truc tiep nhu CLI.
+re-export public API cu (giu nguyen cho tests + extension) va chay
+entry point khi goi truc tiep nhu CLI.
 
 - `python3 runctx_core.py <input> <output>` van hoat dong nhu cu.
 - `import runctx_core as core` van co day du cac ten ham cu.

@@ -5,6 +5,7 @@
   "description": "AI workflow automation: bridge AI chat voi terminal",
   "scripts": {
     "setup": "bash scripts/setup-dev.sh",
+    "setup:user": "python3 scripts/setup.py",
     "lint": ".venv-test/bin/ruff check .",
     "lint:fix": ".venv-test/bin/ruff check . --fix",
     "format": ".venv-test/bin/ruff format .",

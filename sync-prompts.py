@@ -8,6 +8,7 @@ Cấu trúc:
 """
 
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def read_prompt_file(filepath):
 
 
 def main():
-    script_dir = Path(__file__).parent.absolute()
+    script_dir = Path(__file__).resolve().parent
     prompts_dir = script_dir / "prompts"
     popup_js = script_dir / "runctx-extension" / "popup.js"
 
@@ -48,8 +49,6 @@ def main():
 
     # Create backup
     backup_path = popup_js.with_suffix(".js.bak")
-    import shutil
-
     shutil.copy2(popup_js, backup_path)
     print(f"✅ Backup created: {backup_path}")
 

@@ -85,7 +85,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
 
             # Clear progress bar line before printing output
             if output_queue.qsize() > 0:
-                # Clear the entire line (50 spaces should be enough)
+                # Clear the entire line
                 print("\r" + " " * 80 + "\r", end="", flush=True)
 
             # Read all available lines from queue
