@@ -36,7 +36,6 @@ window.RunctxBridge.HttpBridgeTransport = {
         result: String(data.result),
       };
     } catch (error) {
-      const message = String(error?.message || '');
       logger.error('Bridge getResult failed', error);
       return null;
     }
@@ -69,7 +68,6 @@ window.RunctxBridge.HttpBridgeTransport = {
       logger.info('Bridge result consumed');
       return true;
     } catch (error) {
-      const message = String(error?.message || '');
       logger.error('Bridge consume failed', error);
       return false;
     }

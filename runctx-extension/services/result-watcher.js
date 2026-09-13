@@ -83,11 +83,9 @@ window.RunctxBridge.ResultWatcher = {
     const resultCount = state.resultCount + 1;
 
     let injected = false;
-    let injectionMethod = '';
 
     try {
       injected = window.RunctxBridge.DomTransport.inject(trimmed);
-      if (injected) injectionMethod = 'DOM';
       logger.info('DOM inject finished', { injected });
     } catch (error) {
       logger.error('DOM inject crashed', error);
@@ -96,7 +94,6 @@ window.RunctxBridge.ResultWatcher = {
     if (!injected) {
       try {
         injected = window.RunctxBridge.AdapterRegistry.pasteTextToChat(trimmed);
-        if (injected) injectionMethod = 'fallback';
         logger.warn('Fallback paste attempted', { injected });
       } catch (error) {
         logger.error('Fallback paste crashed', error);
