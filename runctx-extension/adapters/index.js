@@ -15,14 +15,12 @@ window.RunctxBridge.AdapterRegistry = {
     const selectors = [
       'div.ProseMirror[contenteditable="true"]',
       '[data-testid="prompt-textarea"]',
-      '#prompt-textarea',
-      'textarea',
+      "#prompt-textarea",
+      "textarea",
       '[contenteditable="true"]',
     ];
 
-    return selectors
-      .map((selector) => document.querySelector(selector))
-      .find(Boolean);
+    return selectors.map((selector) => document.querySelector(selector)).find(Boolean);
   },
 
   pasteTextToChat(text) {
@@ -30,24 +28,24 @@ window.RunctxBridge.AdapterRegistry = {
     if (!target) return false;
 
     // Force focus for contenteditable elements (Claude) even without tab focus
-    target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+    target.scrollIntoView?.({ block: "center", inline: "nearest" });
     target.focus?.({ preventScroll: true });
-    
+
     // For Claude's contenteditable, trigger click to activate composer
     if (target.isContentEditable) {
       target.click();
     }
 
-    if (target.tagName === 'TEXTAREA') {
+    if (target.tagName === "TEXTAREA") {
       target.value = text;
-      target.dispatchEvent(new Event('input', { bubbles: true }));
+      target.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     }
 
     const dataTransfer = new DataTransfer();
-    dataTransfer.setData('text/plain', text);
+    dataTransfer.setData("text/plain", text);
 
-    const pasteEvent = new ClipboardEvent('paste', {
+    const pasteEvent = new ClipboardEvent("paste", {
       bubbles: true,
       cancelable: true,
       clipboardData: dataTransfer,
@@ -57,15 +55,17 @@ window.RunctxBridge.AdapterRegistry = {
 
     if (!target.textContent?.includes(text.slice(0, 20))) {
       target.textContent = text;
-      target.dispatchEvent(new InputEvent('input', {
-        bubbles: true,
-        inputType: 'insertText',
-        data: text,
-      }));
+      target.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertText",
+          data: text,
+        })
+      );
     }
 
     // Ensure input event fires after paste for Claude
-    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event("input", { bubbles: true }));
 
     return accepted || Boolean(target.textContent?.trim());
   },
@@ -76,12 +76,12 @@ window.RunctxBridge.AdapterRegistry = {
     let hasShownWaitingToast = false;
 
     while (Date.now() - startedAt < timeoutMs) {
-      const busyReason = adapter.getBusyReason?.() || '';
+      const busyReason = adapter.getBusyReason?.() || "";
 
       if (busyReason) {
         if (!hasShownWaitingToast) {
           if (await window.RunctxBridge.shouldShowToasts()) {
-              window.RunctxBridge.showToast(`${busyReason}. Waiting to send...`, 'warn');
+            window.RunctxBridge.showToast(`${busyReason}. Waiting to send...`, "warn");
           }
           hasShownWaitingToast = true;
         }
@@ -110,11 +110,11 @@ window.RunctxBridge.AdapterRegistry = {
   // Returns true if a collapse click was performed.
   collapseSidebar() {
     const adapter = this.getCurrentAdapter();
-    if (typeof adapter.collapseSidebar !== 'function') return false;
+    if (typeof adapter.collapseSidebar !== "function") return false;
     try {
       return Boolean(adapter.collapseSidebar());
     } catch (e) {
-      window.RunctxBridge.Logger?.warn('collapseSidebar failed:', e);
+      window.RunctxBridge.Logger?.warn("collapseSidebar failed:", e);
       return false;
     }
   },

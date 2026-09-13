@@ -4,7 +4,7 @@ window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
 window.RunctxBridge.AppAdapters.fallback = {
   matches: () => true,
 
-  getBusyReason: () => '',
+  getBusyReason: () => "",
 
   getSendButton: () => {
     const selectors = [
@@ -15,7 +15,7 @@ window.RunctxBridge.AppAdapters.fallback = {
 
     return selectors
       .map((selector) => document.querySelector(selector))
-      .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+      .find((el) => el && !el.disabled && el.getAttribute("aria-disabled") !== "true");
   },
 
   // Fallback adapter has no sidebar concept.

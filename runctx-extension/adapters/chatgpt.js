@@ -2,7 +2,7 @@ window.RunctxBridge = window.RunctxBridge || {};
 window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
 
 window.RunctxBridge.AppAdapters.chatgpt = {
-  matches: () => location.hostname.includes('chatgpt.com'),
+  matches: () => location.hostname.includes("chatgpt.com"),
 
   getBusyReason: () => {
     const busySelectors = [
@@ -13,7 +13,7 @@ window.RunctxBridge.AppAdapters.chatgpt = {
     ];
 
     const isBusy = busySelectors.some((selector) => document.querySelector(selector));
-    return isBusy ? 'ChatGPT is still processing input' : '';
+    return isBusy ? "ChatGPT is still processing input" : "";
   },
 
   getSendButton: () => {
@@ -25,6 +25,6 @@ window.RunctxBridge.AppAdapters.chatgpt = {
 
     return selectors
       .map((selector) => document.querySelector(selector))
-      .find((el) => el && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+      .find((el) => el && !el.disabled && el.getAttribute("aria-disabled") !== "true");
   },
 };

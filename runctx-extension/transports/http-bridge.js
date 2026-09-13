@@ -6,18 +6,15 @@ window.RunctxBridge.HttpBridgeTransport = {
 
     try {
       const response = await new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage(
-          { type: 'RUNCTX_BRIDGE_GET_RESULT' },
-          (res) => {
-            if (chrome.runtime.lastError) {
-              reject(new Error(chrome.runtime.lastError.message));
-            } else if (res?.error) {
-              reject(new Error(res.error));
-            } else {
-              resolve(res);
-            }
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_GET_RESULT" }, (res) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else if (res?.error) {
+            reject(new Error(res.error));
+          } else {
+            resolve(res);
           }
-        );
+        });
       });
 
       const data = response.data;
@@ -26,7 +23,7 @@ window.RunctxBridge.HttpBridgeTransport = {
         return null;
       }
 
-      logger.info('Bridge result received', {
+      logger.info("Bridge result received", {
         hash: data.hash,
         length: String(data.result).length,
       });
@@ -36,7 +33,7 @@ window.RunctxBridge.HttpBridgeTransport = {
         result: String(data.result),
       };
     } catch (error) {
-      logger.error('Bridge getResult failed', error);
+      logger.error("Bridge getResult failed", error);
       return null;
     }
   },
@@ -46,29 +43,26 @@ window.RunctxBridge.HttpBridgeTransport = {
 
     try {
       const response = await new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage(
-          { type: 'RUNCTX_BRIDGE_CONSUME_RESULT' },
-          (res) => {
-            if (chrome.runtime.lastError) {
-              reject(new Error(chrome.runtime.lastError.message));
-            } else if (res?.error) {
-              reject(new Error(res.error));
-            } else {
-              resolve(res);
-            }
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_CONSUME_RESULT" }, (res) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else if (res?.error) {
+            reject(new Error(res.error));
+          } else {
+            resolve(res);
           }
-        );
+        });
       });
 
       if (!response.ok) {
-        logger.warn('Bridge consume failed', response.status);
+        logger.warn("Bridge consume failed", response.status);
         return false;
       }
 
-      logger.info('Bridge result consumed');
+      logger.info("Bridge result consumed");
       return true;
     } catch (error) {
-      logger.error('Bridge consume failed', error);
+      logger.error("Bridge consume failed", error);
       return false;
     }
   },

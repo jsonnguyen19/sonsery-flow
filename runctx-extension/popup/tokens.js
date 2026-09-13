@@ -9,7 +9,7 @@ function estimateTokens(text) {
   return Math.max(1, Math.ceil(charCount / 4));
 }
 
-const TOKEN_STORAGE_KEY = 'tokenTracking';
+const TOKEN_STORAGE_KEY = "tokenTracking";
 
 function getDefaultTokenState() {
   return {
@@ -18,7 +18,7 @@ function getDefaultTokenState() {
     input: 0,
     output: 0,
     operations: [],
-    sessionStart: Date.now()
+    sessionStart: Date.now(),
   };
 }
 
@@ -50,13 +50,13 @@ async function renderTokenStats() {
   try {
     const state = await getTokenState();
 
-    const sessionEl = document.getElementById('sessionTokens');
-    const inputEl = document.getElementById('inputTokens');
-    const outputEl = document.getElementById('outputTokens');
-    const inputBar = document.getElementById('inputBar');
-    const outputBar = document.getElementById('outputBar');
-    const opCountEl = document.getElementById('opCount');
-    const avgEl = document.getElementById('avgTokens');
+    const sessionEl = document.getElementById("sessionTokens");
+    const inputEl = document.getElementById("inputTokens");
+    const outputEl = document.getElementById("outputTokens");
+    const inputBar = document.getElementById("inputBar");
+    const outputBar = document.getElementById("outputBar");
+    const opCountEl = document.getElementById("opCount");
+    const avgEl = document.getElementById("avgTokens");
 
     if (sessionEl) sessionEl.textContent = state.session.toLocaleString();
 
@@ -64,15 +64,17 @@ async function renderTokenStats() {
     const inputPct = Math.round((state.input / total) * 100);
     const outputPct = Math.round((state.output / total) * 100);
 
-    if (inputEl) inputEl.innerHTML = `${state.input.toLocaleString()} <span class="sub">(${inputPct}%)</span>`;
-    if (outputEl) outputEl.innerHTML = `${state.output.toLocaleString()} <span class="sub">(${outputPct}%)</span>`;
+    if (inputEl)
+      inputEl.innerHTML = `${state.input.toLocaleString()} <span class="sub">(${inputPct}%)</span>`;
+    if (outputEl)
+      outputEl.innerHTML = `${state.output.toLocaleString()} <span class="sub">(${outputPct}%)</span>`;
     if (inputBar) {
       inputBar.style.width = `${inputPct}%`;
-      inputBar.className = `fill input${inputPct === 0 ? ' zero' : ''}`;
+      inputBar.className = `fill input${inputPct === 0 ? " zero" : ""}`;
     }
     if (outputBar) {
       outputBar.style.width = `${outputPct}%`;
-      outputBar.className = `fill output${outputPct === 0 ? ' zero' : ''}`;
+      outputBar.className = `fill output${outputPct === 0 ? " zero" : ""}`;
     }
 
     const opCount = state.operations.length;
@@ -83,7 +85,7 @@ async function renderTokenStats() {
       avgEl.textContent = `${avg} avg`;
     }
   } catch (e) {
-    console.error('renderTokenStats error:', e);
+    console.error("renderTokenStats error:", e);
   }
 }
 

@@ -3,35 +3,35 @@
 // ============================================================
 
 function setupTabs() {
-  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabBtns = document.querySelectorAll(".tab-btn");
   const tabContents = {
-    flow: document.getElementById('tab-flow'),
-    skills: document.getElementById('tab-skills'),
-    stats: document.getElementById('tab-stats'),
-    settings: document.getElementById('tab-settings')
+    flow: document.getElementById("tab-flow"),
+    skills: document.getElementById("tab-skills"),
+    stats: document.getElementById("tab-stats"),
+    settings: document.getElementById("tab-settings"),
   };
 
-  tabBtns.forEach(btn => {
-    btn.addEventListener('click', async () => {
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", async () => {
       // Update active tab button
-      tabBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      tabBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
 
       // Update content
       const tabName = btn.dataset.tab;
       Object.entries(tabContents).forEach(([name, el]) => {
         if (el) {
-          el.classList.toggle('active', name === tabName);
+          el.classList.toggle("active", name === tabName);
         }
       });
 
       // Refresh data when switching to stats/history
-      if (tabName === 'stats') {
+      if (tabName === "stats") {
         await renderTokenStats();
       }
 
       // Render skills when switching to skills tab
-      if (tabName === 'skills') {
+      if (tabName === "skills") {
         await renderSkills();
       }
     });
@@ -40,47 +40,45 @@ function setupTabs() {
 
 async function renderPinBtn() {
   const tab = await getActiveTab();
-  const state = await chrome.storage.local.get(['pinnedTabId']);
+  const state = await chrome.storage.local.get(["pinnedTabId"]);
   const pinnedTabId = state.pinnedTabId || null;
   const isPinned = pinnedTabId === tab?.id;
-  const pinTabBtn = document.getElementById('pinTabBtn');
-  pinTabBtn.textContent = isPinned ? '📌 Unpin Tab' : '📌 Pin Tab';
-  pinTabBtn.style.background = isPinned
-    ? 'rgba(56,189,248,0.25)'
-    : 'rgba(148,163,184,0.08)';
-  pinTabBtn.style.borderColor = isPinned ? 'rgba(56,189,248,0.6)' : 'var(--border)';
+  const pinTabBtn = document.getElementById("pinTabBtn");
+  pinTabBtn.textContent = isPinned ? "📌 Unpin Tab" : "📌 Pin Tab";
+  pinTabBtn.style.background = isPinned ? "rgba(56,189,248,0.25)" : "rgba(148,163,184,0.08)";
+  pinTabBtn.style.borderColor = isPinned ? "rgba(56,189,248,0.6)" : "var(--border)";
 }
 
 function updateManualControls() {
-  const automationInput = document.getElementById('automation');
-  const manualControls = document.getElementById('manualControls');
+  const automationInput = document.getElementById("automation");
+  const manualControls = document.getElementById("manualControls");
   const isOn = automationInput.checked;
-  manualControls.style.display = isOn ? 'none' : 'block';
+  manualControls.style.display = isOn ? "none" : "block";
 }
 
 function renderBadge() {
-  const automationInput = document.getElementById('automation');
-  const badgeEl = document.getElementById('badge');
+  const automationInput = document.getElementById("automation");
+  const badgeEl = document.getElementById("badge");
   const isOn = automationInput.checked;
-  badgeEl.textContent = isOn ? 'ON' : 'OFF';
-  badgeEl.style.background = isOn ? '#22c55e' : '#fb7185';
-  badgeEl.style.color = isOn ? '#052e16' : '#450a0a';
+  badgeEl.textContent = isOn ? "ON" : "OFF";
+  badgeEl.style.background = isOn ? "#22c55e" : "#fb7185";
+  badgeEl.style.color = isOn ? "#052e16" : "#450a0a";
   // Keep manual controls visibility in sync with badge state
   updateManualControls();
 }
 
 async function render() {
   const state = await chrome.storage.local.get([
-    'enabled',
-    'payloadCount',
-    'resultCount',
-    'lastPayloadAt',
-    'lastResultAt',
-    'pinnedTabId',
-    'tabRoles',
+    "enabled",
+    "payloadCount",
+    "resultCount",
+    "lastPayloadAt",
+    "lastResultAt",
+    "pinnedTabId",
+    "tabRoles",
   ]);
 
-  const automationInput = document.getElementById('automation');
+  const automationInput = document.getElementById("automation");
   automationInput.checked = Boolean(state.enabled);
 
   renderBadge();
@@ -91,10 +89,10 @@ async function render() {
   await loadSettingsToUI();
 
   // Render token stats if stats tab is active
-  const activeTab = document.querySelector('.tab-btn.active');
+  const activeTab = document.querySelector(".tab-btn.active");
   if (activeTab) {
     const tabName = activeTab.dataset.tab;
-    if (tabName === 'stats') {
+    if (tabName === "stats") {
       await renderTokenStats();
     }
   }

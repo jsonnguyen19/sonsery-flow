@@ -12,7 +12,7 @@
           <span id="badge" class="badge">OFF</span>
         </div>
         <div class="subtitle">Multi-agent: Dev ↔ Reviewer loop</div>
-        <div id="statusEl" style="margin-top:6px;font-size:11px;color:var(--muted);">Ready</div>
+        <div id="statusEl" style="margin-top: 6px; font-size: 11px; color: var(--muted)">Ready</div>
       </section>
 
       <!-- Tabs -->
@@ -20,12 +20,8 @@
         <button class="tab-btn active" data-tab="flow">
           <span class="tab-icon">⚡</span> Flow
         </button>
-        <button class="tab-btn" data-tab="skills">
-          <span class="tab-icon">🧠</span> Skills
-        </button>
-        <button class="tab-btn" data-tab="stats">
-          <span class="tab-icon">📊</span> Stats
-        </button>
+        <button class="tab-btn" data-tab="skills"><span class="tab-icon">🧠</span> Skills</button>
+        <button class="tab-btn" data-tab="stats"><span class="tab-icon">📊</span> Stats</button>
         <button class="tab-btn" data-tab="settings">
           <span class="tab-icon">⚙️</span> Settings
         </button>
@@ -33,11 +29,11 @@
 
       <!-- Tab: Flow -->
       <div id="tab-flow" class="tab-content active">
-        <div id="manualControls" style="display:none;">
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <button id="copyBtn" class="action-btn" style="padding:8px 4px;">📋 Copy</button>
-            <button id="pasteBtn" class="action-btn" style="padding:8px 4px;">📥 Paste</button>
-            <button id="sendBtn" class="action-btn" style="padding:8px 4px;">🚀 Send</button>
+        <div id="manualControls" style="display: none">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px">
+            <button id="copyBtn" class="action-btn" style="padding: 8px 4px">📋 Copy</button>
+            <button id="pasteBtn" class="action-btn" style="padding: 8px 4px">📥 Paste</button>
+            <button id="sendBtn" class="action-btn" style="padding: 8px 4px">🚀 Send</button>
           </div>
         </div>
 
@@ -57,29 +53,59 @@
             <strong>Clear Tools</strong>
             <span>Clear clipboard &amp; result state</span>
           </div>
-          <button id="clearToolsBtn" class="action-btn danger" style="padding:6px 16px;width:auto;">🧹 Clear</button>
+          <button
+            id="clearToolsBtn"
+            class="action-btn danger"
+            style="padding: 6px 16px; width: auto"
+          >
+            🧹 Clear
+          </button>
         </div>
 
-        <div style="border-top:1px solid var(--border);padding-top:12px;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">🎯 Tab Role — setup once per tab</div>
+        <div style="border-top: 1px solid var(--border); padding-top: 12px">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
+            🎯 Tab Role — setup once per tab
+          </div>
           <div class="role-buttons">
             <button id="setDevBtn" class="role-btn dev">👨‍💻 Set Dev</button>
             <button id="setReviewerBtn" class="role-btn reviewer">🔍 Set Reviewer</button>
           </div>
-          <div id="roleStatus" style="margin-top:8px;font-size:11px;color:var(--muted);">
+          <div id="roleStatus" style="margin-top: 8px; font-size: 11px; color: var(--muted)">
             <span class="role-indicator none"></span> Not set
           </div>
         </div>
 
-        <div style="border-top:1px solid var(--border);padding-top:12px;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📝 Inject Context</div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <select id="injectSelect" style="flex:1;padding:8px 10px;border-radius:12px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:13px;font-weight:600;outline:none;cursor:pointer;">
+        <div style="border-top: 1px solid var(--border); padding-top: 12px">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
+            📝 Inject Context
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center">
+            <select
+              id="injectSelect"
+              style="
+                flex: 1;
+                padding: 8px 10px;
+                border-radius: 12px;
+                border: 1px solid var(--border);
+                background: rgba(15, 23, 42, 0.8);
+                color: var(--text);
+                font-size: 13px;
+                font-weight: 600;
+                outline: none;
+                cursor: pointer;
+              "
+            >
               <option value="agentctx">🤖 Agent</option>
               <option value="dev">👨‍💻 Dev</option>
               <option value="reviewer">🔍 Reviewer</option>
             </select>
-            <button id="injectBtn" class="action-btn primary" style="padding:8px 16px;width:auto;">Inject</button>
+            <button
+              id="injectBtn"
+              class="action-btn primary"
+              style="padding: 8px 16px; width: auto"
+            >
+              Inject
+            </button>
           </div>
         </div>
 
@@ -88,7 +114,7 @@
 
       <!-- Tab: Skills -->
       <div id="tab-skills" class="tab-content">
-        <div id="skillsList" style="display:flex;flex-direction:column;gap:8px;">
+        <div id="skillsList" style="display: flex; flex-direction: column; gap: 8px">
           <!-- Skills will be rendered here -->
         </div>
       </div>
@@ -96,28 +122,32 @@
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
         <div class="stats-grid">
-          <div class="stat" style="grid-column: span 2;">
+          <div class="stat" style="grid-column: span 2">
             <div>This Session</div>
             <div id="sessionTokens">0</div>
           </div>
           <div class="stat">
             <div>Input</div>
             <div id="inputTokens">0 <span class="sub">(0%)</span></div>
-            <div class="stat-bar"><div class="fill input" id="inputBar" style="width:0%"></div></div>
+            <div class="stat-bar">
+              <div class="fill input" id="inputBar" style="width: 0%"></div>
+            </div>
           </div>
           <div class="stat">
             <div>Output</div>
             <div id="outputTokens">0 <span class="sub">(0%)</span></div>
-            <div class="stat-bar"><div class="fill output" id="outputBar" style="width:0%"></div></div>
+            <div class="stat-bar">
+              <div class="fill output" id="outputBar" style="width: 0%"></div>
+            </div>
           </div>
         </div>
 
-        <div class="row" style="border-top:1px solid var(--border);padding-top:12px;">
+        <div class="row" style="border-top: 1px solid var(--border); padding-top: 12px">
           <div class="label">
             <strong>Operations</strong>
             <span id="opCount">0 total operations</span>
           </div>
-          <div style="font-size:14px;font-weight:600;" id="avgTokens">0 avg</div>
+          <div style="font-size: 14px; font-weight: 600" id="avgTokens">0 avg</div>
         </div>
 
         <div class="btn-group">
@@ -138,15 +168,29 @@
           </label>
         </div>
 
-        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">🌍 Environment Context</div>
-          
-          <div class="row" style="margin-bottom:8px;">
+        <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
+            🌍 Environment Context
+          </div>
+
+          <div class="row" style="margin-bottom: 8px">
             <div class="label">
               <strong>Shell</strong>
               <span>Default shell for commands</span>
             </div>
-            <select id="shellSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+            <select
+              id="shellSelect"
+              style="
+                padding: 6px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: rgba(15, 23, 42, 0.8);
+                color: var(--text);
+                font-size: 12px;
+                outline: none;
+                cursor: pointer;
+              "
+            >
               <option value="auto">🔍 Auto-detect</option>
               <option value="bash">🐚 Bash</option>
               <option value="zsh">🦈 Zsh</option>
@@ -156,12 +200,24 @@
             </select>
           </div>
 
-          <div class="row" style="margin-bottom:8px;">
+          <div class="row" style="margin-bottom: 8px">
             <div class="label">
               <strong>Tech Stack</strong>
               <span>Primary language/framework</span>
             </div>
-            <select id="techStackSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+            <select
+              id="techStackSelect"
+              style="
+                padding: 6px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: rgba(15, 23, 42, 0.8);
+                color: var(--text);
+                font-size: 12px;
+                outline: none;
+                cursor: pointer;
+              "
+            >
               <option value="auto">🔍 Auto-detect</option>
               <option value="node">🟢 Node.js</option>
               <option value="react">⚛️ React</option>
@@ -183,7 +239,19 @@
               <strong>Package Manager</strong>
               <span>npm, pnpm, yarn, poetry, pip, etc.</span>
             </div>
-            <select id="pmSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:12px;outline:none;cursor:pointer;">
+            <select
+              id="pmSelect"
+              style="
+                padding: 6px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: rgba(15, 23, 42, 0.8);
+                color: var(--text);
+                font-size: 12px;
+                outline: none;
+                cursor: pointer;
+              "
+            >
               <option value="auto">🔍 Auto-detect</option>
               <option value="npm">📦 npm</option>
               <option value="pnpm">📦 pnpm</option>
@@ -202,14 +270,28 @@
             </select>
           </div>
 
-          <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px;">
-            <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📏 Response Limit</div>
+          <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px">
+            <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
+              📏 Response Limit
+            </div>
             <div class="row">
               <div class="label">
                 <strong>Max Response Length</strong>
                 <span>Limit AI response length</span>
               </div>
-              <select id="maxResponseLength" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:13px;outline:none;cursor:pointer;">
+              <select
+                id="maxResponseLength"
+                style="
+                  padding: 6px 10px;
+                  border-radius: 8px;
+                  border: 1px solid var(--border);
+                  background: rgba(15, 23, 42, 0.8);
+                  color: var(--text);
+                  font-size: 13px;
+                  outline: none;
+                  cursor: pointer;
+                "
+              >
                 <option value="0">♾️ Unlimited</option>
                 <option value="300">300</option>
                 <option value="600">600</option>
@@ -219,7 +301,6 @@
           </div>
         </div>
       </div>
-
     </main>
 
     <script src="popup/prompts.js"></script>

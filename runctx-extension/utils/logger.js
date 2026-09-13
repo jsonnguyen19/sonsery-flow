@@ -2,18 +2,18 @@ window.RunctxBridge = window.RunctxBridge || {};
 
 window.RunctxBridge.Logger = {
   debug(...args) {
-    console.debug('[Sonsery Flow]', ...args);
+    console.debug("[Sonsery Flow]", ...args);
   },
 
   info(...args) {
-    console.info('[Sonsery Flow]', ...args);
+    console.info("[Sonsery Flow]", ...args);
   },
 
   warn(...args) {
-    console.warn('[Sonsery Flow]', ...args);
+    console.warn("[Sonsery Flow]", ...args);
   },
 
   error(...args) {
-    console.error('[Sonsery Flow]', ...args);
+    console.error("[Sonsery Flow]", ...args);
   },
 };

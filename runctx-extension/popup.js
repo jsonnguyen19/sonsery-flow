@@ -43,8 +43,8 @@ setupShowToastsToggle();
 setupResetTokensButton();
 
 // Automation toggle
-const automationInput = document.getElementById('automation');
-automationInput.addEventListener('change', sendStateToTab);
+const automationInput = document.getElementById("automation");
+automationInput.addEventListener("change", sendStateToTab);
 
 // Load showToasts state
 loadShowToastsState();
@@ -63,10 +63,10 @@ autoCollapseSidebar();
 
 // Refresh stats/history periodically
 setInterval(async () => {
-  const activeTab = document.querySelector('.tab-btn.active');
+  const activeTab = document.querySelector(".tab-btn.active");
   if (activeTab) {
     const tabName = activeTab.dataset.tab;
-    if (tabName === 'stats') {
+    if (tabName === "stats") {
       await renderTokenStats();
     }
   }
