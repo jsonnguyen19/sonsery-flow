@@ -8,20 +8,39 @@ Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gem
 2. `watchctx` tự động phát hiện, thực thi lệnh
 3. Kết quả được copy lại clipboard để dán vào AI Chat
 
-## Setup nhanh
+## Setup (end-user)
 
 ```bash
-# Clone và cài đặt
-python3 setup.py
+python3 scripts/setup.py
+```
 
-# Thêm alias vào ~/.bashrc hoặc ~/.zshrc
+Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync`.
+Sau đó:
+
+```bash
+./run             # Chạy watchctx
+./sync            # Đồng bộ prompts vào extension
+```
+
+Thêm alias để gõ `watchctx` từ bất kỳ đâu:
+
+```bash
 alias watchctx='$PWD/run'
 ```
+
+## Setup (dev)
+
+```bash
+pnpm setup        # Tạo .venv-test/, cài requirements-dev.txt
+pnpm check        # lint + format check + typecheck + test
+```
+
+Chi tiết xem [`scripts/README.md`](scripts/README.md).
 
 ## Sử dụng
 
 ```bash
-watchctx          # Chạy clipboard watcher
+./run             # Chạy clipboard watcher + HTTP bridge
 ./sync            # Đồng bộ prompts vào extension
 ```
 
@@ -32,6 +51,16 @@ Cài extension từ thư mục `runctx-extension/`:
 - Bật Developer mode
 - Load unpacked → chọn `runctx-extension/`
 - Shortcut: `Ctrl+Shift+Space`
+
+## Cấu trúc
+
+- `watchctx.py` — entrypoint (facade): clipboard watcher + HTTP bridge
+- `runctx_core.py` — entrypoint (facade): xử lý payload
+- `runctx/` — package chính
+- `runctx-extension/` — Chrome extension
+- `scripts/` — setup scripts (xem `scripts/README.md`)
+- `prompts/` — template prompts
+- `tests/python/` — pytest test suite
 
 ## Yêu cầu
 
