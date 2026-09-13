@@ -1,0 +1,59 @@
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stat {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.stat div:first-child {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.stat div:last-child {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.stat .sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.stat-bar {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.15);
+  overflow: visible;
+}
+
+.stat-bar .fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 300ms ease;
+}
+
+.stat-bar .fill.input {
+  background: #a78bfa !important;
+}
+
+.stat-bar .fill.output {
+  background: #34d399 !important;
+}
+
+.stat-bar .fill.input.zero {
+  background: #334155 !important;
+}
+
+.stat-bar .fill.output.zero {
+  background: #334155 !important;
+}
