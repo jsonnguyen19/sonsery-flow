@@ -51,9 +51,11 @@ def _set_clipboard_windows(text: str) -> bool:
 
 
 def start_clipboard_listener():
-    """Start clipboard listener - only supported on Windows."""
+    """Start clipboard listener - only supported on Windows.
+
+    Tra ve None tren non-Windows (watcher se bao mode polling).
+    """
     if platform.system() != "Windows":
-        print("INFO: Clipboard listener only supported on Windows, using polling")
         return None
 
     CLIPBOARD_LISTENER_PS1 = r"""

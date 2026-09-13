@@ -16,6 +16,17 @@ from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
 from .payload import invalid_result, parse_runctx_payload
 from .runner import run_runctx
 from .state import set_latest_result
+from .ui import (
+    print_banner,
+    print_error,
+    print_info,
+    print_payload_footer,
+    print_payload_header,
+    print_ready_hint,
+    print_result_footer,
+    print_result_header,
+    print_status,
+)
 from .utils.fence import extract_code_fence
 from .utils.hash import read_hash, sha, write_hash
 from .utils.process import shutdown_old_watchctx
@@ -61,11 +72,11 @@ def _extract_payload_id(text: str) -> Optional[Any]:
 
 def _print_payload_preview(payload: str) -> None:
     """In preview payload (truncate neu qua dai)."""
-    print("\n===== RUNCTX PAYLOAD DETECTED =====")
+    print_payload_header()
     print(payload[:_PAYLOAD_PREVIEW_CHARS])
     if len(payload) > _PAYLOAD_PREVIEW_CHARS:
         print("\n... truncated preview ...")
-    print("===================================")
+    print_payload_footer()
 
 
 def _build_output_obj(success: bool, output: str, parsed_payload: Optional[dict]) -> str:
@@ -120,17 +131,17 @@ def main() -> int:
 
     server = start_bridge_server()
 
-    print("watchctx started")
+    print_banner()
 
     listener_process = start_clipboard_listener()
     event_driven = listener_process is not None
 
-    if event_driven:
-        print("Mode: event-driven clipboard listener (no polling) + localhost result bridge")
-    else:
-        print("Mode: polling fallback (clipboard listener unavailable) + localhost result bridge")
+    print_status("Bridge", "http://127.0.0.1:8765")
+    mode = "clipboard (event-driven)" if event_driven else "clipboard (polling)"
+    print_status("Watching", mode)
+    print_status("Ready", "waiting for payload", accent=True)
 
-    print("Waiting for runctx payload in clipboard...")
+    print_ready_hint()
 
     last_input_hash = read_hash(LAST_INPUT_HASH_FILE) or sha(get_clipboard())
     last_output_hash = read_hash(LAST_OUTPUT_HASH_FILE)
@@ -170,7 +181,7 @@ def main() -> int:
                             time.sleep(0.5)
                             continue
 
-                        print(f"\n⚠️  Invalid payload: {invalid_reason}")
+                        print_error(f"Invalid payload: {invalid_reason}")
 
                         payload_id = _extract_payload_id(text)
 
@@ -182,8 +193,8 @@ def main() -> int:
 
                         set_latest_result(ignored_output)
                         set_clipboard(ignored_output)
-                        print("\n" + ignored_output)
-                        print("OK: copied invalid result to clipboard")
+                        print(ignored_output)
+                        print_info("Copied invalid result to clipboard")
                         last_output_hash = sha(ignored_output)
                         write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
                         time.sleep(0.5)
@@ -202,9 +213,11 @@ def main() -> int:
                     wrapped_output = _build_output_obj(success, output, parsed_payload)
                     last_output_hash = _publish_result(wrapped_output)
 
+                    print_result_header(success)
                     print(wrapped_output)
-                    print("OK: copied result to clipboard")
-                    print("OK: published result to bridge")
+                    print_result_footer()
+                    print_info("Copied result to clipboard")
+                    print_info("Published result to bridge")
 
                 time.sleep(0.5)
 
