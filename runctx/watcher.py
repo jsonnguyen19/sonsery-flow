@@ -12,7 +12,7 @@ import yaml
 from .bridge import start_bridge_server
 from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
 from .clipboard.windows import clipboard_event_queue
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
+from .constants import BRIDGE_HOST, BRIDGE_PORT, CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
 from .payload import invalid_result, parse_runctx_payload
 from .runner import run_runctx
 from .state import set_latest_result
@@ -41,6 +41,10 @@ PID_FILE = STATE_DIR / "watchctx.pid"
 _TOOL_DECL_PREVIEW_LINES = 3
 # So ky tu payload preview in ra console truoc khi chay
 _PAYLOAD_PREVIEW_CHARS = 1200
+# Thoi gian cho giua cac vong poll (giay)
+_IDLE_SLEEP = 0.5
+# Timeout cho clipboard event queue (giay)
+_QUEUE_TIMEOUT = 0.5
 
 
 def _declares_runctx_tool(text: str) -> bool:
@@ -136,7 +140,7 @@ def main() -> int:
     listener_process = start_clipboard_listener()
     event_driven = listener_process is not None
 
-    print_status("Bridge", "http://127.0.0.1:8765")
+    print_status("Bridge", f"http://{BRIDGE_HOST}:{BRIDGE_PORT}")
     mode = "clipboard (event-driven)" if event_driven else "clipboard (polling)"
     print_status("Watching", mode)
     print_status("Ready", "waiting for payload", accent=True)
@@ -156,7 +160,7 @@ def main() -> int:
                         text = get_clipboard()
                     else:
                         try:
-                            text = clipboard_event_queue.get(timeout=0.5)
+                            text = clipboard_event_queue.get(timeout=_QUEUE_TIMEOUT)
                         except queue.Empty:
                             continue
                 else:
@@ -169,7 +173,7 @@ def main() -> int:
                     if not _declares_runctx_tool(text):
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
-                        time.sleep(0.5)
+                        time.sleep(_IDLE_SLEEP)
                         continue
 
                     parsed_payload, invalid_reason = parse_runctx_payload(text)
@@ -178,7 +182,7 @@ def main() -> int:
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
                         if invalid_reason == "Clipboard contains a previous RUNCTX_RESULT":
-                            time.sleep(0.5)
+                            time.sleep(_IDLE_SLEEP)
                             continue
 
                         print_error(f"Invalid payload: {invalid_reason}")
@@ -197,7 +201,7 @@ def main() -> int:
                         print_info("Copied invalid result to clipboard")
                         last_output_hash = sha(ignored_output)
                         write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
-                        time.sleep(0.5)
+                        time.sleep(_IDLE_SLEEP)
                         continue
 
                     payload = extract_code_fence(text)
@@ -219,14 +223,14 @@ def main() -> int:
                     print_info("Copied result to clipboard")
                     print_info("Published result to bridge")
 
-                time.sleep(0.5)
+                time.sleep(_IDLE_SLEEP)
 
             except KeyboardInterrupt:
                 print("\nwatchctx stopped")
                 return 0
             except Exception as exc:
                 print(f"WARN: watchctx loop error: {exc}")
-                time.sleep(0.5)
+                time.sleep(_IDLE_SLEEP)
     finally:
         # Remove PID file on exit
         try:
