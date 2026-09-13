@@ -1,0 +1,45 @@
+.action-btn {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.action-btn:hover {
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.action-btn.danger {
+  background: rgba(251, 113, 133, 0.15);
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.3);
+}
+
+.action-btn.danger:hover {
+  background: rgba(251, 113, 133, 0.25);
+}
+
+.action-btn.primary {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.action-btn.primary:hover {
+  background: rgba(56, 189, 248, 0.25);
+}
+
+.btn-group {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-group .action-btn {
+  flex: 1;
+}
