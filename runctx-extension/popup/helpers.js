@@ -16,51 +16,53 @@ async function autoCollapseSidebar() {
     if (!tab?.id || !tab.url) return false;
 
     const supported =
-      tab.url.includes('chatgpt.com') ||
-      tab.url.includes('claude.ai') ||
-      tab.url.includes('gemini.google.com') ||
-      tab.url.includes('chat.deepseek.com');
+      tab.url.includes("chatgpt.com") ||
+      tab.url.includes("claude.ai") ||
+      tab.url.includes("gemini.google.com") ||
+      tab.url.includes("chat.deepseek.com");
     if (!supported) return false;
 
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
         const registry = window.RunctxBridge?.AdapterRegistry;
-        if (!registry || typeof registry.collapseSidebar !== 'function') return false;
+        if (!registry || typeof registry.collapseSidebar !== "function") return false;
         return registry.collapseSidebar();
       },
     });
 
     return Boolean(results?.[0]?.result);
   } catch (e) {
-    console.warn('[popup] autoCollapseSidebar failed:', e);
+    console.warn("[popup] autoCollapseSidebar failed:", e);
     return false;
   }
 }
 
-async function toastInTab(message, variant = 'info') {
-  const state = await chrome.storage.local.get(['showToasts']);
+async function toastInTab(message, variant = "info") {
+  const state = await chrome.storage.local.get(["showToasts"]);
   const showToasts = state.showToasts !== false;
   if (!showToasts) return;
   const tab = await getActiveTab();
   if (!tab?.id) return;
-  chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: (msg, v) => window.RunctxBridge?.showToast?.(msg, v),
-    args: [message, variant],
-  }).catch(() => {});
+  chrome.scripting
+    .executeScript({
+      target: { tabId: tab.id },
+      func: (msg, v) => window.RunctxBridge?.showToast?.(msg, v),
+      args: [message, variant],
+    })
+    .catch(() => {});
 }
 
 async function runInTab(func, args = []) {
   const tab = await getActiveTab();
-  const supported = tab.url && (
-    tab.url.includes('chatgpt.com') ||
-    tab.url.includes('claude.ai') ||
-    tab.url.includes('gemini.google.com') ||
-    tab.url.includes('chat.deepseek.com')
-  );
+  const supported =
+    tab.url &&
+    (tab.url.includes("chatgpt.com") ||
+      tab.url.includes("claude.ai") ||
+      tab.url.includes("gemini.google.com") ||
+      tab.url.includes("chat.deepseek.com"));
   if (!supported) {
-    toastInTab('❌ Not on supported AI site', 'error');
+    toastInTab("❌ Not on supported AI site", "error");
     return null;
   }
   const results = await chrome.scripting.executeScript({
@@ -78,10 +80,10 @@ async function injectContext(tabId, contextText) {
       func: (text) => {
         const selectors = [
           'div[contenteditable="true"]',
-          'textarea',
+          "textarea",
           '[contenteditable="true"]',
-          '#prompt-textarea',
-          '[data-testid="prompt-textarea"]'
+          "#prompt-textarea",
+          '[data-testid="prompt-textarea"]',
         ];
 
         let target = null;
@@ -97,25 +99,27 @@ async function injectContext(tabId, contextText) {
 
         target.focus();
 
-        if (target.tagName === 'TEXTAREA') {
+        if (target.tagName === "TEXTAREA") {
           target.value = text;
-          target.dispatchEvent(new Event('input', { bubbles: true }));
+          target.dispatchEvent(new Event("input", { bubbles: true }));
         } else {
           target.textContent = text;
-          target.dispatchEvent(new InputEvent('input', {
-            bubbles: true,
-            inputType: 'insertText',
-            data: text
-          }));
+          target.dispatchEvent(
+            new InputEvent("input", {
+              bubbles: true,
+              inputType: "insertText",
+              data: text,
+            })
+          );
         }
         return true;
       },
-      args: [contextText]
+      args: [contextText],
     });
 
     return results?.[0]?.result || false;
   } catch (e) {
-    console.error('Context injection error:', e);
+    console.error("Context injection error:", e);
     return false;
   }
 }
@@ -127,10 +131,10 @@ async function getCurrentInputContent(tabId) {
       func: () => {
         const selectors = [
           'div[contenteditable="true"]',
-          'textarea',
+          "textarea",
           '[contenteditable="true"]',
-          '#prompt-textarea',
-          '[data-testid="prompt-textarea"]'
+          "#prompt-textarea",
+          '[data-testid="prompt-textarea"]',
         ];
 
         let target = null;
@@ -139,20 +143,20 @@ async function getCurrentInputContent(tabId) {
           if (target) break;
         }
 
-        if (!target) return '';
+        if (!target) return "";
 
-        if (target.tagName === 'TEXTAREA') {
-          return target.value || '';
+        if (target.tagName === "TEXTAREA") {
+          return target.value || "";
         } else {
-          return target.textContent || '';
+          return target.textContent || "";
         }
-      }
+      },
     });
 
-    return results?.[0]?.result || '';
+    return results?.[0]?.result || "";
   } catch (e) {
-    console.error('Get current content error:', e);
-    return '';
+    console.error("Get current content error:", e);
+    return "";
   }
 }
 

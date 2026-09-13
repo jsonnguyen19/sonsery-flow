@@ -2,7 +2,7 @@ window.RunctxBridge = window.RunctxBridge || {};
 
 function setNativeTextareaValue(textarea, text) {
   const prototype = Object.getPrototypeOf(textarea);
-  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, "value");
 
   if (descriptor?.set) {
     descriptor.set.call(textarea, text);
@@ -13,33 +13,33 @@ function setNativeTextareaValue(textarea, text) {
 
 function dispatchComposerEvents(target, text) {
   const events = [
-    new InputEvent('beforeinput', {
+    new InputEvent("beforeinput", {
       bubbles: true,
       cancelable: true,
-      inputType: 'insertText',
+      inputType: "insertText",
       data: text,
     }),
-    new InputEvent('input', {
+    new InputEvent("input", {
       bubbles: true,
-      inputType: 'insertText',
+      inputType: "insertText",
       data: text,
     }),
-    new Event('change', { bubbles: true }),
-    new KeyboardEvent('keyup', { bubbles: true, key: ' ', code: 'Space' }),
+    new Event("change", { bubbles: true }),
+    new KeyboardEvent("keyup", { bubbles: true, key: " ", code: "Space" }),
   ];
 
   events.forEach((event) => target.dispatchEvent(event));
 }
 
 function focusTarget(target) {
-  target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+  target.scrollIntoView?.({ block: "center", inline: "nearest" });
   target.focus?.({ preventScroll: true });
 }
 
 function setTextareaText(target, text) {
   focusTarget(target);
   // Clear existing value first
-  setNativeTextareaValue(target, '');
+  setNativeTextareaValue(target, "");
   setNativeTextareaValue(target, text);
   dispatchComposerEvents(target, text);
   return target.value === text;
@@ -49,15 +49,15 @@ function setContentEditableText(target, text) {
   focusTarget(target);
 
   // Clear existing content first to prevent file attachment conversion
-  target.textContent = '';
-  
+  target.textContent = "";
+
   // Insert as plain text node
   const textNode = document.createTextNode(text);
   target.appendChild(textNode);
 
   dispatchComposerEvents(target, text);
 
-  const currentText = target.innerText || target.textContent || '';
+  const currentText = target.innerText || target.textContent || "";
   return currentText === text;
 }
 
@@ -66,11 +66,11 @@ window.RunctxBridge.DomTransport = {
     const target = window.RunctxBridge.AdapterRegistry.getChatInput();
     if (!target) return false;
 
-    if (target.tagName === 'TEXTAREA') {
+    if (target.tagName === "TEXTAREA") {
       return setTextareaText(target, text);
     }
 
-    if (target.isContentEditable || target.getAttribute('contenteditable') === 'true') {
+    if (target.isContentEditable || target.getAttribute("contenteditable") === "true") {
       return setContentEditableText(target, text);
     }
 

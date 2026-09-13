@@ -1,18 +1,18 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
 function copyTextFallback(text) {
-  const textarea = document.createElement('textarea');
+  const textarea = document.createElement("textarea");
   textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.left = '-9999px';
-  textarea.style.top = '-9999px';
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.top = "-9999px";
   document.body.appendChild(textarea);
   textarea.focus();
   textarea.select();
 
   try {
-    return document.execCommand('copy');
+    return document.execCommand("copy");
   } finally {
     textarea.remove();
   }

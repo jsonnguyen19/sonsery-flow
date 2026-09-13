@@ -2,7 +2,7 @@ window.RunctxBridge = window.RunctxBridge || {};
 window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
 
 window.RunctxBridge.AppAdapters.deepseek = {
-  matches: () => location.hostname.includes('chat.deepseek.com'),
+  matches: () => location.hostname.includes("chat.deepseek.com"),
 
   getBusyReason: () => {
     const busySelectors = [
@@ -13,7 +13,7 @@ window.RunctxBridge.AppAdapters.deepseek = {
     ];
 
     const isBusy = busySelectors.some((selector) => document.querySelector(selector));
-    return isBusy ? 'DeepSeek is still processing input' : '';
+    return isBusy ? "DeepSeek is still processing input" : "";
   },
 
   getSendButton: () => {
@@ -27,7 +27,12 @@ window.RunctxBridge.AppAdapters.deepseek = {
 
     return selectors
       .map((selector) => document.querySelector(selector))
-      .find((el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.classList.contains('ds-button--disabled'));
+      .find(
+        (el) =>
+          el &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          !el.classList.contains("ds-button--disabled")
+      );
   },
 
   // Detect whether the DeepSeek sidebar is currently expanded.
@@ -39,9 +44,9 @@ window.RunctxBridge.AppAdapters.deepseek = {
   // visible → sidebar is expanded; if not → sidebar is collapsed.
   getSidebarState: () => {
     const toggle = window.RunctxBridge.AppAdapters.deepseek.getSidebarToggle();
-    if (!toggle) return 'unknown';
+    if (!toggle) return "unknown";
     const rect = toggle.getBoundingClientRect();
-    return (rect.width > 0 && rect.height > 0) ? 'expanded' : 'collapsed';
+    return rect.width > 0 && rect.height > 0 ? "expanded" : "collapsed";
   },
 
   // Find the sidebar collapse/expand toggle button.
@@ -51,14 +56,14 @@ window.RunctxBridge.AppAdapters.deepseek = {
   // carrying the "panel" glyph (9.67272 / 0.522841). It is NOT one of the
   // 4 iconLabelPrimary buttons in the header.
   getSidebarToggle: () => {
-    const PANEL_GLYPH = ['9.67272', '0.522841'];
+    const PANEL_GLYPH = ["9.67272", "0.522841"];
 
     const candidates = Array.from(
       document.querySelectorAll('div[role="button"].ds-button--iconLabelTertiary')
     );
 
     const isPanelGlyph = (btn) => {
-      const d = btn.querySelector('svg path')?.getAttribute('d') || '';
+      const d = btn.querySelector("svg path")?.getAttribute("d") || "";
       return PANEL_GLYPH.every((p) => d.includes(p));
     };
 
@@ -83,7 +88,7 @@ window.RunctxBridge.AppAdapters.deepseek = {
   // Returns true if a click was performed, false otherwise.
   collapseSidebar: () => {
     const state = window.RunctxBridge.AppAdapters.deepseek.getSidebarState();
-    if (state !== 'expanded') return false;
+    if (state !== "expanded") return false;
 
     const btn = window.RunctxBridge.AppAdapters.deepseek.getSidebarToggle();
     if (!btn) return false;
@@ -91,31 +96,38 @@ window.RunctxBridge.AppAdapters.deepseek = {
     // DeepSeek (React) may not respond to a plain .click().
     // Dispatch the full pointer + mouse sequence to be safe.
     const fireMouse = (type, extra = {}) => {
-      btn.dispatchEvent(new MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        view: window,
-        ...extra,
-      }));
+      btn.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          ...extra,
+        })
+      );
     };
     const firePointer = (type) => {
-      btn.dispatchEvent(new PointerEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        pointerType: 'mouse',
-        isPrimary: true,
-      }));
+      btn.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+          isPrimary: true,
+        })
+      );
     };
 
     try {
-      firePointer('pointerdown');
-      fireMouse('mousedown');
-      firePointer('pointerup');
-      fireMouse('mouseup');
-      fireMouse('click');
-      window.RunctxBridge.Logger?.debug('[DS-collapse] full event sequence dispatched');
+      firePointer("pointerdown");
+      fireMouse("mousedown");
+      firePointer("pointerup");
+      fireMouse("mouseup");
+      fireMouse("click");
+      window.RunctxBridge.Logger?.debug("[DS-collapse] full event sequence dispatched");
     } catch (e) {
-      window.RunctxBridge.Logger?.warn('[DS-collapse] event dispatch failed, fallback .click():', e);
+      window.RunctxBridge.Logger?.warn(
+        "[DS-collapse] event dispatch failed, fallback .click():",
+        e
+      );
       btn.click();
     }
 

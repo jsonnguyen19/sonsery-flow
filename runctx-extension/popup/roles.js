@@ -5,29 +5,28 @@
 async function renderRoleStatus() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
-  const state = await chrome.storage.local.get(['tabRoles', 'tabUrls']);
+  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
   const roles = state.tabRoles || {};
-  const urls = state.tabUrls || {};
   const role = roles[tab.id] || null;
 
-  const roleStatus = document.getElementById('roleStatus');
-  const setDevBtn = document.getElementById('setDevBtn');
-  const setReviewerBtn = document.getElementById('setReviewerBtn');
+  const roleStatus = document.getElementById("roleStatus");
+  const setDevBtn = document.getElementById("setDevBtn");
+  const setReviewerBtn = document.getElementById("setReviewerBtn");
 
   // Clear existing content
-  roleStatus.innerHTML = '';
+  roleStatus.innerHTML = "";
 
-  const indicator = document.createElement('span');
-  indicator.className = 'role-indicator';
+  const indicator = document.createElement("span");
+  indicator.className = "role-indicator";
   roleStatus.appendChild(indicator);
 
-  const textSpan = document.createElement('span');
-  textSpan.className = 'role-text';
+  const textSpan = document.createElement("span");
+  textSpan.className = "role-text";
   roleStatus.appendChild(textSpan);
 
   // Extract session ID from URL (DeepSeek format: /chat/s/{uuid})
-  const url = tab.url || '';
-  let sessionId = '';
+  const url = tab.url || "";
+  let sessionId = "";
 
   // DeepSeek pattern: /chat/s/[uuid]
   const deepseekMatch = url.match(/\/chat\/s\/([a-f0-9-]+)/i);
@@ -38,33 +37,33 @@ async function renderRoleStatus() {
     sessionId = tab.id.toString().slice(-4);
   }
 
-  if (role === 'dev') {
-    indicator.className = 'role-indicator dev';
+  if (role === "dev") {
+    indicator.className = "role-indicator dev";
     textSpan.textContent = `Dev (ID: ${sessionId})`;
-    setDevBtn.classList.add('active');
-    setReviewerBtn.classList.remove('active');
-  } else if (role === 'reviewer') {
-    indicator.className = 'role-indicator reviewer';
+    setDevBtn.classList.add("active");
+    setReviewerBtn.classList.remove("active");
+  } else if (role === "reviewer") {
+    indicator.className = "role-indicator reviewer";
     textSpan.textContent = `Reviewer (ID: ${sessionId})`;
-    setReviewerBtn.classList.add('active');
-    setDevBtn.classList.remove('active');
+    setReviewerBtn.classList.add("active");
+    setDevBtn.classList.remove("active");
   } else {
-    indicator.className = 'role-indicator none';
+    indicator.className = "role-indicator none";
     textSpan.textContent = `Not set (ID: ${sessionId})`;
-    setDevBtn.classList.remove('active');
-    setReviewerBtn.classList.remove('active');
+    setDevBtn.classList.remove("active");
+    setReviewerBtn.classList.remove("active");
   }
 }
 
 async function setTabRole(role) {
   const tab = await getActiveTab();
   if (!tab?.id) {
-    toastInTab('No active tab', 'error');
+    toastInTab("No active tab", "error");
     return;
   }
 
   // Get current state
-  const state = await chrome.storage.local.get(['tabRoles', 'tabUrls']);
+  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
   const roles = state.tabRoles || {};
   const urls = state.tabUrls || {};
 
@@ -79,7 +78,7 @@ async function setTabRole(role) {
 
   await chrome.storage.local.set({
     tabRoles: roles,
-    tabUrls: urls
+    tabUrls: urls,
   });
 
   await renderRoleStatus();

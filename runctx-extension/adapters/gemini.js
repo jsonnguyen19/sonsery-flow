@@ -2,7 +2,7 @@ window.RunctxBridge = window.RunctxBridge || {};
 window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
 
 window.RunctxBridge.AppAdapters.gemini = {
-  matches: () => location.hostname.includes('gemini.google.com'),
+  matches: () => location.hostname.includes("gemini.google.com"),
 
   getChatInput: () => {
     const selectors = [
@@ -10,12 +10,10 @@ window.RunctxBridge.AppAdapters.gemini = {
       'rich-textarea div[contenteditable="true"]',
       'div[contenteditable="true"][aria-label*="Enter a prompt"]',
       'div[contenteditable="true"][aria-label*="Message"]',
-      'textarea',
+      "textarea",
     ];
 
-    return selectors
-      .map((selector) => document.querySelector(selector))
-      .find(Boolean);
+    return selectors.map((selector) => document.querySelector(selector)).find(Boolean);
   },
 
   getBusyReason: () => {
@@ -26,14 +24,14 @@ window.RunctxBridge.AppAdapters.gemini = {
     ];
 
     const isBusy = busySelectors.some((selector) => document.querySelector(selector));
-    return isBusy ? 'Gemini is still processing input' : '';
+    return isBusy ? "Gemini is still processing input" : "";
   },
 
   getSendButton: () => {
     const selectors = [
       '[data-test-id="send-button-container"] gem-icon-button.submit.has-input button',
       '[data-test-id="send-button-container"] gem-icon-button[aria-disabled="false"] button',
-      'gem-icon-button.send-button.submit.has-input button',
+      "gem-icon-button.send-button.submit.has-input button",
       'button[aria-label*="Gửi tin nhắn"]',
       'button[aria-label*="Send message"]',
       'button[aria-label*="Send"]',
@@ -43,6 +41,11 @@ window.RunctxBridge.AppAdapters.gemini = {
 
     return selectors
       .map((selector) => document.querySelector(selector))
-      .find((el) => el && !el.disabled && el.closest('gem-icon-button')?.getAttribute('aria-disabled') !== 'true');
+      .find(
+        (el) =>
+          el &&
+          !el.disabled &&
+          el.closest("gem-icon-button")?.getAttribute("aria-disabled") !== "true"
+      );
   },
 };
