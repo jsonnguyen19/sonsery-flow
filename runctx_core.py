@@ -10,11 +10,7 @@ va chay entry point khi goi truc tiep nhu CLI.
 - `import runctx_core as core` van co day du cac ten ham cu.
 """
 
-from runctx.constants import (
-    EXCLUDED_GLOBS,
-    MAX_COMMAND_OUTPUT_CHARS,
-    MAX_FILE_CHARS,
-)
+from runctx.constants import MAX_COMMAND_OUTPUT_CHARS, MAX_FILE_CHARS
 from runctx.core_main import main
 from runctx.dispatcher import process_batch, process_payload
 from runctx.handlers import (
@@ -35,7 +31,6 @@ from runctx.utils.fs import (
 from runctx.utils.output import normalize_output
 
 __all__ = [
-    "EXCLUDED_GLOBS",
     "MAX_COMMAND_OUTPUT_CHARS",
     "MAX_FILE_CHARS",
     "handle_read",

@@ -16,10 +16,9 @@ def get_clipboard() -> str:
     system = platform.system()
     if system == "Windows":
         return _get_clipboard_windows()
-    elif system == "Darwin":
+    if system == "Darwin":
         return _get_clipboard_macos()
-    else:
-        return _get_clipboard_linux()
+    return _get_clipboard_linux()
 
 
 def set_clipboard(text: str) -> None:
@@ -27,10 +26,11 @@ def set_clipboard(text: str) -> None:
     system = platform.system()
     if system == "Windows":
         _set_clipboard_windows(text)
-    elif system == "Darwin":
+        return
+    if system == "Darwin":
         _set_clipboard_macos(text)
-    else:
-        _set_clipboard_linux(text)
+        return
+    _set_clipboard_linux(text)
 
 
 __all__ = [

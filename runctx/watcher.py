@@ -5,6 +5,9 @@ import os
 import queue
 import time
 from pathlib import Path
+from typing import Any, Optional
+
+import yaml
 
 from .bridge import start_bridge_server
 from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
@@ -22,6 +25,89 @@ STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
 PID_FILE = STATE_DIR / "watchctx.pid"
+
+# So dong dau duoc kiem tra de detect tool declaration (strict check)
+_TOOL_DECL_PREVIEW_LINES = 3
+# So ky tu payload preview in ra console truoc khi chay
+_PAYLOAD_PREVIEW_CHARS = 1200
+
+
+def _declares_runctx_tool(text: str) -> bool:
+    """Strict check: tool declaration phai nam trong N dong dau tien."""
+    cleaned = extract_code_fence(text)
+    first_lines = "\n".join(cleaned.splitlines()[:_TOOL_DECL_PREVIEW_LINES])
+    for tool in RUNCTX_TOOLS:
+        for pattern in (
+            f'"tool": "{tool}"',
+            f'"tool":"{tool}"',
+            f"tool: {tool}",
+            f"tool:  {tool}",
+        ):
+            if pattern in first_lines:
+                return True
+    return False
+
+
+def _extract_payload_id(text: str) -> Optional[Any]:
+    """Thu extract truong 'id' tu payload (dung cho error response)."""
+    try:
+        tentative = yaml.safe_load(extract_code_fence(text))
+        if isinstance(tentative, dict):
+            return tentative.get("id")
+    except Exception:
+        pass
+    return None
+
+
+def _print_payload_preview(payload: str) -> None:
+    """In preview payload (truncate neu qua dai)."""
+    print("\n===== RUNCTX PAYLOAD DETECTED =====")
+    print(payload[:_PAYLOAD_PREVIEW_CHARS])
+    if len(payload) > _PAYLOAD_PREVIEW_CHARS:
+        print("\n... truncated preview ...")
+    print("===================================")
+
+
+def _build_output_obj(success: bool, output: str, parsed_payload: Optional[dict]) -> str:
+    """Build JSON output object tu ket qua run_runctx."""
+    data_items: list = []
+    error_msg: Optional[str] = None
+
+    if success:
+        # Parse output as structured data
+        try:
+            # Check if output is already JSON (from batch processing)
+            if output.strip().startswith("[") or output.strip().startswith("{"):
+                parsed = json.loads(output)
+                data_items = parsed if isinstance(parsed, list) else [parsed]
+            else:
+                # Split by newlines for shell commands
+                lines = [line.strip() for line in output.strip().split("\n") if line.strip()]
+                data_items = lines if lines else [output] if output.strip() else []
+        except Exception:
+            data_items = [output] if output.strip() else []
+    else:
+        error_msg = output or "Command failed"
+
+    # Include id in output if present
+    output_obj = {
+        "success": success,
+        "data": data_items,
+        "error": error_msg,
+    }
+    if parsed_payload and parsed_payload.get("id") is not None:
+        output_obj["id"] = parsed_payload.get("id")
+
+    return json.dumps(output_obj, ensure_ascii=False)
+
+
+def _publish_result(wrapped_output: str) -> str:
+    """Publish output len bridge + clipboard + state file. Tra ve hash."""
+    set_latest_result(wrapped_output)
+    set_clipboard(wrapped_output)
+    out_hash = sha(wrapped_output)
+    write_hash(LAST_OUTPUT_HASH_FILE, out_hash)
+    return out_hash
 
 
 def main() -> int:
@@ -69,21 +155,7 @@ def main() -> int:
 
                 if text and current_hash != last_input_hash and current_hash != last_output_hash:
                     # Strict check: valid tool declaration must be at the very beginning lines
-                    cleaned_text = extract_code_fence(text)
-                    first_lines = "\n".join(cleaned_text.splitlines()[:3])
-                    has_valid_tool = any(
-                        any(
-                            pats in first_lines
-                            for pats in [
-                                f'"tool": "{t}"',
-                                f'"tool":"{t}"',
-                                f"tool: {t}",
-                                f"tool:  {t}",
-                            ]
-                        )
-                        for t in RUNCTX_TOOLS
-                    )
-                    if not has_valid_tool:
+                    if not _declares_runctx_tool(text):
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)
                         time.sleep(0.5)
@@ -100,16 +172,7 @@ def main() -> int:
 
                         print(f"\n⚠️  Invalid payload: {invalid_reason}")
 
-                        # Try to extract id from text for error response
-                        payload_id = None
-                        try:
-                            import yaml
-
-                            tentative = yaml.safe_load(extract_code_fence(text))
-                            if isinstance(tentative, dict):
-                                payload_id = tentative.get("id")
-                        except Exception:
-                            pass
+                        payload_id = _extract_payload_id(text)
 
                         ignored_output = invalid_result(
                             invalid_reason,
@@ -118,7 +181,6 @@ def main() -> int:
                         )
 
                         set_latest_result(ignored_output)
-
                         set_clipboard(ignored_output)
                         print("\n" + ignored_output)
                         print("OK: copied invalid result to clipboard")
@@ -132,55 +194,13 @@ def main() -> int:
                     last_input_hash = current_hash
                     write_hash(LAST_INPUT_HASH_FILE, current_hash)
 
-                    print("\n===== RUNCTX PAYLOAD DETECTED =====")
-                    print(payload[:1200])
-                    if len(payload) > 1200:
-                        print("\n... truncated preview ...")
-                    print("===================================")
+                    _print_payload_preview(payload)
 
                     code, output = run_runctx(payload)
                     success = code == 0
 
-                    # Parse output into structured format
-                    data_items = []
-                    error_msg = None
-
-                    if success:
-                        # Parse output as structured data
-                        try:
-                            # Check if output is already JSON (from batch processing)
-                            if output.strip().startswith("[") or output.strip().startswith("{"):
-                                parsed = json.loads(output)
-                                data_items = parsed if isinstance(parsed, list) else [parsed]
-                            else:
-                                # Split by newlines for shell commands
-                                lines = [
-                                    line.strip()
-                                    for line in output.strip().split("\n")
-                                    if line.strip()
-                                ]
-                                data_items = lines if lines else [output] if output.strip() else []
-                        except Exception:
-                            data_items = [output] if output.strip() else []
-                    else:
-                        error_msg = output or "Command failed"
-
-                    # Include id in output if present
-                    output_obj = {
-                        "success": success,
-                        "data": data_items,
-                        "error": error_msg,
-                    }
-                    if parsed_payload and parsed_payload.get("id") is not None:
-                        output_obj["id"] = parsed_payload.get("id")
-
-                    wrapped_output = json.dumps(output_obj, ensure_ascii=False)
-
-                    set_latest_result(wrapped_output)
-
-                    set_clipboard(wrapped_output)
-                    last_output_hash = sha(wrapped_output)
-                    write_hash(LAST_OUTPUT_HASH_FILE, last_output_hash)
+                    wrapped_output = _build_output_obj(success, output, parsed_payload)
+                    last_output_hash = _publish_result(wrapped_output)
 
                     print(wrapped_output)
                     print("OK: copied result to clipboard")

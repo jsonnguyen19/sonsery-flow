@@ -10,6 +10,8 @@ import json
 import sys
 from typing import Any, Dict, Optional, Tuple
 
+import yaml
+
 from .constants import RUNCTX_TOOLS
 from .utils.fence import extract_code_fence, strip_code_fence
 
@@ -38,8 +40,6 @@ def parse_runctx_payload(text: str) -> Tuple[Optional[Dict], str]:
         return None, "Clipboard contains a previous RUNCTX_RESULT"
 
     try:
-        import yaml
-
         data = yaml.safe_load(payload)
     except Exception as exc:
         return None, f"YAML/JSON parse failed: {exc}"
@@ -139,8 +139,6 @@ def load_payload(raw: str) -> Dict[str, Any]:
     """Parse YAML/JSON payload from clipboard."""
     text = strip_code_fence(raw)
     try:
-        import yaml
-
         return yaml.safe_load(text) or {}
     except Exception as yaml_exc:
         try:
