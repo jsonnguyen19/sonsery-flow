@@ -132,17 +132,22 @@ def print_result_footer() -> None:
     print()
 
 
+def _print_with_icon(icon: str, color: str, msg: str) -> None:
+    """In 1 dong voi icon + mau (dung chung cho error/warn/info/success)."""
+    print(f"{color}   {icon} {msg}{C.RESET}")
+
+
 def print_error(msg: str) -> None:
-    print(f"{C.BRIGHT_RED}   ✗ {msg}{C.RESET}")
+    _print_with_icon("✗", C.BRIGHT_RED, msg)
 
 
 def print_warn(msg: str) -> None:
-    print(f"{C.BRIGHT_YELLOW}   ⚠ {msg}{C.RESET}")
+    _print_with_icon("⚠", C.BRIGHT_YELLOW, msg)
 
 
 def print_info(msg: str) -> None:
-    print(f"{C.BRIGHT_CYAN}   ▸ {msg}{C.RESET}")
+    _print_with_icon("▸", C.BRIGHT_CYAN, msg)
 
 
 def print_success(msg: str) -> None:
-    print(f"{C.BRIGHT_GREEN}   ✓ {msg}{C.RESET}")
+    _print_with_icon("✓", C.BRIGHT_GREEN, msg)
