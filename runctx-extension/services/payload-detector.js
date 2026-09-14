@@ -79,8 +79,11 @@ function getLatestAssistantMessage() {
     '[data-message-author-role="assistant"]',
     // Claude
     ".font-claude-response",
-    // Qwen (chat.qwen.ai) - try several common wrappers
+    // Kimi (kimi.ai / kimi.com)
     '[data-role="assistant"]',
+    '[class*="segment-assistant"]',
+    '[class*="chat-content-item-assistant"]',
+    // Qwen (chat.qwen.ai) - try several common wrappers
     '[data-message-role="assistant"]',
     '[class*="assistant-message"]',
     '[class*="assistant"]',

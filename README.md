@@ -1,6 +1,6 @@
 # Sonsery Flow - AI Workflow Automation
 
-Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gemini, DeepSeek) và terminal.
+Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi) và terminal.
 
 ## Cách hoạt động
 
