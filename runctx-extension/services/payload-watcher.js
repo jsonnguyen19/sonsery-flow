@@ -109,6 +109,10 @@ window.RunctxBridge.PayloadWatcher = {
           "success"
         );
       }
+
+      // Sticky in-progress indicator: stays until the matching result arrives.
+      // Applies to both manual and automation modes when toasts are enabled.
+      window.RunctxBridge.showStickyToast("runctx-progress", "⏳ Processing...", "info");
     }
     window.RunctxBridge.Logger?.info("Payload copied after stable wait", {
       hash: stableHash,

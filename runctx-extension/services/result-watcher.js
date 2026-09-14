@@ -1,9 +1,23 @@
 window.RunctxBridge = window.RunctxBridge || {};
 
-// Toast debounce trackers
-window._lastResultToast = 0;
-window._lastProcessToast = 0;
-window._lastSuccessToast = 0;
+// Per-result toast state keyed by result hash. Used to avoid spamming the
+// "consume failed" warning for the same result on every tick. The sticky
+// "Processing..." toast is driven from payload-watcher and dismissed here
+// once the matching result arrives.
+window._resultToastState = window._resultToastState || {
+  hash: "",
+  consumeWarned: false,
+};
+
+function resetResultToastStateIfNeeded(hash) {
+  const st = window._resultToastState;
+  if (!hash || st.hash !== hash) {
+    window._resultToastState = {
+      hash: hash || "",
+      consumeWarned: false,
+    };
+  }
+}
 
 async function getResultFromBridge() {
   const bridgeResult = await window.RunctxBridge.HttpBridgeTransport.getResult();
@@ -12,6 +26,7 @@ async function getResultFromBridge() {
     return {
       source: "bridge",
       text: bridgeResult.result,
+      hash: bridgeResult.hash || "",
     };
   }
 
@@ -60,25 +75,17 @@ window.RunctxBridge.ResultWatcher = {
       }
     }
 
-    // Manual mode: only show result ready toast once
+    // Reset per-result toast state when a new result hash arrives.
+    resetResultToastStateIfNeeded(result.hash);
+
+    // Manual mode: result is ready, user pastes it themselves.
+    // Dismiss sticky progress and show the normal result toast.
     if (!state.enabled) {
       if (await window.RunctxBridge.shouldShowToasts()) {
-        const now = Date.now();
-        if (!window._lastResultToast || now - window._lastResultToast > 3000) {
-          window.RunctxBridge.showToast("📥 Result ready - click Paste to use", "info");
-          window._lastResultToast = now;
-        }
+        window.RunctxBridge.hideStickyToast("runctx-progress");
+        window.RunctxBridge.showToast("📥 Result received", "success");
       }
       return;
-    }
-
-    // Automation mode: show processing toast once
-    const now = Date.now();
-    if (await window.RunctxBridge.shouldShowToasts()) {
-      if (!window._lastProcessToast || now - window._lastProcessToast > 3000) {
-        window.RunctxBridge.showToast("⏳ Processing result...", "info");
-        window._lastProcessToast = now;
-      }
     }
 
     logger.info("New result detected", {
@@ -126,12 +133,11 @@ window.RunctxBridge.ResultWatcher = {
     // Injection succeeded: reset the failure counter.
     _injectFailCount = 0;
 
-    // Show success toast once (only one toast for completion)
+    // Result has arrived: dismiss the sticky "Processing..." indicator and
+    // show the normal result toast (respects shouldShowToasts).
     if (await window.RunctxBridge.shouldShowToasts()) {
-      if (!window._lastSuccessToast || Date.now() - window._lastSuccessToast > 3000) {
-        window.RunctxBridge.showToast("📥 Result received", "success");
-        window._lastSuccessToast = Date.now();
-      }
+      window.RunctxBridge.hideStickyToast("runctx-progress");
+      window.RunctxBridge.showToast("📥 Result received", "success");
     }
 
     // Track token usage
@@ -157,7 +163,9 @@ window.RunctxBridge.ResultWatcher = {
       _lastInjectedResultHash = result.hash;
     }
 
-    // Consume the result only after successful injection
+    // Consume the result only after successful injection.
+    // Only warn ONCE per result hash so an un-consumable result does not
+    // spam this toast on every tick.
     const consumed = await window.RunctxBridge.HttpBridgeTransport.consumeResult();
     if (consumed) {
       await chrome.storage.local.set({
@@ -165,8 +173,12 @@ window.RunctxBridge.ResultWatcher = {
         lastResultAt: new Date().toLocaleTimeString(),
       });
     } else {
-      if (await window.RunctxBridge.shouldShowToasts()) {
-        window.RunctxBridge.showToast("⚠️ Failed to consume result - will retry", "warn");
+      const st = window._resultToastState;
+      if (!st.consumeWarned) {
+        st.consumeWarned = true;
+        if (await window.RunctxBridge.shouldShowToasts()) {
+          window.RunctxBridge.showToast("⚠️ Failed to consume result - will retry", "warn");
+        }
       }
     }
 
