@@ -136,8 +136,11 @@ function getCodeBlocks() {
   };
 
   // Standard markdown code blocks (ChatGPT / Claude / Gemini)
+  // Skip a <pre> that already contains a <code> — the inner <code> node is
+  // pushed separately below, so we avoid double-pushing the same block.
   Array.from(document.querySelectorAll("pre code, pre"))
     .filter((node) => isAssistantOwnedBlock(node))
+    .filter((node) => !(node.tagName === "PRE" && node.querySelector("code")))
     .forEach((node) => {
       pushBlock(
         window.RunctxBridge.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
@@ -162,6 +165,23 @@ function getCodeBlocks() {
     pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(code.innerText || ""));
   });
 
+  // Arena.ai (shiki) code blocks: <pre class="shiki shiki-code-block"><code>.
+  // Each line is a <span class="line">. Reconstruct text from the line spans
+  // to be robust against innerText quirks with pre-wrap + shiki markup.
+  Array.from(document.querySelectorAll("pre.shiki-code-block, pre.shiki")).forEach((node) => {
+    const code = node.querySelector("code") || node;
+    const lineNodes = code.querySelectorAll("span.line");
+    let text;
+    if (lineNodes.length) {
+      text = Array.from(lineNodes)
+        .map((line) => (line.innerText || line.textContent || "").replace(/\u00a0/g, " "))
+        .join("\n");
+    } else {
+      text = code.innerText || code.textContent || "";
+    }
+    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(text));
+  });
+
   return blocks;
 }
 
@@ -175,12 +195,56 @@ function getPayloadId(payload) {
   return null;
 }
 
+function isParseableJson(text) {
+  if (!text) return false;
+  const trimmed = text.trim();
+  // Only require JSON validity for JSON-shaped payloads (start with "{").
+  // YAML payloads start with a key, so they are left to looksLikeRunctxPayload.
+  if (!trimmed.startsWith("{")) return false;
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getLastPayloadBlock() {
   const blocks = getCodeBlocks();
-  for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    if (looksLikeRunctxPayload(blocks[i])) return blocks[i];
+
+  // Collect every block that is a valid runctx payload, together with its id.
+  // Arena-style sites render TWO side-by-side model answers, and the DOM order
+  // of those columns is not stable (lazy render / portals). Picking "the last
+  // block in DOM" then returns the wrong (older) payload and the watcher goes
+  // silent because its hash already matched. Instead pick the payload with the
+  // HIGHEST id — ids are timestamps, so the largest one is always the newest.
+  let best = null;
+  let bestId = -Infinity;
+  let fallback = null;
+
+  for (const block of blocks) {
+    if (!looksLikeRunctxPayload(block)) continue;
+
+    const trimmed = block.trim();
+    // If it looks like JSON (starts with "{"), it MUST parse — this rejects
+    // echo fragments like `{...}\n\n[ENV: shell=Zsh]` that are conversation
+    // text, not a fresh runctx payload.
+    if (trimmed.startsWith("{") && !isParseableJson(trimmed)) continue;
+
+    if (!fallback) fallback = block;
+
+    const id = getPayloadId(block);
+    const numericId = id !== null && /^\d+$/.test(id) ? Number(id) : null;
+
+    if (numericId !== null) {
+      if (numericId > bestId) {
+        bestId = numericId;
+        best = block;
+      }
+    }
   }
-  return null;
+
+  return best || fallback;
 }
 
 window.RunctxBridge.PayloadDetector = {
