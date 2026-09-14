@@ -20,6 +20,13 @@ async function getResultFromBridge() {
 
 let _lastInjectedResultHash = "";
 
+// Number of consecutive injection failures for the current result.
+// Some editors (Lexical/Kimi) need a moment before they accept input, so the
+// first tick can fail and the next one succeeds. We retry silently and only
+// warn the user after several consecutive failures.
+let _injectFailCount = 0;
+const INJECT_FAIL_TOAST_THRESHOLD = 3;
+
 window.RunctxBridge.ResultWatcher = {
   async pasteResultIfNeeded({ getState }) {
     const logger = window.RunctxBridge.Logger;
@@ -100,12 +107,24 @@ window.RunctxBridge.ResultWatcher = {
     }
 
     if (!injected) {
-      if (await window.RunctxBridge.shouldShowToasts()) {
-        window.RunctxBridge.showToast("❌ Cannot find chat input", "error");
+      _injectFailCount += 1;
+      logger.error("Result injection failed: chat input not found or rejected", {
+        failCount: _injectFailCount,
+      });
+      // Only toast after several consecutive failures. Editors that need a
+      // moment to become ready will succeed on a later tick, so a single
+      // failure is not worth alarming the user about.
+      if (_injectFailCount >= INJECT_FAIL_TOAST_THRESHOLD) {
+        if (await window.RunctxBridge.shouldShowToasts()) {
+          window.RunctxBridge.showToast("❌ Cannot find chat input", "error");
+        }
+        _injectFailCount = 0;
       }
-      logger.error("Result injection failed: chat input not found or rejected");
       return;
     }
+
+    // Injection succeeded: reset the failure counter.
+    _injectFailCount = 0;
 
     // Show success toast once (only one toast for completion)
     if (await window.RunctxBridge.shouldShowToasts()) {
