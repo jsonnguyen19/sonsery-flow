@@ -58,6 +58,42 @@ class TestSafePath:
         with pytest.raises(SystemExit):
             core.safe_path("venv/bin/python")
 
+    def test_dot_venv_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".venv/lib/python3.12/site-packages/requests/__init__.py")
+
+    def test_venv_test_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".venv-test/lib/python3.12/site-packages/flask/app.py")
+
+    def test_nested_venv_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("backend/venv/lib/site.py")
+
+    def test_pycache_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("__pycache__/runctx/core_main.cpython-312.pyc")
+
+    def test_pytest_cache_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".pytest_cache/v/cache/nodeids")
+
+    def test_mypy_cache_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".mypy_cache/3.12/runctx.core_main.data.json")
+
+    def test_ruff_cache_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".ruff_cache/0.6.9/0123abcd.data")
+
+    def test_tox_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".tox/py312/lib/site.py")
+
+    def test_htmlcov_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("htmlcov/index.html")
+
     def test_nested_node_modules_excluded(self):
         with pytest.raises(SystemExit):
             core.safe_path("src/node_modules/pkg/main.js")

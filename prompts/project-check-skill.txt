@@ -47,6 +47,6 @@ Sau fix → chạy lại check để xác nhận.
 - Đang draft
 
 ## LƯU Ý
-- Exclude: node_modules, dist, build, .next, coverage, target
+- Exclude: node_modules, dist, build, .next, coverage, target, venv, .venv, .venv-test, __pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox, venv, .venv, .venv-test, __pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox
 - Không tự cài đặt nếu command không có
 - Nếu auto fix fail → báo lỗi, không tự sửa tay

@@ -71,6 +71,7 @@ export default [
   {
     ignores: [
       "node_modules/**",
+      ".venv/**",
       ".venv-test/**",
       "venv/**",
       "runctx-extension/popup/prompts.js", // AUTO-GEN boi sync-prompts.py
