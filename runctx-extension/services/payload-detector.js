@@ -83,6 +83,10 @@ function getLatestAssistantMessage() {
     '[data-role="assistant"]',
     '[class*="segment-assistant"]',
     '[class*="chat-content-item-assistant"]',
+    // HuggingFace Chat (huggingface.co/chat)
+    '[data-message-author-role="assistant"]',
+    ".message-assistant",
+    '[class*="assistant-message"]',
     // Qwen (chat.qwen.ai) - try several common wrappers
     '[data-message-role="assistant"]',
     '[class*="assistant-message"]',
