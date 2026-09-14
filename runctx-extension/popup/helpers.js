@@ -25,7 +25,8 @@ async function autoCollapseSidebar() {
       tab.url.includes("huggingface.co") ||
       tab.url.includes("ptero.pro") ||
       tab.url.includes("duck.ai") ||
-      tab.url.includes("arena.ai");
+      tab.url.includes("arena.ai") ||
+      tab.url.includes("aistudio.google.com");
     if (!supported) return false;
 
     const results = await chrome.scripting.executeScript({
@@ -72,7 +73,8 @@ async function runInTab(func, args = []) {
       tab.url.includes("huggingface.co") ||
       tab.url.includes("ptero.pro") ||
       tab.url.includes("duck.ai") ||
-      tab.url.includes("arena.ai"));
+      tab.url.includes("arena.ai") ||
+      tab.url.includes("aistudio.google.com"));
   if (!supported) {
     toastInTab("❌ Not on supported AI site", "error");
     return null;

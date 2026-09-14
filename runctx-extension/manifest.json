@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sonsery Flow",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "icons": {
     "48": "icons/48.png"
   },
@@ -29,6 +29,7 @@
     "https://ptero.pro/*",
     "https://duck.ai/*",
     "https://arena.ai/*",
+    "https://aistudio.google.com/*",
     "http://127.0.0.1:8765/*"
   ],
   "content_scripts": [
@@ -47,7 +48,8 @@
         "https://huggingface.co/*",
         "https://ptero.pro/*",
         "https://duck.ai/*",
-        "https://arena.ai/*"
+        "https://arena.ai/*",
+        "https://aistudio.google.com/*"
       ],
       "js": [
         "utils/hash.js",
@@ -67,6 +69,7 @@
         "adapters/ptero.js",
         "adapters/duck.js",
         "adapters/arena.js",
+        "adapters/aistudio.js",
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",
