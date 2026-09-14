@@ -6,9 +6,9 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 2. read: đọc file
    {"tool": "read", "files": [
-       {"path": "config.js", "start": 10, "end": 25},
-       {"path": "package.json"}, // đọc toàn bộ
-       {"path": "src/index.js", "start": 1, "end": 50},
+       {"path": "config.js", "start": 10, "end": 25}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "package.json"}, // đọc toàn bộ (không start/end)
+       {"path": "src/index.js", "start": 1, "end": 50}, // ⚠️ start/end là số dòng (1-based)
        ...
    ]}
    // Ưu tiên start/end, nếu không có thì đọc toàn bộ

@@ -10,24 +10,24 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 2. read: đọc file
    {"tool": "read", "files": [
-       {"path": "config.js", "start": 10, "end": 25},
-       {"path": "package.json"}, // đọc toàn bộ
-       {"path": "src/index.js", "start": 1, "end": 50},
+       {"path": "config.js", "start": 10, "end": 25}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "package.json"}, // đọc toàn bộ (không start/end)
+       {"path": "src/index.js", "start": 1, "end": 50}, // ⚠️ start/end là số dòng (1-based)
        ...
    ]}
    // Ưu tiên start/end, nếu không có thì đọc toàn bộ
 
 3. replace: sửa file
    {"tool": "replace", "files": [
-       {"path": "file1.js", "search": "cũ", "replace": "mới"},
-       {"path": "file2.js", "search": "cũ", "replace": "mới"},
+       {"path": "file1.js", "search": "cũ", "replace": "mới"}, // ⚠️ search phải match ĐÚNG 1 lần
+       {"path": "file2.js", "search": "cũ", "replace": "mới"}, // ⚠️ path: relative, KHÔNG absolute
        ...
    ]}
 
 4. write: tạo/ghi file
    {"tool": "write", "files": [
-       {"path": "file1.js", "content": "..."},
-       {"path": "file2.js", "content": "..."},
+       {"path": "file1.js", "content": "..."}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "file2.js", "content": "..."}, // ⚠️ content sẽ tự thêm newline cuối
        ...
    ]}
 
@@ -48,24 +48,24 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 2. read: đọc file
    {"tool": "read", "files": [
-       {"path": "config.js", "start": 10, "end": 25},
-       {"path": "package.json"}, // đọc toàn bộ
-       {"path": "src/index.js", "start": 1, "end": 50},
+       {"path": "config.js", "start": 10, "end": 25}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "package.json"}, // đọc toàn bộ (không start/end)
+       {"path": "src/index.js", "start": 1, "end": 50}, // ⚠️ start/end là số dòng (1-based)
        ...
    ]}
    // Ưu tiên start/end, nếu không có thì đọc toàn bộ
 
 3. replace: sửa file
    {"tool": "replace", "files": [
-       {"path": "file1.js", "search": "cũ", "replace": "mới"},
-       {"path": "file2.js", "search": "cũ", "replace": "mới"},
+       {"path": "file1.js", "search": "cũ", "replace": "mới"}, // ⚠️ search phải match ĐÚNG 1 lần
+       {"path": "file2.js", "search": "cũ", "replace": "mới"}, // ⚠️ path: relative, KHÔNG absolute
        ...
    ]}
 
 4. write: tạo/ghi file
    {"tool": "write", "files": [
-       {"path": "file1.js", "content": "..."},
-       {"path": "file2.js", "content": "..."},
+       {"path": "file1.js", "content": "..."}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "file2.js", "content": "..."}, // ⚠️ content sẽ tự thêm newline cuối
        ...
    ]}
 
@@ -101,9 +101,9 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 2. read: đọc file
    {"tool": "read", "files": [
-       {"path": "config.js", "start": 10, "end": 25},
-       {"path": "package.json"}, // đọc toàn bộ
-       {"path": "src/index.js", "start": 1, "end": 50},
+       {"path": "config.js", "start": 10, "end": 25}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "package.json"}, // đọc toàn bộ (không start/end)
+       {"path": "src/index.js", "start": 1, "end": 50}, // ⚠️ start/end là số dòng (1-based)
        ...
    ]}
    // Ưu tiên start/end, nếu không có thì đọc toàn bộ
