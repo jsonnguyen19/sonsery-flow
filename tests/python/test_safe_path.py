@@ -33,3 +33,37 @@ class TestSafePath:
     def test_path_with_dotdot_in_name_ok(self):
         # "..foo" không phải là ".." nên OK
         assert core.safe_path("..foo") == Path("..foo")
+
+    def test_node_modules_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("node_modules/package/index.js")
+
+    def test_vendor_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("vendor/lib/file.go")
+
+    def test_git_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path(".git/config")
+
+    def test_dist_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("dist/bundle.js")
+
+    def test_build_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("build/output.bin")
+
+    def test_venv_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("venv/bin/python")
+
+    def test_nested_node_modules_excluded(self):
+        with pytest.raises(SystemExit):
+            core.safe_path("src/node_modules/pkg/main.js")
+
+    def test_normal_path_still_works(self):
+        assert core.safe_path("src/index.js") == Path("src/index.js")
+
+    def test_deep_normal_path_works(self):
+        assert core.safe_path("a/b/c/d/e.txt") == Path("a/b/c/d/e.txt")
