@@ -1,13 +1,26 @@
 // ============================================================
 // ROLE STATUS
 // ============================================================
+//
+// Role is bound to a TAB (tabId), not to a URL/session.
+// Each entry: { role: "dev"|"reviewer", sessionUrl: "<url at set time>" }
+// When the tab navigates (e.g. user opens "New chat"), background.js
+// detects the URL change and auto-unsets the role.
+// Backward compat: legacy format was a plain string ("dev"/"reviewer").
+
+function normalizeRole(entry) {
+  if (!entry) return null;
+  if (typeof entry === "string") return { role: entry, sessionUrl: null };
+  return { role: entry.role || null, sessionUrl: entry.sessionUrl || null };
+}
 
 async function renderRoleStatus() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
   const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
   const roles = state.tabRoles || {};
-  const role = roles[tab.id] || null;
+  const entry = normalizeRole(roles[tab.id]);
+  const role = entry?.role || null;
 
   const roleStatus = document.getElementById("roleStatus");
   const setDevBtn = document.getElementById("setDevBtn");
@@ -67,12 +80,13 @@ async function setTabRole(role) {
   const roles = state.tabRoles || {};
   const urls = state.tabUrls || {};
 
-  // Save role for this tab
-  roles[tab.id] = role;
+  // Save role for this tab, with the session URL captured at set time.
+  // background.js compares tab.url against sessionUrl on navigation;
+  // if they differ (e.g. "New chat"), the role is auto-unset.
+  roles[tab.id] = { role, sessionUrl: tab.url };
 
-  // Save FULL URL pattern for this role (including session ID)
-  // This ensures exact match when switching tabs
-  // Keep the ENTIRE URL - do not remove anything
+  // Also store the URL under tabUrls for handleSwitchTab (fast lookup by role).
+  // Keep the ENTIRE URL - do not strip anything.
   const urlPattern = tab.url;
   urls[role] = urlPattern;
 
@@ -88,3 +102,4 @@ async function setTabRole(role) {
 // Expose to window for other scripts
 window.renderRoleStatus = renderRoleStatus;
 window.setTabRole = setTabRole;
+window.normalizeRole = normalizeRole;
