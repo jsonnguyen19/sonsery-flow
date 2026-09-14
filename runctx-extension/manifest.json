@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sonsery Flow",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "icons": {
     "48": "icons/48.png"
   },
@@ -27,6 +27,7 @@
     "https://kimi.com/*",
     "https://huggingface.co/*",
     "https://ptero.pro/*",
+    "https://duck.ai/*",
     "http://127.0.0.1:8765/*"
   ],
   "content_scripts": [
@@ -43,7 +44,8 @@
         "https://www.kimi.com/*",
         "https://kimi.com/*",
         "https://huggingface.co/*",
-        "https://ptero.pro/*"
+        "https://ptero.pro/*",
+        "https://duck.ai/*"
       ],
       "js": [
         "utils/hash.js",
@@ -61,6 +63,7 @@
         "adapters/kimi.js",
         "adapters/huggingface.js",
         "adapters/ptero.js",
+        "adapters/duck.js",
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",

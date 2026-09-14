@@ -154,6 +154,14 @@ function getCodeBlocks() {
     pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractCodeMirrorText(node)));
   });
 
+  // Duck.ai (streamdown) code blocks: <div data-streamdown="code-block-body">
+  // wraps a <pre><code> where each line is a <span class="block">.
+  // innerText of the <code> preserves the newlines, so we can read it directly.
+  Array.from(document.querySelectorAll('[data-streamdown="code-block-body"]')).forEach((node) => {
+    const code = node.querySelector("pre code") || node.querySelector("code") || node;
+    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(code.innerText || ""));
+  });
+
   return blocks;
 }
 
