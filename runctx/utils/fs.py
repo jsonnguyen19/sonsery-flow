@@ -21,10 +21,7 @@ EXCLUDED_DIRS = {
 
 def _is_excluded_path(path: Path) -> bool:
     """Check if path contains any excluded directory."""
-    for part in path.parts:
-        if part in EXCLUDED_DIRS:
-            return True
-    return False
+    return any(part in EXCLUDED_DIRS for part in path.parts)
 
 
 def safe_path(value: str) -> Path:
@@ -39,9 +36,7 @@ def safe_path(value: str) -> Path:
     if _is_excluded_path(path):
         excluded_part = next(part for part in path.parts if part in EXCLUDED_DIRS)
         print(f"ERROR: path contains excluded directory '{excluded_part}': {value}")
-        print(
-            f"HINT: To access vendor/library code, use explicit shell command instead"
-        )
+        print("HINT: To access vendor/library code, use explicit shell command instead")
         sys.exit(1)
     return path
 
@@ -65,6 +60,4 @@ def read_file_range(path: Path, start: Optional[int], end: Optional[int]) -> str
     if start_line > end_line:
         return ""
     selected = lines[start_line - 1 : end_line]
-    return "\n".join(
-        f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line)
-    )
+    return "\n".join(f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line))
