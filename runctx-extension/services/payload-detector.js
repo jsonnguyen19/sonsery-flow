@@ -102,6 +102,16 @@ function extractMonacoCodeText(container) {
     .join("\n");
 }
 
+// Extract text from a CodeMirror 6 code block (Z.ai / others).
+// CodeMirror renders each line as a <div class="cm-line"> inside .cm-content.
+function extractCodeMirrorText(container) {
+  const lineNodes = container.querySelectorAll(".cm-line");
+  if (!lineNodes.length) return "";
+  return Array.from(lineNodes)
+    .map((line) => (line.innerText || line.textContent || "").replace(/\u00a0/g, " "))
+    .join("\n");
+}
+
 function getCodeBlocks() {
   // Always scan the WHOLE document. Relying on an "assistant message" root is
   // fragile: Qwen/DeepSeek wrappers change, and a wrong root hides new payloads
@@ -130,6 +140,11 @@ function getCodeBlocks() {
   // Qwen Monaco-rendered code blocks
   Array.from(document.querySelectorAll(".qwen-markdown-code-body")).forEach((node) => {
     pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractMonacoCodeText(node)));
+  });
+
+  // Z.ai CodeMirror-rendered code blocks
+  Array.from(document.querySelectorAll(".cm-editor")).forEach((node) => {
+    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractCodeMirrorText(node)));
   });
 
   return blocks;

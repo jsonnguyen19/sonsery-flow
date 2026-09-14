@@ -20,6 +20,7 @@
     "https://chat.deepseek.com/*",
     "https://claude.ai/*",
     "https://chat.qwen.ai/*",
+    "https://chat.z.ai/*",
     "http://127.0.0.1:8765/*"
   ],
   "content_scripts": [
@@ -29,7 +30,8 @@
         "https://gemini.google.com/*",
         "https://chat.deepseek.com/*",
         "https://claude.ai/*",
-        "https://chat.qwen.ai/*"
+        "https://chat.qwen.ai/*",
+        "https://chat.z.ai/*"
       ],
       "js": [
         "utils/hash.js",
@@ -43,6 +45,7 @@
         "adapters/deepseek.js",
         "adapters/claude.js",
         "adapters/qwen.js",
+        "adapters/zai.js",
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",

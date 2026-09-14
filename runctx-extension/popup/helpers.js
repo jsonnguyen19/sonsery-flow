@@ -20,7 +20,8 @@ async function autoCollapseSidebar() {
       tab.url.includes("claude.ai") ||
       tab.url.includes("gemini.google.com") ||
       tab.url.includes("chat.deepseek.com") ||
-      tab.url.includes("chat.qwen.ai");
+      tab.url.includes("chat.qwen.ai") ||
+      tab.url.includes("chat.z.ai");
     if (!supported) return false;
 
     const results = await chrome.scripting.executeScript({
@@ -62,7 +63,8 @@ async function runInTab(func, args = []) {
       tab.url.includes("claude.ai") ||
       tab.url.includes("gemini.google.com") ||
       tab.url.includes("chat.deepseek.com") ||
-      tab.url.includes("chat.qwen.ai"));
+      tab.url.includes("chat.qwen.ai") ||
+      tab.url.includes("chat.z.ai"));
   if (!supported) {
     toastInTab("❌ Not on supported AI site", "error");
     return null;
