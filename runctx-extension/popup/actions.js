@@ -39,15 +39,25 @@ function setupRoleButtons() {
       return;
     }
 
-    // Check current role
-    const state = await chrome.storage.local.get(["tabRoles"]);
+    // Check current role (supports both legacy string and new {role, sessionUrl})
+    const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
     const roles = state.tabRoles || {};
-    const currentRole = roles[tab.id];
+    const urls = state.tabUrls || {};
+    const entry =
+      typeof window.normalizeRole === "function"
+        ? window.normalizeRole(roles[tab.id])
+        : roles[tab.id]
+          ? { role: roles[tab.id], sessionUrl: null }
+          : null;
+    const currentRole = entry?.role || null;
 
     if (currentRole === "dev") {
-      // Unset role
+      // Unset role + clean matching tabUrls entry
+      if (entry?.sessionUrl && urls.dev === entry.sessionUrl) {
+        delete urls.dev;
+      }
       delete roles[tab.id];
-      await chrome.storage.local.set({ tabRoles: roles });
+      await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
       await renderRoleStatus();
       toastInTab("✅ Unset Dev role", "info");
     } else {
@@ -66,15 +76,25 @@ function setupRoleButtons() {
       return;
     }
 
-    // Check current role
-    const state = await chrome.storage.local.get(["tabRoles"]);
+    // Check current role (supports both legacy string and new {role, sessionUrl})
+    const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
     const roles = state.tabRoles || {};
-    const currentRole = roles[tab.id];
+    const urls = state.tabUrls || {};
+    const entry =
+      typeof window.normalizeRole === "function"
+        ? window.normalizeRole(roles[tab.id])
+        : roles[tab.id]
+          ? { role: roles[tab.id], sessionUrl: null }
+          : null;
+    const currentRole = entry?.role || null;
 
     if (currentRole === "reviewer") {
-      // Unset role
+      // Unset role + clean matching tabUrls entry
+      if (entry?.sessionUrl && urls.reviewer === entry.sessionUrl) {
+        delete urls.reviewer;
+      }
       delete roles[tab.id];
-      await chrome.storage.local.set({ tabRoles: roles });
+      await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
       await renderRoleStatus();
       toastInTab("✅ Unset Reviewer role", "info");
     } else {

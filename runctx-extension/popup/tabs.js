@@ -98,6 +98,20 @@ async function render() {
   }
 }
 
+// ============================================================
+// ROLE CHANGE NOTIFICATION
+// ============================================================
+// background.js broadcasts RUNCTX_ROLE_CHANGED when it auto-unsets
+// a role (e.g. user clicked "New chat" -> session URL changed).
+// Re-render role status so the UI reflects reality.
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type === "RUNCTX_ROLE_CHANGED") {
+      renderRoleStatus();
+    }
+  });
+}
+
 // Expose to window for other scripts
 window.setupTabs = setupTabs;
 window.renderPinBtn = renderPinBtn;
