@@ -4,15 +4,44 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+# Default excluded directories for search/read operations
+EXCLUDED_DIRS = {
+    "node_modules",
+    "vendor",
+    ".git",
+    "dist",
+    "build",
+    "venv",
+    ".venv",
+    "__pycache__",
+    ".next",
+    "out",
+}
+
+
+def _is_excluded_path(path: Path) -> bool:
+    """Check if path contains any excluded directory."""
+    for part in path.parts:
+        if part in EXCLUDED_DIRS:
+            return True
+    return False
+
 
 def safe_path(value: str) -> Path:
-    """Validate path to prevent directory traversal."""
+    """Validate path to prevent directory traversal and excluded dirs."""
     path = Path(value)
     if path.is_absolute():
         print(f"ERROR: absolute paths are not allowed: {value}")
         sys.exit(1)
     if ".." in path.parts:
         print(f"ERROR: parent traversal is not allowed: {value}")
+        sys.exit(1)
+    if _is_excluded_path(path):
+        excluded_part = next(part for part in path.parts if part in EXCLUDED_DIRS)
+        print(f"ERROR: path contains excluded directory '{excluded_part}': {value}")
+        print(
+            f"HINT: To access vendor/library code, use explicit shell command instead"
+        )
         sys.exit(1)
     return path
 
@@ -36,4 +65,6 @@ def read_file_range(path: Path, start: Optional[int], end: Optional[int]) -> str
     if start_line > end_line:
         return ""
     selected = lines[start_line - 1 : end_line]
-    return "\n".join(f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line))
+    return "\n".join(
+        f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line)
+    )
