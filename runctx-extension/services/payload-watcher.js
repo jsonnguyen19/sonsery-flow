@@ -114,7 +114,7 @@ window.RunctxBridge.PayloadWatcher = {
       hash: stableHash,
       hasId,
       length: stablePayload.payload.length,
-      stableMs: window.RunctxBridge.PayloadStability.PAYLOAD_STABLE_MS,
+      baseStableMs: window.RunctxBridge.PayloadStability.PAYLOAD_STABLE_MS,
       automation: isAutomation,
     });
 

@@ -174,6 +174,30 @@
           </label>
         </div>
 
+        <div class="row">
+          <div class="label">
+            <strong>Automation Speed</strong>
+            <span>Adjust polling &amp; delay timing</span>
+          </div>
+          <select
+            id="speedModeSelect"
+            style="
+              padding: 6px 10px;
+              border-radius: 8px;
+              border: 1px solid var(--border);
+              background: rgba(15, 23, 42, 0.8);
+              color: var(--text);
+              font-size: 12px;
+              outline: none;
+              cursor: pointer;
+            "
+          >
+            <option value="slow">🐢 Slow</option>
+            <option value="normal">⚡ Normal</option>
+            <option value="fast">🚀 Fast</option>
+          </select>
+        </div>
+
         <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px">
           <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
             🌍 Environment Context
@@ -311,6 +335,7 @@
 
     <script src="popup/prompts.js"></script>
     <script src="popup/tokens.js"></script>
+    <script src="popup/speed.js"></script>
     <script src="popup/settings.js"></script>
     <script src="popup/helpers.js"></script>
     <script src="popup/skills.js"></script>

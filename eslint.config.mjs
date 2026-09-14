@@ -38,6 +38,15 @@ const runctxGlobals = {
   updateSettingsFromUI: "readonly",
   loadSettingsToUI: "readonly",
   setupSettingsAutoSave: "readonly",
+  // popup/speed.js
+  SPEED_MODE_KEY: "readonly",
+  DEFAULT_SPEED_MODE: "readonly",
+  SPEED_FACTORS: "readonly",
+  normalizeSpeedMode: "readonly",
+  getSpeedFactorFromMode: "readonly",
+  getSpeedMode: "readonly",
+  getSpeedFactor: "readonly",
+  saveSpeedMode: "readonly",
   // popup/helpers.js
   getActiveTab: "readonly",
   autoCollapseSidebar: "readonly",

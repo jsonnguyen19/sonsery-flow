@@ -9,6 +9,13 @@ window.RunctxBridge = window.RunctxBridge || {};
 const PAYLOAD_STABLE_MS = 300;
 const PAYLOAD_STABLE_MIN_MS = 200;
 
+function scaledStableMs() {
+  return window.RunctxBridge.Speed?.scale(PAYLOAD_STABLE_MS) ?? PAYLOAD_STABLE_MS;
+}
+function scaledStableMinMs() {
+  return window.RunctxBridge.Speed?.scale(PAYLOAD_STABLE_MIN_MS) ?? PAYLOAD_STABLE_MIN_MS;
+}
+
 let pendingPayload = "";
 let pendingPayloadHash = "";
 let pendingPayloadFirstSeenAt = 0;
@@ -44,9 +51,11 @@ function trackStablePayload(payload) {
   }
 
   const elapsed = now - pendingPayloadFirstSeenAt;
+  const stableMs = scaledStableMs();
+  const stableMinMs = scaledStableMinMs();
 
   // EARLY DETECTION: if JSON is valid and stable for min time, copy immediately
-  if (isValidJson(pendingPayload) && elapsed >= PAYLOAD_STABLE_MIN_MS) {
+  if (isValidJson(pendingPayload) && elapsed >= stableMinMs) {
     window.RunctxBridge.Logger?.debug("Payload stable (early detection)", {
       elapsedMs: elapsed,
       hash,
@@ -59,7 +68,7 @@ function trackStablePayload(payload) {
   }
 
   // Fallback: wait for max time
-  if (elapsed >= PAYLOAD_STABLE_MS) {
+  if (elapsed >= stableMs) {
     if (isValidJson(pendingPayload)) {
       window.RunctxBridge.Logger?.debug("Payload stable (max timeout)", {
         elapsedMs: elapsed,

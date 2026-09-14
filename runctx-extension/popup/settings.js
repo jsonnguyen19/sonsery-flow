@@ -127,6 +127,7 @@ async function loadSettingsToUI() {
   const techSelect = document.getElementById("techStackSelect");
   const pmSelect = document.getElementById("pmSelect");
   const maxLengthSelect = document.getElementById("maxResponseLength");
+  const speedModeSelect = document.getElementById("speedModeSelect");
 
   if (shellSelect) {
     shellSelect.value = settings.shell || "auto";
@@ -143,6 +144,11 @@ async function loadSettingsToUI() {
     // Force refresh select display
     maxLengthSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
+
+  if (speedModeSelect) {
+    const mode = await getSpeedMode();
+    speedModeSelect.value = mode;
+  }
 }
 
 function setupSettingsAutoSave() {
@@ -150,6 +156,7 @@ function setupSettingsAutoSave() {
   const techSelect = document.getElementById("techStackSelect");
   const pmSelect = document.getElementById("pmSelect");
   const maxLengthSelect = document.getElementById("maxResponseLength");
+  const speedModeSelect = document.getElementById("speedModeSelect");
 
   const saveAndUpdate = async () => {
     await updateSettingsFromUI();
@@ -166,6 +173,11 @@ function setupSettingsAutoSave() {
   }
   if (maxLengthSelect) {
     maxLengthSelect.addEventListener("change", saveAndUpdate);
+  }
+  if (speedModeSelect) {
+    speedModeSelect.addEventListener("change", async () => {
+      await saveSpeedMode(speedModeSelect.value);
+    });
   }
 }
 
