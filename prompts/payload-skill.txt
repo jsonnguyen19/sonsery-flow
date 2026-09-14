@@ -205,7 +205,7 @@ Mutation source phải dùng `edit` hoặc `write`.
 
 Mặc định chỉ search trong source/project files.
 
-Exclude: `node_modules`, `.git`, `.next`, `dist`, `build`, `coverage`, `out`, `vendor`, `target`, `tmp`, `cache`.
+Exclude: `node_modules`, `.git`, `.next`, `dist`, `build`, `coverage`, `out`, `vendor`, `target`, `tmp`, `cache`, `venv`, `.venv`, `.venv-test`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`.
 
 Với shell search (`rg`, `grep`, `find`), phải áp dụng exclusions.
 

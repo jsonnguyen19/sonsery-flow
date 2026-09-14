@@ -5,17 +5,30 @@ from pathlib import Path
 from typing import Optional
 
 # Default excluded directories for search/read operations
+# (library/vendor code, build output, Python virtualenvs & tool caches)
 EXCLUDED_DIRS = {
     "node_modules",
     "vendor",
     ".git",
     "dist",
     "build",
-    "venv",
-    ".venv",
-    "__pycache__",
+    "coverage",
     ".next",
     "out",
+    # Python virtual environments
+    "venv",
+    ".venv",
+    ".venv-test",
+    "venv-test",
+    # Python caches / tooling
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".nox",
+    "htmlcov",
+    ".ipynb_checkpoints",
 }
 
 

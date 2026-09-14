@@ -344,7 +344,7 @@ Mutation source phải dùng \`edit\` hoặc \`write\`.
 
 Mặc định chỉ search trong source/project files.
 
-Exclude: \`node_modules\`, \`.git\`, \`.next\`, \`dist\`, \`build\`, \`coverage\`, \`out\`, \`vendor\`, \`target\`, \`tmp\`, \`cache\`.
+Exclude: \`node_modules\`, \`.git\`, \`.next\`, \`dist\`, \`build\`, \`coverage\`, \`out\`, \`vendor\`, \`target\`, \`tmp\`, \`cache\`, \`venv\`, \`.venv\`, \`.venv-test\`, \`__pycache__\`, \`.pytest_cache\`, \`.mypy_cache\`, \`.ruff_cache\`, \`.tox\`.
 
 Với shell search (\`rg\`, \`grep\`, \`find\`), phải áp dụng exclusions.
 
@@ -505,7 +505,7 @@ Sau fix → chạy lại check để xác nhận.
 - Đang draft
 
 ## LƯU Ý
-- Exclude: node_modules, dist, build, .next, coverage, target
+- Exclude: node_modules, dist, build, .next, coverage, target, venv, .venv, .venv-test, __pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox, venv, .venv, .venv-test, __pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox
 - Không tự cài đặt nếu command không có
 - Nếu auto fix fail → báo lỗi, không tự sửa tay`;
 const TEST_WRITING_SKILL_CONTENT = `Khi cần viết tests cho project.
