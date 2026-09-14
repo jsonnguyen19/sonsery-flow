@@ -8,6 +8,22 @@ chrome.sidePanel
   .setPanelBehavior({ openPanelOnActionClick: true })
   .catch((error) => console.error("sidePanel.setPanelBehavior failed:", error));
 
+// ============================================================
+// SPEED MULTIPLIER (background / service worker side)
+// ============================================================
+const BG_SPEED_FACTORS = { slow: 1.5, normal: 1.0, fast: 0.5 };
+
+async function getSpeedScaledMs(baseMs) {
+  try {
+    const data = await chrome.storage.local.get(["speedMode", "envSettings"]);
+    const mode = data.speedMode || data.envSettings?.speedMode || "normal";
+    const factor = BG_SPEED_FACTORS[mode] || 1.0;
+    return Math.round(baseMs * factor);
+  } catch {
+    return baseMs;
+  }
+}
+
 async function proxyBridgeRequest(endpoint, options = {}) {
   const url = `${BRIDGE_URL}${endpoint}`;
   const response = await fetch(url, {
@@ -171,6 +187,8 @@ async function handleSwitchTab(target, message) {
       });
 
       // Auto-send after message injection
+      // Scale the delay with the speed setting (normal = 500ms).
+      const switchSendDelayMs = await getSpeedScaledMs(500);
       setTimeout(async () => {
         try {
           await chrome.scripting.executeScript({
@@ -184,7 +202,7 @@ async function handleSwitchTab(target, message) {
         } catch (e) {
           console.warn("Auto-send after switch failed:", e);
         }
-      }, 500);
+      }, switchSendDelayMs);
     } catch (e) {
       console.warn("Message injection failed:", e);
     }

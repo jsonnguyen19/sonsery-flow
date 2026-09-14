@@ -74,6 +74,9 @@ window.RunctxBridge.AdapterRegistry = {
     const adapter = this.getCurrentAdapter();
     const startedAt = Date.now();
     let hasShownWaitingToast = false;
+    // Scale the poll interval with the speed setting. The hard timeout is
+    // intentionally NOT scaled to avoid premature false negatives on Fast.
+    const scaledIntervalMs = window.RunctxBridge.Speed?.scale(intervalMs) ?? intervalMs;
 
     while (Date.now() - startedAt < timeoutMs) {
       const busyReason = adapter.getBusyReason?.() || "";
@@ -85,14 +88,14 @@ window.RunctxBridge.AdapterRegistry = {
           }
           hasShownWaitingToast = true;
         }
-        await window.RunctxBridge.sleep(intervalMs);
+        await window.RunctxBridge.sleep(scaledIntervalMs);
         continue;
       }
 
       const button = adapter.getSendButton?.();
       if (button) return button;
 
-      await window.RunctxBridge.sleep(intervalMs);
+      await window.RunctxBridge.sleep(scaledIntervalMs);
     }
 
     return null;

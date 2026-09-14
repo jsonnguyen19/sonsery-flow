@@ -71,9 +71,16 @@ chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
   ownTabId = res?.tabId ?? null;
 });
 
-// Constants
+// Constants (base values, scaled at runtime by Speed factor)
 const PAYLOAD_INTERVAL_MS = 700;
 const RESULT_INTERVAL_MS = 1000;
+
+function scaledPayloadInterval() {
+  return window.RunctxBridge.Speed?.scale(PAYLOAD_INTERVAL_MS) ?? PAYLOAD_INTERVAL_MS;
+}
+function scaledResultInterval() {
+  return window.RunctxBridge.Speed?.scale(RESULT_INTERVAL_MS) ?? RESULT_INTERVAL_MS;
+}
 
 // Track interval IDs for cleanup
 let payloadIntervalId = null;
@@ -102,11 +109,13 @@ function stopAllIntervals() {
   }
 }
 
-function startIntervals() {
-  if (payloadIntervalId) clearInterval(payloadIntervalId);
-  if (resultIntervalId) clearInterval(resultIntervalId);
-
-  payloadIntervalId = setInterval(() => {
+// setInterval keeps the legacy wall-clock semantics: ticks fire on a fixed
+// cadence independent of how long the async watcher takes. The interval is
+// scaled by the current speed factor when the interval is created (normal =
+// 1.0 -> identical to legacy). Changing speed restarts the intervals with the
+// new scaled value.
+function startPayloadInterval() {
+  payloadIntervalId = setInterval(async () => {
     if (!isContextValid()) {
       console.warn("⚠️ Extension context invalidated, stopping checks");
       isContextValidFlag = false;
@@ -115,27 +124,25 @@ function startIntervals() {
     }
     if (payloadTickRunning) return;
     payloadTickRunning = true;
-    isPinnedToThisTab()
-      .then((pinned) => {
-        if (!pinned) {
-          payloadTickRunning = false;
-          return;
-        }
-        return RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
+    try {
+      const pinned = await isPinnedToThisTab();
+      if (pinned) {
+        await RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
           getState: getRuntimeState,
           setState: setRuntimeState,
           onSwitch: handleSwitchPayload,
         });
-      })
-      .catch((err) => {
-        console.error("Payload tick error:", err);
-      })
-      .finally(() => {
-        payloadTickRunning = false;
-      });
-  }, PAYLOAD_INTERVAL_MS);
+      }
+    } catch (err) {
+      console.error("Payload tick error:", err);
+    } finally {
+      payloadTickRunning = false;
+    }
+  }, scaledPayloadInterval());
+}
 
-  resultIntervalId = setInterval(() => {
+function startResultInterval() {
+  resultIntervalId = setInterval(async () => {
     if (!isContextValid()) {
       console.warn("⚠️ Extension context invalidated, stopping checks");
       isContextValidFlag = false;
@@ -144,19 +151,25 @@ function startIntervals() {
     }
     if (resultTickRunning) return;
     resultTickRunning = true;
-    isPinnedToThisTab()
-      .then((pinned) => {
-        if (!pinned) return;
-        return RunctxBridge.ResultWatcher.pasteResultIfNeeded({
+    try {
+      const pinned = await isPinnedToThisTab();
+      if (pinned) {
+        await RunctxBridge.ResultWatcher.pasteResultIfNeeded({
           getState: getRuntimeState,
           setState: setRuntimeState,
         });
-      })
-      .catch(() => {})
-      .finally(() => {
-        resultTickRunning = false;
-      });
-  }, RESULT_INTERVAL_MS);
+      }
+    } catch {
+    } finally {
+      resultTickRunning = false;
+    }
+  }, scaledResultInterval());
+}
+
+function startIntervals() {
+  stopAllIntervals();
+  startPayloadInterval();
+  startResultInterval();
 }
 
 // Modified isPinnedToThisTab to check context
@@ -242,5 +255,19 @@ async function handleSwitchPayload(payload) {
   }
 }
 
-// Start intervals on load
+// Start intervals immediately on load to preserve the legacy timing exactly
+// (first tick scheduled at T0). The speed factor may still be loading here,
+// but normal is 1.0 by default so its timing is identical to legacy.
 startIntervals();
+
+// Restart intervals when the speed setting changes so slow/fast take effect
+// without a page reload. Normal users never change this, so their intervals
+// are created once exactly like legacy.
+if (chrome?.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.speedMode) {
+      startIntervals();
+    }
+  });
+}
