@@ -1,0 +1,20 @@
+# =========================
+# SONSERY FLOW - bash config example
+# =========================
+# Copy cac dong duoi day vao ~/.bashrc (hoac ~/.bash_profile tren macOS).
+# Sau khi setup (`python3 scripts/setup.py`), project root co wrapper `run`.
+
+# Cach 1: Alias tro den wrapper `run` (khuyen dung)
+# alias watchctx="$HOME/.config/sonsery/run"
+# alias syncctx="$HOME/.config/sonsery/sync"
+
+# Cach 2: Function goi truc tiep python (linh hoat hon)
+export SONSERY_CONFIG_DIR="$HOME/.config/sonsery"
+
+watchctx() {
+    python3 "$SONSERY_CONFIG_DIR/watchctx.py" "$@"
+}
+
+syncctx() {
+    python3 "$SONSERY_CONFIG_DIR/sync-prompts.py" "$@"
+}
