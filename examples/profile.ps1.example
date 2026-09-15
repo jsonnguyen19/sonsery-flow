@@ -1,0 +1,23 @@
+# =========================
+# SONSERY FLOW - PowerShell profile example
+# =========================
+# Copy cac dong duoi day vao $PROFILE
+#   - Windows PowerShell: $HOME\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1
+#   - PowerShell 7+:      $HOME\Documents\PowerShell\Microsoft.PowerShell_profile.ps1
+#
+# Sau khi setup (`python scripts\setup.py`), project root co wrapper `run.bat`.
+
+# Cach 1: Alias tro den wrapper `run.bat` (khuyen dung)
+# Set-Alias -Name watchctx -Value "$HOME\.config\sonsery\run.bat"
+# Set-Alias -Name syncctx  -Value "$HOME\.config\sonsery\sync.bat"
+
+# Cach 2: Function goi truc tiep python (linh hoat hon)
+$env:SONSERY_CONFIG_DIR = "$HOME\.config\sonsery"
+
+function watchctx {
+    python "$env:SONSERY_CONFIG_DIR\watchctx.py" @args
+}
+
+function syncctx {
+    python "$env:SONSERY_CONFIG_DIR\sync-prompts.py" @args
+}

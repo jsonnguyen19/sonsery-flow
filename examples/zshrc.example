@@ -1,38 +1,22 @@
-export ZSH="$HOME/.oh-my-zsh"
-
-ZSH_THEME="robbyrussell"
-
-plugins=(git zsh-autosuggestions)
-
-source $ZSH/oh-my-zsh.sh
-
-# Zoxide
-eval "$(zoxide init zsh)"
-
 # =========================
-# NVM (LAZY LOAD)
+# SONSERY FLOW - zsh config example
 # =========================
-export NVM_DIR="$HOME/.nvm"
+# Copy cac dong duoi day vao ~/.zshrc (hoac noi dung tuong tu).
+# Sau khi setup (`python3 scripts/setup.py`), project root co wrapper `run`.
 
-load-nvm() {
-  unset -f node npm npx pnpm nvm
-  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+# Cach 1: Alias tro den wrapper `run` (khuyen dung)
+# alias watchctx="$HOME/.config/sonsery/run"
+# alias syncctx="$HOME/.config/sonsery/sync"
+
+# Cach 2: Function goi truc tiep python (linh hoat hon)
+SONSERY_CONFIG_DIR="$HOME/.config/sonsery"
+
+export SONSERY_CONFIG_DIR
+
+watchctx() {
+    python3 "$SONSERY_CONFIG_DIR/watchctx.py" "$@"
 }
 
-node() { load-nvm; node "$@"; }
-npm()  { load-nvm; npm "$@"; }
-npx()  { load-nvm; npx "$@"; }
-pnpm() { load-nvm; pnpm "$@"; }
-nvm()  { load-nvm; nvm "$@"; }
-
-# =========================
-# ChatGPT Terminal
-# =========================
-export SONSERY_CONFIG_DIR="$HOME/.config/sonsery"
-
-if [[ -d "$SONSERY_CONFIG_DIR" ]]; then
-  source "$SONSERY_CONFIG_DIR/ai-dev-agent.zsh"
-  source "$SONSERY_CONFIG_DIR/ai-dev-help.zsh"
-  source "$SONSERY_CONFIG_DIR/ai-dev-workflow.zsh"
-  source "$SONSERY_CONFIG_DIR/watchctx.zsh"
-fi
+syncctx() {
+    python3 "$SONSERY_CONFIG_DIR/sync-prompts.py" "$@"
+}
