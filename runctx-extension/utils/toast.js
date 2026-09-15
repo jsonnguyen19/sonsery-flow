@@ -5,126 +5,120 @@ window.__RUNCTX__.shouldShowToasts = async function () {
   return state.showToasts !== false;
 };
 
-window.__RUNCTX__.showToast = function showToast(message, variant = "info") {
-  const existing = document.getElementById("runctx-bridge-toast-root");
-  const root = existing || document.createElement("div");
-
-  if (!existing) {
+function getToastRoot() {
+  let root = document.getElementById("runctx-bridge-toast-root");
+  if (!root) {
+    root = document.createElement("div");
     root.id = "runctx-bridge-toast-root";
-    root.style.position = "fixed";
-    root.style.left = "50%";
-    root.style.top = "16px";
-    root.style.transform = "translateX(-50%)";
-    root.style.zIndex = "2147483647";
-    root.style.display = "grid";
-    root.style.justifyItems = "center";
-    root.style.gap = "8px";
-    root.style.pointerEvents = "none";
+    root.style.cssText = `
+      position: fixed;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    `;
     document.body.appendChild(root);
   }
+  return root;
+}
 
+function getVariantColor(variant) {
+  switch (variant) {
+    case "success":
+      return "#10b981";
+    case "warn":
+      return "#f59e0b";
+    case "error":
+      return "#f43f5e";
+    case "info":
+    default:
+      return "#6366f1";
+  }
+}
+
+function createToastElement(message, variant = "info") {
   const toast = document.createElement("div");
-  const accent =
-    variant === "success"
-      ? "#22c55e"
-      : variant === "warn"
-        ? "#f59e0b"
-        : variant === "error"
-          ? "#fb7185"
-          : "#38bdf8";
+  const dotColor = getVariantColor(variant);
 
-  toast.style.minWidth = "220px";
-  toast.style.maxWidth = "340px";
-  toast.style.padding = "10px 12px";
-  toast.style.border = "1px solid rgba(148, 163, 184, 0.22)";
-  toast.style.borderLeft = `4px solid ${accent}`;
-  toast.style.borderRadius = "12px";
-  toast.style.background = "rgba(15, 23, 42, 0.96)";
-  toast.style.color = "#e5e7eb";
-  toast.style.font =
-    '13px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  toast.style.boxShadow = "0 14px 38px rgba(0, 0, 0, 0.34)";
-  toast.style.backdropFilter = "blur(8px)";
-  toast.style.textAlign = "center";
-  toast.style.transform = "translateY(8px)";
-  toast.style.opacity = "0";
-  toast.style.transition = "opacity 160ms ease, transform 160ms ease";
+  toast.style.cssText = `
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 420px;
+    padding: 7px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    background: rgba(18, 18, 20, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #f4f4f5;
+    font: 500 12.5px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.2);
+    transform: translateY(-6px) scale(0.98);
+    opacity: 0;
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: auto;
+  `;
 
-  toast.innerHTML = `<strong style="display:block;margin-bottom:2px;color:#f8fafc;">Sonsery Flow</strong><span style="color:#cbd5e1;">${message}</span>`;
+  const dot = document.createElement("span");
+  dot.style.cssText = `
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: ${dotColor};
+    flex-shrink: 0;
+    box-shadow: 0 0 6px ${dotColor}66;
+  `;
+
+  const text = document.createElement("span");
+  text.textContent = message;
+  text.style.cssText = `
+    overflow: hidden;
+    text-overflow: ellipsis;
+  `;
+
+  toast.appendChild(dot);
+  toast.appendChild(text);
+  return toast;
+}
+
+window.__RUNCTX__.showToast = function showToast(message, variant = "info") {
+  const root = getToastRoot();
+  const toast = createToastElement(message, variant);
   root.appendChild(toast);
 
   requestAnimationFrame(() => {
     toast.style.opacity = "1";
-    toast.style.transform = "translateY(0)";
+    toast.style.transform = "translateY(0) scale(1)";
   });
 
   setTimeout(() => {
     toast.style.opacity = "0";
-    toast.style.transform = "translateY(8px)";
+    toast.style.transform = "translateY(-6px) scale(0.98)";
     setTimeout(() => toast.remove(), 180);
   }, 2400);
 };
 
-// Sticky toast: stays visible until explicitly hidden via hideStickyToast(id).
-// Used for the long-running "Processing..." indicator that must survive from
-// payload-sent until the matching result arrives.
 window.__RUNCTX__.showStickyToast = function showStickyToast(id, message, variant = "info") {
   if (!id) return;
-  // Remove any existing toast with the same sticky id first.
   window.__RUNCTX__.hideStickyToast(id);
 
-  const existing = document.getElementById("runctx-bridge-toast-root");
-  const root = existing || document.createElement("div");
-
-  if (!existing) {
-    root.id = "runctx-bridge-toast-root";
-    root.style.position = "fixed";
-    root.style.left = "50%";
-    root.style.top = "16px";
-    root.style.transform = "translateX(-50%)";
-    root.style.zIndex = "2147483647";
-    root.style.display = "grid";
-    root.style.justifyItems = "center";
-    root.style.gap = "8px";
-    root.style.pointerEvents = "none";
-    document.body.appendChild(root);
-  }
-
-  const toast = document.createElement("div");
+  const root = getToastRoot();
+  const toast = createToastElement(message, variant);
   toast.dataset.stickyId = id;
-
-  const accent =
-    variant === "success"
-      ? "#22c55e"
-      : variant === "warn"
-        ? "#f59e0b"
-        : variant === "error"
-          ? "#fb7185"
-          : "#38bdf8";
-
-  toast.style.minWidth = "220px";
-  toast.style.maxWidth = "340px";
-  toast.style.padding = "10px 12px";
-  toast.style.border = "1px solid rgba(148, 163, 184, 0.22)";
-  toast.style.borderLeft = `4px solid ${accent}`;
-  toast.style.borderRadius = "12px";
-  toast.style.background = "rgba(15, 23, 42, 0.96)";
-  toast.style.color = "#e5e7eb";
-  toast.style.font =
-    '13px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  toast.style.boxShadow = "0 14px 38px rgba(0, 0, 0, 0.34)";
-  toast.style.backdropFilter = "blur(8px)";
-  toast.style.textAlign = "center";
-  toast.style.transform = "translateY(8px)";
-  toast.style.opacity = "0";
-  toast.style.transition = "opacity 160ms ease, transform 160ms ease";
-
-  toast.innerHTML = `<strong style="display:block;margin-bottom:2px;color:#f8fafc;">Sonsery Flow</strong><span style="color:#cbd5e1;">${message}</span>`;
   root.appendChild(toast);
 
   requestAnimationFrame(() => {
     toast.style.opacity = "1";
-    toast.style.transform = "translateY(0)";
+    toast.style.transform = "translateY(0) scale(1)";
   });
 };
 
@@ -135,6 +129,6 @@ window.__RUNCTX__.hideStickyToast = function hideStickyToast(id) {
   const toast = root.querySelector(`[data-sticky-id="${id}"]`);
   if (!toast) return;
   toast.style.opacity = "0";
-  toast.style.transform = "translateY(8px)";
+  toast.style.transform = "translateY(-6px) scale(0.98)";
   setTimeout(() => toast.remove(), 180);
 };

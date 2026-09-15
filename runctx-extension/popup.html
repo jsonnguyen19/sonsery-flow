@@ -15,34 +15,23 @@
       <section class="header">
         <div class="title">
           <span>Sonsery Flow</span>
-          <span id="badge" class="badge">OFF</span>
+          <span id="badge" class="badge off">OFF</span>
         </div>
         <div class="subtitle">Multi-agent: Dev ↔ Reviewer loop</div>
-        <div id="statusEl" style="margin-top: 6px; font-size: 11px; color: var(--muted)">Ready</div>
+        <div id="statusEl">Ready</div>
       </section>
 
       <!-- Tabs -->
       <div class="tabs">
-        <button class="tab-btn active" data-tab="flow">
-          <span class="tab-icon">⚡</span> Flow
-        </button>
-        <button class="tab-btn" data-tab="skills"><span class="tab-icon">🧠</span> Skills</button>
-        <button class="tab-btn" data-tab="stats"><span class="tab-icon">📊</span> Stats</button>
-        <button class="tab-btn" data-tab="settings">
-          <span class="tab-icon">⚙️</span> Settings
-        </button>
+        <button class="tab-btn active" data-tab="flow">Flow</button>
+        <button class="tab-btn" data-tab="skills">Skills</button>
+        <button class="tab-btn" data-tab="stats">Stats</button>
+        <button class="tab-btn" data-tab="settings">Settings</button>
       </div>
 
       <!-- Tab: Flow -->
       <div id="tab-flow" class="tab-content active">
-        <div id="manualControls" style="display: none">
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px">
-            <button id="copyBtn" class="action-btn" style="padding: 8px 4px">📋 Copy</button>
-            <button id="pasteBtn" class="action-btn" style="padding: 8px 4px">📥 Paste</button>
-            <button id="sendBtn" class="action-btn" style="padding: 8px 4px">🚀 Send</button>
-          </div>
-        </div>
-
+        <!-- Automation Switch -->
         <div class="row">
           <div class="label">
             <strong>Automation</strong>
@@ -54,119 +43,110 @@
           </label>
         </div>
 
-        <div class="row">
-          <div class="label">
-            <strong>Clear Tools</strong>
-            <span>Clear clipboard &amp; result state</span>
+        <!-- Quick Actions (Manual Controls - only visible when automation is OFF) -->
+        <div id="manualControls" style="display: none">
+          <div class="section-header">Quick Actions</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--sp-2)">
+            <button id="copyBtn" class="action-btn">Copy</button>
+            <button id="pasteBtn" class="action-btn">Paste</button>
+            <button id="sendBtn" class="action-btn">Send</button>
           </div>
-          <button
-            id="clearToolsBtn"
-            class="action-btn danger"
-            style="padding: 6px 16px; width: auto"
-          >
-            🧹 Clear
-          </button>
         </div>
 
-        <div style="border-top: 1px solid var(--border); padding-top: 12px">
-          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
-            🎯 Tab Role — setup once per tab
-          </div>
+        <!-- Tab Role -->
+        <div class="section-divider">
+          <div class="section-header">Tab Role</div>
           <div class="role-buttons">
-            <button id="setDevBtn" class="role-btn dev">👨‍💻 Set Dev</button>
-            <button id="setReviewerBtn" class="role-btn reviewer">🔍 Set Reviewer</button>
+            <button id="setDevBtn" class="role-btn dev">Dev</button>
+            <button id="setReviewerBtn" class="role-btn reviewer">Reviewer</button>
           </div>
-          <div id="roleStatus" style="margin-top: 8px; font-size: 11px; color: var(--muted)">
-            <span class="role-indicator none"></span> Not set
+          <div id="roleStatus">
+            <span class="role-indicator none"></span>
+            <span class="role-text">Not set</span>
           </div>
         </div>
 
-        <div style="border-top: 1px solid var(--border); padding-top: 12px">
-          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
-            📝 Inject Context
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center">
-            <select
-              id="injectSelect"
-              style="
-                flex: 1;
-                padding: 8px 10px;
-                border-radius: 12px;
-                border: 1px solid var(--border);
-                background: rgba(15, 23, 42, 0.8);
-                color: var(--text);
-                font-size: 13px;
-                font-weight: 600;
-                outline: none;
-                cursor: pointer;
-              "
-            >
-              <option value="agentctx">🤖 Agent</option>
-              <option value="dev">👨‍💻 Dev</option>
-              <option value="reviewer">🔍 Reviewer</option>
+        <!-- Inject Context -->
+        <div class="section-divider">
+          <div class="section-header">Inject Context</div>
+          <div style="display: flex; gap: var(--sp-2); align-items: center">
+            <select id="injectSelect" style="flex: 1">
+              <option value="agentctx">Agent</option>
+              <option value="dev">Dev</option>
+              <option value="reviewer">Reviewer</option>
             </select>
             <button
               id="injectBtn"
               class="action-btn primary"
-              style="padding: 8px 16px; width: auto"
+              style="width: auto; padding: 6px 16px"
             >
               Inject
             </button>
           </div>
         </div>
 
-        <button id="pinTabBtn" class="action-btn">📌 Pin Tab</button>
+        <!-- Pin Tab -->
+        <div>
+          <button id="pinTabBtn" class="action-btn">Pin this tab</button>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="section-divider">
+          <div class="section-header">Danger Zone</div>
+          <button id="clearToolsBtn" class="action-btn danger">Clear clipboard &amp; result</button>
+        </div>
       </div>
 
       <!-- Tab: Skills -->
       <div id="tab-skills" class="tab-content">
-        <div id="skillsList" style="display: flex; flex-direction: column; gap: 8px">
-          <!-- Skills will be rendered here -->
+        <div id="skillsList">
+          <!-- Skills will be rendered dynamically -->
         </div>
       </div>
 
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
         <div class="stats-grid">
-          <div class="stat" style="grid-column: span 2">
-            <div>This Session</div>
-            <div id="sessionTokens">0</div>
+          <div class="stat wide" style="grid-column: span 2">
+            <div class="stat-title">This Session</div>
+            <div class="stat-value" id="sessionTokens">0</div>
           </div>
           <div class="stat">
-            <div>Input</div>
-            <div id="inputTokens">0 <span class="sub">(0%)</span></div>
+            <div class="stat-title">Input</div>
+            <div class="stat-value" id="inputTokens">0 <span class="sub">(0%)</span></div>
             <div class="stat-bar">
               <div class="fill input" id="inputBar" style="width: 0%"></div>
             </div>
           </div>
           <div class="stat">
-            <div>Output</div>
-            <div id="outputTokens">0 <span class="sub">(0%)</span></div>
+            <div class="stat-title">Output</div>
+            <div class="stat-value" id="outputTokens">0 <span class="sub">(0%)</span></div>
             <div class="stat-bar">
               <div class="fill output" id="outputBar" style="width: 0%"></div>
             </div>
           </div>
         </div>
 
-        <div class="row" style="border-top: 1px solid var(--border); padding-top: 12px">
+        <div class="operations-row">
           <div class="label">
             <strong>Operations</strong>
             <span id="opCount">0 total operations</span>
           </div>
-          <div style="font-size: 14px; font-weight: 600" id="avgTokens">0 avg</div>
+          <div id="avgTokens">0 avg</div>
         </div>
 
         <div class="btn-group">
-          <button id="resetTokensBtn" class="action-btn danger">🔄 Reset Session</button>
+          <button id="resetTokensBtn" class="action-btn danger">Reset session</button>
         </div>
       </div>
 
       <!-- Tab: Settings -->
       <div id="tab-settings" class="tab-content">
+        <div class="section-header">General</div>
         <div class="row">
           <div class="label">
             <strong>Show Toasts</strong>
-            <span>Show/hide toast notifications during automation</span>
+            <span>Show toast notifications</span>
           </div>
           <label class="switch">
             <input id="showToasts" type="checkbox" checked />
@@ -179,155 +159,90 @@
             <strong>Automation Speed</strong>
             <span>Adjust polling &amp; delay timing</span>
           </div>
-          <select
-            id="speedModeSelect"
-            style="
-              padding: 6px 10px;
-              border-radius: 8px;
-              border: 1px solid var(--border);
-              background: rgba(15, 23, 42, 0.8);
-              color: var(--text);
-              font-size: 12px;
-              outline: none;
-              cursor: pointer;
-            "
-          >
-            <option value="slow">🐢 Slow</option>
-            <option value="normal">⚡ Normal</option>
-            <option value="fast">🚀 Fast</option>
+          <select id="speedModeSelect">
+            <option value="slow">Slow</option>
+            <option value="normal">Normal</option>
+            <option value="fast">Fast</option>
           </select>
         </div>
 
-        <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px">
-          <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
-            🌍 Environment Context
-          </div>
-
-          <div class="row" style="margin-bottom: 8px">
+        <div class="section-divider">
+          <div class="section-header">Environment</div>
+          <div class="row" style="margin-bottom: var(--sp-2)">
             <div class="label">
               <strong>Shell</strong>
               <span>Default shell for commands</span>
             </div>
-            <select
-              id="shellSelect"
-              style="
-                padding: 6px 10px;
-                border-radius: 8px;
-                border: 1px solid var(--border);
-                background: rgba(15, 23, 42, 0.8);
-                color: var(--text);
-                font-size: 12px;
-                outline: none;
-                cursor: pointer;
-              "
-            >
-              <option value="auto">🔍 Auto-detect</option>
-              <option value="bash">🐚 Bash</option>
-              <option value="zsh">🦈 Zsh</option>
-              <option value="powershell">🪟 PowerShell</option>
-              <option value="cmd">💻 CMD</option>
-              <option value="gitbash">🐙 Git Bash</option>
+            <select id="shellSelect">
+              <option value="auto">Auto-detect</option>
+              <option value="bash">Bash</option>
+              <option value="zsh">Zsh</option>
+              <option value="powershell">PowerShell</option>
+              <option value="cmd">Cmd</option>
+              <option value="gitbash">Git Bash</option>
             </select>
           </div>
 
-          <div class="row" style="margin-bottom: 8px">
+          <div class="row" style="margin-bottom: var(--sp-2)">
             <div class="label">
               <strong>Tech Stack</strong>
               <span>Primary language/framework</span>
             </div>
-            <select
-              id="techStackSelect"
-              style="
-                padding: 6px 10px;
-                border-radius: 8px;
-                border: 1px solid var(--border);
-                background: rgba(15, 23, 42, 0.8);
-                color: var(--text);
-                font-size: 12px;
-                outline: none;
-                cursor: pointer;
-              "
-            >
-              <option value="auto">🔍 Auto-detect</option>
-              <option value="node">🟢 Node.js</option>
-              <option value="react">⚛️ React</option>
-              <option value="vue">🟩 Vue</option>
-              <option value="angular">🅰️ Angular</option>
-              <option value="python">🐍 Python</option>
-              <option value="dotnet">🔷 .NET</option>
-              <option value="go">🐹 Go</option>
-              <option value="rust">🦀 Rust</option>
-              <option value="java">☕ Java</option>
-              <option value="php">🐘 PHP</option>
-              <option value="ruby">💎 Ruby</option>
-              <option value="other">📦 Other</option>
+            <select id="techStackSelect">
+              <option value="auto">Auto</option>
+              <option value="node">Node</option>
+              <option value="react">React</option>
+              <option value="vue">Vue</option>
+              <option value="angular">Angular</option>
+              <option value="python">Python</option>
+              <option value="dotnet">.NET</option>
+              <option value="go">Go</option>
+              <option value="rust">Rust</option>
+              <option value="java">Java</option>
+              <option value="php">PHP</option>
+              <option value="ruby">Ruby</option>
+              <option value="other">Other</option>
             </select>
           </div>
 
           <div class="row">
             <div class="label">
               <strong>Package Manager</strong>
-              <span>npm, pnpm, yarn, poetry, pip, etc.</span>
+              <span>npm, pnpm, yarn, etc.</span>
             </div>
-            <select
-              id="pmSelect"
-              style="
-                padding: 6px 10px;
-                border-radius: 8px;
-                border: 1px solid var(--border);
-                background: rgba(15, 23, 42, 0.8);
-                color: var(--text);
-                font-size: 12px;
-                outline: none;
-                cursor: pointer;
-              "
-            >
-              <option value="auto">🔍 Auto-detect</option>
-              <option value="npm">📦 npm</option>
-              <option value="pnpm">📦 pnpm</option>
-              <option value="yarn">🧶 yarn</option>
-              <option value="pip">🐍 pip</option>
-              <option value="poetry">📜 poetry</option>
-              <option value="pipenv">🔒 pipenv</option>
-              <option value="dotnet">🔷 dotnet</option>
-              <option value="go">🐹 go mod</option>
-              <option value="cargo">🦀 cargo</option>
-              <option value="gradle">📦 gradle</option>
-              <option value="maven">📦 maven</option>
-              <option value="composer">📦 composer</option>
-              <option value="bundler">💎 bundler</option>
-              <option value="other">📦 Other</option>
+            <select id="pmSelect">
+              <option value="auto">Auto</option>
+              <option value="npm">npm</option>
+              <option value="pnpm">pnpm</option>
+              <option value="yarn">yarn</option>
+              <option value="pip">pip</option>
+              <option value="poetry">poetry</option>
+              <option value="pipenv">pipenv</option>
+              <option value="dotnet">.NET</option>
+              <option value="go">Go</option>
+              <option value="cargo">Cargo</option>
+              <option value="gradle">Gradle</option>
+              <option value="maven">Maven</option>
+              <option value="composer">Composer</option>
+              <option value="bundler">Bundler</option>
+              <option value="other">Other</option>
             </select>
           </div>
+        </div>
 
-          <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px">
-            <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px">
-              📏 Response Limit
+        <div class="section-divider">
+          <div class="section-header">Response</div>
+          <div class="row">
+            <div class="label">
+              <strong>Max Response Length</strong>
+              <span>Limit AI response tokens</span>
             </div>
-            <div class="row">
-              <div class="label">
-                <strong>Max Response Length</strong>
-                <span>Limit AI response length</span>
-              </div>
-              <select
-                id="maxResponseLength"
-                style="
-                  padding: 6px 10px;
-                  border-radius: 8px;
-                  border: 1px solid var(--border);
-                  background: rgba(15, 23, 42, 0.8);
-                  color: var(--text);
-                  font-size: 13px;
-                  outline: none;
-                  cursor: pointer;
-                "
-              >
-                <option value="0">♾️ Unlimited</option>
-                <option value="300">300</option>
-                <option value="600">600</option>
-                <option value="1000">1000</option>
-              </select>
-            </div>
+            <select id="maxResponseLength">
+              <option value="0">Unlimited</option>
+              <option value="300">300</option>
+              <option value="600">600</option>
+              <option value="1000">1000</option>
+            </select>
           </div>
         </div>
       </div>

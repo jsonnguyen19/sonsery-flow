@@ -1,0 +1,89 @@
+# UI Overview (NEW) — Sonsery Flow
+
+> Đề xuất redesign tổng thể. Tài liệu gốc `ui-1-overview.md` vẫn là nguồn sự thật về hành vi; file này mô tả **diện mạo mới**.
+
+---
+
+## 1. Định hướng
+
+- Bỏ cảm giác "extension demo màu xanh": nền xanh-đen + cyan glow → **near-black trung tính + accent indigo**.
+- Bỏ emoji rải rác trong heading section → dùng **icon đơn sắc 14px** hoặc **label text uppercase**.
+- Bỏ bo góc lớn 14–16px → **8–12px** cho cảm giác "tool kỹ thuật".
+- Bỏ font weight 800 → **600 tối đa**.
+- Panel vẫn **Side Panel**, width mặc định của Chrome (~360–400px).
+
+---
+
+## 2. Cấu trúc layout mới
+
+```
+┌───────────────────────────────────────────┐
+│ HEADER (sticky, bg-1, border-bottom)      │
+│  Sonsery Flow            ● ON / ○ OFF     │
+│  Multi-agent: Dev ↔ Reviewer              │
+│  statusEl (mono 11px, text-mute)          │
+├───────────────────────────────────────────┤
+│ TABS — segmented control full width       │
+│  [ Flow ][ Skills ][ Stats ][ Settings ]  │
+│  (active = accent-soft + text sáng)       │
+├───────────────────────────────────────────┤
+│ TAB CONTENT (scroll riêng)                │
+│  #tab-flow / #tab-skills /                │
+│  #tab-stats / #tab-settings               │
+└───────────────────────────────────────────┘
+```
+
+### 2.1 Header
+
+- Cao 56px, `background: var(--bg-1)`, `border-bottom: 1px solid var(--border)`.
+- Title: `--fs-lg` / 600 / `--text`, tracking -0.01em.
+- Subtitle: `--fs-xs` / `--text-mute`.
+- Badge `#badge`: **dot + text** thay vì pill màu:
+  - ON: `●` `--success` + text "ON" (`--fs-xs`, mono).
+  - OFF: `○` `--text-mute` + text "OFF".
+- `#statusEl`: mono `--fs-xs`, `--text-mute`, max 2 dòng, ellipsis.
+
+### 2.2 Tabs
+
+- Container là **segmented control**: 1 khối `--bg-2`, radius `--r-md`, padding 2px, 4 nút chia đều.
+- `.tab-btn`:
+  - Nền trong suốt, text `--text-dim`, `--fs-sm` / 500.
+  - `.active`: nền `--bg-1`, text `--text`, radius `--r-sm`, shadow `--shadow-1`.
+- **Bỏ emoji** trong tab label (⚡🧠📊⚙️) → chỉ chữ, hoặc icon 14px bên trái.
+- Không gạch chân, không màu cyan.
+
+### 2.3 Tab content
+
+- Padding `--sp-4`. `gap` dọc `--sp-4`.
+- Section chia bằng `border-top: 1px solid var(--border)` + padding-top `--sp-4`.
+- Section header: `--fs-xs` uppercase, `--text-mute`, letter-spacing 0.06em, margin-bottom `--sp-2`.
+
+---
+
+## 3. Bảng đối chiếu cảm giác cũ → mới
+
+| Khía cạnh | Cũ | Mới |
+|---|---|---|
+| Nền | xanh-đen (slate) | zinc/near-black |
+| Accent | cyan `#38bdf8` | indigo `#6366f1` |
+| Viền | `--border` mờ | `--border` rõ hơn, 1px |
+| Bo góc | 12–16px | 6–12px |
+| Font weight | 800 | 600 |
+| Heading | emoji + text | uppercase micro-label hoặc icon mono |
+| Nút | pill lớn, glow | phẳng, viền mảnh, không glow |
+| Hover | cyan bg | `--bg-3` |
+
+---
+
+## 4. Thứ tự CSS load (đề xuất)
+
+`base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css`
+
+> **Giữ nguyên thứ tự**, chỉ thay nội dung file. Không thêm file CSS mới trừ khi cập nhật `popup.html` (không khuyến khích).
+
+---
+
+## 5. Không đổi
+
+- Toàn bộ ID/class/data-tab/option value/storage key/message type/script order — xem `ui-0-checklist.md`.
+- Hành vi ẩn/hiện `#manualControls`, active role, badge ON/OFF.

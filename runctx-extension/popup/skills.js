@@ -13,7 +13,7 @@ async function renderSkills() {
   const skills = [
     {
       id: "dev-skill",
-      label: "👨‍💻 Dev Agent",
+      label: "Dev Agent",
       description: "Switch to Dev mode - code implementation",
       content:
         typeof DEV_SKILL_CONTENT !== "undefined"
@@ -22,7 +22,7 @@ async function renderSkills() {
     },
     {
       id: "reviewer-skill",
-      label: "🔍 Reviewer Agent",
+      label: "Reviewer Agent",
       description: "Switch to Reviewer mode - code review",
       content:
         typeof REVIEWER_SKILL_CONTENT !== "undefined"
@@ -31,7 +31,7 @@ async function renderSkills() {
     },
     {
       id: "payload-skill",
-      label: "📦 Payload Generator",
+      label: "Payload Generator",
       description: "Remind how to generate correct payloads",
       content:
         typeof PAYLOAD_SKILL_CONTENT !== "undefined"
@@ -40,7 +40,7 @@ async function renderSkills() {
     },
     {
       id: "project-check-skill",
-      label: "🔧 Project Check",
+      label: "Project Check",
       description: "How to check projects by tech stack (JS, Python, .NET, Go, Rust, Java)",
       content:
         typeof PROJECT_CHECK_SKILL_CONTENT !== "undefined"
@@ -49,7 +49,7 @@ async function renderSkills() {
     },
     {
       id: "test-writing-skill",
-      label: "🧪 Test Writing",
+      label: "Test Writing",
       description: "Write tests, run single file, coverage > 90%",
       content:
         typeof TEST_WRITING_SKILL_CONTENT !== "undefined"
@@ -58,7 +58,7 @@ async function renderSkills() {
     },
     {
       id: "refactor-skill",
-      label: "🔄 Refactor",
+      label: "Refactor",
       description: "Safe refactoring with scope analysis and verification",
       content:
         typeof REFACTOR_SKILL_CONTENT !== "undefined"
@@ -67,7 +67,7 @@ async function renderSkills() {
     },
     {
       id: "debugging-skill",
-      label: "🐛 Debugging",
+      label: "Debugging",
       description: "Debug with logs, read stack trace, fix errors",
       content:
         typeof DEBUGGING_SKILL_CONTENT !== "undefined"
@@ -76,47 +76,16 @@ async function renderSkills() {
     },
   ];
 
-  // Sort skills by label (alphabetical order, ignoring emoji)
-  skills.sort((a, b) => {
-    const labelA = a.label.replace(/[^\w\s]/g, "").trim();
-    const labelB = b.label.replace(/[^\w\s]/g, "").trim();
-    return labelA.localeCompare(labelB);
-  });
+  // Sort skills by label
+  skills.sort((a, b) => a.label.localeCompare(b.label));
 
-  // Create skill items
+  // Create skill items (styled via skills.css)
   for (const skill of skills) {
     const item = document.createElement("div");
     item.className = "skill-item";
-    item.style.cssText = `
-      padding: 10px 14px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: rgba(15, 23, 42, 0.6);
-      cursor: pointer;
-      transition: all 160ms ease;
-    `;
 
-    // Hover effect
-    item.addEventListener("mouseenter", () => {
-      item.style.borderColor = "rgba(56, 189, 248, 0.6)";
-      item.style.background = "rgba(56, 189, 248, 0.08)";
-    });
-    item.addEventListener("mouseleave", () => {
-      item.style.borderColor = "var(--border)";
-      item.style.background = "rgba(15, 23, 42, 0.6)";
-    });
-
-    // Content
     const label = document.createElement("div");
     label.className = "skill-label";
-    label.style.cssText = `
-      font-weight: 600;
-      font-size: 13px;
-      margin-bottom: 4px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    `;
 
     const labelText = document.createElement("span");
     labelText.textContent = skill.label;
@@ -124,20 +93,11 @@ async function renderSkills() {
 
     const badge = document.createElement("span");
     badge.className = "skill-badge";
-    badge.style.cssText = `
-      font-size: 10px;
-      color: var(--muted);
-      opacity: 0.5;
-    `;
-    badge.textContent = "click to inject";
+    badge.textContent = "INJECT →";
     label.appendChild(badge);
 
     const desc = document.createElement("div");
     desc.className = "skill-desc";
-    desc.style.cssText = `
-      font-size: 11px;
-      color: var(--muted);
-    `;
     desc.textContent = skill.description;
 
     item.appendChild(label);

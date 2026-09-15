@@ -1,43 +1,62 @@
 .action-btn {
   width: 100%;
-  padding: 8px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: rgba(148, 163, 184, 0.08);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-family: inherit;
   cursor: pointer;
-  transition: all 160ms ease;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
+  text-align: center;
 }
 
-.action-btn:hover {
-  background: rgba(148, 163, 184, 0.16);
+.action-btn:hover:not(:disabled) {
+  background: var(--bg-3);
+  border-color: var(--border-strong);
 }
 
-.action-btn.danger {
-  background: rgba(251, 113, 133, 0.15);
-  color: #fb7185;
-  border-color: rgba(251, 113, 133, 0.3);
-}
-
-.action-btn.danger:hover {
-  background: rgba(251, 113, 133, 0.25);
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .action-btn.primary {
-  background: rgba(56, 189, 248, 0.15);
-  color: var(--accent);
-  border-color: rgba(56, 189, 248, 0.3);
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
 }
 
-.action-btn.primary:hover {
-  background: rgba(56, 189, 248, 0.25);
+.action-btn.primary:hover:not(:disabled) {
+  background: #4f46e5;
+  border-color: #4f46e5;
+}
+
+.action-btn.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--border);
+}
+
+.action-btn.danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.08);
+  border-color: var(--danger);
+}
+
+.action-btn.pinned {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .btn-group {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .btn-group .action-btn {
