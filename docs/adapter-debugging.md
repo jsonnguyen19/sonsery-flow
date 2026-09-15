@@ -37,13 +37,13 @@ content script (mỗi tab AI)
 
 ## 2. Cách bật console log đúng cách
 
-⚠️ **Quan trọng:** DevTools Console mặc định chạy ở **page context**, nơi `window.RunctxBridge` là `undefined`.
+⚠️ **Quan trọng:** DevTools Console mặc định chạy ở **page context**, nơi `window.__RUNCTX__` là `undefined`.
 
 Phải đổi context:
 1. Mở DevTools (F12)
 2. Ở tab **Console**, góc trên-trái có dropdown context
 3. Chọn **"Sonsery Flow"** (tên extension)
-4. Lúc này mới gọi được `window.RunctxBridge.*`
+4. Lúc này mới gọi được `window.__RUNCTX__.*`
 
 Lọc log bằng từ khóa `Sonsery Flow` để bỏ nhiễu.
 
@@ -55,7 +55,7 @@ Lọc log bằng từ khóa `Sonsery Flow` để bỏ nhiễu.
 
 ```js
 // Trong Console (context Sonsery Flow)
-window.RunctxBridge.AdapterRegistry.getCurrentAdapter().matches()
+window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().matches()
 ```
 
 Nếu `false` → hostname trong `matches()` chưa đúng, sửa `adapters/<site>.js`.
@@ -63,7 +63,7 @@ Nếu `false` → hostname trong `matches()` chưa đúng, sửa `adapters/<site
 ### Bước 2: Kiểm tra tìm được chat input không
 
 ```js
-window.RunctxBridge.AdapterRegistry.getChatInput()
+window.__RUNCTX__.AdapterRegistry.getChatInput()
 ```
 
 Phải trả về một `HTMLElement` (textarea hoặc contenteditable). Nếu `null`:
@@ -73,7 +73,7 @@ Phải trả về một `HTMLElement` (textarea hoặc contenteditable). Nếu `
 ### Bước 3: Kiểm tra tìm được nút gửi không
 
 ```js
-window.RunctxBridge.AdapterRegistry.getCurrentAdapter().getSendButton()
+window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().getSendButton()
 ```
 
 Phải trả về `<button>`. Lưu ý nút gửi thường **disabled khi input rỗng** — cần paste text vào trước rồi mới check.
@@ -81,7 +81,7 @@ Phải trả về `<button>`. Lưu ý nút gửi thường **disabled khi input 
 ### Bước 4: Kiểm tra detector có thấy payload không
 
 ```js
-window.RunctxBridge.PayloadDetector.getCodeBlocks()
+window.__RUNCTX__.PayloadDetector.getCodeBlocks()
 ```
 
 Phải trả về mảng text của các code block trong DOM. Nếu **rỗng** dù mắt thấy có code block → selector trong `getCodeBlocks()` chưa đúng. Xem mục 5 (Monaco editor).
@@ -89,7 +89,7 @@ Phải trả về mảng text của các code block trong DOM. Nếu **rỗng** 
 ### Bước 5: Kiểm tra detector có bắt đúng payload runctx không
 
 ```js
-window.RunctxBridge.PayloadDetector.getLastPayloadBlock()
+window.__RUNCTX__.PayloadDetector.getLastPayloadBlock()
 ```
 
 Phải trả về chuỗi JSON có `"tool"` / `"type"` runctx. Nếu `null` dù `getCodeBlocks()` có block → block đó không chứa tool declaration → kiểm tra AI có thực sự trả JSON runctx không (đôi khi AI trả markdown lời văn).
@@ -174,28 +174,28 @@ Các log nghiệp vụ (không phải debug) đã có trong code, dùng để th
 
 ### Cách bật debug tạm thời
 
-Khi cần debug sâu, chèn `window.RunctxBridge.Logger?.debug(...)` vào chỗ cần xem. **Nhớ gỡ trước khi commit.**
+Khi cần debug sâu, chèn `window.__RUNCTX__.Logger?.debug(...)` vào chỗ cần xem. **Nhớ gỡ trước khi commit.**
 
 Các điểm hay chèn log:
 
 ```js
 // payload-watcher.js - đầu hàm copyPayloadIfNeeded
-window.RunctxBridge.Logger?.debug("[PayloadWatcher] enabled?", state.enabled);
+window.__RUNCTX__.Logger?.debug("[PayloadWatcher] enabled?", state.enabled);
 
 // payload-watcher.js - sau getLastPayloadBlock
-window.RunctxBridge.Logger?.debug("[PayloadWatcher] candidate:", {
+window.__RUNCTX__.Logger?.debug("[PayloadWatcher] candidate:", {
   length: payload?.length,
   preview: payload?.slice(0, 80),
 });
 
 // payload-watcher.js - nhánh hash trùng
-window.RunctxBridge.Logger?.debug("[PayloadWatcher] hash skip", {
+window.__RUNCTX__.Logger?.debug("[PayloadWatcher] hash skip", {
   hash: payloadHash,
   payloadId,
 });
 
 // payload-detector.js - cuối getCodeBlocks
-window.RunctxBridge.Logger?.debug("[PayloadDetector] blocks:", {
+window.__RUNCTX__.Logger?.debug("[PayloadDetector] blocks:", {
   count: blocks.length,
   previews: blocks.map((b) => b.slice(0, 60)),
 });
@@ -229,11 +229,11 @@ chrome.storage.local.set({ enabled: true })
 chrome.storage.local.set({ lastCodeHash: "" })
 
 // Xem toàn bộ code block detector thấy
-window.RunctxBridge.PayloadDetector.getCodeBlocks()
+window.__RUNCTX__.PayloadDetector.getCodeBlocks()
 
 // Xem block runctx cuối cùng
-window.RunctxBridge.PayloadDetector.getLastPayloadBlock()
+window.__RUNCTX__.PayloadDetector.getLastPayloadBlock()
 
 // Kiểm tra adapter match
-window.RunctxBridge.AdapterRegistry.getCurrentAdapter().matches()
+window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().matches()
 ```

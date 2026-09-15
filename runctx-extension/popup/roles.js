@@ -100,6 +100,7 @@ async function setTabRole(role) {
 }
 
 // Expose to window for other scripts
-window.renderRoleStatus = renderRoleStatus;
-window.setTabRole = setTabRole;
-window.normalizeRole = normalizeRole;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.renderRoleStatus = renderRoleStatus;
+window.__RUNCTX_POPUP__.setTabRole = setTabRole;
+window.__RUNCTX_POPUP__.normalizeRole = normalizeRole;

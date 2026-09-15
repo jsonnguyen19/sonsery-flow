@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 function copyTextFallback(text) {
   const textarea = document.createElement("textarea");
@@ -18,7 +18,7 @@ function copyTextFallback(text) {
   }
 }
 
-window.RunctxBridge.ClipboardTransport = {
+window.__RUNCTX__.ClipboardTransport = {
   async read() {
     return navigator.clipboard.readText();
   },

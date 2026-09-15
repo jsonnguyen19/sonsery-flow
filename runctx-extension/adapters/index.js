@@ -1,8 +1,8 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.AdapterRegistry = {
+window.__RUNCTX__.AdapterRegistry = {
   getCurrentAdapter() {
-    const adapters = window.RunctxBridge.AppAdapters || {};
+    const adapters = window.__RUNCTX__.AppAdapters || {};
     return Object.values(adapters).find((adapter) => adapter.matches()) || adapters.fallback;
   },
 
@@ -76,26 +76,26 @@ window.RunctxBridge.AdapterRegistry = {
     let hasShownWaitingToast = false;
     // Scale the poll interval with the speed setting. The hard timeout is
     // intentionally NOT scaled to avoid premature false negatives on Fast.
-    const scaledIntervalMs = window.RunctxBridge.Speed?.scale(intervalMs) ?? intervalMs;
+    const scaledIntervalMs = window.__RUNCTX__.Speed?.scale(intervalMs) ?? intervalMs;
 
     while (Date.now() - startedAt < timeoutMs) {
       const busyReason = adapter.getBusyReason?.() || "";
 
       if (busyReason) {
         if (!hasShownWaitingToast) {
-          if (await window.RunctxBridge.shouldShowToasts()) {
-            window.RunctxBridge.showToast(`${busyReason}. Waiting to send...`, "warn");
+          if (await window.__RUNCTX__.shouldShowToasts()) {
+            window.__RUNCTX__.showToast(`${busyReason}. Waiting to send...`, "warn");
           }
           hasShownWaitingToast = true;
         }
-        await window.RunctxBridge.sleep(scaledIntervalMs);
+        await window.__RUNCTX__.sleep(scaledIntervalMs);
         continue;
       }
 
       const button = adapter.getSendButton?.();
       if (button) return button;
 
-      await window.RunctxBridge.sleep(scaledIntervalMs);
+      await window.__RUNCTX__.sleep(scaledIntervalMs);
     }
 
     return null;
@@ -117,7 +117,7 @@ window.RunctxBridge.AdapterRegistry = {
     try {
       return Boolean(adapter.collapseSidebar());
     } catch (e) {
-      window.RunctxBridge.Logger?.warn("collapseSidebar failed:", e);
+      window.__RUNCTX__.Logger?.warn("collapseSidebar failed:", e);
       return false;
     }
   },

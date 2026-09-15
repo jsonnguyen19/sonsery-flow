@@ -327,7 +327,7 @@ async function handleSwitchTab(target, message) {
           await chrome.scripting.executeScript({
             target: { tabId: targetTabId },
             func: async () => {
-              const sent = await window.RunctxBridge?.AdapterRegistry?.clickSendButtonWhenReady?.();
+              const sent = await window.__RUNCTX__?.AdapterRegistry?.clickSendButtonWhenReady?.();
               console.log("Auto-send after switch:", sent);
               return sent;
             },

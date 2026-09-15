@@ -190,4 +190,5 @@ async function renderSkills() {
 }
 
 // Expose to window for other scripts
-window.renderSkills = renderSkills;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.renderSkills = renderSkills;

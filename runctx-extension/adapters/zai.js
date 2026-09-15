@@ -1,5 +1,5 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
 function isVisible(el) {
   if (!el) return false;
@@ -10,7 +10,7 @@ function isVisible(el) {
   );
 }
 
-window.RunctxBridge.AppAdapters.zai = {
+window.__RUNCTX__.AppAdapters.zai = {
   matches: () => location.hostname.includes("chat.z.ai"),
 
   getChatInput: () => {

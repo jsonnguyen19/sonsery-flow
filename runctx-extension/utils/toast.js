@@ -1,11 +1,11 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.shouldShowToasts = async function () {
+window.__RUNCTX__.shouldShowToasts = async function () {
   const state = await chrome.storage.local.get(["showToasts"]);
   return state.showToasts !== false;
 };
 
-window.RunctxBridge.showToast = function showToast(message, variant = "info") {
+window.__RUNCTX__.showToast = function showToast(message, variant = "info") {
   const existing = document.getElementById("runctx-bridge-toast-root");
   const root = existing || document.createElement("div");
 
@@ -68,10 +68,10 @@ window.RunctxBridge.showToast = function showToast(message, variant = "info") {
 // Sticky toast: stays visible until explicitly hidden via hideStickyToast(id).
 // Used for the long-running "Processing..." indicator that must survive from
 // payload-sent until the matching result arrives.
-window.RunctxBridge.showStickyToast = function showStickyToast(id, message, variant = "info") {
+window.__RUNCTX__.showStickyToast = function showStickyToast(id, message, variant = "info") {
   if (!id) return;
   // Remove any existing toast with the same sticky id first.
-  window.RunctxBridge.hideStickyToast(id);
+  window.__RUNCTX__.hideStickyToast(id);
 
   const existing = document.getElementById("runctx-bridge-toast-root");
   const root = existing || document.createElement("div");
@@ -128,7 +128,7 @@ window.RunctxBridge.showStickyToast = function showStickyToast(id, message, vari
   });
 };
 
-window.RunctxBridge.hideStickyToast = function hideStickyToast(id) {
+window.__RUNCTX__.hideStickyToast = function hideStickyToast(id) {
   if (!id) return;
   const root = document.getElementById("runctx-bridge-toast-root");
   if (!root) return;

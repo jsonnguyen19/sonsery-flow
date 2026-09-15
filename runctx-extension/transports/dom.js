@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 function setNativeTextareaValue(textarea, text) {
   const prototype = Object.getPrototypeOf(textarea);
@@ -61,9 +61,9 @@ function setContentEditableText(target, text) {
   return currentText === text;
 }
 
-window.RunctxBridge.DomTransport = {
+window.__RUNCTX__.DomTransport = {
   inject(text) {
-    const target = window.RunctxBridge.AdapterRegistry.getChatInput();
+    const target = window.__RUNCTX__.AdapterRegistry.getChatInput();
     if (!target) return false;
 
     if (target.tagName === "TEXTAREA") {

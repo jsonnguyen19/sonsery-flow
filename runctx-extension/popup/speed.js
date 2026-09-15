@@ -38,11 +38,12 @@ async function saveSpeedMode(mode) {
 }
 
 // Expose to window for other popup scripts
-window.SPEED_MODE_KEY = SPEED_MODE_KEY;
-window.DEFAULT_SPEED_MODE = DEFAULT_SPEED_MODE;
-window.SPEED_FACTORS = SPEED_FACTORS;
-window.normalizeSpeedMode = normalizeSpeedMode;
-window.getSpeedFactorFromMode = getSpeedFactorFromMode;
-window.getSpeedMode = getSpeedMode;
-window.getSpeedFactor = getSpeedFactor;
-window.saveSpeedMode = saveSpeedMode;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.SPEED_MODE_KEY = SPEED_MODE_KEY;
+window.__RUNCTX_POPUP__.DEFAULT_SPEED_MODE = DEFAULT_SPEED_MODE;
+window.__RUNCTX_POPUP__.SPEED_FACTORS = SPEED_FACTORS;
+window.__RUNCTX_POPUP__.normalizeSpeedMode = normalizeSpeedMode;
+window.__RUNCTX_POPUP__.getSpeedFactorFromMode = getSpeedFactorFromMode;
+window.__RUNCTX_POPUP__.getSpeedMode = getSpeedMode;
+window.__RUNCTX_POPUP__.getSpeedFactor = getSpeedFactor;
+window.__RUNCTX_POPUP__.saveSpeedMode = saveSpeedMode;

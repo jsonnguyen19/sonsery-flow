@@ -182,13 +182,14 @@ function setupSettingsAutoSave() {
 }
 
 // Expose to window for other scripts
-window.SETTINGS_KEY = SETTINGS_KEY;
-window.getEnvSettings = getEnvSettings;
-window.saveEnvSettings = saveEnvSettings;
-window.getShellDisplay = getShellDisplay;
-window.getTechDisplay = getTechDisplay;
-window.getPmDisplay = getPmDisplay;
-window.buildEnvironmentContext = buildEnvironmentContext;
-window.updateSettingsFromUI = updateSettingsFromUI;
-window.loadSettingsToUI = loadSettingsToUI;
-window.setupSettingsAutoSave = setupSettingsAutoSave;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.SETTINGS_KEY = SETTINGS_KEY;
+window.__RUNCTX_POPUP__.getEnvSettings = getEnvSettings;
+window.__RUNCTX_POPUP__.saveEnvSettings = saveEnvSettings;
+window.__RUNCTX_POPUP__.getShellDisplay = getShellDisplay;
+window.__RUNCTX_POPUP__.getTechDisplay = getTechDisplay;
+window.__RUNCTX_POPUP__.getPmDisplay = getPmDisplay;
+window.__RUNCTX_POPUP__.buildEnvironmentContext = buildEnvironmentContext;
+window.__RUNCTX_POPUP__.updateSettingsFromUI = updateSettingsFromUI;
+window.__RUNCTX_POPUP__.loadSettingsToUI = loadSettingsToUI;
+window.__RUNCTX_POPUP__.setupSettingsAutoSave = setupSettingsAutoSave;

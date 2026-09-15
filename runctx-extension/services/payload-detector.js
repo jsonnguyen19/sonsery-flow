@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
 // PAYLOAD DETECTOR
@@ -49,7 +49,7 @@ function hasRunctxToolDeclaration(payload) {
 }
 
 function looksLikeRunctxPayload(text) {
-  const payload = window.RunctxBridge.HashUtils.cleanCodeBlock(text);
+  const payload = window.__RUNCTX__.HashUtils.cleanCodeBlock(text);
   if (!payload) return false;
   if (!(
     payload.includes('"tool"') ||
@@ -143,18 +143,18 @@ function getCodeBlocks() {
     .filter((node) => !(node.tagName === "PRE" && node.querySelector("code")))
     .forEach((node) => {
       pushBlock(
-        window.RunctxBridge.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
+        window.__RUNCTX__.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
       );
     });
 
   // Qwen Monaco-rendered code blocks
   Array.from(document.querySelectorAll(".qwen-markdown-code-body")).forEach((node) => {
-    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractMonacoCodeText(node)));
+    pushBlock(window.__RUNCTX__.HashUtils.cleanCodeBlock(extractMonacoCodeText(node)));
   });
 
   // Z.ai CodeMirror-rendered code blocks
   Array.from(document.querySelectorAll(".cm-editor")).forEach((node) => {
-    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(extractCodeMirrorText(node)));
+    pushBlock(window.__RUNCTX__.HashUtils.cleanCodeBlock(extractCodeMirrorText(node)));
   });
 
   // Duck.ai (streamdown) code blocks: <div data-streamdown="code-block-body">
@@ -162,7 +162,7 @@ function getCodeBlocks() {
   // innerText of the <code> preserves the newlines, so we can read it directly.
   Array.from(document.querySelectorAll('[data-streamdown="code-block-body"]')).forEach((node) => {
     const code = node.querySelector("pre code") || node.querySelector("code") || node;
-    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(code.innerText || ""));
+    pushBlock(window.__RUNCTX__.HashUtils.cleanCodeBlock(code.innerText || ""));
   });
 
   // Arena.ai (shiki) code blocks: <pre class="shiki shiki-code-block"><code>.
@@ -179,7 +179,7 @@ function getCodeBlocks() {
     } else {
       text = code.innerText || code.textContent || "";
     }
-    pushBlock(window.RunctxBridge.HashUtils.cleanCodeBlock(text));
+    pushBlock(window.__RUNCTX__.HashUtils.cleanCodeBlock(text));
   });
 
   return blocks;
@@ -247,7 +247,7 @@ function getLastPayloadBlock() {
   return best || fallback;
 }
 
-window.RunctxBridge.PayloadDetector = {
+window.__RUNCTX__.PayloadDetector = {
   hasRunctxToolDeclaration,
   looksLikeRunctxPayload,
   isAssistantOwnedBlock,

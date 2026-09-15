@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
 // PAYLOAD STABILITY TRACKER
@@ -10,10 +10,10 @@ const PAYLOAD_STABLE_MS = 300;
 const PAYLOAD_STABLE_MIN_MS = 200;
 
 function scaledStableMs() {
-  return window.RunctxBridge.Speed?.scale(PAYLOAD_STABLE_MS) ?? PAYLOAD_STABLE_MS;
+  return window.__RUNCTX__.Speed?.scale(PAYLOAD_STABLE_MS) ?? PAYLOAD_STABLE_MS;
 }
 function scaledStableMinMs() {
-  return window.RunctxBridge.Speed?.scale(PAYLOAD_STABLE_MIN_MS) ?? PAYLOAD_STABLE_MIN_MS;
+  return window.__RUNCTX__.Speed?.scale(PAYLOAD_STABLE_MIN_MS) ?? PAYLOAD_STABLE_MIN_MS;
 }
 
 let pendingPayload = "";
@@ -36,14 +36,14 @@ function resetPendingPayload() {
 }
 
 function trackStablePayload(payload) {
-  const hash = window.RunctxBridge.HashUtils.hashText(payload);
+  const hash = window.__RUNCTX__.HashUtils.hashText(payload);
   const now = Date.now();
 
   if (hash !== pendingPayloadHash) {
     pendingPayload = payload;
     pendingPayloadHash = hash;
     pendingPayloadFirstSeenAt = now;
-    window.RunctxBridge.Logger?.debug("Payload candidate changed. Waiting for stable copy...", {
+    window.__RUNCTX__.Logger?.debug("Payload candidate changed. Waiting for stable copy...", {
       hash,
       length: payload.length,
     });
@@ -56,7 +56,7 @@ function trackStablePayload(payload) {
 
   // EARLY DETECTION: if JSON is valid and stable for min time, copy immediately
   if (isValidJson(pendingPayload) && elapsed >= stableMinMs) {
-    window.RunctxBridge.Logger?.debug("Payload stable (early detection)", {
+    window.__RUNCTX__.Logger?.debug("Payload stable (early detection)", {
       elapsedMs: elapsed,
       hash,
       length: pendingPayload.length,
@@ -70,7 +70,7 @@ function trackStablePayload(payload) {
   // Fallback: wait for max time
   if (elapsed >= stableMs) {
     if (isValidJson(pendingPayload)) {
-      window.RunctxBridge.Logger?.debug("Payload stable (max timeout)", {
+      window.__RUNCTX__.Logger?.debug("Payload stable (max timeout)", {
         elapsedMs: elapsed,
         hash,
         length: pendingPayload.length,
@@ -80,7 +80,7 @@ function trackStablePayload(payload) {
         hash: pendingPayloadHash,
       };
     }
-    window.RunctxBridge.Logger?.debug("Invalid JSON after max timeout, resetting");
+    window.__RUNCTX__.Logger?.debug("Invalid JSON after max timeout, resetting");
     resetPendingPayload();
     return null;
   }
@@ -88,7 +88,7 @@ function trackStablePayload(payload) {
   return null;
 }
 
-window.RunctxBridge.PayloadStability = {
+window.__RUNCTX__.PayloadStability = {
   PAYLOAD_STABLE_MS,
   PAYLOAD_STABLE_MIN_MS,
   isValidJson,

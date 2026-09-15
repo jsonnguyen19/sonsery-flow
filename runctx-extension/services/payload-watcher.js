@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
 // PAYLOAD WATCHER
@@ -10,44 +10,44 @@ window.RunctxBridge = window.RunctxBridge || {};
 // Stability  -> PayloadStability (services/payload-stability.js)
 
 // Toast debounce tracker
-window._lastPayloadToast = 0;
+window.__RUNCTX__.lastPayloadToast = 0;
 
-window.RunctxBridge.PayloadWatcher = {
+window.__RUNCTX__.PayloadWatcher = {
   async copyPayloadIfNeeded({ getState, setState, onSwitch }) {
     const state = getState();
     if (!state.enabled) return;
 
-    const payload = window.RunctxBridge.PayloadDetector.getLastPayloadBlock();
+    const payload = window.__RUNCTX__.PayloadDetector.getLastPayloadBlock();
     if (!payload) {
-      window.RunctxBridge.PayloadStability.resetPendingPayload();
+      window.__RUNCTX__.PayloadStability.resetPendingPayload();
       return;
     }
 
     // Ưu tiên hash theo id nếu có
     let payloadHash;
-    const payloadId = window.RunctxBridge.PayloadDetector.getPayloadId(payload);
+    const payloadId = window.__RUNCTX__.PayloadDetector.getPayloadId(payload);
     if (payloadId) {
-      payloadHash = window.RunctxBridge.HashUtils.hashText(payloadId);
+      payloadHash = window.__RUNCTX__.HashUtils.hashText(payloadId);
     } else {
-      payloadHash = window.RunctxBridge.HashUtils.hashText(payload);
+      payloadHash = window.__RUNCTX__.HashUtils.hashText(payload);
     }
 
     if (payloadHash === state.lastCodeHash) {
       return;
     }
 
-    const stablePayload = window.RunctxBridge.PayloadStability.trackStablePayload(payload);
+    const stablePayload = window.__RUNCTX__.PayloadStability.trackStablePayload(payload);
     if (!stablePayload) {
       return;
     }
 
     // Kiểm tra lại với stable payload
     let stableHash;
-    const stableId = window.RunctxBridge.PayloadDetector.getPayloadId(stablePayload.payload);
+    const stableId = window.__RUNCTX__.PayloadDetector.getPayloadId(stablePayload.payload);
     if (stableId) {
-      stableHash = window.RunctxBridge.HashUtils.hashText(stableId);
+      stableHash = window.__RUNCTX__.HashUtils.hashText(stableId);
     } else {
-      stableHash = window.RunctxBridge.HashUtils.hashText(stablePayload.payload);
+      stableHash = window.__RUNCTX__.HashUtils.hashText(stablePayload.payload);
     }
 
     if (stableHash === state.lastCodeHash) {
@@ -61,7 +61,7 @@ window.RunctxBridge.PayloadWatcher = {
         if (onSwitch) {
           const handled = await onSwitch(stablePayload.payload);
           if (handled) {
-            window.RunctxBridge.PayloadStability.resetPendingPayload();
+            window.__RUNCTX__.PayloadStability.resetPendingPayload();
             return;
           }
         }
@@ -70,14 +70,14 @@ window.RunctxBridge.PayloadWatcher = {
       // Not JSON or invalid, proceed with normal copy
     }
 
-    const copied = await window.RunctxBridge.ClipboardTransport.write(stablePayload.payload);
+    const copied = await window.__RUNCTX__.ClipboardTransport.write(stablePayload.payload);
     if (!copied) {
       const showToastsState = await chrome.storage.local.get(["showToasts"]);
       const showToasts = showToastsState.showToasts !== false;
       if (showToasts) {
-        window.RunctxBridge.showToast("Clipboard write failed", "error");
+        window.__RUNCTX__.showToast("Clipboard write failed", "error");
       }
-      window.RunctxBridge.Logger?.error("Payload clipboard write failed", {
+      window.__RUNCTX__.Logger?.error("Payload clipboard write failed", {
         hash: stablePayload.hash,
         length: stablePayload.payload.length,
       });
@@ -85,7 +85,7 @@ window.RunctxBridge.PayloadWatcher = {
     }
 
     const payloadCount = state.payloadCount + 1;
-    const hasId = !!window.RunctxBridge.PayloadDetector.getPayloadId(stablePayload.payload);
+    const hasId = !!window.__RUNCTX__.PayloadDetector.getPayloadId(stablePayload.payload);
 
     const shortHash = String(stableHash).slice(0, 8);
 
@@ -98,13 +98,16 @@ window.RunctxBridge.PayloadWatcher = {
       // For automation: only show concise "📤 Payload sent" once
       if (isAutomation) {
         const now = Date.now();
-        if (!window._lastPayloadToast || now - window._lastPayloadToast > 3000) {
-          window.RunctxBridge.showToast("📤 Payload sent", "info");
-          window._lastPayloadToast = now;
+        if (
+          !window.__RUNCTX__.lastPayloadToast ||
+          now - window.__RUNCTX__.lastPayloadToast > 3000
+        ) {
+          window.__RUNCTX__.showToast("📤 Payload sent", "info");
+          window.__RUNCTX__.lastPayloadToast = now;
         }
       } else {
         // For manual: show detailed toast with id
-        window.RunctxBridge.showToast(
+        window.__RUNCTX__.showToast(
           hasId ? `📋 Payload copied (id: ${shortHash})` : "📋 Payload copied",
           "success"
         );
@@ -112,13 +115,13 @@ window.RunctxBridge.PayloadWatcher = {
 
       // Sticky in-progress indicator: stays until the matching result arrives.
       // Applies to both manual and automation modes when toasts are enabled.
-      window.RunctxBridge.showStickyToast("runctx-progress", "⏳ Processing...", "info");
+      window.__RUNCTX__.showStickyToast("runctx-progress", "⏳ Processing...", "info");
     }
-    window.RunctxBridge.Logger?.info("Payload copied after stable wait", {
+    window.__RUNCTX__.Logger?.info("Payload copied after stable wait", {
       hash: stableHash,
       hasId,
       length: stablePayload.payload.length,
-      baseStableMs: window.RunctxBridge.PayloadStability.PAYLOAD_STABLE_MS,
+      baseStableMs: window.__RUNCTX__.PayloadStability.PAYLOAD_STABLE_MS,
       automation: isAutomation,
     });
 

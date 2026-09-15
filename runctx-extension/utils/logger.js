@@ -1,6 +1,6 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.Logger = {
+window.__RUNCTX__.Logger = {
   debug(...args) {
     console.debug("[Sonsery Flow]", ...args);
   },

@@ -44,8 +44,8 @@ function setupRoleButtons() {
     const roles = state.tabRoles || {};
     const urls = state.tabUrls || {};
     const entry =
-      typeof window.normalizeRole === "function"
-        ? window.normalizeRole(roles[tab.id])
+      typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
+        ? window.__RUNCTX_POPUP__.normalizeRole(roles[tab.id])
         : roles[tab.id]
           ? { role: roles[tab.id], sessionUrl: null }
           : null;
@@ -81,8 +81,8 @@ function setupRoleButtons() {
     const roles = state.tabRoles || {};
     const urls = state.tabUrls || {};
     const entry =
-      typeof window.normalizeRole === "function"
-        ? window.normalizeRole(roles[tab.id])
+      typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
+        ? window.__RUNCTX_POPUP__.normalizeRole(roles[tab.id])
         : roles[tab.id]
           ? { role: roles[tab.id], sessionUrl: null }
           : null;
@@ -140,7 +140,8 @@ function setupResetTokensButton() {
 }
 
 // Expose to window for other scripts
-window.sendStateToTab = sendStateToTab;
-window.setupRoleButtons = setupRoleButtons;
-window.setupPinButton = setupPinButton;
-window.setupResetTokensButton = setupResetTokensButton;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.sendStateToTab = sendStateToTab;
+window.__RUNCTX_POPUP__.setupRoleButtons = setupRoleButtons;
+window.__RUNCTX_POPUP__.setupPinButton = setupPinButton;
+window.__RUNCTX_POPUP__.setupResetTokensButton = setupResetTokensButton;

@@ -1,8 +1,8 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.HttpBridgeTransport = {
+window.__RUNCTX__.HttpBridgeTransport = {
   async getResult() {
-    const logger = window.RunctxBridge.Logger;
+    const logger = window.__RUNCTX__.Logger;
 
     try {
       const response = await new Promise((resolve, reject) => {
@@ -39,7 +39,7 @@ window.RunctxBridge.HttpBridgeTransport = {
   },
 
   async consumeResult() {
-    const logger = window.RunctxBridge.Logger;
+    const logger = window.__RUNCTX__.Logger;
 
     try {
       const response = await new Promise((resolve, reject) => {

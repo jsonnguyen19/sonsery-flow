@@ -1,7 +1,7 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
-window.RunctxBridge.AppAdapters.deepseek = {
+window.__RUNCTX__.AppAdapters.deepseek = {
   matches: () => location.hostname.includes("chat.deepseek.com"),
 
   getBusyReason: () => {
@@ -43,7 +43,7 @@ window.RunctxBridge.AppAdapters.deepseek = {
   // *visible* while the sidebar is expanded. So: if the toggle button is
   // visible → sidebar is expanded; if not → sidebar is collapsed.
   getSidebarState: () => {
-    const toggle = window.RunctxBridge.AppAdapters.deepseek.getSidebarToggle();
+    const toggle = window.__RUNCTX__.AppAdapters.deepseek.getSidebarToggle();
     if (!toggle) return "unknown";
     const rect = toggle.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 ? "expanded" : "collapsed";
@@ -87,10 +87,10 @@ window.RunctxBridge.AppAdapters.deepseek = {
   // Collapse the sidebar if it is currently expanded.
   // Returns true if a click was performed, false otherwise.
   collapseSidebar: () => {
-    const state = window.RunctxBridge.AppAdapters.deepseek.getSidebarState();
+    const state = window.__RUNCTX__.AppAdapters.deepseek.getSidebarState();
     if (state !== "expanded") return false;
 
-    const btn = window.RunctxBridge.AppAdapters.deepseek.getSidebarToggle();
+    const btn = window.__RUNCTX__.AppAdapters.deepseek.getSidebarToggle();
     if (!btn) return false;
 
     // DeepSeek (React) may not respond to a plain .click().
@@ -122,12 +122,9 @@ window.RunctxBridge.AppAdapters.deepseek = {
       firePointer("pointerup");
       fireMouse("mouseup");
       fireMouse("click");
-      window.RunctxBridge.Logger?.debug("[DS-collapse] full event sequence dispatched");
+      window.__RUNCTX__.Logger?.debug("[DS-collapse] full event sequence dispatched");
     } catch (e) {
-      window.RunctxBridge.Logger?.warn(
-        "[DS-collapse] event dispatch failed, fallback .click():",
-        e
-      );
+      window.__RUNCTX__.Logger?.warn("[DS-collapse] event dispatch failed, fallback .click():", e);
       btn.click();
     }
 
