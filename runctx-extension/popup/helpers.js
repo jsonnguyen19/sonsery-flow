@@ -32,7 +32,7 @@ async function autoCollapseSidebar() {
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
-        const registry = window.RunctxBridge?.AdapterRegistry;
+        const registry = window.__RUNCTX__?.AdapterRegistry;
         if (!registry || typeof registry.collapseSidebar !== "function") return false;
         return registry.collapseSidebar();
       },
@@ -54,7 +54,7 @@ async function toastInTab(message, variant = "info") {
   chrome.scripting
     .executeScript({
       target: { tabId: tab.id },
-      func: (msg, v) => window.RunctxBridge?.showToast?.(msg, v),
+      func: (msg, v) => window.__RUNCTX__?.showToast?.(msg, v),
       args: [message, variant],
     })
     .catch(() => {});
@@ -175,9 +175,10 @@ async function getCurrentInputContent(tabId) {
 }
 
 // Expose to window for other scripts
-window.getActiveTab = getActiveTab;
-window.autoCollapseSidebar = autoCollapseSidebar;
-window.toastInTab = toastInTab;
-window.runInTab = runInTab;
-window.injectContext = injectContext;
-window.getCurrentInputContent = getCurrentInputContent;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.getActiveTab = getActiveTab;
+window.__RUNCTX_POPUP__.autoCollapseSidebar = autoCollapseSidebar;
+window.__RUNCTX_POPUP__.toastInTab = toastInTab;
+window.__RUNCTX_POPUP__.runInTab = runInTab;
+window.__RUNCTX_POPUP__.injectContext = injectContext;
+window.__RUNCTX_POPUP__.getCurrentInputContent = getCurrentInputContent;

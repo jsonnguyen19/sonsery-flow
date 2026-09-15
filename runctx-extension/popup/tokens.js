@@ -90,9 +90,10 @@ async function renderTokenStats() {
 }
 
 // Expose to window for other scripts
-window.estimateTokens = estimateTokens;
-window.TOKEN_STORAGE_KEY = TOKEN_STORAGE_KEY;
-window.getDefaultTokenState = getDefaultTokenState;
-window.getTokenState = getTokenState;
-window.resetTokenSession = resetTokenSession;
-window.renderTokenStats = renderTokenStats;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.estimateTokens = estimateTokens;
+window.__RUNCTX_POPUP__.TOKEN_STORAGE_KEY = TOKEN_STORAGE_KEY;
+window.__RUNCTX_POPUP__.getDefaultTokenState = getDefaultTokenState;
+window.__RUNCTX_POPUP__.getTokenState = getTokenState;
+window.__RUNCTX_POPUP__.resetTokenSession = resetTokenSession;
+window.__RUNCTX_POPUP__.renderTokenStats = renderTokenStats;

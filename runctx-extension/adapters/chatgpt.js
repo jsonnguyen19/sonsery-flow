@@ -1,7 +1,7 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
-window.RunctxBridge.AppAdapters.chatgpt = {
+window.__RUNCTX__.AppAdapters.chatgpt = {
   matches: () => location.hostname.includes("chatgpt.com"),
 
   getBusyReason: () => {

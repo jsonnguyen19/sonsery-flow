@@ -1,7 +1,7 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
-window.RunctxBridge.AppAdapters.gemini = {
+window.__RUNCTX__.AppAdapters.gemini = {
   matches: () => location.hostname.includes("gemini.google.com"),
 
   getChatInput: () => {

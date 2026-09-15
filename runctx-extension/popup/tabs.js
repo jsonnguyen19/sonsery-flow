@@ -113,8 +113,9 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
 }
 
 // Expose to window for other scripts
-window.setupTabs = setupTabs;
-window.renderPinBtn = renderPinBtn;
-window.updateManualControls = updateManualControls;
-window.renderBadge = renderBadge;
-window.render = render;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.setupTabs = setupTabs;
+window.__RUNCTX_POPUP__.renderPinBtn = renderPinBtn;
+window.__RUNCTX_POPUP__.updateManualControls = updateManualControls;
+window.__RUNCTX_POPUP__.renderBadge = renderBadge;
+window.__RUNCTX_POPUP__.render = render;

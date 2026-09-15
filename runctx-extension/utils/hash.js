@@ -1,6 +1,6 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.HashUtils = {
+window.__RUNCTX__.HashUtils = {
   hashText(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i += 1) {

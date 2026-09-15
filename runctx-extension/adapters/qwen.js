@@ -1,5 +1,5 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
 function isVisible(el) {
   if (!el) return false;
@@ -10,7 +10,7 @@ function isVisible(el) {
   );
 }
 
-window.RunctxBridge.AppAdapters.qwen = {
+window.__RUNCTX__.AppAdapters.qwen = {
   matches: () => location.hostname.includes("chat.qwen.ai"),
 
   getChatInput: () => {
@@ -64,7 +64,7 @@ window.RunctxBridge.AppAdapters.qwen = {
 
   // Detect whether the Qwen sidebar is currently expanded.
   getSidebarState: () => {
-    const toggle = window.RunctxBridge.AppAdapters.qwen.getSidebarToggle();
+    const toggle = window.__RUNCTX__.AppAdapters.qwen.getSidebarToggle();
     if (!toggle) return "unknown";
     const rect = toggle.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 ? "expanded" : "collapsed";
@@ -82,10 +82,10 @@ window.RunctxBridge.AppAdapters.qwen = {
   // Collapse the sidebar if it is currently expanded.
   // Returns true if a click was performed, false otherwise.
   collapseSidebar: () => {
-    const state = window.RunctxBridge.AppAdapters.qwen.getSidebarState();
+    const state = window.__RUNCTX__.AppAdapters.qwen.getSidebarState();
     if (state !== "expanded") return false;
 
-    const btn = window.RunctxBridge.AppAdapters.qwen.getSidebarToggle();
+    const btn = window.__RUNCTX__.AppAdapters.qwen.getSidebarToggle();
     if (!btn) return false;
 
     // Dispatch the full pointer + mouse sequence to be safe.
@@ -116,12 +116,9 @@ window.RunctxBridge.AppAdapters.qwen = {
       firePointer("pointerup");
       fireMouse("mouseup");
       fireMouse("click");
-      window.RunctxBridge.Logger?.debug("[QW-collapse] full event sequence dispatched");
+      window.__RUNCTX__.Logger?.debug("[QW-collapse] full event sequence dispatched");
     } catch (e) {
-      window.RunctxBridge.Logger?.warn(
-        "[QW-collapse] event dispatch failed, fallback .click():",
-        e
-      );
+      window.__RUNCTX__.Logger?.warn("[QW-collapse] event dispatch failed, fallback .click():", e);
       btn.click();
     }
 

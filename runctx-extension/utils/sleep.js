@@ -1,5 +1,5 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-window.RunctxBridge.sleep = function sleep(ms) {
+window.__RUNCTX__.sleep = function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 };

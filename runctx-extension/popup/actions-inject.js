@@ -109,6 +109,7 @@ async function loadShowToastsState() {
 }
 
 // Expose to window for other scripts
-window.setupInjectButton = setupInjectButton;
-window.setupShowToastsToggle = setupShowToastsToggle;
-window.loadShowToastsState = loadShowToastsState;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.setupInjectButton = setupInjectButton;
+window.__RUNCTX_POPUP__.setupShowToastsToggle = setupShowToastsToggle;
+window.__RUNCTX_POPUP__.loadShowToastsState = loadShowToastsState;

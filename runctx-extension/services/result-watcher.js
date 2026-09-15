@@ -1,18 +1,18 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // Per-result toast state keyed by result hash. Used to avoid spamming the
 // "consume failed" warning for the same result on every tick. The sticky
 // "Processing..." toast is driven from payload-watcher and dismissed here
 // once the matching result arrives.
-window._resultToastState = window._resultToastState || {
+window.__RUNCTX__.resultToastState = window.__RUNCTX__.resultToastState || {
   hash: "",
   consumeWarned: false,
 };
 
 function resetResultToastStateIfNeeded(hash) {
-  const st = window._resultToastState;
+  const st = window.__RUNCTX__.resultToastState;
   if (!hash || st.hash !== hash) {
-    window._resultToastState = {
+    window.__RUNCTX__.resultToastState = {
       hash: hash || "",
       consumeWarned: false,
     };
@@ -20,7 +20,7 @@ function resetResultToastStateIfNeeded(hash) {
 }
 
 async function getResultFromBridge() {
-  const bridgeResult = await window.RunctxBridge.HttpBridgeTransport.getResult();
+  const bridgeResult = await window.__RUNCTX__.HttpBridgeTransport.getResult();
 
   if (bridgeResult?.result) {
     return {
@@ -42,9 +42,9 @@ let _lastInjectedResultHash = "";
 let _injectFailCount = 0;
 const INJECT_FAIL_TOAST_THRESHOLD = 3;
 
-window.RunctxBridge.ResultWatcher = {
+window.__RUNCTX__.ResultWatcher = {
   async pasteResultIfNeeded({ getState }) {
-    const logger = window.RunctxBridge.Logger;
+    const logger = window.__RUNCTX__.Logger;
     const state = getState();
 
     const result = await getResultFromBridge();
@@ -57,7 +57,7 @@ window.RunctxBridge.ResultWatcher = {
       return;
     }
 
-    const trimmed = window.RunctxBridge.HashUtils.cleanCodeBlock(result.text);
+    const trimmed = window.__RUNCTX__.HashUtils.cleanCodeBlock(result.text);
     // Check if it's valid JSON with success/error structure
     try {
       const parsed = JSON.parse(trimmed);
@@ -68,8 +68,8 @@ window.RunctxBridge.ResultWatcher = {
     } catch {
       // Check for old format
       if (!trimmed.startsWith("RUNCTX_RESULT")) {
-        if (await window.RunctxBridge.shouldShowToasts()) {
-          window.RunctxBridge.showToast("⚠️ Invalid result format", "warn");
+        if (await window.__RUNCTX__.shouldShowToasts()) {
+          window.__RUNCTX__.showToast("⚠️ Invalid result format", "warn");
         }
         return;
       }
@@ -81,9 +81,9 @@ window.RunctxBridge.ResultWatcher = {
     // Manual mode: result is ready, user pastes it themselves.
     // Dismiss sticky progress and show the normal result toast.
     if (!state.enabled) {
-      if (await window.RunctxBridge.shouldShowToasts()) {
-        window.RunctxBridge.hideStickyToast("runctx-progress");
-        window.RunctxBridge.showToast("📥 Result received", "success");
+      if (await window.__RUNCTX__.shouldShowToasts()) {
+        window.__RUNCTX__.hideStickyToast("runctx-progress");
+        window.__RUNCTX__.showToast("📥 Result received", "success");
       }
       return;
     }
@@ -98,7 +98,7 @@ window.RunctxBridge.ResultWatcher = {
     let injected = false;
 
     try {
-      injected = window.RunctxBridge.DomTransport.inject(trimmed);
+      injected = window.__RUNCTX__.DomTransport.inject(trimmed);
       logger.info("DOM inject finished", { injected });
     } catch (error) {
       logger.error("DOM inject crashed", error);
@@ -106,7 +106,7 @@ window.RunctxBridge.ResultWatcher = {
 
     if (!injected) {
       try {
-        injected = window.RunctxBridge.AdapterRegistry.pasteTextToChat(trimmed);
+        injected = window.__RUNCTX__.AdapterRegistry.pasteTextToChat(trimmed);
         logger.warn("Fallback paste attempted", { injected });
       } catch (error) {
         logger.error("Fallback paste crashed", error);
@@ -122,8 +122,8 @@ window.RunctxBridge.ResultWatcher = {
       // moment to become ready will succeed on a later tick, so a single
       // failure is not worth alarming the user about.
       if (_injectFailCount >= INJECT_FAIL_TOAST_THRESHOLD) {
-        if (await window.RunctxBridge.shouldShowToasts()) {
-          window.RunctxBridge.showToast("❌ Cannot find chat input", "error");
+        if (await window.__RUNCTX__.shouldShowToasts()) {
+          window.__RUNCTX__.showToast("❌ Cannot find chat input", "error");
         }
         _injectFailCount = 0;
       }
@@ -135,9 +135,9 @@ window.RunctxBridge.ResultWatcher = {
 
     // Result has arrived: dismiss the sticky "Processing..." indicator and
     // show the normal result toast (respects shouldShowToasts).
-    if (await window.RunctxBridge.shouldShowToasts()) {
-      window.RunctxBridge.hideStickyToast("runctx-progress");
-      window.RunctxBridge.showToast("📥 Result received", "success");
+    if (await window.__RUNCTX__.shouldShowToasts()) {
+      window.__RUNCTX__.hideStickyToast("runctx-progress");
+      window.__RUNCTX__.showToast("📥 Result received", "success");
     }
 
     // Track token usage
@@ -166,29 +166,29 @@ window.RunctxBridge.ResultWatcher = {
     // Consume the result only after successful injection.
     // Only warn ONCE per result hash so an un-consumable result does not
     // spam this toast on every tick.
-    const consumed = await window.RunctxBridge.HttpBridgeTransport.consumeResult();
+    const consumed = await window.__RUNCTX__.HttpBridgeTransport.consumeResult();
     if (consumed) {
       await chrome.storage.local.set({
         resultCount,
         lastResultAt: new Date().toLocaleTimeString(),
       });
     } else {
-      const st = window._resultToastState;
+      const st = window.__RUNCTX__.resultToastState;
       if (!st.consumeWarned) {
         st.consumeWarned = true;
-        if (await window.RunctxBridge.shouldShowToasts()) {
-          window.RunctxBridge.showToast("⚠️ Failed to consume result - will retry", "warn");
+        if (await window.__RUNCTX__.shouldShowToasts()) {
+          window.__RUNCTX__.showToast("⚠️ Failed to consume result - will retry", "warn");
         }
       }
     }
 
     if (injected) {
       setTimeout(async () => {
-        const sent = await window.RunctxBridge.AdapterRegistry.clickSendButtonWhenReady();
+        const sent = await window.__RUNCTX__.AdapterRegistry.clickSendButtonWhenReady();
         logger.info("Auto send finished", { sent });
         if (!sent) {
-          if (await window.RunctxBridge.shouldShowToasts()) {
-            window.RunctxBridge.showToast("⚠️ Send button not found", "warn");
+          if (await window.__RUNCTX__.shouldShowToasts()) {
+            window.__RUNCTX__.showToast("⚠️ Send button not found", "warn");
           }
         }
       }).catch(async (error) => {

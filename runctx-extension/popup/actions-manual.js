@@ -69,9 +69,9 @@ function setupManualControls() {
     }
     const result = await runInTab(
       (text) => {
-        const injected = window.RunctxBridge?.DomTransport?.inject?.(text);
+        const injected = window.__RUNCTX__?.DomTransport?.inject?.(text);
         if (injected) return "OK";
-        const fallback = window.RunctxBridge?.AdapterRegistry?.pasteTextToChat?.(text);
+        const fallback = window.__RUNCTX__?.AdapterRegistry?.pasteTextToChat?.(text);
         return fallback ? "OK_FALLBACK" : "INJECT_FAIL";
       },
       [clipText]
@@ -87,7 +87,7 @@ function setupManualControls() {
   sendBtn.addEventListener("click", async () => {
     sendBtn.disabled = true;
     const result = await runInTab(async () => {
-      const sent = await window.RunctxBridge?.AdapterRegistry?.clickSendButtonWhenReady?.();
+      const sent = await window.__RUNCTX__?.AdapterRegistry?.clickSendButtonWhenReady?.();
       return sent ? "OK" : "NOT_FOUND";
     });
     sendBtn.disabled = false;
@@ -156,4 +156,5 @@ function setupManualControls() {
 }
 
 // Expose to window for other scripts
-window.setupManualControls = setupManualControls;
+window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.setupManualControls = setupManualControls;

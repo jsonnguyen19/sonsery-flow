@@ -1,4 +1,4 @@
-const RunctxBridge = window.RunctxBridge;
+const __RUNCTX__ = window.__RUNCTX__;
 
 let enabled = false;
 let payloadCount = 0;
@@ -76,10 +76,10 @@ const PAYLOAD_INTERVAL_MS = 700;
 const RESULT_INTERVAL_MS = 1000;
 
 function scaledPayloadInterval() {
-  return window.RunctxBridge.Speed?.scale(PAYLOAD_INTERVAL_MS) ?? PAYLOAD_INTERVAL_MS;
+  return window.__RUNCTX__.Speed?.scale(PAYLOAD_INTERVAL_MS) ?? PAYLOAD_INTERVAL_MS;
 }
 function scaledResultInterval() {
-  return window.RunctxBridge.Speed?.scale(RESULT_INTERVAL_MS) ?? RESULT_INTERVAL_MS;
+  return window.__RUNCTX__.Speed?.scale(RESULT_INTERVAL_MS) ?? RESULT_INTERVAL_MS;
 }
 
 // Track interval IDs for cleanup
@@ -127,7 +127,7 @@ function startPayloadInterval() {
     try {
       const pinned = await isPinnedToThisTab();
       if (pinned) {
-        await RunctxBridge.PayloadWatcher.copyPayloadIfNeeded({
+        await __RUNCTX__.PayloadWatcher.copyPayloadIfNeeded({
           getState: getRuntimeState,
           setState: setRuntimeState,
           onSwitch: handleSwitchPayload,
@@ -154,7 +154,7 @@ function startResultInterval() {
     try {
       const pinned = await isPinnedToThisTab();
       if (pinned) {
-        await RunctxBridge.ResultWatcher.pasteResultIfNeeded({
+        await __RUNCTX__.ResultWatcher.pasteResultIfNeeded({
           getState: getRuntimeState,
           setState: setRuntimeState,
         });
@@ -204,7 +204,7 @@ async function handleSwitchPayload(payload) {
     const showToastsState = await chrome.storage.local.get(["showToasts"]);
     const showToasts = showToastsState.showToasts !== false;
     if (showToasts) {
-      window.RunctxBridge.showToast(`🔄 Switching to ${target}...`, "info");
+      window.__RUNCTX__.showToast(`🔄 Switching to ${target}...`, "info");
     }
 
     const result = await new Promise((resolve, reject) => {
@@ -226,31 +226,31 @@ async function handleSwitchPayload(payload) {
 
     if (result?.ok) {
       if (showToasts) {
-        window.RunctxBridge.showToast(`✅ Switched to ${target}`, "success");
+        window.__RUNCTX__.showToast(`✅ Switched to ${target}`, "success");
       }
       // Hash phải dùng id giống payload-watcher để dedup đúng
       let hash;
       try {
         if (parsed.id) {
-          hash = window.RunctxBridge.HashUtils.hashText(String(parsed.id));
+          hash = window.__RUNCTX__.HashUtils.hashText(String(parsed.id));
         } else {
-          hash = window.RunctxBridge.HashUtils.hashText(payload);
+          hash = window.__RUNCTX__.HashUtils.hashText(payload);
         }
       } catch {
-        hash = window.RunctxBridge.HashUtils.hashText(payload);
+        hash = window.__RUNCTX__.HashUtils.hashText(payload);
       }
       setRuntimeState({ lastCodeHash: hash });
       await chrome.storage.local.set({ lastCodeHash: hash });
       return true;
     } else {
       if (showToasts) {
-        window.RunctxBridge.showToast(`❌ Switch failed: ${result?.error || "unknown"}`, "error");
+        window.__RUNCTX__.showToast(`❌ Switch failed: ${result?.error || "unknown"}`, "error");
       }
-      window.RunctxBridge.Logger?.error("Switch failed", { error: result?.error });
+      window.__RUNCTX__.Logger?.error("Switch failed", { error: result?.error });
       return false;
     }
   } catch (e) {
-    window.RunctxBridge.Logger?.error("Switch payload parse error", e);
+    window.__RUNCTX__.Logger?.error("Switch payload parse error", e);
     return false;
   }
 }

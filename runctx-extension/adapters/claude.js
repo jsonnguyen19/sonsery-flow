@@ -1,5 +1,5 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
 function isVisible(el) {
   if (!el) return false;
@@ -20,7 +20,7 @@ function isEnabledButton(el) {
   );
 }
 
-window.RunctxBridge.AppAdapters.claude = {
+window.__RUNCTX__.AppAdapters.claude = {
   matches: () => location.hostname.includes("claude.ai"),
 
   getChatInput: () => {

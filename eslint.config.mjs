@@ -97,8 +97,9 @@ export default [
         ...globals.browser,
         // Chrome Extension APIs
         chrome: "readonly",
-        // Global bridge namespace
-        RunctxBridge: "writable",
+        // Global bridge namespaces
+        __RUNCTX__: "writable",
+        __RUNCTX_POPUP__: "writable",
         // Cross-file globals
         ...runctxGlobals,
       },

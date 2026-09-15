@@ -1,4 +1,4 @@
-window.RunctxBridge = window.RunctxBridge || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
 // SPEED MULTIPLIER (content script side)
@@ -50,7 +50,7 @@ if (chrome?.storage?.onChanged) {
   });
 }
 
-window.RunctxBridge.Speed = {
+window.__RUNCTX__.Speed = {
   getFactor: () => currentSpeedFactor,
   scale: (ms) => Math.round(ms * currentSpeedFactor),
   normalizeSpeedMode,

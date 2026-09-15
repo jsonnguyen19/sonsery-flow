@@ -1,5 +1,5 @@
-window.RunctxBridge = window.RunctxBridge || {};
-window.RunctxBridge.AppAdapters = window.RunctxBridge.AppAdapters || {};
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
 function isVisible(el) {
   if (!el) return false;
@@ -10,7 +10,7 @@ function isVisible(el) {
   );
 }
 
-window.RunctxBridge.AppAdapters.kimi = {
+window.__RUNCTX__.AppAdapters.kimi = {
   matches: () => location.hostname.includes("kimi.ai") || location.hostname.includes("kimi.com"),
 
   getChatInput: () => {
