@@ -100,7 +100,7 @@ function setupManualControls() {
 
   clearToolsBtn.addEventListener("click", async () => {
     clearToolsBtn.disabled = true;
-    clearToolsBtn.textContent = "⏳ ...";
+    clearToolsBtn.textContent = "Clearing...";
 
     try {
       // 1. Clear clipboard (browser side)
@@ -150,7 +150,7 @@ function setupManualControls() {
       toastInTab("❌ Failed to clear: " + error.message, "error");
     } finally {
       clearToolsBtn.disabled = false;
-      clearToolsBtn.textContent = "🧹 Clear";
+      clearToolsBtn.textContent = "Clear clipboard & result";
     }
   });
 }

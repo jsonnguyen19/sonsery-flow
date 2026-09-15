@@ -115,7 +115,7 @@ window.__RUNCTX__.PayloadWatcher = {
 
       // Sticky in-progress indicator: stays until the matching result arrives.
       // Applies to both manual and automation modes when toasts are enabled.
-      window.__RUNCTX__.showStickyToast("runctx-progress", "⏳ Processing...", "info");
+      window.__RUNCTX__.showStickyToast("runctx-progress", "Processing...", "info");
     }
     window.__RUNCTX__.Logger?.info("Payload copied after stable wait", {
       hash: stableHash,

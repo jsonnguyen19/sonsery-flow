@@ -44,9 +44,11 @@ async function renderPinBtn() {
   const pinnedTabId = state.pinnedTabId || null;
   const isPinned = pinnedTabId === tab?.id;
   const pinTabBtn = document.getElementById("pinTabBtn");
-  pinTabBtn.textContent = isPinned ? "📌 Unpin Tab" : "📌 Pin Tab";
-  pinTabBtn.style.background = isPinned ? "rgba(56,189,248,0.25)" : "rgba(148,163,184,0.08)";
-  pinTabBtn.style.borderColor = isPinned ? "rgba(56,189,248,0.6)" : "var(--border)";
+  pinTabBtn.textContent = isPinned ? "Unpin this tab" : "Pin this tab";
+  pinTabBtn.classList.toggle("pinned", isPinned);
+  pinTabBtn.style.background = "";
+  pinTabBtn.style.borderColor = "";
+  pinTabBtn.style.color = "";
 }
 
 function updateManualControls() {
@@ -61,8 +63,9 @@ function renderBadge() {
   const badgeEl = document.getElementById("badge");
   const isOn = automationInput.checked;
   badgeEl.textContent = isOn ? "ON" : "OFF";
-  badgeEl.style.background = isOn ? "#22c55e" : "#fb7185";
-  badgeEl.style.color = isOn ? "#052e16" : "#450a0a";
+  badgeEl.className = isOn ? "badge on" : "badge off";
+  badgeEl.style.background = "";
+  badgeEl.style.color = "";
   // Keep manual controls visibility in sync with badge state
   updateManualControls();
 }
