@@ -4,7 +4,7 @@ RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
 
 # Whitelist rieng cho Bridge RPC. KHONG dung chung RUNCTX_TOOLS vi RUNCTX_TOOLS
 # chua tool ghi/nguy hiem (shell, replace, write). RPC chi cho tool doc.
-RPC_TOOLS = {"git", "list", "tree", "search", "grep", "stat"}
+RPC_TOOLS = {"git", "list", "tree", "search", "grep", "stat", "read"}
 
 CONFIG_DIR_NAME = ".config"
 CONFIG_APP_NAME = "sonsery"

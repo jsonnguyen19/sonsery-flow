@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="popup/stats.css" />
     <link rel="stylesheet" href="popup/roles.css" />
     <link rel="stylesheet" href="popup/buttons.css" />
+    <link rel="stylesheet" href="popup/project.css" />
   </head>
   <body>
     <main class="card">
@@ -109,15 +110,27 @@
 
       <!-- Tab: Project -->
       <div id="tab-project" class="tab-content">
-        <div class="section-header">Git</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2)">
-          <button id="projGitStatusBtn" class="action-btn">Status</button>
-          <button id="projGitLogBtn" class="action-btn">Log</button>
+        <!-- Sub Navigation -->
+        <div class="proj-subtabs">
+          <button id="projNavGit" class="proj-subtab-btn active" data-panel="git">🌿 Git</button>
+          <button id="projNavFiles" class="proj-subtab-btn" data-panel="files">📁 Tree</button>
+          <button id="projNavSearch" class="proj-subtab-btn" data-panel="search">🔍 Search</button>
+          <button id="projNavViewer" class="proj-subtab-btn" data-panel="viewer">👁️ Viewer</button>
         </div>
 
-        <div class="section-divider">
-          <div class="section-header">Files</div>
-          <div style="display: flex; gap: var(--sp-2); align-items: center">
+        <!-- Git Control Panel -->
+        <div id="projPanelGit" class="proj-panel active">
+          <div class="proj-btn-group">
+            <button id="projGitStatusBtn" class="action-btn primary">Status</button>
+            <button id="projGitDiffBtn" class="action-btn">Diff</button>
+            <button id="projGitLogBtn" class="action-btn">Log</button>
+            <button id="projGitBranchBtn" class="action-btn">Branch</button>
+          </div>
+        </div>
+
+        <!-- Files / Tree Control Panel -->
+        <div id="projPanelFiles" class="proj-panel">
+          <div class="proj-row">
             <input
               id="projPathInput"
               type="text"
@@ -125,27 +138,110 @@
               value="."
               style="flex: 1"
             />
-            <button id="projTreeBtn" class="action-btn" style="width: auto; padding: 6px 12px">
+            <div class="proj-seg-control" id="projDepthControls">
+              <button class="proj-seg-btn" data-depth="1">L1</button>
+              <button class="proj-seg-btn active" data-depth="2">L2</button>
+              <button class="proj-seg-btn" data-depth="3">L3</button>
+              <button class="proj-seg-btn" data-depth="0">All</button>
+            </div>
+            <button
+              id="projTreeBtn"
+              class="action-btn primary"
+              style="width: auto; padding: 5px 10px"
+            >
               Tree
             </button>
           </div>
-          <div style="margin-top: var(--sp-2)">
-            <button id="projStatBtn" class="action-btn">Stat this path</button>
-          </div>
         </div>
 
-        <div class="section-divider">
-          <div class="section-header">Search</div>
-          <div style="display: flex; gap: var(--sp-2); align-items: center">
-            <input id="projSearchInput" type="text" placeholder="query" style="flex: 1" />
-            <button id="projSearchBtn" class="action-btn" style="width: auto; padding: 6px 12px">
+        <!-- Search Control Panel -->
+        <div id="projPanelSearch" class="proj-panel">
+          <div class="proj-row">
+            <input
+              id="projSearchInput"
+              type="text"
+              placeholder="Search files or keywords..."
+              style="flex: 1"
+            />
+            <div class="proj-seg-control" id="projSearchModeControls">
+              <button class="proj-seg-btn active" data-mode="name">Name</button>
+              <button class="proj-seg-btn" data-mode="content">Grep</button>
+            </div>
+            <button
+              id="projSearchBtn"
+              class="action-btn primary"
+              style="width: auto; padding: 5px 10px"
+            >
               Search
             </button>
           </div>
         </div>
 
-        <div class="section-divider">
-          <div id="projOutput" class="proj-output">No output yet.</div>
+        <!-- Viewer Control Panel (handles active file context & quick back) -->
+        <div id="projPanelViewer" class="proj-panel">
+          <div class="proj-row" style="justify-content: space-between">
+            <button
+              id="projBackBtn"
+              class="action-btn"
+              style="width: auto; padding: 4px 10px; font-size: var(--fs-xs)"
+            >
+              ← Back to list
+            </button>
+            <span
+              id="projViewerFileLabel"
+              style="
+                font-size: var(--fs-xs);
+                color: var(--text-dim);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                flex: 1;
+                text-align: right;
+                margin-left: 8px;
+              "
+              >No file opened</span
+            >
+          </div>
+        </div>
+
+        <!-- Interactive Visual Viewer Card -->
+        <div class="proj-viewer-card">
+          <div class="proj-viewer-header">
+            <div style="display: flex; align-items: center; gap: 3px; margin-right: 6px">
+              <button id="projHistoryBackBtn" class="proj-viewer-tool-btn" title="Back" disabled>
+                ←
+              </button>
+              <button
+                id="projHistoryForwardBtn"
+                class="proj-viewer-tool-btn"
+                title="Forward"
+                disabled
+              >
+                →
+              </button>
+            </div>
+            <div id="projViewerTitle" class="proj-viewer-title" style="flex: 1">🌿 Git Status</div>
+            <div class="proj-viewer-tools">
+              <button id="projCopyBtn" class="proj-viewer-tool-btn" title="Copy output">
+                Copy
+              </button>
+              <button id="projRawToggleBtn" class="proj-viewer-tool-btn" title="Toggle raw JSON">
+                Raw
+              </button>
+            </div>
+          </div>
+          <div class="proj-viewer-body">
+            <!-- Visual Container -->
+            <div id="projVisualView">
+              <div class="proj-state-empty">
+                <span
+                  >Click <strong>Status</strong> or <strong>Tree</strong> to inspect project.</span
+                >
+              </div>
+            </div>
+            <!-- Raw JSON Container (hidden by default) -->
+            <pre id="projOutput" class="proj-raw-box" style="display: none">No output yet.</pre>
+          </div>
         </div>
       </div>
 

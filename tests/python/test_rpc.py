@@ -93,7 +93,6 @@ def test_rpc_tools_does_not_include_write_tools():
     assert "shell" not in watchctx.RPC_TOOLS
     assert "write" not in watchctx.RPC_TOOLS
     assert "replace" not in watchctx.RPC_TOOLS
-    assert "read" not in watchctx.RPC_TOOLS
 
 
 def test_symlink_escape_rejected(tmp_path):

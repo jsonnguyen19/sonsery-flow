@@ -35,6 +35,11 @@ function setupTabs() {
       if (tabName === "skills") {
         await renderSkills();
       }
+
+      // Auto-load project status when opening project tab
+      if (tabName === "project") {
+        window.__RUNCTX_POPUP__?.onProjectTabActivated?.();
+      }
     });
   });
 }

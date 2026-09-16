@@ -196,6 +196,7 @@ def test_all_rpc_tools_return_id():
         ("tree", {"path": "runctx/utils"}),
         ("search", {"query": "rpc", "mode": "name", "path": "runctx"}),
         ("grep", {"query": "rpc", "path": "runctx"}),
+        ("read", {"path": "package.json"}),
     ]:
         status, body = _rpc(tool, params, req_id=777)
         assert status == 200, (tool, body)
