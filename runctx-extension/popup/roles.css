@@ -70,3 +70,10 @@
 .role-indicator.none {
   background: var(--text-mute);
 }
+
+/* Manual tab switch (Switch Tab section) */
+.goto-role-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
