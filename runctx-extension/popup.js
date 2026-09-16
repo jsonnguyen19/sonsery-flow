@@ -27,6 +27,9 @@ setupSettingsAutoSave();
 // Setup role buttons
 setupRoleButtons();
 
+// Setup manual goto-role (switch tab) buttons
+setupGotoRoleButtons();
+
 // Setup pin button
 setupPinButton();
 
@@ -56,10 +59,6 @@ setTimeout(() => {
 
 // Render initial state
 render();
-
-// When the side panel opens, collapse the web sidebar (if any)
-// so web content and the panel can be used simultaneously.
-autoCollapseSidebar();
 
 // Refresh stats/history periodically
 setInterval(async () => {
