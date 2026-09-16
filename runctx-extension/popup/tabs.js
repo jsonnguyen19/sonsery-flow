@@ -52,10 +52,9 @@ async function renderPinBtn() {
 }
 
 function updateManualControls() {
-  const automationInput = document.getElementById("automation");
   const manualControls = document.getElementById("manualControls");
-  const isOn = automationInput.checked;
-  manualControls.style.display = isOn ? "none" : "block";
+  // Quick Actions luôn hiển thị, kể cả khi automation ON
+  manualControls.style.display = "block";
 }
 
 function renderBadge() {
