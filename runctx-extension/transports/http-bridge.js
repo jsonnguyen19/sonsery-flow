@@ -66,4 +66,35 @@ window.__RUNCTX__.HttpBridgeTransport = {
       return false;
     }
   },
+
+  /**
+   * Goi Bridge RPC: hoi backend truc tiep, nhan ket qua ngay.
+   * Tra { ok, status, data } hoac { error } neu transport loi.
+   *
+   * @param {string} tool  - vd "git", "stat", "list", "tree", "search", "grep"
+   * @param {object} params - tham so tool (relative path, query, action...)
+   */
+  async callRpc(tool, params = {}) {
+    const logger = window.__RUNCTX__.Logger;
+
+    try {
+      const response = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_RPC", tool, params }, (res) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else if (res?.error) {
+            reject(new Error(res.error));
+          } else {
+            resolve(res);
+          }
+        });
+      });
+
+      logger.info("Bridge RPC finished", { tool, status: response.status });
+      return response;
+    } catch (error) {
+      logger.error("Bridge RPC failed", error);
+      return { ok: false, status: 0, data: null, error: error.message };
+    }
+  },
 };

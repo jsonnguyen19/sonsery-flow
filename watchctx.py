@@ -31,9 +31,11 @@ from runctx.constants import (
     BRIDGE_PORT,
     CONFIG_APP_NAME,
     CONFIG_DIR_NAME,
+    RPC_TOOLS,
     RUNCTX_TOOLS,
 )
 from runctx.payload import invalid_result, parse_runctx_payload
+from runctx.rpc import handle_rpc_request, validate_request_only
 from runctx.runner import run_runctx
 from runctx.state import (
     consume_latest_result,
@@ -54,10 +56,13 @@ __all__ = [
     "BRIDGE_PORT",
     "CONFIG_APP_NAME",
     "CONFIG_DIR_NAME",
+    "RPC_TOOLS",
     "RUNCTX_TOOLS",
     # bridge
     "BridgeHandler",
+    "handle_rpc_request",
     "start_bridge_server",
+    "validate_request_only",
     # clipboard
     "_get_clipboard_linux",
     "_get_clipboard_macos",
