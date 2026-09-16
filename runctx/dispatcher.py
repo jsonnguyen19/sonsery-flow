@@ -13,6 +13,7 @@ from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
     handle_git,
     handle_list,
+    handle_read_file,
     handle_search,
     handle_stat,
 )
@@ -36,9 +37,13 @@ def _dispatch_shell(payload: Dict[str, Any]) -> Result:
 
 
 def _dispatch_read(payload: Dict[str, Any]) -> Result:
+    if "path" in payload and "files" not in payload:
+        results = handle_read_file(payload)
+        all_success = all(r.get("success", False) for r in results)
+        return all_success, results, None if all_success else "read failed"
     files = payload.get("files", [])
     if not files:
-        return False, [], "Read tool requires 'files' array"
+        return False, [], "Read tool requires 'files' array or 'path' string"
     results = handle_read(files)
     all_success = all(r.get("success", False) for r in results)
     return all_success, results, None if all_success else "Some files failed to read"

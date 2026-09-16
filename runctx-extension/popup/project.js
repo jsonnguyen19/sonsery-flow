@@ -1,71 +1,1007 @@
 // ============================================================
-// PROJECT TAB
+// PROJECT TAB — VISUAL INTERACTIVE UI & NAVIGATION
 // ============================================================
-// Goi read-only tools qua RpcClient (Bridge RPC).
-// Khong goi chrome.runtime.sendMessage hay /rpc truc tiep.
+// Consumes Bridge RPC (RpcClient) without needing external editor (VSCode).
+// Features:
+// - Full History Stack (Back & Forward) between list views & detail views
+// - Visual Git Status / Diff / Log / Branch
+// - File Tree with depth filtering & directory expand/collapse
+// - File Search (name glob) & Grep (keyword snippet)
+// - Code & Diff Viewer with line numbers
 
-function projRender(text) {
-  const el = document.getElementById("projOutput");
-  if (el) el.textContent = text;
-}
+(() => {
+  // State
+  const state = {
+    activePanel: "git", // 'git' | 'files' | 'search' | 'viewer'
+    activeDepth: 2, // 1, 2, 3, 0=all
+    searchMode: "name", // 'name' | 'content'
+    isRawMode: false,
+    lastRawText: "No output yet.",
+    lastCopiedText: "",
+    treeEntries: [],
+    treeCollapsedDirs: new Set(),
+    activeFilePath: "",
+  };
 
-function projRenderJson(obj) {
-  projRender(JSON.stringify(obj, null, 2));
-}
+  // History Navigation Stack
+  const historyStack = [];
+  const forwardStack = [];
+  let currentState = null;
 
-async function projCall(label, fn) {
-  projRender(`${label}...`);
-  try {
-    const res = await fn();
-    projRenderJson(res);
-  } catch (e) {
-    projRender(`${label} error: ${e.message}`);
+  // Cache for quick tab switching without re-fetch
+  const cache = {
+    gitStatus: null,
+    gitLog: null,
+    gitBranch: null,
+    treeEntries: null,
+    searchResult: null,
+  };
+
+  // Utility helpers
+  function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
-}
 
-function projPath() {
-  const el = document.getElementById("projPathInput");
-  const v = (el?.value || "").trim();
-  return v || ".";
-}
-
-function projQuery() {
-  const el = document.getElementById("projSearchInput");
-  return (el?.value || "").trim();
-}
-
-function setupProjectTab() {
-  const Rpc = window.__RUNCTX__?.RpcClient;
-  if (!Rpc) {
-    console.warn("[popup] RpcClient not available");
-    return;
+  function getFileIcon(path) {
+    if (path.endsWith("/")) return "📁";
+    const ext = path.split(".").pop().toLowerCase();
+    switch (ext) {
+      case "js":
+      case "mjs":
+      case "jsx":
+        return "🟨";
+      case "ts":
+      case "tsx":
+        return "🔷";
+      case "py":
+        return "🐍";
+      case "json":
+        return "📦";
+      case "html":
+        return "🌐";
+      case "css":
+        return "🎨";
+      case "md":
+      case "txt":
+        return "📝";
+      case "sh":
+      case "bash":
+        return "⚙️";
+      default:
+        return "📄";
+    }
   }
 
-  document.getElementById("projGitStatusBtn")?.addEventListener("click", () => {
-    projCall("git status", () => Rpc.gitStatus());
-  });
+  function setViewerTitle(html) {
+    const el = document.getElementById("projViewerTitle");
+    if (el) el.innerHTML = html;
+  }
 
-  document.getElementById("projGitLogBtn")?.addEventListener("click", () => {
-    projCall("git log", () => Rpc.gitLog(20));
-  });
+  function showLoading(msg = "Loading...") {
+    const vis = document.getElementById("projVisualView");
+    if (vis) {
+      vis.innerHTML = `
+        <div class="proj-state-loading">
+          <div class="proj-spinner"></div>
+          <span>${escapeHtml(msg)}</span>
+        </div>
+      `;
+    }
+  }
 
-  document.getElementById("projTreeBtn")?.addEventListener("click", () => {
-    projCall("tree", () => Rpc.tree(projPath()));
-  });
+  function showError(msg) {
+    const vis = document.getElementById("projVisualView");
+    if (vis) {
+      vis.innerHTML = `
+        <div class="proj-state-error">
+          <span>⚠️ ${escapeHtml(msg)}</span>
+        </div>
+      `;
+    }
+  }
 
-  document.getElementById("projStatBtn")?.addEventListener("click", () => {
-    projCall("stat", () => Rpc.stat(projPath()));
-  });
+  function unwrapRpc(res) {
+    if (!res) return { ok: false, error: "No response from Bridge" };
+    if (!res.ok) return { ok: false, error: res.error || `HTTP ${res.status}` };
+    const body = res.data;
+    if (!body) return { ok: false, error: "Empty response body" };
+    if (!body.success) return { ok: false, error: body.error || "Backend error" };
+    const list = Array.isArray(body.data) ? body.data : [];
+    const item = list[0] || {};
+    if (item.success === false) return { ok: false, error: item.error || "Operation failed" };
+    return { ok: true, item, list, body };
+  }
 
-  document.getElementById("projSearchBtn")?.addEventListener("click", () => {
-    const q = projQuery();
-    if (!q) {
-      projRender("Search: enter a query first.");
+  function setRawOutput(data) {
+    state.lastRawText = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    const out = document.getElementById("projOutput");
+    if (out) out.textContent = state.lastRawText;
+  }
+
+  function copyToClipboard(text, btn) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => {
+        btn.textContent = orig;
+      }, 1200);
+    });
+  }
+
+  // History & Nav Buttons
+  function updateNavButtons() {
+    const backBtn = document.getElementById("projHistoryBackBtn");
+    const fwdBtn = document.getElementById("projHistoryForwardBtn");
+    const panelBackBtn = document.getElementById("projBackBtn");
+
+    if (backBtn) backBtn.disabled = historyStack.length === 0;
+    if (fwdBtn) fwdBtn.disabled = forwardStack.length === 0;
+
+    if (panelBackBtn) {
+      if (historyStack.length > 0) {
+        const prev = historyStack[historyStack.length - 1];
+        panelBackBtn.textContent = `← Back to ${prev.navLabel || "previous"}`;
+        panelBackBtn.disabled = false;
+        panelBackBtn.style.opacity = "1";
+      } else {
+        panelBackBtn.textContent = "← Back";
+        panelBackBtn.disabled = true;
+        panelBackBtn.style.opacity = "0.4";
+      }
+    }
+  }
+
+  function pushState(newState) {
+    if (currentState) {
+      historyStack.push(currentState);
+      forwardStack.length = 0;
+    }
+    currentState = newState;
+    applyState(currentState);
+  }
+
+  function goBack() {
+    if (historyStack.length === 0) return;
+    forwardStack.push(currentState);
+    currentState = historyStack.pop();
+    applyState(currentState);
+  }
+
+  function goForward() {
+    if (forwardStack.length === 0) return;
+    historyStack.push(currentState);
+    currentState = forwardStack.pop();
+    applyState(currentState);
+  }
+
+  function applyState(s) {
+    if (!s) return;
+    state.activePanel = s.panel;
+    switchPanel(s.panel, false);
+    setViewerTitle(s.title || "");
+
+    const fileLabel = document.getElementById("projViewerFileLabel");
+    if (fileLabel) fileLabel.textContent = s.fileLabel || "";
+
+    if (s.rawText) setRawOutput(s.rawText);
+    state.lastCopiedText = s.copiedText || "";
+
+    if (typeof s.render === "function") {
+      s.render();
+    }
+    updateNavButtons();
+  }
+
+  // Panel Navigation UI
+  function switchPanel(panelName, clearForward = true) {
+    state.activePanel = panelName;
+
+    document.querySelectorAll(".proj-subtab-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-panel") === panelName);
+    });
+
+    document.querySelectorAll(".proj-panel").forEach((p) => {
+      p.classList.remove("active");
+    });
+    const activeP = document.getElementById(
+      `projPanel${panelName.charAt(0).toUpperCase() + panelName.slice(1)}`
+    );
+    if (activeP) activeP.classList.add("active");
+  }
+
+  // ------------------------------------------------------------
+  // 1. GIT VISUAL RENDERERS
+  // ------------------------------------------------------------
+
+  function parseGitStatus(output) {
+    const lines = (output || "").split("\n");
+    let branch = "detached";
+    const staged = [];
+    const unstaged = [];
+    const untracked = [];
+
+    for (const rawLine of lines) {
+      const line = rawLine.trimEnd();
+      if (!line) continue;
+      if (line.startsWith("## ")) {
+        branch = line.replace("## ", "").trim();
+        continue;
+      }
+
+      const code = line.substring(0, 2);
+      const file = line.substring(3).trim();
+
+      if (code === "??") {
+        untracked.push({ code: "?", file });
+      } else {
+        const x = code[0];
+        const y = code[1];
+        if (x && x !== " " && x !== "?") {
+          staged.push({ code: x, file });
+        }
+        if (y && y !== " " && y !== "?") {
+          unstaged.push({ code: y, file });
+        }
+      }
+    }
+
+    return { branch, staged, unstaged, untracked, raw: output };
+  }
+
+  function renderGitStatus(statusObj) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    const totalChanges =
+      statusObj.staged.length + statusObj.unstaged.length + statusObj.untracked.length;
+
+    let html = `
+      <div class="proj-git-status-wrap">
+        <div class="proj-row" style="justify-content: space-between">
+          <div class="proj-branch-badge">🌿 ${escapeHtml(statusObj.branch)}</div>
+          <button id="projGitStatusRefreshBtn" class="proj-viewer-tool-btn">↻ Refresh</button>
+        </div>
+    `;
+
+    if (totalChanges === 0) {
+      html += `
+        <div class="proj-state-empty">
+          <span>✨ Working tree clean — no uncommitted changes.</span>
+        </div>
+      </div>`;
+      vis.innerHTML = html;
+      vis
+        .querySelector("#projGitStatusRefreshBtn")
+        ?.addEventListener("click", () => loadGitStatus(true));
       return;
     }
-    projCall("search", () => Rpc.search(q, { path: projPath(), mode: "content" }));
-  });
-}
 
-window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
-window.__RUNCTX_POPUP__.setupProjectTab = setupProjectTab;
+    function renderGroup(title, files, count) {
+      if (!files.length) return "";
+      let groupHtml = `
+        <div class="proj-git-group">
+          <div class="proj-git-group-title">
+            <span>${title}</span>
+            <span class="proj-count-pill">${count}</span>
+          </div>
+      `;
+      for (const f of files) {
+        let badgeClass = "badge-m";
+        if (f.code === "A") badgeClass = "badge-a";
+        else if (f.code === "D") badgeClass = "badge-d";
+        else if (f.code === "?") badgeClass = "badge-q";
+
+        const isCurrent = state.activeFilePath === f.file;
+        groupHtml += `
+          <div class="proj-file-row ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(f.file)}">
+            <div class="proj-file-left" data-action="diff">
+              <span class="proj-file-badge ${badgeClass}">${escapeHtml(f.code)}</span>
+              <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
+            </div>
+            <div class="proj-file-actions">
+              <button class="proj-row-action-btn" data-action="diff" title="View Diff">Diff</button>
+              <button class="proj-row-action-btn" data-action="view" title="View File">View</button>
+            </div>
+          </div>
+        `;
+      }
+      groupHtml += `</div>`;
+      return groupHtml;
+    }
+
+    html += renderGroup("Staged Changes", statusObj.staged, statusObj.staged.length);
+    html += renderGroup("Changes (Unstaged)", statusObj.unstaged, statusObj.unstaged.length);
+    html += renderGroup("Untracked Files", statusObj.untracked, statusObj.untracked.length);
+    html += `</div>`;
+
+    vis.innerHTML = html;
+
+    vis
+      .querySelector("#projGitStatusRefreshBtn")
+      ?.addEventListener("click", () => loadGitStatus(true));
+    vis.querySelectorAll(".proj-file-row").forEach((row) => {
+      const filePath = row.getAttribute("data-file");
+      row.querySelectorAll("[data-action='diff']").forEach((el) => {
+        el.addEventListener("click", () => loadGitDiff(filePath));
+      });
+      row.querySelectorAll("[data-action='view']").forEach((el) => {
+        el.addEventListener("click", () => loadFileContent(filePath));
+      });
+    });
+  }
+
+  async function loadGitStatus(forceRefresh = false) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+
+    if (!forceRefresh && cache.gitStatus) {
+      pushState({
+        panel: "git",
+        navLabel: "Git Status",
+        title: "🌿 Git Status",
+        viewType: "git-status",
+        render: () => renderGitStatus(cache.gitStatus),
+        rawText: cache.gitStatus.raw || "",
+        copiedText: cache.gitStatus.raw || "",
+      });
+      return;
+    }
+
+    showLoading("Fetching git status...");
+    try {
+      const res = await Rpc.gitStatus();
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const parsed = parseGitStatus(u.item?.output || "");
+        cache.gitStatus = parsed;
+        pushState({
+          panel: "git",
+          navLabel: "Git Status",
+          title: "🌿 Git Status",
+          viewType: "git-status",
+          render: () => renderGitStatus(parsed),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: u.item?.output || "",
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 2. GIT DIFF & CODE VIEWER
+  // ------------------------------------------------------------
+
+  function renderDiffViewer(diffText, targetPath = "") {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    if (!diffText || !diffText.trim()) {
+      vis.innerHTML = `
+        <div class="proj-state-empty">
+          <span>No diff detected for <strong>${escapeHtml(targetPath || "Working Tree")}</strong>.</span>
+        </div>
+      `;
+      return;
+    }
+
+    const lines = diffText.split("\n");
+    let rowsHtml = "";
+    let lineNo = 1;
+
+    for (const line of lines) {
+      let rowClass = "";
+      if (line.startsWith("+") && !line.startsWith("+++")) {
+        rowClass = "diff-add";
+      } else if (line.startsWith("-") && !line.startsWith("---")) {
+        rowClass = "diff-del";
+      } else if (line.startsWith("@@ ")) {
+        rowClass = "diff-hunk";
+      }
+
+      rowsHtml += `
+        <div class="proj-code-row ${rowClass}">
+          <div class="proj-code-num">${lineNo++}</div>
+          <div class="proj-code-text">${escapeHtml(line) || " "}</div>
+        </div>
+      `;
+    }
+
+    vis.innerHTML = `
+      <div class="proj-code-viewer">
+        <div class="proj-code-lines">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
+  async function loadGitDiff(path = "") {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    state.activeFilePath = path;
+
+    showLoading(`Fetching diff ${path || "all"}...`);
+    try {
+      const res = await Rpc.gitDiff(path);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const diffText = u.item?.output || "";
+        pushState({
+          panel: "viewer",
+          navLabel: path ? `Diff: ${path}` : "Git Diff",
+          title: `🌿 Diff: <strong>${escapeHtml(path || "Working Tree")}</strong>`,
+          fileLabel: path ? `Diff: ${path}` : "Working Tree Diff",
+          viewType: "git-diff",
+          render: () => renderDiffViewer(diffText, path),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: diffText,
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  function renderGitLog(output) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    const lines = (output || "").split("\n").filter((l) => l.trim());
+    if (!lines.length) {
+      vis.innerHTML = `<div class="proj-state-empty"><span>No commits found.</span></div>`;
+      return;
+    }
+
+    let html = `<div class="proj-log-list">`;
+    for (const line of lines) {
+      const parts = line.split(" ");
+      const hash = parts[0];
+      const msg = parts.slice(1).join(" ");
+      html += `
+        <div class="proj-log-item">
+          <div class="proj-log-meta">
+            <span class="proj-hash-pill" title="Commit hash">${escapeHtml(hash)}</span>
+          </div>
+          <div class="proj-log-msg">${escapeHtml(msg)}</div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+    vis.innerHTML = html;
+  }
+
+  async function loadGitLog(forceRefresh = false) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+
+    if (!forceRefresh && cache.gitLog) {
+      pushState({
+        panel: "git",
+        navLabel: "Git Log",
+        title: "🌿 Git Log (Recent Commits)",
+        viewType: "git-log",
+        render: () => renderGitLog(cache.gitLog),
+        copiedText: cache.gitLog,
+      });
+      return;
+    }
+
+    showLoading("Fetching git log...");
+    try {
+      const res = await Rpc.gitLog(25);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const output = u.item?.output || "";
+        cache.gitLog = output;
+        pushState({
+          panel: "git",
+          navLabel: "Git Log",
+          title: "🌿 Git Log (Recent Commits)",
+          viewType: "git-log",
+          render: () => renderGitLog(output),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: output,
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  async function loadGitBranch() {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    showLoading("Fetching git branches...");
+    try {
+      const res = await Rpc.gitBranch();
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const output = u.item?.output || "";
+        const lines = output.split("\n").filter((l) => l.trim());
+        const renderBranches = () => {
+          let html = `<div class="proj-git-status-wrap"><div class="proj-git-group">`;
+          for (const l of lines) {
+            const isCurrent = l.startsWith("*");
+            const bName = l.replace("*", "").trim();
+            html += `
+              <div class="proj-file-row">
+                <div class="proj-file-left">
+                  <span class="proj-file-badge ${isCurrent ? "badge-a" : ""}">${isCurrent ? "★ Active" : "Branch"}</span>
+                  <span class="proj-file-path">${escapeHtml(bName)}</span>
+                </div>
+              </div>
+            `;
+          }
+          html += `</div></div>`;
+          const vis = document.getElementById("projVisualView");
+          if (vis) vis.innerHTML = html;
+        };
+        pushState({
+          panel: "git",
+          navLabel: "Git Branches",
+          title: `🌿 Git Branches (${lines.length})`,
+          viewType: "git-branch",
+          render: renderBranches,
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: output,
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 3. FILE TREE VIEWER
+  // ------------------------------------------------------------
+
+  function getPathDepth(p) {
+    const clean = p.replace(/\/$/, "");
+    if (!clean || clean === ".") return 0;
+    return clean.split("/").length;
+  }
+
+  function renderFileTree() {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    if (!state.treeEntries || !state.treeEntries.length) {
+      vis.innerHTML = `<div class="proj-state-empty"><span>No directory entries found.</span></div>`;
+      return;
+    }
+
+    const maxDepth = state.activeDepth; // 0 = all
+    let html = `<div class="proj-tree-list">`;
+    for (const entry of state.treeEntries) {
+      const isDir = entry.endsWith("/");
+      const depth = getPathDepth(entry);
+
+      if (maxDepth > 0 && depth > maxDepth) {
+        continue;
+      }
+
+      let isHidden = false;
+      for (const collapsed of state.treeCollapsedDirs) {
+        if (entry.startsWith(collapsed) && entry !== collapsed) {
+          isHidden = true;
+          break;
+        }
+      }
+      if (isHidden) continue;
+
+      const name = entry.replace(/\/$/, "").split("/").pop();
+      const indent = (depth - 1) * 14;
+      const icon = getFileIcon(entry);
+      const isCollapsed = state.treeCollapsedDirs.has(entry);
+      const toggleChar = isDir ? (isCollapsed ? "▶" : "▼") : "";
+      const isCurrent = state.activeFilePath === entry.replace(/\/$/, "");
+
+      html += `
+        <div class="proj-tree-row ${isDir ? "is-dir" : "is-file"} ${isCurrent ? "active-file-row" : ""}"
+             data-path="${escapeHtml(entry)}"
+             data-isdir="${isDir}"
+             style="padding-left: ${Math.max(4, indent)}px">
+          <span class="proj-tree-toggle">${toggleChar}</span>
+          <span class="proj-tree-icon">${icon}</span>
+          <span class="proj-file-path" title="${escapeHtml(entry)}">${escapeHtml(name)}</span>
+        </div>
+      `;
+    }
+    html += `</div>`;
+    vis.innerHTML = html;
+
+    vis.querySelectorAll(".proj-tree-row").forEach((row) => {
+      const path = row.getAttribute("data-path");
+      const isDir = row.getAttribute("data-isdir") === "true";
+
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (isDir) {
+          if (state.treeCollapsedDirs.has(path)) {
+            state.treeCollapsedDirs.delete(path);
+          } else {
+            state.treeCollapsedDirs.add(path);
+          }
+          renderFileTree();
+        } else {
+          loadFileContent(path);
+        }
+      });
+    });
+  }
+
+  async function loadFileTree(forceRefresh = false) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const pathInput = document.getElementById("projPathInput");
+    const rootPath = (pathInput?.value || "").trim() || ".";
+
+    if (!forceRefresh && cache.treeEntries) {
+      state.treeEntries = cache.treeEntries;
+      const maxDepth = state.activeDepth;
+      const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
+      pushState({
+        panel: "files",
+        navLabel: "File Tree",
+        title: `📁 File Tree (${depthLabel})`,
+        viewType: "tree",
+        render: renderFileTree,
+        copiedText: state.treeEntries.join("\n"),
+      });
+      return;
+    }
+
+    showLoading(`Loading tree for '${rootPath}'...`);
+    try {
+      const res = await Rpc.tree(rootPath);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        state.treeEntries = u.item?.entries || [];
+        cache.treeEntries = state.treeEntries;
+        state.treeCollapsedDirs.clear();
+        const maxDepth = state.activeDepth;
+        const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
+        pushState({
+          panel: "files",
+          navLabel: "File Tree",
+          title: `📁 File Tree (${depthLabel})`,
+          viewType: "tree",
+          render: renderFileTree,
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: state.treeEntries.join("\n"),
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 4. SEARCH (NAME & CONTENT / GREP)
+  // ------------------------------------------------------------
+
+  function renderSearchResults(query, mode, data) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    if (mode === "name") {
+      const matches = data.matches || [];
+      if (!matches.length) {
+        vis.innerHTML = `<div class="proj-state-empty"><span>No files match pattern '${escapeHtml(query)}'</span></div>`;
+        return;
+      }
+      let html = `<div class="proj-git-status-wrap"><div class="proj-git-group">`;
+      for (const m of matches) {
+        const icon = getFileIcon(m);
+        const isCurrent = state.activeFilePath === m;
+        html += `
+          <div class="proj-file-row ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(m)}">
+            <div class="proj-file-left">
+              <span class="proj-tree-icon">${icon}</span>
+              <span class="proj-file-path">${escapeHtml(m)}</span>
+            </div>
+            <div class="proj-file-actions">
+              <button class="proj-row-action-btn" data-action="view">View</button>
+            </div>
+          </div>
+        `;
+      }
+      html += `</div></div>`;
+      vis.innerHTML = html;
+
+      vis.querySelectorAll(".proj-file-row").forEach((row) => {
+        const filePath = row.getAttribute("data-file");
+        row.addEventListener("click", () => loadFileContent(filePath));
+      });
+    } else {
+      const lines = data.matches || [];
+      if (!lines.length) {
+        vis.innerHTML = `<div class="proj-state-empty"><span>No lines matching '${escapeHtml(query)}' found.</span></div>`;
+        return;
+      }
+
+      const fileGroups = new Map();
+      for (const raw of lines) {
+        const parts = raw.split(":");
+        if (parts.length >= 3) {
+          const file = parts[0];
+          const lineNo = parts[1];
+          const snippet = parts.slice(2).join(":");
+          if (!fileGroups.has(file)) fileGroups.set(file, []);
+          fileGroups.get(file).push({ lineNo, snippet });
+        }
+      }
+
+      let html = `<div class="proj-search-results">`;
+      for (const [file, items] of fileGroups) {
+        html += `
+          <div class="proj-search-file-group">
+            <div class="proj-search-file-header" data-file="${escapeHtml(file)}">
+              <span>${getFileIcon(file)} ${escapeHtml(file)}</span>
+              <span class="proj-count-pill">${items.length}</span>
+            </div>
+        `;
+        for (const it of items) {
+          const highlighted = escapeHtml(it.snippet).replace(
+            new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+            (m) => `<mark>${m}</mark>`
+          );
+          html += `
+            <div class="proj-search-match-item" data-file="${escapeHtml(file)}" data-line="${it.lineNo}">
+              <span class="proj-line-no">L${it.lineNo}</span>
+              <span class="proj-match-snippet">${highlighted}</span>
+            </div>
+          `;
+        }
+        html += `</div>`;
+      }
+      html += `</div>`;
+      vis.innerHTML = html;
+
+      vis.querySelectorAll(".proj-search-match-item, .proj-search-file-header").forEach((el) => {
+        el.addEventListener("click", () => {
+          const f = el.getAttribute("data-file");
+          loadFileContent(f);
+        });
+      });
+    }
+  }
+
+  async function runSearch() {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const qInput = document.getElementById("projSearchInput");
+    const query = (qInput?.value || "").trim();
+    if (!query) {
+      showError("Please enter a search query.");
+      return;
+    }
+
+    showLoading(`Searching for '${query}' (${state.searchMode})...`);
+    try {
+      const res = await Rpc.search(query, { path: ".", mode: state.searchMode });
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const data = u.item || {};
+        const count =
+          state.searchMode === "name" ? data.matches?.length || 0 : data.matches?.length || 0;
+        const title =
+          state.searchMode === "name"
+            ? `🔍 Files: '<strong>${escapeHtml(query)}</strong>' (${count})`
+            : `🔍 Grep: '<strong>${escapeHtml(query)}</strong>' (${count} hits)`;
+        cache.searchResult = { query, mode: state.searchMode, data, title };
+        pushState({
+          panel: "search",
+          navLabel: `Search: ${query}`,
+          title,
+          viewType: "search",
+          render: () => renderSearchResults(query, state.searchMode, data),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: (data.matches || []).join("\n"),
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 5. CODE FILE CONTENT VIEWER
+  // ------------------------------------------------------------
+
+  function renderCodeViewer(filePath, content) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    const lines = (content || "").split("\n");
+    let rowsHtml = "";
+    let lineNo = 1;
+
+    for (const line of lines) {
+      rowsHtml += `
+        <div class="proj-code-row">
+          <div class="proj-code-num">${lineNo++}</div>
+          <div class="proj-code-text">${escapeHtml(line) || " "}</div>
+        </div>
+      `;
+    }
+
+    vis.innerHTML = `
+      <div class="proj-code-viewer">
+        <div class="proj-code-lines">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
+  async function loadFileContent(filePath) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    state.activeFilePath = filePath;
+
+    showLoading(`Opening ${filePath}...`);
+    try {
+      const res = await Rpc.readFile(filePath);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const content = u.item?.content || "";
+        pushState({
+          panel: "viewer",
+          navLabel: `File: ${filePath}`,
+          title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>`,
+          fileLabel: `Viewing: ${filePath}`,
+          viewType: "code",
+          render: () => renderCodeViewer(filePath, content),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: content,
+        });
+      } else {
+        showError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 6. SETUP & BINDINGS
+  // ------------------------------------------------------------
+
+  function setupProjectTab() {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) {
+      console.warn("[popup] RpcClient not available");
+      return;
+    }
+
+    // Subtabs click
+    document.querySelectorAll(".proj-subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const panel = btn.getAttribute("data-panel");
+        if (panel === "git") {
+          loadGitStatus(false);
+        } else if (panel === "files") {
+          loadFileTree(false);
+        } else if (panel === "search") {
+          if (cache.searchResult) {
+            pushState({
+              panel: "search",
+              navLabel: `Search: ${cache.searchResult.query}`,
+              title: cache.searchResult.title,
+              viewType: "search",
+              render: () =>
+                renderSearchResults(
+                  cache.searchResult.query,
+                  cache.searchResult.mode,
+                  cache.searchResult.data
+                ),
+            });
+          } else {
+            switchPanel("search");
+          }
+        } else if (panel === "viewer") {
+          switchPanel("viewer");
+        }
+      });
+    });
+
+    // Git action buttons
+    document
+      .getElementById("projGitStatusBtn")
+      ?.addEventListener("click", () => loadGitStatus(true));
+    document.getElementById("projGitDiffBtn")?.addEventListener("click", () => loadGitDiff(""));
+    document.getElementById("projGitLogBtn")?.addEventListener("click", () => loadGitLog(true));
+    document.getElementById("projGitBranchBtn")?.addEventListener("click", loadGitBranch);
+
+    // Tree action & depth buttons
+    document.getElementById("projTreeBtn")?.addEventListener("click", () => loadFileTree(true));
+    document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document
+          .querySelectorAll("#projDepthControls .proj-seg-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeDepth = parseInt(btn.getAttribute("data-depth") || "2", 10);
+        const maxDepth = state.activeDepth;
+        const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
+        setViewerTitle(`📁 File Tree (${depthLabel})`);
+        renderFileTree();
+      });
+    });
+
+    // Search controls
+    document.getElementById("projSearchBtn")?.addEventListener("click", runSearch);
+    document.getElementById("projSearchInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runSearch();
+    });
+    document.querySelectorAll("#projSearchModeControls .proj-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document
+          .querySelectorAll("#projSearchModeControls .proj-seg-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.searchMode = btn.getAttribute("data-mode") || "name";
+      });
+    });
+
+    // History Navigation: Back & Forward
+    document.getElementById("projHistoryBackBtn")?.addEventListener("click", goBack);
+    document.getElementById("projHistoryForwardBtn")?.addEventListener("click", goForward);
+    document.getElementById("projBackBtn")?.addEventListener("click", goBack);
+
+    // Copy button
+    const copyBtn = document.getElementById("projCopyBtn");
+    copyBtn?.addEventListener("click", () => {
+      const textToCopy = state.isRawMode
+        ? state.lastRawText
+        : state.lastCopiedText || state.lastRawText;
+      copyToClipboard(textToCopy, copyBtn);
+    });
+
+    // Raw toggle button
+    const rawBtn = document.getElementById("projRawToggleBtn");
+    rawBtn?.addEventListener("click", () => {
+      state.isRawMode = !state.isRawMode;
+      rawBtn.classList.toggle("active", state.isRawMode);
+      const vis = document.getElementById("projVisualView");
+      const out = document.getElementById("projOutput");
+      if (vis) vis.style.display = state.isRawMode ? "none" : "block";
+      if (out) out.style.display = state.isRawMode ? "block" : "none";
+    });
+  }
+
+  function onProjectTabActivated() {
+    if (!currentState) {
+      loadGitStatus(false);
+    }
+  }
+
+  window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+  window.__RUNCTX_POPUP__.setupProjectTab = setupProjectTab;
+  window.__RUNCTX_POPUP__.onProjectTabActivated = onProjectTabActivated;
+})();
