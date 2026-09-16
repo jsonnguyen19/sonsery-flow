@@ -10,6 +10,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .batch import process_batch
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
+from .readonly import (
+    handle_git,
+    handle_list,
+    handle_search,
+    handle_stat,
+)
 
 # Re-export process_batch de giu nguyen public API cu
 __all__ = ["process_batch", "process_payload"]
@@ -55,11 +61,62 @@ def _dispatch_write(payload: Dict[str, Any]) -> Result:
     return True, results, None
 
 
+def _dispatch_git(payload: Dict[str, Any]) -> Result:
+    results = handle_git(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "git command failed"
+
+
+def _dispatch_stat(payload: Dict[str, Any]) -> Result:
+    results = handle_stat(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "stat failed"
+
+
+def _dispatch_list(payload: Dict[str, Any]) -> Result:
+    params = dict(payload)
+    params.setdefault("recursive", False)
+    results = handle_list(params)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "list failed"
+
+
+def _dispatch_tree(payload: Dict[str, Any]) -> Result:
+    params = dict(payload)
+    params["recursive"] = True
+    results = handle_list(params)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "tree failed"
+
+
+def _dispatch_search(payload: Dict[str, Any]) -> Result:
+    params = dict(payload)
+    params.setdefault("mode", "content")
+    results = handle_search(params)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "search failed"
+
+
+def _dispatch_grep(payload: Dict[str, Any]) -> Result:
+    params = dict(payload)
+    params["mode"] = "content"
+    results = handle_search(params)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "grep failed"
+
+
 _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "shell": _dispatch_shell,
     "read": _dispatch_read,
     "replace": _dispatch_replace,
     "write": _dispatch_write,
+    # Read-only tools (RPC)
+    "git": _dispatch_git,
+    "stat": _dispatch_stat,
+    "list": _dispatch_list,
+    "tree": _dispatch_tree,
+    "search": _dispatch_search,
+    "grep": _dispatch_grep,
 }
 
 

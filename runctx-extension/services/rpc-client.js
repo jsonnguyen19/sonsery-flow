@@ -1,0 +1,61 @@
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+
+// ============================================================
+// RPC CLIENT
+// ============================================================
+// Thin wrapper quanh HttpBridgeTransport.callRpc de goi tool doc
+// (git, stat, list, tree, search, grep) tu UI.
+//
+// Khong abstraction lon: chi 1 ham generic + wrapper mong moi tool.
+// Wrapper tra ve response nguyen ban { ok, status, data, error }
+// de caller tu quyet dinh.
+
+window.__RUNCTX__.RpcClient = {
+  /**
+   * Goi RPC generic.
+   * @param {string} tool
+   * @param {object} params
+   * @returns {Promise<{ok:boolean,status:number,data:object|null,error?:string}>}
+   */
+  call(tool, params = {}) {
+    return window.__RUNCTX__.HttpBridgeTransport.callRpc(tool, params);
+  },
+
+  // ===== Wrappers mong =====
+
+  gitStatus() {
+    return this.call("git", { action: "status" });
+  },
+
+  gitDiff() {
+    return this.call("git", { action: "diff" });
+  },
+
+  gitLog(limit = 20) {
+    return this.call("git", { action: "log", limit });
+  },
+
+  gitBranch() {
+    return this.call("git", { action: "branch" });
+  },
+
+  stat(path) {
+    return this.call("stat", { path });
+  },
+
+  list(path = ".") {
+    return this.call("list", { path });
+  },
+
+  tree(path = ".") {
+    return this.call("tree", { path });
+  },
+
+  search(query, { path = ".", mode = "content" } = {}) {
+    return this.call("search", { query, path, mode });
+  },
+
+  grep(query, { path = "." } = {}) {
+    return this.call("grep", { query, path });
+  },
+};

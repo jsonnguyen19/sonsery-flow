@@ -78,6 +78,7 @@
         "services/payload-stability.js",
         "services/payload-watcher.js",
         "services/result-watcher.js",
+        "services/rpc-client.js",
         "content.js"
       ],
       "run_at": "document_idle"

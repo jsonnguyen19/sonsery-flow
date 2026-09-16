@@ -143,6 +143,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_BRIDGE_RPC") {
+    const tool = message.tool;
+    const params = message.params || {};
+    const reqId = Number.isInteger(message.id) ? message.id : Date.now();
+
+    if (!tool || typeof tool !== "string") {
+      sendResponse({ error: "RUNCTX_BRIDGE_RPC requires 'tool'" });
+      return true;
+    }
+
+    proxyBridgeRequest("/rpc", {
+      method: "POST",
+      body: JSON.stringify({ id: reqId, tool, params }),
+    })
+      .then(async (res) => {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        sendResponse({ ok: res.ok, status: res.status, data });
+      })
+      .catch((err) => {
+        sendResponse({ error: err.message });
+      });
+    return true;
+  }
+
   if (message?.type === "RUNCTX_SWITCH_TAB") {
     handleSwitchTab(message.target, message.message)
       .then((result) => {

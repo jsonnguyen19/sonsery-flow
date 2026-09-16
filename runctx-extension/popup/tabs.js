@@ -6,6 +6,7 @@ function setupTabs() {
   const tabBtns = document.querySelectorAll(".tab-btn");
   const tabContents = {
     flow: document.getElementById("tab-flow"),
+    project: document.getElementById("tab-project"),
     skills: document.getElementById("tab-skills"),
     stats: document.getElementById("tab-stats"),
     settings: document.getElementById("tab-settings"),

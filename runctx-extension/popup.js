@@ -45,6 +45,11 @@ setupShowToastsToggle();
 // Setup reset tokens button
 setupResetTokensButton();
 
+// Setup Project tab (Bridge RPC)
+if (window.__RUNCTX_POPUP__?.setupProjectTab) {
+  window.__RUNCTX_POPUP__.setupProjectTab();
+}
+
 // Automation toggle
 const automationInput = document.getElementById("automation");
 automationInput.addEventListener("change", sendStateToTab);
