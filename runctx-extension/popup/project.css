@@ -11,6 +11,9 @@
 #tab-project.active {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Sub-tabs / mode switcher */
@@ -116,12 +119,12 @@
 .proj-viewer-card {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-1);
   overflow: hidden;
-  min-height: 280px;
-  max-height: 380px;
 }
 
 .proj-viewer-header {
