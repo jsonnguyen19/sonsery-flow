@@ -271,3 +271,89 @@ if (chrome?.storage?.onChanged) {
     }
   });
 }
+
+// ============================================================
+// @MENTION — init + SPA lifecycle
+// ============================================================
+// Bind mention khi DOM ready KHONG du cho SPA (ChatGPT/DeepSeek... composer
+// bi REPLACE khi doi chat). MutationObserver watch body, debounce 200ms,
+// composer moi -> destroy + re-init.
+
+(function initMention() {
+  let mentionController = null;
+  let boundComposer = null;
+  let mentionDebounceId = null;
+
+  function getAdapter() {
+    return window.__RUNCTX__.AdapterRegistry?.getCurrentAdapter?.() || null;
+  }
+
+  function getComposer() {
+    const adapter = getAdapter();
+    if (!adapter || !adapter.supportsMention) return null;
+    return adapter.getChatInput?.() || null;
+  }
+
+  function teardownMention() {
+    if (mentionController) {
+      try {
+        mentionController.destroy();
+      } catch (e) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] destroy failed:", e);
+      }
+      mentionController = null;
+    }
+    boundComposer = null;
+  }
+
+  async function setupMention() {
+    if (!window.__RUNCTX__.Mention?.MentionController) {
+      window.__RUNCTX__.Logger?.warn?.("[mention] core.js not loaded — check manifest");
+      return;
+    }
+    const adapter = getAdapter();
+    if (!adapter || !adapter.supportsMention) {
+      window.__RUNCTX__.Logger?.debug?.(
+        "[mention] adapter has no supportsMention:",
+        adapter?.constructor?.name || typeof adapter
+      );
+      teardownMention();
+      return;
+    }
+    const composer = getComposer();
+    if (!composer) {
+      window.__RUNCTX__.Logger?.debug?.("[mention] composer not found yet (waiting)");
+      teardownMention();
+      return;
+    }
+    // Composer chua doi -> khong lam gi.
+    if (mentionController && boundComposer === composer) return;
+
+    teardownMention();
+    boundComposer = composer;
+
+    const controller = new window.__RUNCTX__.Mention.MentionController();
+    mentionController = controller;
+    window.__RUNCTX__.Logger?.info?.("[mention] controller init");
+
+    const cssUrl = chrome.runtime.getURL?.("mention/mention.css");
+    await controller.init({
+      adapter,
+      rpcFn: window.__RUNCTX__.MentionRpcBridge,
+      cssUrl,
+    });
+  }
+
+  function scheduleSetup() {
+    if (mentionDebounceId) clearTimeout(mentionDebounceId);
+    mentionDebounceId = setTimeout(() => {
+      mentionDebounceId = null;
+      setupMention();
+    }, 200);
+  }
+
+  setupMention();
+
+  const observer = new MutationObserver(scheduleSetup);
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
