@@ -122,4 +122,17 @@ export default [
       "no-useless-assignment": "off",
     },
   },
+  {
+    // Test files dung ES modules (vitest) — dat SAU block general de override
+    // sourceType: script thanh module.
+    files: ["runctx-extension/**/__tests__/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+  },
 ];

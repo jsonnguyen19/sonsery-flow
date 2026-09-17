@@ -1,0 +1,895 @@
+// ============================================================
+// MENTION CORE
+// ============================================================
+// @mention file trong chat input — KHONG biet gi ve site.
+// Adapter inject config (getChatInput/getCaretRect/insertText) qua init().
+//
+// File nay KHONG import chrome API: nhan `rpcFn` qua init de testable
+// trong Node. Cac pure function duoc export qua __RUNCTX__.Mention.* de
+// vitest test truc tiep.
+
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+
+(function () {
+  "use strict";
+
+  // ===== Pure helpers (testable) =====
+
+  const MAX_FILE_BYTES = 8 * 1024; // 8KB
+  const MAX_INDEX_ENTRIES = 2000;
+  const WARN_FILE_COUNT = 5;
+  const WARN_TOTAL_BYTES = 50 * 1024;
+  const WARN_TOTAL_CHARS = 30000; // ~7500 token
+
+  // Map extension -> markdown language tag (rut gon ~20 ext).
+  const LANG_MAP = {
+    js: "js",
+    mjs: "js",
+    cjs: "js",
+    jsx: "jsx",
+    ts: "ts",
+    tsx: "tsx",
+    py: "python",
+    rb: "ruby",
+    go: "go",
+    rs: "rust",
+    java: "java",
+    c: "c",
+    h: "c",
+    cpp: "cpp",
+    cc: "cpp",
+    hpp: "cpp",
+    cs: "csharp",
+    php: "php",
+    sh: "bash",
+    bash: "bash",
+    zsh: "bash",
+    json: "json",
+    yml: "yaml",
+    yaml: "yaml",
+    md: "markdown",
+    html: "html",
+    css: "css",
+    scss: "scss",
+    sql: "sql",
+    xml: "xml",
+    toml: "toml",
+  };
+
+  function mapLangFromExt(path) {
+    if (typeof path !== "string") return "";
+    const base = path.split("/").pop() || "";
+    const dot = base.lastIndexOf(".");
+    if (dot < 0 || dot === base.length - 1) return "";
+    const ext = base.slice(dot + 1).toLowerCase();
+    return LANG_MAP[ext] || "";
+  }
+
+  /**
+   * Format file de chen vao composer (Option B).
+   * @param {string} path
+   * @param {string} content
+   * @returns {string}
+   */
+  function formatFileForInsert(path, content) {
+    const p = String(path || "");
+    const body = String(content == null ? "" : content);
+    const sizeBytes = byteLength(body);
+
+    // Cap 8KB: chi chen path + note.
+    if (sizeBytes > MAX_FILE_BYTES) {
+      const kb = Math.round(sizeBytes / 1024);
+      return `@${p}\n\n(file too large, ${kb} KB)`;
+    }
+
+    const lang = mapLangFromExt(p);
+    const fence = pickFence(body);
+    const header = `@${p}\n\n${fence}${lang}`;
+    const footer = `${fence}`;
+    // File rong: bo dong trong giua fence.
+    if (body === "") {
+      return `${header}\n${footer}`;
+    }
+    return `${header}\n${body}\n${footer}`;
+  }
+
+  /**
+   * Chon fence dai hon so backtick dai nhat trong content it nhat 1.
+   * CommonMark: fence phai dai hon bat ky chuoi backtick nao trong content.
+   */
+  function pickFence(content) {
+    const matches = String(content || "").match(/`+/g) || [];
+    let longest = 0;
+    for (const m of matches) {
+      if (m.length > longest) longest = m.length;
+    }
+    const len = Math.max(3, longest + 1);
+    return "`".repeat(len);
+  }
+
+  function byteLength(str) {
+    // TextEncoder co trong browser + Node >= 11
+    try {
+      return new TextEncoder().encode(str).length;
+    } catch {
+      return String(str).length;
+    }
+  }
+
+  /**
+   * Parse @ trigger tu text TRUOC caret.
+   * @param {string} beforeText - text tu dau node den caret
+   * @returns {{active: boolean, query: string, atIndex: number}}
+   *   atIndex = index cua '@' trong beforeText (de tinh range xoa sau nay)
+   */
+  function parseMentionTrigger(beforeText) {
+    const text = String(beforeText || "");
+    // Quet nguoc tu cuoi: tim '@' dau tien (gan caret nhat).
+    for (let i = text.length - 1; i >= 0; i--) {
+      const ch = text[i];
+      if (ch === "@") {
+        // Skip email: ky tu ngay TRUOC '@' la word char.
+        const prev = i > 0 ? text[i - 1] : "";
+        if (prev && /[A-Za-z0-9._%+-]/.test(prev)) {
+          return { active: false, query: "", atIndex: -1 };
+        }
+        const query = text.slice(i + 1);
+        // Dong dropdown khi query chua whitespace.
+        if (/\s/.test(query)) {
+          return { active: false, query: "", atIndex: -1 };
+        }
+        return { active: true, query, atIndex: i };
+      }
+      // Dung khi gap whitespace/newline truoc khi gap '@'.
+      if (/\s/.test(ch)) {
+        return { active: false, query: "", atIndex: -1 };
+      }
+    }
+    return { active: false, query: "", atIndex: -1 };
+  }
+
+  /**
+   * RPC response tu bridge co 2 lop: `{ok, status, data}` (outer, tu
+   * background.sendResponse) boc `{id, success, data:[...]}` (inner, body
+   * bridge JSON). Helper nay tra ve entry dau tien cua inner data[].
+   * Tra null neu shape sai.
+   */
+  function unwrapRpcEntry(res) {
+    const body = res?.data;
+    const arr = body?.data;
+    if (Array.isArray(arr)) return arr[0] ?? null;
+    return null;
+  }
+
+  /**
+   * Filter index theo query: prefix uu tien, sau do substring.
+   * @param {string[]} paths
+   * @param {string} query
+   * @param {number} limit
+   * @returns {string[]}
+   */
+  function filterIndex(paths, query, limit = 20) {
+    const q = String(query || "").toLowerCase();
+    const list = Array.isArray(paths) ? paths : [];
+    if (!q) return list.slice(0, limit);
+
+    const prefix = [];
+    const sub = [];
+    for (const p of list) {
+      const lower = String(p).toLowerCase();
+      const base = lower.split("/").pop() || lower;
+      if (base.startsWith(q) || lower.startsWith(q)) {
+        prefix.push(p);
+      } else if (lower.includes(q)) {
+        sub.push(p);
+      }
+      if (prefix.length >= limit) break;
+    }
+    return prefix.concat(sub).slice(0, limit);
+  }
+
+  /**
+   * Lay text tu dau node den caret (de parse @).
+   * Tra "" neu selection khong nam trong composer.
+   */
+  function getTextBeforeCaret(composer) {
+    if (!composer) return null;
+
+    // TEXTAREA: dung selectionStart.
+    if (composer.tagName === "TEXTAREA") {
+      const pos = composer.selectionStart;
+      if (typeof pos !== "number") return null;
+      return composer.value.slice(0, pos);
+    }
+
+    // contenteditable: dung window.getSelection().
+    try {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return null;
+      const range = sel.getRangeAt(0);
+      if (!composer.contains(range.startContainer)) return null;
+
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent.slice(0, range.startOffset);
+      }
+      // Caret o element node: lay text cua con truoc offset.
+      let text = "";
+      for (let i = 0; i < range.startOffset; i++) {
+        const child = node.childNodes[i];
+        if (child) text += child.textContent || "";
+      }
+      return text;
+    } catch {
+      return null;
+    }
+  }
+
+  // ===== Default implementations =====
+
+  function defaultGetCaretRect() {
+    try {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return null;
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (rect.width || rect.height) return rect;
+      // Caret o vi tri trong: dung rect cua range collapse.
+      return rect;
+    } catch {
+      return null;
+    }
+  }
+
+  function defaultInsertText(composer, text) {
+    // TEXTAREA: execCommand khong ho tro -> set value + dispatch input.
+    if (composer?.tagName === "TEXTAREA") {
+      try {
+        const start = composer.selectionStart ?? composer.value.length;
+        const end = composer.selectionEnd ?? start;
+        composer.value = composer.value.slice(0, start) + text + composer.value.slice(end);
+        const caret = start + text.length;
+        composer.selectionStart = caret;
+        composer.selectionEnd = caret;
+        composer.dispatchEvent(
+          new InputEvent("input", { bubbles: true, inputType: "insertText", data: text })
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // contenteditable: uu tien execCommand.
+    try {
+      if (document.execCommand("insertText", false, text)) return true;
+    } catch {
+      /* fallthrough */
+    }
+    // Fallback Range thuan.
+    try {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return false;
+      const range = sel.getRangeAt(0);
+      if (!composer.contains(range.startContainer)) return false;
+      range.deleteContents();
+      const node = document.createTextNode(text);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      composer.dispatchEvent(
+        new InputEvent("input", { bubbles: true, inputType: "insertText", data: text })
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ===== Dropdown =====
+
+  class MentionDropdown {
+    constructor({ onSelect, cssText }) {
+      this.onSelect = onSelect;
+      this.cssText = cssText || "";
+      this.host = null;
+      this.shadow = null;
+      this.listEl = null;
+      this.items = [];
+      this.activeIndex = 0;
+      this.visible = false;
+      this._repositionRaf = null;
+      this._onReposition = () => this.scheduleReposition();
+    }
+
+    _ensureHost() {
+      if (this.host) return;
+      const host = document.createElement("div");
+      host.id = "runctx-mention-dropdown-host";
+      host.style.cssText = "position:absolute;top:0;left:0;z-index:2147483646;pointer-events:none;";
+      const shadow = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = this.cssText;
+      shadow.appendChild(style);
+      const list = document.createElement("div");
+      list.className = "runctx-mention-list";
+      list.style.pointerEvents = "auto";
+      shadow.appendChild(list);
+      document.body.appendChild(host);
+      this.host = host;
+      this.shadow = shadow;
+      this.listEl = list;
+    }
+
+    render(items, { loading = false } = {}) {
+      this._ensureHost();
+      this.items = items || [];
+      this.activeIndex = 0;
+      this.listEl.textContent = "";
+
+      if (this.items.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "runctx-mention-empty";
+        empty.textContent = loading ? "Loading…" : "No matching files";
+        this.listEl.appendChild(empty);
+        return;
+      }
+
+      this.items.forEach((path, idx) => {
+        const row = document.createElement("div");
+        row.className = "runctx-mention-item";
+        row.textContent = path;
+        if (idx === this.activeIndex) row.classList.add("active");
+        // mousedown + preventDefault la BAT BUOC de giu focus composer.
+        row.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this._select(idx);
+        });
+        this.listEl.appendChild(row);
+      });
+    }
+
+    _select(idx) {
+      const path = this.items[idx];
+      if (!path) return;
+      this.onSelect?.(path);
+    }
+
+    moveActive(delta) {
+      if (!this.items.length) return;
+      const n = this.items.length;
+      this.activeIndex = (this.activeIndex + delta + n) % n;
+      const rows = this.listEl.querySelectorAll(".runctx-mention-item");
+      rows.forEach((r, i) => r.classList.toggle("active", i === this.activeIndex));
+      const active = rows[this.activeIndex];
+      active?.scrollIntoView?.({ block: "nearest" });
+    }
+
+    selectActive() {
+      this._select(this.activeIndex);
+    }
+
+    show() {
+      this._ensureHost();
+      this.visible = true;
+      this.host.style.display = "block";
+      window.addEventListener("scroll", this._onReposition, true);
+      window.addEventListener("resize", this._onReposition);
+    }
+
+    hide() {
+      if (!this.host) return;
+      this.visible = false;
+      this.host.style.display = "none";
+      window.removeEventListener("scroll", this._onReposition, true);
+      window.removeEventListener("resize", this._onReposition);
+      if (this._repositionRaf) {
+        cancelAnimationFrame(this._repositionRaf);
+        this._repositionRaf = null;
+      }
+    }
+
+    isVisible() {
+      return this.visible;
+    }
+
+    scheduleReposition() {
+      if (this._repositionRaf) return;
+      this._repositionRaf = requestAnimationFrame(() => {
+        this._repositionRaf = null;
+        this.reposition();
+      });
+    }
+
+    reposition() {
+      if (!this.host || !this.visible) return;
+      const rect = this._caretRect;
+      if (!rect) return;
+
+      const listRect = this.listEl.getBoundingClientRect();
+      const dropH = listRect.height || 220;
+      const dropW = listRect.width || 320;
+      const gap = 6;
+
+      let top = rect.bottom + gap;
+      // Flip len tren neu tran day.
+      if (top + dropH > window.innerHeight) {
+        top = rect.top - dropH - gap;
+        if (top < 0) top = Math.max(0, window.innerHeight - dropH - gap);
+      }
+
+      let left = rect.left;
+      if (left + dropW > window.innerWidth) {
+        left = Math.max(0, window.innerWidth - dropW - 8);
+      }
+
+      const scrollX = window.scrollX || 0;
+      const scrollY = window.scrollY || 0;
+      this.host.style.transform = `translate(${left + scrollX}px, ${top + scrollY}px)`;
+    }
+
+    setCaretRect(rect) {
+      this._caretRect = rect;
+      this.scheduleReposition();
+    }
+
+    destroy() {
+      this.hide();
+      if (this.host?.parentNode) this.host.parentNode.removeChild(this.host);
+      this.host = null;
+      this.shadow = null;
+      this.listEl = null;
+    }
+  }
+
+  // ===== File index =====
+
+  class MentionFileIndex {
+    constructor({ rpcFn, onReady }) {
+      this.rpcFn = rpcFn;
+      this.onReady = onReady;
+      this.paths = [];
+      this.loading = false;
+      this.loaded = false;
+      this.failed = false;
+      this._pendingQuery = null;
+    }
+
+    async load() {
+      if (this.loading || this.loaded) return;
+      this.loading = true;
+      try {
+        const res = await this.rpcFn("tree", { path: "." });
+        const entry = unwrapRpcEntry(res);
+        const entries = entry?.entries;
+        if (Array.isArray(entries)) {
+          this.paths = entries
+            .filter((e) => typeof e === "string" && !e.endsWith("/"))
+            .slice(0, MAX_INDEX_ENTRIES);
+        } else {
+          this.failed = true;
+          window.__RUNCTX__.Logger?.warn?.(
+            "[mention] tree RPC returned unexpected shape:",
+            res && JSON.stringify(res).slice(0, 200)
+          );
+        }
+      } catch (e) {
+        this.failed = true;
+        window.__RUNCTX__.Logger?.warn?.("[mention] tree RPC failed:", e?.message || e);
+      } finally {
+        // Du thanh cong hay fail, coi nhu da "xong" de UI khong ket Loading…
+        this.loaded = true;
+        this.loading = false;
+        this.onReady?.();
+      }
+    }
+
+    filter(query) {
+      return filterIndex(this.paths, query, 20);
+    }
+
+    /**
+     * Fallback: goi RPC search(name) khi cache miss hoac query dai + it ket qua.
+     */
+    async searchRemote(query) {
+      try {
+        const res = await this.rpcFn("search", { query, path: ".", mode: "name" });
+        const entry = unwrapRpcEntry(res);
+        const matches = entry?.matches;
+        if (Array.isArray(matches)) {
+          return matches.filter((e) => typeof e === "string").slice(0, 20);
+        }
+      } catch {
+        /* ignore */
+      }
+      return [];
+    }
+  }
+
+  // ===== Controller =====
+
+  class MentionController {
+    constructor() {
+      this.adapter = null;
+      this.composer = null;
+      this.dropdown = null;
+      this.index = null;
+      this.rpcFn = null;
+      this.cssText = "";
+      this.sessionWarned = false;
+      this.fileCount = 0;
+      this.totalBytes = 0;
+      this.totalChars = 0;
+      this._savedRange = null;
+      this._savedQuery = null;
+      this._onInput = this._onInput.bind(this);
+      this._onKeydown = this._onKeydown.bind(this);
+      this._onDocMouseDown = this._onDocMouseDown.bind(this);
+      this._active = false;
+      this._destroyed = false;
+    }
+
+    async init({ adapter, rpcFn, cssUrl }) {
+      this.adapter = adapter;
+      this.rpcFn = rpcFn;
+
+      // Load CSS 1 lan, cache lai.
+      if (cssUrl) {
+        try {
+          const r = await fetch(cssUrl);
+          this.cssText = await r.text();
+        } catch {
+          this.cssText = "";
+        }
+      }
+
+      const composer = adapter.getChatInput?.();
+      if (!composer) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] no composer found");
+        return false;
+      }
+      this.composer = composer;
+
+      this.dropdown = new MentionDropdown({
+        onSelect: (path) => this._insertFile(path),
+        cssText: this.cssText,
+      });
+
+      this.index = new MentionFileIndex({
+        rpcFn: this.rpcFn,
+        onReady: () => this._refreshDropdownIfActive(),
+      });
+      // Load index song song, khong chan go.
+      this.index.load();
+
+      this.composer.addEventListener("input", this._onInput);
+      // Keydown gan o DOCUMENT capture phase: DeepSeek (React) co the chan
+      // Enter o listener rieng truoc khi no bubble toi composer. Capture
+      // phase chay truoc -> chung ta kip preventDefault + xu ly.
+      document.addEventListener("keydown", this._onKeydown, true);
+      document.addEventListener("mousedown", this._onDocMouseDown, true);
+
+      this._active = true;
+      return true;
+    }
+
+    destroy() {
+      this._destroyed = true;
+      this._active = false;
+      if (this.composer) {
+        this.composer.removeEventListener("input", this._onInput);
+      }
+      document.removeEventListener("keydown", this._onKeydown, true);
+      document.removeEventListener("mousedown", this._onDocMouseDown, true);
+      this.dropdown?.destroy();
+      this.dropdown = null;
+      this.composer = null;
+      this.index = null;
+    }
+
+    _onDocMouseDown(e) {
+      if (!this.dropdown?.isVisible()) return;
+      // Click ngoai dropdown host -> dong.
+      if (this.dropdown.host && !this.dropdown.host.contains(e.target)) {
+        this._closeDropdown();
+      }
+    }
+
+    _onInput() {
+      if (!this._active) return;
+      const before = getTextBeforeCaret(this.composer);
+      if (before == null) {
+        this._closeDropdown();
+        return;
+      }
+      const parsed = parseMentionTrigger(before);
+      if (!parsed.active) {
+        this._closeDropdown();
+        return;
+      }
+      this._openDropdown(parsed.query);
+    }
+
+    _openDropdown(query) {
+      const wasVisible = this.dropdown?.isVisible();
+      // Luu query de xoa trigger (@query) khi chon file.
+      this._savedQuery = query;
+
+      // Luu caret range NGAY khi dropdown mo (selection con valid).
+      // Can thiet vi _insertFile() await RPC truoc khi insert, trong thoi gian
+      // do selection co the bi clear boi React re-render / DOM mutation.
+      this._savedRange = this._captureRange();
+
+      const loaded = Boolean(this.index?.loaded);
+      const stillLoading = !loaded && Boolean(this.index?.loading);
+      const items = loaded ? this.index.filter(query) : [];
+
+      // Chi hien "Loading…" khi THAT SU dang tai. Neu da load xong (du fail/
+      // rong) thi hien "No matching files".
+      this.dropdown.render(loaded ? items : [], { loading: stillLoading });
+
+      const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
+      this.dropdown.setCaretRect(rect);
+      this.dropdown.show();
+
+      // Chi goi onDropdownOpen khi chuyen tu dong -> mo (tranh spam).
+      if (!wasVisible) {
+        this.adapter?.onDropdownOpen?.();
+      }
+
+      // Fallback server search:
+      // - cache chua load -> query server ngay (khong chan go).
+      // - cache da load nhung query dai + it ket qua -> query server.
+      if (query.length >= 1 && (!loaded || (query.length > 3 && items.length < 5))) {
+        this._remoteSearch(query, { replaceItems: !loaded });
+      }
+    }
+
+    /**
+     * Luu caret trong composer.
+     * - TEXTAREA: luu {start, end} (selectionStart/End).
+     * - contenteditable: luu Range (cloneRange).
+     * Tra null neu khong lay duoc caret.
+     */
+    _captureRange() {
+      const composer = this.composer;
+      if (!composer) return null;
+      if (composer.tagName === "TEXTAREA") {
+        const start = composer.selectionStart;
+        const end = composer.selectionEnd;
+        if (typeof start !== "number") return null;
+        return { kind: "textarea", start, end: typeof end === "number" ? end : start };
+      }
+      try {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        if (!composer.contains(range.startContainer)) return null;
+        return { kind: "range", range: range.cloneRange() };
+      } catch {
+        return null;
+      }
+    }
+
+    /**
+     * Restore caret da luu. Tra true neu thanh cong.
+     */
+    _restoreRange() {
+      const saved = this._savedRange;
+      const composer = this.composer;
+      if (!saved || !composer) return false;
+
+      if (saved.kind === "textarea") {
+        if (composer.tagName !== "TEXTAREA") return false;
+        try {
+          composer.selectionStart = saved.start;
+          composer.selectionEnd = saved.end;
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      // range
+      const range = saved.range;
+      if (!range) return false;
+      try {
+        if (!composer.contains(range.startContainer)) return false;
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    _refreshDropdownIfActive() {
+      if (this.dropdown?.isVisible()) {
+        const before = getTextBeforeCaret(this.composer);
+        const parsed = before != null ? parseMentionTrigger(before) : { active: false };
+        if (parsed.active) this._openDropdown(parsed.query);
+      }
+    }
+
+    async _remoteSearch(query, { replaceItems = false } = {}) {
+      const results = await this.index.searchRemote(query);
+      if (this._destroyed) return;
+      // Verify query van con hieu luc.
+      const before = getTextBeforeCaret(this.composer);
+      const parsed = before != null ? parseMentionTrigger(before) : { active: false };
+      if (!parsed.active || parsed.query !== query) return;
+      const merged = Array.from(
+        new Set([...(replaceItems ? [] : this.index.filter(query) || []), ...results])
+      ).slice(0, 20);
+      this.dropdown.render(merged);
+      this.dropdown.reposition();
+    }
+
+    _onKeydown(e) {
+      if (!this.dropdown?.isVisible()) return;
+      // Chi xu ly khi composer dang focus (tranh cuop phim o noi khac).
+      const ae = document.activeElement;
+      if (ae !== this.composer && !this.composer?.contains?.(ae)) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dropdown.moveActive(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dropdown.moveActive(-1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dropdown.selectActive();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.dropdown.selectActive();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this._closeDropdown();
+      }
+    }
+
+    _closeDropdown() {
+      this.dropdown?.hide();
+      this.adapter?.onDropdownClose?.();
+    }
+
+    /**
+     * Xoa trigger `@query` (query = this._savedQuery) ngay truoc caret.
+     * Goi sau khi da restore caret ve vi tri luc mo dropdown.
+     */
+    _removeTrigger() {
+      const query = this._savedQuery;
+      this._savedQuery = null;
+      if (query == null) return;
+      const composer = this.composer;
+      if (!composer) return;
+
+      const removeLen = query.length + 1; // +1 cho '@'
+
+      if (composer.tagName === "TEXTAREA") {
+        try {
+          const caret = composer.selectionStart ?? composer.value.length;
+          const from = Math.max(0, caret - removeLen);
+          // Xac nhan ky tu tai `from` la '@' (tranh xoa nham).
+          if (composer.value[from] !== "@") return;
+          composer.setRangeText("", from, caret, "end");
+          composer.dispatchEvent(
+            new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" })
+          );
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+
+      // contenteditable: xoa removeLen ky tu truoc caret bang Range.
+      try {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (!composer.contains(range.startContainer)) return;
+        range.setStart(range.startContainer, Math.max(0, range.startOffset - removeLen));
+        range.deleteContents();
+        composer.dispatchEvent(
+          new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" })
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+
+    async _insertFile(path) {
+      this._closeDropdown();
+      if (!path) return;
+
+      // Doc file content qua RPC. Neu fail (vd path la directory — RPC search
+      // khong phan biet dir/file) thi abort, KHONG chen prompt rac.
+      let content = "";
+      let sizeBytes = 0;
+      try {
+        const res = await this.rpcFn("read", { path });
+        const entry = unwrapRpcEntry(res);
+        if (!entry?.success) {
+          window.__RUNCTX__.showToast?.(`Cannot read ${path} (directory?)`, "warn");
+          this._savedRange = null;
+          return;
+        }
+        content = entry.content || "";
+        sizeBytes = byteLength(content);
+      } catch {
+        window.__RUNCTX__.showToast?.(`Cannot read ${path}`, "warn");
+        this._savedRange = null;
+        return;
+      }
+
+      const formatted = formatFileForInsert(path, content);
+
+      // Restore caret ve dung vi tri truoc khi dropdown mo. Bat buoc vi
+      // await RPC o tren co the da lam mat selection (React re-render).
+      this.composer?.focus?.({ preventScroll: true });
+      this._restoreRange();
+      this._savedRange = null;
+
+      // Xoa trigger `@query` user da go truoc khi chen `@path\n...`.
+      // Neu khong xoa -> ket qua bi `@@path` (xem bug thuc te).
+      this._removeTrigger();
+
+      const insertFn = this.adapter.insertText || defaultInsertText;
+      const ok = insertFn(this.composer, formatted);
+      if (!ok) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] insert failed for", path);
+      }
+
+      // Warn nhe (khong block).
+      this.fileCount += 1;
+      this.totalBytes += sizeBytes;
+      this.totalChars += content.length;
+      this._maybeWarn();
+    }
+
+    _maybeWarn() {
+      if (this.sessionWarned) return;
+      const tooManyFiles = this.fileCount > WARN_FILE_COUNT;
+      const tooBig = this.totalBytes > WARN_TOTAL_BYTES;
+      const tooManyChars = this.totalChars > WARN_TOTAL_CHARS;
+      if (tooManyFiles || tooBig || tooManyChars) {
+        this.sessionWarned = true;
+        const reason = tooManyChars
+          ? `${this.totalChars} chars`
+          : `${Math.round(this.totalBytes / 1024)} KB`;
+        window.__RUNCTX__.showToast?.(
+          `⚠️ Large context: ${this.fileCount} files / ${reason} inserted`,
+          "warn"
+        );
+      }
+    }
+  }
+
+  // ===== Export =====
+
+  window.__RUNCTX__.Mention = {
+    // Pure (testable)
+    parseMentionTrigger,
+    formatFileForInsert,
+    mapLangFromExt,
+    filterIndex,
+    pickFence,
+    unwrapRpcEntry,
+    // Classes
+    MentionController,
+    MentionDropdown,
+    MentionFileIndex,
+    // Defaults
+    defaultGetCaretRect,
+    defaultInsertText,
+  };
+})();

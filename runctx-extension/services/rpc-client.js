@@ -27,8 +27,15 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "status" });
   },
 
-  gitDiff() {
-    return this.call("git", { action: "diff" });
+  gitDiff(path = "") {
+    return this.call("git", path ? { action: "diff", path } : { action: "diff" });
+  },
+
+  readFile(path, { start, end } = {}) {
+    const params = { path };
+    if (typeof start === "number") params.start = start;
+    if (typeof end === "number") params.end = end;
+    return this.call("read", params);
   },
 
   gitLog(limit = 20) {

@@ -1,111 +1,97 @@
 # Sonsery Flow — Feature TODO
 
 > Đọc nhanh để phát triển. Mô tả tính năng, không đi sâu kỹ thuật.
-> Ngày tạo: 2026-09-13 · Phiên bản: v0.6.2
+> Ngày tạo: 2026-09-13 · Cập nhật: 2026-09-17 · Phiên bản: v0.7.0
+
+**Chú thích trạng thái:** ✅ xong · 🔶 một phần · ⬜ chưa làm
 
 ---
 
-## Tầng 1 — Nền tảng (làm trước, mở khóa mọi thứ khác)
+## Tầng 1 — Nền tảng (đã xong)
 
-### 1. Bridge RPC
+### 1. Bridge RPC ✅
 - **Là gì:** Cho phép extension hỏi backend trực tiếp (kiểu "cho tui git status") và nhận kết quả ngay, thay vì chỉ poll kết quả cuối.
-- **Vì sao cần:** Mọi tính năng UI tương tác (Project tab, @mention, search) đều cần cái này. Không có thì không làm được gì.
+- **Trạng thái:** Đã có. `runctx/bridge.py` expose `/rpc`, `runctx/rpc.py` validate path, `runctx/dispatcher.py` map 10 tool. Extension gọi qua `services/rpc-client.js` → `transports/http-bridge.js` → `background.js` (`RUNCTX_BRIDGE_RPC`).
 
-### 2. Tool mới (chỉ đọc, an toàn)
-- **Git:** xem status, diff, log, branch.
-- **List / Tree:** xem cây thư mục.
-- **Search / Grep:** tìm file theo tên hoặc nội dung.
+### 2. Tool mới (chỉ đọc, an toàn) ✅
+- **Git:** status, diff, log, branch.
+- **List / Tree:** xem cây thư mục (depth limit + excluded dirs).
+- **Search / Grep:** tìm file theo tên (glob) hoặc nội dung (rg fallback grep).
 - **Stat:** thông tin nhanh 1 file.
-- **Vì sao cần:** Là "nguyên liệu" cho Project tab và @mention.
+- **Read:** đọc nội dung file (range theo dòng).
+- **Trạng thái:** Đã có hết trong `runctx/readonly.py`. Wrapper đầy đủ trong `services/rpc-client.js` (kể cả `readFile`, `gitDiff`, `gitBranch`).
 
-### 3. @mention file trong chat input
+### 3. @mention file trong chat input 🔶
 - **Là gì:** Gõ `@` trong ô chat của AI web → hiện danh sách file/folder → click là chèn vào ngay tại vị trí đang gõ. Giống Copilot/Cursor.
-- **Vì sao cần:**
-  - Hiện tại inject context ghi đè toàn bộ ô chat, đang gõ dở là mất hết.
-  - Chèn tại chỗ, giữ nguyên phần đã gõ.
-  - Là tính năng dễ gây "wow" để quay demo / launch.
+- **Trạng thái:** **Core đã xong** (`mention/core.js` 27KB) — có `formatFileForInsert`, `mapLangFromExt`, `pickFence`, warn cho file >8KB, RPC bridge, test vitest (`mention/__tests__/core.test.js`). **Còn thiếu:** adapter cho từng site (ChatGPT / Claude / Gemini / DeepSeek) — mới có `_mention-template.js` khung.
 
 ---
 
-## Tầng 2 — Tạo khác biệt rõ (đáng làm)
+## Tầng 2 — Tạo khác biệt rõ (đã xong)
 
-### 4. Tab Project — Git panel
+### 4. Tab Project — Git panel ✅
 - **Là gì:** Trong extension có tab xem git: status, diff, log, branch, bằng nút bấm.
-- **Vì sao cần:** Hạn chế phải switch về code editor, tập trung code trong browser.
+- **Trạng thái:** Đã có. `popup/project.js` parse staged/unstaged/untracked + branch badge; diff viewer tô màu; log/branch render danh sách; click file → diff/view.
 
-### 5. Tab Project — File tree + Viewer
+### 5. Tab Project — File tree + Viewer ✅
 - **Là gì:** Xem cây file của project, click 1 file là đọc được nội dung ngay.
-- **Vì sao cần:** Tiện xem AI vừa sửa file gì mà không cần mở editor.
+- **Trạng thái:** Đã có. Tree collapsible + depth L1/L2/L3/All + expand-all; click file → `RpcClient.readFile` → viewer có line number.
 
-### 6. Quick file search
+### 6. Quick file search ✅
 - **Là gì:** Ô tìm kiếm file nhanh (gõ vài ký tự là ra).
-- **Vì sao cần:** Dùng chung với @mention, tìm file nhanh không cần nhớ đường dẫn.
+- **Trạng thái:** Đã có. 2 mode Name (glob) / Grep (content), chạy global qua `handle_search`. Click kết quả → mở file trong viewer.
 
-### 7. Add context nâng cấp
+### 7. Add context nâng cấp 🔶
 - **Là gì:** Pin file/folder vào context của phiên làm việc. AI luôn thấy các file đang pin, không cần inject lại.
-- **Vì sao cần:** Biến inject 1 lần thành context động, dùng lâu dài.
-
-### 8. Diff preview trước khi apply
-- **Là gì:** Trước khi AI ghi/sửa file, hiện preview thay đổi để user duyệt.
-- **Vì sao cần:** An toàn, tránh AI phá code. Đây là tính năng tạo niềm tin để bán.
+- **Trạng thái:** **Mention 1 lần đã có** (chèn nội dung file vào composer). **Pin dạng context động** (tự inject vào mọi prompt) chưa làm — hiện chỉ có `#pinTabBtn` để pin tab trong watcher, không phải pin file.
 
 ---
 
-## Tầng 3 — Giữ chân người dùng (nuôi subscription)
+## Tầng 3 — Giữ chân người dùng
 
-### 9. Undo / Rollback theo phiên
-- **Là gì:** Tự động lưu snapshot trước mỗi lần ghi/sửa file. Cần thì rollback lại.
-- **Vì sao cần:** Cứu mạng user. Lý do chính đáng để trả phí hàng tháng.
-
-### 10. Lịch sử payload / result
+### 8. Lịch sử payload / result ⬜
 - **Là gì:** Log lại mọi payload đã chạy và kết quả, xem lại / chạy lại được.
-- **Vì sao cần:** Debug dễ, rất hợp với tab Stats hiện có.
+- **Trạng thái:** Chưa làm. Tab Stats đã có nền (token counts).
 
-### 11. Multi-project workspace
-- **Là gì:** Mở nhiều project cùng lúc, switch qua lại nhanh.
-- **Vì sao cần:** Bản Free giới hạn 1 project → đây là lý do rõ ràng để nâng cấp Pro.
+### 9. License key gate ⬜
+- **Là gì:** Check license key (LemonSqueezy API) khi khởi động + định kỳ 7 ngày, offline grace 14 ngày.
+- **Vì sao cần:** Pricing `SF-SO-` / `SF-MT-` / `SF-UP-` đã định nghĩa, nhưng **chưa có code check** — đây là blocker doanh thu.
 
-### 12. Cloud prompt / context sync
-- **Là gì:** Đồng bộ prompt và context lên cloud, dùng nhiều máy.
-- **Vì sao cần:** Đã ghi trong pricing Pro, cần làm thật để justify subscription.
-
-### 13. Terminal output viewer
-- **Là gì:** Xem output của shell command ngay trong tab Project.
-- **Vì sao cần:** Bổ trợ tab Project, giảm switch sang terminal.
+### 10. Diff preview trước khi apply ⬜
+- **Là gì:** Chặn payload `replace`/`write` trước khi ghi file, hiện diff cho user duyệt.
+- **Trạng thái:** Chưa làm. Xem `docs/ui-7-project.md` §9.1 để biết chi tiết.
 
 ---
 
 ## Tầng 4 — Làm sau (nice-to-have)
 
-| # | Tính năng | Gói |
-|---|---|---|
-| 14 | Custom tool — user tự định nghĩa tool mới | Team+ |
-| 15 | Team shared prompt library + admin dashboard | Team |
-| 16 | Adapter cho Cursor / Windsurf | Pro+ |
-| 17 | Usage analytics dashboard | Team |
-| 18 | Voice → payload | Sau |
+| # | Tính năng | Gói | Trạng thái |
+|---|---|---|---|
+| 11 | Terminal output viewer (nhúng vào Project) | — | ⬜ (tab Terminal riêng đã có) |
+| 12 | Custom tool — user tự định nghĩa tool mới | Team+ | ⬜ |
+| 13 | Team shared prompt library + admin dashboard | Team | ⬜ |
+| 14 | Adapter cho Cursor / Windsurf | Pro+ | ⬜ |
+| 15 | Cloud prompt / context sync | Pro | ⬜ |
+| 16 | Usage analytics dashboard | Team | ⬜ |
+| 17 | Voice → payload | Sau | ⬜ |
 
 ---
 
-## Thứ tự triển khai đề xuất
+## Thứ tự triển khai đề xuất (còn lại)
 
-**Sprint 1 — Nền tảng**
-1. Bridge RPC
-2. Tool git / list / search (chỉ đọc)
-3. Tab Project skeleton: Git status + File tree
-
-**Sprint 2 — Tính năng bán**
-4. @mention trong chat input
-5. Diff preview trước khi apply
-
-**Sprint 3 — Giữ chân**
-6. Undo / Rollback + lịch sử payload
-7. Multi-project + license key
+| Ưu tiên | Việc | Trạng thái |
+|---|---|---|
+| P0 | **License key gate** | ⬜ Chặn doanh thu |
+| P1 | **@mention adapter** cho ChatGPT / Claude / Gemini / DeepSeek | 🔶 Core xong |
+| P2 | **Diff preview** trước khi apply | ⬜ Selling point tin cậy |
+| P3 | Pin file context động | ⬜ |
+| P3 | Lịch sử payload/result | ⬜ |
 
 ---
 
 ## Ghi chú
 
-- Ba tính năng quyết định doanh thu: **@mention** (demo viral), **Diff preview** (niềm tin để trả tiền), **Multi-project** (ép nâng cấp Pro).
-- Phải làm **Bridge RPC trước** — không có nó thì Project tab và @mention không chạy được đúng cách.
-- @mention khó hơn tưởng tượng vì mỗi AI web dùng editor khác nhau — cần làm riêng cho từng site (ChatGPT / Claude / Gemini / DeepSeek).
+- Bridge RPC đã chạy end-to-end với 10 tool — nền tảng cho mọi tính năng UI tương tác.
+- Tab Project v0.7.0 **vượt skeleton gốc**: có history nav, visual viewer, tree collapsible, file content viewer.
+- Tab Terminal (log viewer) đã có, xem `docs/ui-terminal-logs.md`.
+- @mention khó hơn tưởng tượng vì mỗi AI web dùng editor khác nhau — core xong, chỉ còn adapter site-specific.

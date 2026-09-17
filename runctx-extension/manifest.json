@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sonsery Flow",
-  "version": "0.6.7",
+  "version": "0.7.0",
   "icons": {
     "48": "icons/48.png"
   },
@@ -79,9 +79,33 @@
         "services/payload-watcher.js",
         "services/result-watcher.js",
         "services/rpc-client.js",
+        "mention/rpc-bridge.js",
+        "mention/core.js",
         "content.js"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["mention/mention.css"],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://chat.deepseek.com/*",
+        "https://claude.ai/*",
+        "https://chat.qwen.ai/*",
+        "https://chat.z.ai/*",
+        "https://www.kimi.ai/*",
+        "https://kimi.ai/*",
+        "https://www.kimi.com/*",
+        "https://kimi.com/*",
+        "https://huggingface.co/*",
+        "https://ptero.pro/*",
+        "https://duck.ai/*",
+        "https://arena.ai/*",
+        "https://aistudio.google.com/*"
+      ]
     }
   ],
   "background": {

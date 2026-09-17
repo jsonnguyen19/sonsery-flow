@@ -1,6 +1,6 @@
-# UI Redesign Checklist (NEW) — Hợp đồng UI ↔ Logic
+# UI Checklist — Hợp đồng UI ↔ Logic
 
-> Bản đề xuất redesign. **Vẫn giữ nguyên 100% hợp đồng kỹ thuật** ở bản gốc (`ui-0-checklist.md`); file này chỉ bổ sung **quy ước visual mới** và **component tokens** để dev/designer bám theo.
+> Hợp đồng kỹ thuật giữa UI và logic, kèm **quy ước visual** và **component tokens** để dev/designer bám theo. Đây là nguồn sự thật duy nhất — không còn bản gốc tách riêng.
 
 ---
 
@@ -98,7 +98,7 @@ Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 - Stats: `.stats-grid`, `.stat`, `#sessionTokens`, `#inputTokens`, `#outputTokens`, `#inputBar`, `#outputBar`, `#opCount`, `#avgTokens`, `#resetTokensBtn`; giữ class `.fill.input/.output/.zero`.
 - Settings: `#showToasts`, `#speedModeSelect`, `#shellSelect`, `#techStackSelect`, `#pmSelect`, `#maxResponseLength` — **option value giữ nguyên**.
 - Storage keys & message types: giữ nguyên.
-- Thứ tự load script: giữ nguyên.
+- Thứ tự load script: giữ nguyên, **trừ ngoại lệ có kiểm soát**: `popup/terminal.js` (tính năng Terminal Logs) chèn **sau `popup/tabs.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.startTerminalPolling()` / `.stopTerminalPolling()` do `terminal.js` expose. CSS mới `popup/terminal.css` chèn sau `popup/project.css`. Xem `docs/ui-terminal-logs.md` §4.
 
 ---
 

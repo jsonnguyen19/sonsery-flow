@@ -62,7 +62,10 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
     if action == "status":
         args = ["git", "status", "--porcelain=v1", "--branch"]
     elif action == "diff":
-        args = ["git", "diff"]
+        target_path = params.get("path")
+        args = ["git", "diff", "HEAD"]
+        if target_path:
+            args.extend(["--", str(target_path)])
     elif action == "log":
         args = ["git", "log", f"-{max(1, min(limit, 100))}", "--oneline"]
     elif action == "branch":
@@ -118,7 +121,7 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str], bool]:
-    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative, truncated?)."""
+    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative to root, truncated?)."""
     from .utils.fs import EXCLUDED_DIRS
 
     entries: list[str] = []
@@ -137,7 +140,7 @@ def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str],
         for child in children:
             if child.name in EXCLUDED_DIRS:
                 continue
-            rel = str(child.relative_to(_PROJECT_ROOT))
+            rel = str(child.relative_to(root))
             if len(entries) >= max_entries:
                 truncated = True
                 return entries, truncated
@@ -297,3 +300,45 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
             "truncated": truncated,
         }
     ]
+
+
+# ============ READ (READ-ONLY RPC) ============
+
+
+def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Doc noi dung 1 file cho Bridge RPC (an toan, khong print console).
+
+    params: {path: str, start?: int, end?: int}
+    """
+    from .constants import MAX_FILE_CHARS
+    from .utils.fs import read_file_range, read_text
+    from .utils.output import normalize_output
+
+    rel = str(params.get("path", ""))
+    path = _PROJECT_ROOT / rel
+
+    if not path.exists():
+        return [{"path": rel, "success": False, "error": f"File not found: {rel}"}]
+    if path.is_dir():
+        return [{"path": rel, "success": False, "error": f"Path is a directory: {rel}"}]
+
+    start = params.get("start")
+    end = params.get("end")
+
+    try:
+        if start is not None or end is not None:
+            content = read_file_range(path, start, end)
+        else:
+            content = read_text(path)
+            content = normalize_output(content, MAX_FILE_CHARS)
+        return [
+            {
+                "path": rel,
+                "success": True,
+                "content": content,
+                "start": start,
+                "end": end,
+            }
+        ]
+    except Exception as exc:
+        return [{"path": rel, "success": False, "error": str(exc)}]
