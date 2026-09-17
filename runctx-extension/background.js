@@ -84,7 +84,7 @@ async function handleTabUrlChange(tabId, newUrl) {
   }
 }
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, _tab) => {
   if (!changeInfo.url) return;
   handleTabUrlChange(tabId, changeInfo.url).catch((err) =>
     console.error("handleTabUrlChange failed:", err)
