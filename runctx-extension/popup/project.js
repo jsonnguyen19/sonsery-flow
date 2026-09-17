@@ -20,6 +20,7 @@
     lastCopiedText: "",
     treeEntries: [],
     treeCollapsedDirs: new Set(),
+    activeTreePath: ".",
     activeFilePath: "",
   };
 
@@ -687,6 +688,7 @@
     if (!Rpc) return;
     const pathInput = document.getElementById("projPathInput");
     const rootPath = (pathInput?.value || "").trim() || ".";
+    state.activeTreePath = rootPath;
 
     if (!forceRefresh && cache.treeEntries) {
       state.treeEntries = cache.treeEntries;
@@ -695,7 +697,7 @@
       pushState({
         panel: "files",
         navLabel: "File Tree",
-        title: `📁 File Tree (${depthLabel})`,
+        title: `📁 <strong>${escapeHtml(rootPath)}</strong> (${depthLabel})`,
         viewType: "tree",
         render: renderFileTree,
         copiedText: state.treeEntries.join("\n"),
@@ -717,7 +719,7 @@
         pushState({
           panel: "files",
           navLabel: "File Tree",
-          title: `📁 File Tree (${depthLabel})`,
+          title: `📁 <strong>${escapeHtml(rootPath)}</strong> (${depthLabel})`,
           viewType: "tree",
           render: renderFileTree,
           rawText: JSON.stringify(res, null, 2),
@@ -989,6 +991,12 @@
 
     // Tree action & depth buttons
     document.getElementById("projTreeBtn")?.addEventListener("click", () => loadFileTree(true));
+    document.getElementById("projPathInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        loadFileTree(true);
+      }
+    });
     document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document
@@ -998,7 +1006,9 @@
         state.activeDepth = parseInt(btn.getAttribute("data-depth") || "2", 10);
         const maxDepth = state.activeDepth;
         const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
-        setViewerTitle(`📁 File Tree (${depthLabel})`);
+        setViewerTitle(
+          `📁 <strong>${escapeHtml(state.activeTreePath || ".")}</strong> (${depthLabel})`
+        );
         if (state.treeEntries && state.treeEntries.length) {
           renderFileTree();
         } else {
