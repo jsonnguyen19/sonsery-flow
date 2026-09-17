@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="popup/roles.css" />
     <link rel="stylesheet" href="popup/buttons.css" />
     <link rel="stylesheet" href="popup/project.css" />
+    <link rel="stylesheet" href="popup/terminal.css" />
   </head>
   <body>
     <main class="card">
@@ -26,6 +27,7 @@
       <div class="tabs">
         <button class="tab-btn active" data-tab="flow">Flow</button>
         <button class="tab-btn" data-tab="project">Project</button>
+        <button class="tab-btn" data-tab="terminal">Terminal</button>
         <button class="tab-btn" data-tab="skills">Skills</button>
         <button class="tab-btn" data-tab="stats">Stats</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
@@ -221,6 +223,28 @@
         </div>
       </div>
 
+      <!-- Tab: Terminal -->
+      <div id="tab-terminal" class="tab-content">
+        <div class="term-header">
+          <span class="section-header">Terminal Logs</span>
+          <span class="term-live">
+            <span id="termLiveDot" class="term-live-dot off"></span>
+            <span id="termLiveLabel">IDLE</span>
+          </span>
+        </div>
+
+        <div class="term-viewport" id="termViewport">
+          <pre id="termOutput"></pre>
+          <div id="termEmpty">No logs yet. Waiting for watchctx…</div>
+        </div>
+
+        <div class="term-actions">
+          <button id="termRefreshBtn" class="action-btn">↻ Refresh</button>
+          <button id="termBottomBtn" class="action-btn">⤓ Bottom</button>
+          <button id="termClearBtn" class="action-btn">🗑 Clear view</button>
+        </div>
+      </div>
+
       <!-- Tab: Skills -->
       <div id="tab-skills" class="tab-content">
         <div id="skillsList">
@@ -384,6 +408,7 @@
     <script src="popup/roles.js"></script>
     <script src="popup/project.js"></script>
     <script src="popup/tabs.js"></script>
+    <script src="popup/terminal.js"></script>
     <script src="popup/actions.js"></script>
     <script src="popup/actions-manual.js"></script>
     <script src="popup/actions-inject.js"></script>

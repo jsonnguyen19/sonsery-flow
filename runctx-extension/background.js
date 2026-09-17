@@ -132,6 +132,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_BRIDGE_GET_LOG") {
+    const since = Number.isInteger(message.since) ? message.since : 0;
+    const limit = Number.isInteger(message.limit) ? message.limit : 200;
+    const safeLimit = Math.min(Math.max(limit, 1), 200);
+    proxyBridgeRequest(`/log?since=${since}&limit=${safeLimit}&t=${Date.now()}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          sendResponse({ ok: false, status: res.status });
+          return;
+        }
+        const data = await res.json();
+        sendResponse({ ok: true, data });
+      })
+      .catch((err) => {
+        sendResponse({ ok: false, error: err.message });
+      });
+    return true;
+  }
+
   if (message?.type === "RUNCTX_BRIDGE_CONSUME_RESULT") {
     proxyBridgeRequest("/result/consume", { method: "POST" })
       .then((res) => {

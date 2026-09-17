@@ -7,6 +7,7 @@ function setupTabs() {
   const tabContents = {
     flow: document.getElementById("tab-flow"),
     project: document.getElementById("tab-project"),
+    terminal: document.getElementById("tab-terminal"),
     skills: document.getElementById("tab-skills"),
     stats: document.getElementById("tab-stats"),
     settings: document.getElementById("tab-settings"),
@@ -39,6 +40,13 @@ function setupTabs() {
       // Auto-load project status when opening project tab
       if (tabName === "project") {
         window.__RUNCTX_POPUP__?.onProjectTabActivated?.();
+      }
+
+      // Terminal: start/stop log polling khi vao/roi tab
+      if (tabName === "terminal") {
+        window.__RUNCTX_POPUP__?.startTerminalPolling?.();
+      } else {
+        window.__RUNCTX_POPUP__?.stopTerminalPolling?.();
       }
     });
   });

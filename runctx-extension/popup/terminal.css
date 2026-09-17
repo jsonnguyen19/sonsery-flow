@@ -1,0 +1,134 @@
+/* ============================================================ */
+/* TAB TERMINAL — LOG VIEWER                                   */
+/* ============================================================ */
+
+#tab-terminal {
+  display: none;
+  padding: var(--sp-3);
+  gap: var(--sp-2);
+}
+
+#tab-terminal.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.term-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.term-header .section-header {
+  margin-bottom: 0;
+}
+
+.term-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.term-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--text-mute);
+}
+
+.term-live-dot.on {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
+}
+
+.term-live-dot.off {
+  background: var(--text-mute);
+}
+
+.term-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-0);
+  padding: var(--sp-2) var(--sp-3);
+  position: relative;
+}
+
+#termOutput {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#termOutput .term-line-dropped {
+  color: var(--warning);
+  font-style: italic;
+}
+
+/* Semantic highlight — phân loại theo icon prefix (ui.py in sẵn). */
+#termOutput .term-line-error {
+  color: var(--danger);
+}
+#termOutput .term-line-warn {
+  color: var(--warning);
+}
+#termOutput .term-line-info {
+  color: var(--info);
+}
+#termOutput .term-line-success {
+  color: var(--success);
+}
+#termOutput .term-line-box {
+  color: var(--text-mute);
+}
+#termOutput .term-line-payload {
+  color: var(--accent);
+  font-weight: 600;
+}
+#termOutput .term-line-result-ok {
+  color: var(--success);
+  font-weight: 600;
+}
+#termOutput .term-line-result-fail {
+  color: var(--danger);
+  font-weight: 600;
+}
+#termOutput .term-line-status {
+  color: var(--text);
+}
+
+#termEmpty {
+  color: var(--text-mute);
+  font-style: italic;
+  font-size: var(--fs-xs);
+  text-align: center;
+  padding: var(--sp-5) 0;
+}
+
+.term-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.term-actions .action-btn {
+  flex: 1;
+  padding: 5px 10px;
+  font-size: var(--fs-xs);
+}
