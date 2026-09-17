@@ -247,6 +247,18 @@
   width: fit-content;
 }
 
+.proj-status-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.proj-status-toolbar-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
 .proj-git-group {
   display: flex;
   flex-direction: column;
@@ -295,13 +307,50 @@
 
 .proj-file-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 8px;
+  flex-direction: column;
   background: var(--bg-2);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   transition: all 100ms ease;
+  overflow: hidden;
+}
+
+.proj-file-row.is-diff-open {
+  border-color: var(--border-strong);
+}
+
+.proj-file-row-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+}
+
+.proj-file-row-head:hover {
+  background: var(--bg-3);
+}
+
+.proj-row-caret {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.proj-file-row-diff {
+  border-top: 1px solid var(--border);
+  background: var(--bg-0);
+  max-height: 320px;
+  overflow: auto;
+}
+
+.proj-row-diff-loading,
+.proj-row-diff-empty {
+  padding: 6px 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+  font-style: italic;
 }
 
 .proj-file-row:hover {
@@ -403,8 +452,14 @@
 }
 
 .proj-row-action-btn {
-  padding: 2px 6px;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1;
   border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--bg-1);

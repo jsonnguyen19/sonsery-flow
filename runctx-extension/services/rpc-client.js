@@ -27,8 +27,9 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "status" });
   },
 
-  gitDiff(path = "", { staged = false } = {}) {
+  gitDiff(path = "", { staged = false, head = false } = {}) {
     const params = { action: "diff", staged };
+    if (head) params.head = true;
     if (path) params.path = path;
     return this.call("git", params);
   },
@@ -43,6 +44,18 @@ window.__RUNCTX__.RpcClient = {
 
   gitDiscard(path) {
     return this.call("git_write", { action: "discard", path });
+  },
+
+  gitStageAll() {
+    return this.call("git_write", { action: "stage-all" });
+  },
+
+  gitUnstageAll() {
+    return this.call("git_write", { action: "unstage-all" });
+  },
+
+  gitDiscardAll() {
+    return this.call("git_write", { action: "discard-all" });
   },
 
   readFile(path, { start, end } = {}) {

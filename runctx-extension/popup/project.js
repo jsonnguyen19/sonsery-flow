@@ -25,6 +25,9 @@
     diffCollapsed: new Set(), // paths collapsed in multi-file diff
     statusCollapsed: new Set(), // git status group keys collapsed
     statusSelected: new Map(), // `${group}:${path}` -> checked override
+    statusDiffOpen: new Set(), // `${group}:${path}` rows with inline diff expanded
+    statusDiffCache: new Map(), // `${group}:${path}` -> diff text
+    gitDiffMode: null, // last git-diff options: { all?:bool, staged?:bool, path?:string }
   };
 
   // History Navigation Stack
@@ -272,9 +275,16 @@
 
     let html = `
       <div class="proj-git-status-wrap">
-        <div class="proj-row">
+        <div class="proj-row proj-status-toolbar">
           <div class="proj-branch-badge">🌿 ${escapeHtml(statusObj.branch)}</div>
           ${statusObj.aheadBehind ? `<span class="proj-ahead-behind">${escapeHtml(statusObj.aheadBehind)}</span>` : ""}
+          <div class="proj-status-toolbar-actions">
+            ${statusObj.unstaged.length + statusObj.untracked.length > 0 ? `<button class="proj-row-action-btn" data-status-cmd="stage-all" title="Stage all changes">+</button>` : ""}
+            ${statusObj.staged.length > 0 ? `<button class="proj-row-action-btn" data-status-cmd="unstage-all" title="Unstage all">−</button>` : ""}
+            ${totalChanges > 0 ? `<button class="proj-row-action-btn danger" data-status-cmd="discard-all" title="Discard all changes">↺</button>` : ""}
+            <button class="proj-row-action-btn" data-status-action="expand-all" title="Expand all groups and files">⤢</button>
+            <button class="proj-row-action-btn" data-status-action="collapse-all" title="Collapse all groups and files">⤡</button>
+          </div>
         </div>
     `;
 
@@ -291,29 +301,50 @@
     function renderFileRow(f) {
       const badgeClass = badgeClassFor(f.code);
       const isCurrent = state.activeFilePath === f.file;
+      const rowKey = `${f.group}:${f.file}`;
 
       // Tick semantics:
       // - staged group: checked by default (already staged) -> untick = unstage
       // - unstaged/untracked: unchecked by default -> tick = stage
       const checkDefault = f.group === "staged";
-      const checked = state.statusSelected.has(`${f.group}:${f.file}`)
-        ? state.statusSelected.get(`${f.group}:${f.file}`)
+      const checked = state.statusSelected.has(rowKey)
+        ? state.statusSelected.get(rowKey)
         : checkDefault;
 
+      const isOpen = state.statusDiffOpen.has(rowKey);
+      const cached = state.statusDiffCache.get(rowKey);
+
+      let diffBody = "";
+      if (isOpen) {
+        if (cached === undefined) {
+          diffBody = `<div class="proj-row-diff-loading">Loading diff…</div>`;
+        } else if (!cached || !cached.trim()) {
+          diffBody = `<div class="proj-row-diff-empty">No diff.</div>`;
+        } else {
+          const parsed = parseUnifiedDiff(cached);
+          const bodyLines = parsed.length ? parsed[0].body : cached.split("\n");
+          const r = renderDiffRows(bodyLines, 1);
+          diffBody = `<div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>`;
+        }
+      }
+
       return `
-        <div class="proj-file-row ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(f.file)}" data-group="${f.group}">
-          <label class="proj-file-check" title="${f.group === "staged" ? "Uncheck to unstage" : "Check to stage"}">
-            <input type="checkbox" data-action="toggle-stage" ${checked ? "checked" : ""} />
-          </label>
-          <div class="proj-file-left" data-action="diff">
-            <span class="proj-file-badge ${badgeClass}">${escapeHtml(f.code)}</span>
-            <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
+        <div class="proj-file-row ${isCurrent ? "active-file-row" : ""} ${isOpen ? "is-diff-open" : ""}"
+             data-file="${escapeHtml(f.file)}" data-group="${f.group}">
+          <div class="proj-file-row-head">
+            <button class="proj-tree-toggle proj-row-caret" data-action="toggle-diff" title="Show/hide diff">${isOpen ? "▼" : "▶"}</button>
+            <label class="proj-file-check" title="${f.group === "staged" ? "Uncheck to unstage" : "Check to stage"}">
+              <input type="checkbox" data-action="toggle-stage" ${checked ? "checked" : ""} />
+            </label>
+            <div class="proj-file-left" data-action="view">
+              <span class="proj-file-badge ${badgeClass}">${escapeHtml(f.code)}</span>
+              <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
+            </div>
+            <div class="proj-file-actions">
+              <button class="proj-row-action-btn danger" data-action="discard" title="Discard changes">↺</button>
+            </div>
           </div>
-          <div class="proj-file-actions">
-            <button class="proj-row-action-btn" data-action="diff" title="View Diff">Diff</button>
-            <button class="proj-row-action-btn" data-action="view" title="View File">View</button>
-            <button class="proj-row-action-btn danger" data-action="discard" title="Discard changes">↺</button>
-          </div>
+          ${isOpen ? `<div class="proj-file-row-diff">${diffBody}</div>` : ""}
         </div>
       `;
     }
@@ -356,43 +387,192 @@
       });
     });
 
+    // Expand/collapse all: tac dong ca group lan inline diff tung file.
+    vis.querySelectorAll("[data-status-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const collapseAll = btn.getAttribute("data-status-action") === "collapse-all";
+
+        // Step 1: Expand/collapse all groups first
+        vis.querySelectorAll(".proj-git-group").forEach((groupEl) => {
+          const key = groupEl.getAttribute("data-group");
+          if (collapseAll) state.statusCollapsed.add(key);
+          else state.statusCollapsed.delete(key);
+          groupEl.classList.toggle("is-collapsed", collapseAll);
+          const t = groupEl.querySelector(".proj-git-group-title .proj-tree-toggle");
+          if (t) t.textContent = collapseAll ? "▶" : "▼";
+        });
+
+        // Step 2: Then handle inline diffs for all files
+        if (collapseAll) {
+          // Collapse all: close all inline diffs
+          state.statusDiffOpen.clear();
+          vis.querySelectorAll(".proj-file-row").forEach((row) => {
+            const key = `${row.getAttribute("data-group")}:${row.getAttribute("data-file")}`;
+            updateRowDiffDom(key);
+          });
+        } else {
+          // Expand all: first ensure all groups are expanded (already done above)
+          // Then open all inline diffs
+          vis.querySelectorAll(".proj-file-row").forEach((row) => {
+            const filePath = row.getAttribute("data-file");
+            const group = row.getAttribute("data-group");
+            const key = `${group}:${filePath}`;
+            state.statusDiffOpen.add(key);
+          });
+          // Update DOM to show loading/diff for all rows
+          vis.querySelectorAll(".proj-file-row").forEach((row) => {
+            const filePath = row.getAttribute("data-file");
+            const group = row.getAttribute("data-group");
+            const key = `${group}:${filePath}`;
+            updateRowDiffDom(key);
+          });
+          // Trigger async load for uncached diffs (directly fetch, don't use toggleRowDiff)
+          vis.querySelectorAll(".proj-file-row").forEach(async (row) => {
+            const filePath = row.getAttribute("data-file");
+            const group = row.getAttribute("data-group");
+            const key = `${group}:${filePath}`;
+            const stagedGroup = group === "staged";
+            if (!state.statusDiffCache.has(key)) {
+              const Rpc = window.__RUNCTX__?.RpcClient;
+              if (Rpc) {
+                try {
+                  const res = await Rpc.gitDiff(filePath, { staged: stagedGroup });
+                  const u = unwrapRpc(res);
+                  state.statusDiffCache.set(key, u.ok ? u.item?.output || "" : `error: ${u.error}`);
+                  updateRowDiffDom(key);
+                } catch (e) {
+                  state.statusDiffCache.set(key, `error: ${e.message}`);
+                  updateRowDiffDom(key);
+                }
+              }
+            }
+          });
+        }
+      });
+    });
+
+    // Bulk git actions: stage-all / unstage-all / discard-all
+    vis.querySelectorAll("[data-status-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-status-cmd");
+        runStatusBulk(cmd);
+      });
+    });
+
     vis.querySelectorAll(".proj-file-row").forEach((row) => {
       const filePath = row.getAttribute("data-file");
       const group = row.getAttribute("data-group");
       const stagedGroup = group === "staged";
+      const rowKey = `${group}:${filePath}`;
 
-      row.querySelectorAll("[data-action='diff']").forEach((el) => {
-        el.addEventListener("click", () => loadGitDiff(filePath, { staged: stagedGroup }));
+      // Caret → expand/collapse inline diff
+      row.querySelectorAll("[data-action='toggle-diff']").forEach((el) => {
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          toggleRowDiff(rowKey, filePath, stagedGroup);
+        });
       });
+
+      // Click file (badge/path) → open full file content
       row.querySelectorAll("[data-action='view']").forEach((el) => {
         el.addEventListener("click", () => loadFileContent(filePath));
       });
 
       row.querySelectorAll("[data-action='discard']").forEach((el) => {
-        el.addEventListener("click", () => discardFile(filePath, group));
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          discardFile(filePath, group);
+        });
       });
 
       row.querySelectorAll("[data-action='toggle-stage']").forEach((box) => {
+        box.addEventListener("click", (ev) => ev.stopPropagation());
         box.addEventListener("change", () => {
-          const key = `${group}:${filePath}`;
-          state.statusSelected.set(key, box.checked);
+          state.statusSelected.set(rowKey, box.checked);
           if (stagedGroup) {
             if (!box.checked) {
               unstageFile(filePath);
             } else {
               // staged + checked = no-op (already staged)
-              state.statusSelected.delete(key);
+              state.statusSelected.delete(rowKey);
             }
           } else {
             if (box.checked) {
               stageFile(filePath);
             } else {
-              state.statusSelected.delete(key);
+              state.statusSelected.delete(rowKey);
             }
           }
         });
       });
     });
+  }
+
+  // Toggle inline diff for a status row (lazy-load + cache).
+  async function toggleRowDiff(rowKey, filePath, stagedGroup) {
+    if (state.statusDiffOpen.has(rowKey)) {
+      state.statusDiffOpen.delete(rowKey);
+      updateRowDiffDom(rowKey);
+      return;
+    }
+
+    state.statusDiffOpen.add(rowKey);
+    updateRowDiffDom(rowKey); // show "Loading…"
+
+    if (!state.statusDiffCache.has(rowKey)) {
+      const Rpc = window.__RUNCTX__?.RpcClient;
+      if (Rpc) {
+        try {
+          const res = await Rpc.gitDiff(filePath, { staged: stagedGroup });
+          const u = unwrapRpc(res);
+          state.statusDiffCache.set(rowKey, u.ok ? u.item?.output || "" : `error: ${u.error}`);
+        } catch (e) {
+          state.statusDiffCache.set(rowKey, `error: ${e.message}`);
+        }
+      }
+    }
+    updateRowDiffDom(rowKey);
+  }
+
+  // Re-render only the diff body of one row (không đụng list).
+  function updateRowDiffDom(rowKey) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    // Find matching row by key
+    let target = null;
+    vis.querySelectorAll(".proj-file-row").forEach((r) => {
+      if (`${r.getAttribute("data-group")}:${r.getAttribute("data-file")}` === rowKey) target = r;
+    });
+    if (!target) return;
+
+    const isOpen = state.statusDiffOpen.has(rowKey);
+    target.classList.toggle("is-diff-open", isOpen);
+    const caret = target.querySelector("[data-action='toggle-diff']");
+    if (caret) caret.textContent = isOpen ? "▼" : "▶";
+
+    let diffEl = target.querySelector(".proj-file-row-diff");
+    if (!isOpen) {
+      if (diffEl) diffEl.remove();
+      return;
+    }
+
+    if (!diffEl) {
+      diffEl = document.createElement("div");
+      diffEl.className = "proj-file-row-diff";
+      target.appendChild(diffEl);
+    }
+
+    const cached = state.statusDiffCache.get(rowKey);
+    if (cached === undefined) {
+      diffEl.innerHTML = `<div class="proj-row-diff-loading">Loading diff…</div>`;
+    } else if (!cached || !cached.trim()) {
+      diffEl.innerHTML = `<div class="proj-row-diff-empty">No diff.</div>`;
+    } else {
+      const parsed = parseUnifiedDiff(cached);
+      const bodyLines = parsed.length ? parsed[0].body : cached.split("\n");
+      const r = renderDiffRows(bodyLines, 1);
+      diffEl.innerHTML = `<div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>`;
+    }
   }
 
   async function loadGitStatus(forceRefresh = false) {
@@ -416,6 +596,10 @@
     showLoading("Fetching git status...");
     try {
       const res = await Rpc.gitStatus();
+      // Diff có thể đã đổi sau stage/unstage/discard → invalidate inline cache
+      // và đóng các row đang mở (tránh trạng thái "Loading…" treo).
+      state.statusDiffCache.clear();
+      state.statusDiffOpen.clear();
       setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
@@ -646,15 +830,26 @@
     );
   }
 
-  async function loadGitDiff(path = "", { staged = false } = {}) {
+  async function loadGitDiff(path = "", { staged = false, all = false } = {}) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
     state.activeFilePath = path;
 
-    const label = path ? (staged ? `Staged: ${path}` : `Changes: ${path}`) : "Working Tree";
+    let label;
+    let diffOptions = { staged };
+    if (all && !path) {
+      // All changes: use HEAD to get both staged and unstaged
+      label = "All Changes (HEAD)";
+      diffOptions = { head: true };
+    } else {
+      label = path ? (staged ? `Staged: ${path}` : `Changes: ${path}`) : "Working Tree";
+    }
+    // Remember mode so Refresh button can replay the exact same request.
+    state.gitDiffMode = { path, staged, all, label };
+
     showLoading(`Fetching diff ${label}...`);
     try {
-      const res = await Rpc.gitDiff(path, { staged });
+      const res = await Rpc.gitDiff(path, diffOptions);
       setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
@@ -706,6 +901,33 @@
     }
     cache.gitStatus = null;
     state.statusSelected.delete(`staged:${path}`);
+    await loadGitStatus(true);
+  }
+
+  async function runStatusBulk(cmd) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const confirmMsg = {
+      "stage-all": "Stage all changes?",
+      "unstage-all": "Unstage all changes?",
+      "discard-all": "Discard ALL changes (tracked + delete untracked)?\nThis cannot be undone.",
+    }[cmd];
+    if (cmd === "discard-all" && !window.confirm(confirmMsg)) return;
+
+    try {
+      let res;
+      if (cmd === "stage-all") res = await Rpc.gitStageAll();
+      else if (cmd === "unstage-all") res = await Rpc.gitUnstageAll();
+      else if (cmd === "discard-all") res = await Rpc.gitDiscardAll();
+      if (res) {
+        const u = unwrapRpc(res);
+        if (!u.ok) showError(u.error || `${cmd} failed`);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+    cache.gitStatus = null;
+    state.statusSelected.clear();
     await loadGitStatus(true);
   }
 
@@ -1386,7 +1608,7 @@
     });
     document.getElementById("projGitDiffBtn")?.addEventListener("click", () => {
       setGitActiveBtn("projGitDiffBtn");
-      loadGitDiff("");
+      loadGitDiff("", { all: true });
     });
     document.getElementById("projGitLogBtn")?.addEventListener("click", () => {
       setGitActiveBtn("projGitLogBtn");
@@ -1476,7 +1698,14 @@
       if (vt === "git-status") {
         loadGitStatus(true);
       } else if (vt === "git-diff") {
-        loadGitDiff(state.activeFilePath || "");
+        const m = state.gitDiffMode;
+        if (m && m.all && !m.path) {
+          loadGitDiff("", { all: true });
+        } else if (m) {
+          loadGitDiff(m.path || "", { staged: !!m.staged });
+        } else {
+          loadGitDiff(state.activeFilePath || "");
+        }
       } else if (vt === "git-log") {
         loadGitLog(true);
       } else if (vt === "git-branch") {
