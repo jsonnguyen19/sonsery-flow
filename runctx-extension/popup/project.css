@@ -18,6 +18,7 @@
 
 /* Sub-tabs / mode switcher */
 .proj-subtabs {
+  flex-shrink: 0;
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -64,6 +65,7 @@
 
 .proj-panel.active {
   display: flex;
+  flex-shrink: 0;
 }
 
 .proj-row {
