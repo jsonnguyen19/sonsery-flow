@@ -22,6 +22,7 @@
     treeCollapsedDirs: new Set(),
     activeTreePath: ".",
     activeFilePath: "",
+    diffCollapsed: new Set(), // paths collapsed in multi-file diff
   };
 
   // History Navigation Stack
@@ -370,6 +371,94 @@
   // 2. GIT DIFF & CODE VIEWER
   // ------------------------------------------------------------
 
+  // ------------------------------------------------------------
+  // DIFF PARSER — group by file, count adds/dels
+  // ------------------------------------------------------------
+  function parseUnifiedDiff(diffText) {
+    const lines = (diffText || "").split("\n");
+    const files = [];
+    let cur = null;
+
+    function pushCur() {
+      if (cur && (cur.body.length || cur.path)) files.push(cur);
+      cur = null;
+    }
+
+    for (const line of lines) {
+      if (line.startsWith("diff --git ")) {
+        pushCur();
+        // diff --git a/foo/bar b/foo/bar
+        const m = line.match(/^diff --git a\/(.+?) b\/(.+)$/);
+        const path = m ? m[2] : line.replace("diff --git ", "").trim();
+        cur = {
+          path,
+          oldPath: m ? m[1] : path,
+          headerLines: [line],
+          body: [],
+          adds: 0,
+          dels: 0,
+          isNew: false,
+          isDel: false,
+        };
+        continue;
+      }
+      if (!cur) {
+        // Diff without a diff --git header (e.g. single-file fallback).
+        cur = { path: "", oldPath: "", headerLines: [], body: [], adds: 0, dels: 0 };
+      }
+      if (
+        line.startsWith("+++ ") ||
+        line.startsWith("--- ") ||
+        line.startsWith("index ") ||
+        line.startsWith("new file") ||
+        line.startsWith("deleted file") ||
+        line.startsWith("old mode") ||
+        line.startsWith("new mode") ||
+        line.startsWith("similarity ") ||
+        line.startsWith("rename ")
+      ) {
+        cur.headerLines.push(line);
+        if (line.startsWith("new file")) cur.isNew = true;
+        if (line.startsWith("deleted file")) cur.isDel = true;
+        continue;
+      }
+      cur.body.push(line);
+      if (line.startsWith("+") && !line.startsWith("+++")) cur.adds++;
+      else if (line.startsWith("-") && !line.startsWith("---")) cur.dels++;
+    }
+    pushCur();
+    return files;
+  }
+
+  function renderDiffRows(lines, startLineNo = 1) {
+    let rowsHtml = "";
+    let lineNo = startLineNo;
+    for (const line of lines) {
+      let rowClass = "";
+      if (line.startsWith("+") && !line.startsWith("+++")) {
+        rowClass = "diff-add";
+      } else if (line.startsWith("-") && !line.startsWith("---")) {
+        rowClass = "diff-del";
+      } else if (line.startsWith("@@ ")) {
+        rowClass = "diff-hunk";
+      }
+      rowsHtml += `
+        <div class="proj-code-row ${rowClass}">
+          <div class="proj-code-num">${lineNo++}</div>
+          <div class="proj-code-text">${escapeHtml(line) || " "}</div>
+        </div>
+      `;
+    }
+    return { html: rowsHtml, next: lineNo };
+  }
+
+  function shortPath(p) {
+    if (!p) return "(unknown)";
+    const parts = p.split("/");
+    if (parts.length <= 3) return p;
+    return "…/" + parts.slice(-2).join("/");
+  }
+
   function renderDiffViewer(diffText, targetPath = "") {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
@@ -383,33 +472,106 @@
       return;
     }
 
-    const lines = diffText.split("\n");
-    let rowsHtml = "";
+    // Single-file mode (targetPath provided): keep flat viewer for the specific file.
+    if (targetPath) {
+      const r = renderDiffRows(diffText.split("\n"), 1);
+      vis.innerHTML = `
+        <div class="proj-code-viewer">
+          <div class="proj-code-lines">${r.html}</div>
+        </div>
+      `;
+      return;
+    }
+
+    // Multi-file mode: group by file, collapsible + seen checkbox.
+    const files = parseUnifiedDiff(diffText);
+    if (!files.length) {
+      vis.innerHTML = `
+        <div class="proj-state-empty"><span>No changes.</span></div>
+      `;
+      return;
+    }
+
+    const totalAdd = files.reduce((s, f) => s + f.adds, 0);
+    const totalDel = files.reduce((s, f) => s + f.dels, 0);
+
+    let html = `
+      <div class="proj-diff-summary">
+        <span class="proj-diff-summary-count">${files.length} file${files.length > 1 ? "s" : ""}</span>
+        <span class="proj-diff-stat-add">+${totalAdd}</span>
+        <span class="proj-diff-stat-del">−${totalDel}</span>
+        <div class="proj-diff-summary-actions">
+          <button class="proj-row-action-btn" data-diff-action="expand-all" title="Expand all">⤢</button>
+          <button class="proj-row-action-btn" data-diff-action="collapse-all" title="Collapse all">⤡</button>
+        </div>
+      </div>
+    `;
+
     let lineNo = 1;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const collapsed = state.diffCollapsed.has(f.path);
+      const r = renderDiffRows(f.body, lineNo);
+      lineNo = r.next;
 
-    for (const line of lines) {
-      let rowClass = "";
-      if (line.startsWith("+") && !line.startsWith("+++")) {
-        rowClass = "diff-add";
-      } else if (line.startsWith("-") && !line.startsWith("---")) {
-        rowClass = "diff-del";
-      } else if (line.startsWith("@@ ")) {
-        rowClass = "diff-hunk";
-      }
+      const fileTitle = f.path || "(unknown file)";
+      const kindTag = f.isNew
+        ? '<span class="proj-diff-kind new">new</span>'
+        : f.isDel
+          ? '<span class="proj-diff-kind del">deleted</span>'
+          : "";
 
-      rowsHtml += `
-        <div class="proj-code-row ${rowClass}">
-          <div class="proj-code-num">${lineNo++}</div>
-          <div class="proj-code-text">${escapeHtml(line) || " "}</div>
+      html += `
+        <div class="proj-diff-file ${collapsed ? "is-collapsed" : ""}" data-file="${escapeHtml(f.path)}">
+          <div class="proj-diff-file-header">
+            <button class="proj-tree-toggle proj-diff-caret" data-diff-action="toggle-collapse" title="Collapse/Expand">${collapsed ? "▶" : "▼"}</button>
+            <span class="proj-diff-file-path" title="${escapeHtml(fileTitle)}">${escapeHtml(shortPath(fileTitle))}</span>
+            ${kindTag}
+            <span class="proj-diff-stat-add">+${f.adds}</span>
+            <span class="proj-diff-stat-del">−${f.dels}</span>
+          </div>
+          <div class="proj-diff-file-body">
+            <div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>
+          </div>
         </div>
       `;
     }
 
-    vis.innerHTML = `
-      <div class="proj-code-viewer">
-        <div class="proj-code-lines">${rowsHtml}</div>
-      </div>
-    `;
+    vis.innerHTML = html;
+
+    // Wire interactions — collapse/expand only
+    vis.querySelectorAll(".proj-diff-file").forEach((fileEl) => {
+      const path = fileEl.getAttribute("data-file") || "";
+      const collapseBtn = fileEl.querySelector("[data-diff-action='toggle-collapse']");
+
+      collapseBtn?.addEventListener("click", () => {
+        if (state.diffCollapsed.has(path)) state.diffCollapsed.delete(path);
+        else state.diffCollapsed.add(path);
+        fileEl.classList.toggle("is-collapsed");
+        collapseBtn.textContent = fileEl.classList.contains("is-collapsed") ? "▶" : "▼";
+      });
+    });
+
+    vis.querySelectorAll("[data-diff-action='collapse-all']").forEach((b) =>
+      b.addEventListener("click", () => {
+        files.forEach((f) => state.diffCollapsed.add(f.path));
+        vis.querySelectorAll(".proj-diff-file").forEach((el) => {
+          el.classList.add("is-collapsed");
+          const c = el.querySelector("[data-diff-action='toggle-collapse']");
+          if (c) c.textContent = "▶";
+        });
+      })
+    );
+    vis.querySelectorAll("[data-diff-action='expand-all']").forEach((b) =>
+      b.addEventListener("click", () => {
+        files.forEach((f) => state.diffCollapsed.delete(f.path));
+        vis.querySelectorAll(".proj-diff-file").forEach((el) => {
+          el.classList.remove("is-collapsed");
+          const c = el.querySelector("[data-diff-action='toggle-collapse']");
+          if (c) c.textContent = "▼";
+        });
+      })
+    );
   }
 
   async function loadGitDiff(path = "") {

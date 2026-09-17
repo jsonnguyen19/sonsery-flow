@@ -587,6 +587,118 @@
   font-weight: 600;
 }
 
+/* Multi-file diff: summary bar */
+.proj-diff-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+}
+
+.proj-diff-summary-count {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.proj-diff-summary-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.proj-diff-stat-add {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+}
+
+.proj-diff-stat-del {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.12);
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+}
+
+/* Multi-file diff: per-file block */
+.proj-diff-file {
+  border-bottom: 1px solid var(--border);
+}
+
+.proj-diff-file-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  background: var(--bg-1);
+  position: sticky;
+  top: 33px;
+  z-index: 1;
+  cursor: default;
+}
+
+.proj-diff-caret {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.proj-diff-caret:hover {
+  color: var(--text);
+}
+
+.proj-diff-file-path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.proj-diff-kind {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 4px;
+  border-radius: var(--r-sm);
+  font-weight: 600;
+}
+
+.proj-diff-kind.new {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.proj-diff-kind.del {
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.15);
+}
+
+.proj-diff-file-body {
+  overflow: hidden;
+}
+
+.proj-diff-file.is-collapsed .proj-diff-file-body {
+  display: none;
+}
+
 .proj-code-num {
   user-select: none;
   min-width: 36px;
