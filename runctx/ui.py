@@ -4,10 +4,15 @@ Tu dong tat mau khi:
 - stdout khong phai TTY (bi pipe/redirect)
 - env NO_COLOR duoc set (https://no-color.org)
 - env TERM=dumb
+
+Moi ham print_* cung ghi 1 dong vao terminal log ring buffer (state.append_log)
+de popup/side panel xem duoc.
 """
 
 import os
 import sys
+
+from .state import append_log
 
 # ============ COLOR DETECTION ============
 
@@ -71,12 +76,19 @@ _BANNER = r"""
 # ============ RENDER HELPERS ============
 
 
+def _log(line: str) -> None:
+    """Append 1 dong plain (da strip ANSI) vao ring buffer."""
+    append_log(line)
+
+
 def print_banner() -> None:
     """In banner lon khi khoi dong watchctx."""
     print()
     print(f"{C.BRIGHT_CYAN}{_BANNER}{C.RESET}")
     print(f"{C.DIM}   ─────────────────────────────────────────────────────────{C.RESET}")
     print()
+    _log("watchctx started")
+    _log(_BANNER.strip().splitlines()[0].strip())
 
 
 def print_status(label: str, value: str, *, ok: bool = True, accent: bool = False) -> None:
@@ -95,6 +107,7 @@ def print_status(label: str, value: str, *, ok: bool = True, accent: bool = Fals
         icon = f"{C.BRIGHT_YELLOW}●{C.RESET}"
         value_str = value
     print(f"   {icon} {C.DIM}{label:<10}{C.RESET} {value_str}")
+    _log(f"{label:<10} {value}")
 
 
 def print_ready_hint() -> None:
@@ -105,17 +118,20 @@ def print_ready_hint() -> None:
     )
     print(f"   {C.BRIGHT_MAGENTA}▸{C.RESET} {C.DIM}Press Ctrl+C to stop.{C.RESET}")
     print()
+    _log("Ready. Copy a runctx payload into your clipboard to trigger a run.")
 
 
 def print_payload_header() -> None:
     """In header khi phat hien payload."""
     print()
     print(f"{C.BRIGHT_YELLOW}   ┌─ RUNCTX PAYLOAD DETECTED ────────────────────────────┐{C.RESET}")
+    _log("┌─ RUNCTX PAYLOAD DETECTED ──")
 
 
 def print_payload_footer() -> None:
     print(f"{C.BRIGHT_YELLOW}   └──────────────────────────────────────────────────────┘{C.RESET}")
     print()
+    _log("└────────────────────────────")
 
 
 def print_result_header(success: bool) -> None:
@@ -125,16 +141,19 @@ def print_result_header(success: bool) -> None:
         color, tag = C.BRIGHT_RED, "FAIL"
     print()
     print(f"{color}   ┌─ RESULT [{tag}] ──────────────────────────────────────┐{C.RESET}")
+    _log(f"┌─ RESULT [{tag}] ──")
 
 
 def print_result_footer() -> None:
     print(f"{C.DIM}   └──────────────────────────────────────────────────────┘{C.RESET}")
     print()
+    _log("└────────────────────────────")
 
 
 def _print_with_icon(icon: str, color: str, msg: str) -> None:
     """In 1 dong voi icon + mau (dung chung cho error/warn/info/success)."""
     print(f"{color}   {icon} {msg}{C.RESET}")
+    _log(f"{icon} {msg}")
 
 
 def print_error(msg: str) -> None:

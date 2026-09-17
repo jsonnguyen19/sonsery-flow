@@ -1,8 +1,9 @@
-"""HTTP bridge server (GET /result, POST /result/consume, POST /rpc)."""
+"""HTTP bridge server (GET /result, GET /log, POST /result/consume, POST /rpc)."""
 
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 from .constants import (
     BRIDGE_HOST,
@@ -11,7 +12,7 @@ from .constants import (
     MAX_RPC_RESPONSE_CHARS,
 )
 from .rpc import handle_rpc_request
-from .state import consume_latest_result, get_latest_result_payload
+from .state import consume_latest_result, get_latest_result_payload, get_log_since
 
 
 def _cors_headers() -> list:
@@ -34,7 +35,28 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        if self.path.startswith("/result"):
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/log":
+            params = parse_qs(parsed.query)
+            try:
+                since = int(params.get("since", ["0"])[0])
+            except (TypeError, ValueError):
+                since = 0
+            try:
+                limit = int(params.get("limit", ["200"])[0])
+            except (TypeError, ValueError):
+                limit = 200
+            # get_log_since se clamp lai <= 100; clamp o day chi de ro rang contract.
+            # bypass_truncate=True la defense-in-depth: get_log_since da clamp limit<=100
+            # (~50KB < 100_000) nen ve logic la du, nhung giu de tranh response /log bi
+            # _truncate_response thay bang '[truncated: non-sliceable data]' neu sau nay
+            # ai do nang _MAX_LINE_CHARS hoac limit ma quen. Xem docs/ui-terminal-logs.md §1.2.5.
+            self.send_json(get_log_since(since, limit), bypass_truncate=True)
+            return
+
+        if path.startswith("/result"):
             self.send_json(get_latest_result_payload())
             return
 
@@ -157,11 +179,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
         base["data"] = text[:best]
         return base["data"]
 
-    def send_json(self, data: dict, status: int = 200) -> None:
+    def send_json(self, data: dict, status: int = 200, bypass_truncate: bool = False) -> None:
         body = json.dumps(data, ensure_ascii=False)
 
-        # Gioi han cung cho response. Dam bao FINAL body <= MAX_RPC_RESPONSE_CHARS.
-        if len(body) > MAX_RPC_RESPONSE_CHARS and isinstance(data, dict):
+        # /log: get_log_since clamp limit <= 100 x _MAX_LINE_CHARS=500 (~50KB),
+        # chac chan duoi MAX_RPC_RESPONSE_CHARS=100_000. Skip truncation de khong bi
+        # thay bang "[truncated: non-sliceable data]". Xem docs/ui-terminal-logs.md §1.2.5.
+        if not bypass_truncate and len(body) > MAX_RPC_RESPONSE_CHARS and isinstance(data, dict):
             body = json.dumps(BridgeHandler._truncate_response(data), ensure_ascii=False)
 
         payload = body.encode("utf-8")

@@ -3,6 +3,9 @@
 Giu nguyen hanh vi (progress bar, temp file, queue).
 Chi khac: base path tro ve project root (chua runctx_core.py facade) thay vi
 package dir, de khong doi CLI contract.
+
+Moi line stdout doc tu subprocess duoc append vao terminal log ring buffer
+(sau khi filter \\r va skip progress bar), de popup/side panel xem duoc.
 """
 
 import os
@@ -15,6 +18,7 @@ from pathlib import Path
 from typing import Tuple
 
 from .clipboard import set_clipboard
+from .state import append_log
 
 # Project root = parent cua package `runctx/`
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -74,6 +78,21 @@ def run_runctx(payload: str) -> Tuple[int, str]:
                 return
 
             for line in process.stdout:
+                # Terminal log: tach theo \\r, append TAT CA segment khong rong
+                # (khong chi segment cuoi) de tranh mat output xen giua progress bar.
+                # Skip segment khop prefix progress bar.
+                # Known limitation: neu subprocess ghi de len chinh dong do bang \\r
+                # (vd progress bar redraw), segment cu bi mat la dung y do.
+                try:
+                    segments = [s.strip() for s in line.split("\r")]
+                    for seg in segments:
+                        if not seg:
+                            continue
+                        if seg.startswith("Running runctx ["):
+                            continue
+                        append_log(seg)
+                except Exception:
+                    pass
                 output_queue.put(line)
 
         output_thread = threading.Thread(target=read_output, daemon=True)
@@ -124,6 +143,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         elapsed = int(time.time() - started_at)
         print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
         print()
+        append_log(f"Running runctx done ({elapsed}s, exit={process.returncode}).")
 
         # Read output from the output file
         try:
