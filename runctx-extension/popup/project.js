@@ -571,12 +571,20 @@
       return;
     }
 
-    // Normalise: ensure dirs have trailing slash
-    const entries = state.treeEntries.map((e) => {
-      // If entry has no extension and doesn't end with '/' treat as dir if
-      // another entry starts with it + '/'
-      return e;
-    });
+    // Normalise: ensure dirs have trailing slash, then sort DFS-style so
+    // that every parent appears immediately before its children.
+    const entries = state.treeEntries
+      .map((e) => e)
+      .slice()
+      .sort((a, b) => {
+        const pa = a.replace(/\/$/, "").split("/");
+        const pb = b.replace(/\/$/, "").split("/");
+        const n = Math.min(pa.length, pb.length);
+        for (let i = 0; i < n; i++) {
+          if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+        }
+        return pa.length - pb.length;
+      });
 
     // Build set of known dirs from entries that end with '/'
     // Also detect implicit dirs: any prefix segment of a file path is a dir
@@ -613,10 +621,24 @@
       if (isHidden) continue;
 
       const name = normalEntry.replace(/\/$/, "").split("/").pop();
-      const indent = Math.max(4, (depth - 1) * 14);
+      const indent = Math.max(4, (depth - 1) * 18);
       const icon = isDir ? "📁" : getFileIcon(entry);
       const isCollapsed = state.treeCollapsedDirs.has(normalEntry);
-      const toggleChar = isDir ? (isCollapsed ? "▶" : "▼") : "";
+      // Only show a toggle if this dir actually has children that would be
+      // visible under the current depth filter. Otherwise showing "▶" is
+      // misleading (clicking would expand nothing).
+      let hasVisibleChild = false;
+      if (isDir) {
+        if (maxDepth === 0 || depth < maxDepth) {
+          for (const other of entries) {
+            if (other !== entry && other.startsWith(normalEntry)) {
+              hasVisibleChild = true;
+              break;
+            }
+          }
+        }
+      }
+      const toggleChar = isDir && hasVisibleChild ? (isCollapsed ? "▶" : "▼") : "";
       const isCurrent = state.activeFilePath === entry.replace(/\/$/, "");
 
       html += `
@@ -632,6 +654,14 @@
     }
     html += `</div>`;
     vis.innerHTML = html;
+
+    // Sync toggle-all button icon + tooltip with current collapse state
+    const toggleAllBtn = document.getElementById("projTreeToggleAllBtn");
+    if (toggleAllBtn) {
+      const anyCollapsed = state.treeCollapsedDirs.size > 0;
+      toggleAllBtn.textContent = anyCollapsed ? "⤢" : "⤡";
+      toggleAllBtn.title = anyCollapsed ? "Expand all" : "Collapse all";
+    }
 
     vis.querySelectorAll(".proj-tree-row").forEach((row) => {
       const path = row.getAttribute("data-path");
@@ -975,6 +1005,30 @@
           loadFileTree(true);
         }
       });
+    });
+
+    // Tree: single toggle — expands all when anything is collapsed,
+    // collapses all when everything is expanded.
+    document.getElementById("projTreeToggleAllBtn")?.addEventListener("click", () => {
+      if (!state.treeEntries || !state.treeEntries.length) {
+        loadFileTree(true);
+        return;
+      }
+      if (state.treeCollapsedDirs.size > 0) {
+        // Currently collapsed -> expand all
+        state.treeCollapsedDirs.clear();
+      } else {
+        // Currently expanded -> collapse all dirs that have descendants
+        const dirs = new Set();
+        for (const e of state.treeEntries) {
+          const parts = e.replace(/\/$/, "").split("/");
+          for (let i = 1; i < parts.length; i++) {
+            dirs.add(parts.slice(0, i).join("/") + "/");
+          }
+        }
+        state.treeCollapsedDirs = dirs;
+      }
+      renderFileTree();
     });
 
     // Search controls
