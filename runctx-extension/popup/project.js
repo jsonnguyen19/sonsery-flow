@@ -139,23 +139,8 @@
   function updateNavButtons() {
     const backBtn = document.getElementById("projHistoryBackBtn");
     const fwdBtn = document.getElementById("projHistoryForwardBtn");
-    const panelBackBtn = document.getElementById("projBackBtn");
-
     if (backBtn) backBtn.disabled = historyStack.length === 0;
     if (fwdBtn) fwdBtn.disabled = forwardStack.length === 0;
-
-    if (panelBackBtn) {
-      if (historyStack.length > 0) {
-        const prev = historyStack[historyStack.length - 1];
-        panelBackBtn.textContent = `← Back to ${prev.navLabel || "previous"}`;
-        panelBackBtn.disabled = false;
-        panelBackBtn.style.opacity = "1";
-      } else {
-        panelBackBtn.textContent = "← Back";
-        panelBackBtn.disabled = true;
-        panelBackBtn.style.opacity = "0.4";
-      }
-    }
   }
 
   function pushState(newState) {
@@ -183,12 +168,10 @@
 
   function applyState(s) {
     if (!s) return;
+    const prevPanel = state.activePanel;
     state.activePanel = s.panel;
-    switchPanel(s.panel, false);
+    switchPanel(s.panel, false, prevPanel);
     setViewerTitle(s.title || "");
-
-    const fileLabel = document.getElementById("projViewerFileLabel");
-    if (fileLabel) fileLabel.textContent = s.fileLabel || "";
 
     if (s.rawText) setRawOutput(s.rawText);
     state.lastCopiedText = s.copiedText || "";
@@ -200,18 +183,21 @@
   }
 
   // Panel Navigation UI
-  function switchPanel(panelName, clearForward = true) {
-    state.activePanel = panelName;
+  // 'viewer' is not a real panel — content displays in the shared viewer card.
+  // When showing viewer content, keep the current subtab + control panel visible.
+  function switchPanel(panelName, _clearForward = true, prevPanel = null) {
+    const displayPanel = panelName === "viewer" ? prevPanel || "git" : panelName;
+    state.activePanel = displayPanel;
 
     document.querySelectorAll(".proj-subtab-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-panel") === panelName);
+      btn.classList.toggle("active", btn.getAttribute("data-panel") === displayPanel);
     });
 
     document.querySelectorAll(".proj-panel").forEach((p) => {
       p.classList.remove("active");
     });
     const activeP = document.getElementById(
-      `projPanel${panelName.charAt(0).toUpperCase() + panelName.slice(1)}`
+      `projPanel${displayPanel.charAt(0).toUpperCase() + displayPanel.slice(1)}`
     );
     if (activeP) activeP.classList.add("active");
   }
@@ -264,9 +250,8 @@
 
     let html = `
       <div class="proj-git-status-wrap">
-        <div class="proj-row" style="justify-content: space-between">
+        <div class="proj-row">
           <div class="proj-branch-badge">🌿 ${escapeHtml(statusObj.branch)}</div>
-          <button id="projGitStatusRefreshBtn" class="proj-viewer-tool-btn">↻ Refresh</button>
         </div>
     `;
 
@@ -277,9 +262,6 @@
         </div>
       </div>`;
       vis.innerHTML = html;
-      vis
-        .querySelector("#projGitStatusRefreshBtn")
-        ?.addEventListener("click", () => loadGitStatus(true));
       return;
     }
 
@@ -589,37 +571,59 @@
       return;
     }
 
+    // Normalise: ensure dirs have trailing slash
+    const entries = state.treeEntries.map((e) => {
+      // If entry has no extension and doesn't end with '/' treat as dir if
+      // another entry starts with it + '/'
+      return e;
+    });
+
+    // Build set of known dirs from entries that end with '/'
+    // Also detect implicit dirs: any prefix segment of a file path is a dir
+    const knownDirs = new Set();
+    for (const e of entries) {
+      if (e.endsWith("/")) {
+        knownDirs.add(e);
+      } else {
+        // add all ancestor dir paths
+        const parts = e.split("/");
+        for (let i = 1; i < parts.length; i++) {
+          knownDirs.add(parts.slice(0, i).join("/") + "/");
+        }
+      }
+    }
+
     const maxDepth = state.activeDepth; // 0 = all
     let html = `<div class="proj-tree-list">`;
-    for (const entry of state.treeEntries) {
-      const isDir = entry.endsWith("/");
-      const depth = getPathDepth(entry);
+    for (const entry of entries) {
+      const isDir = entry.endsWith("/") || knownDirs.has(entry + "/");
+      const normalEntry = isDir && !entry.endsWith("/") ? entry + "/" : entry;
+      const depth = getPathDepth(normalEntry);
 
-      if (maxDepth > 0 && depth > maxDepth) {
-        continue;
-      }
+      if (maxDepth > 0 && depth > maxDepth) continue;
 
+      // Hide if inside a collapsed dir
       let isHidden = false;
       for (const collapsed of state.treeCollapsedDirs) {
-        if (entry.startsWith(collapsed) && entry !== collapsed) {
+        if (normalEntry.startsWith(collapsed) && normalEntry !== collapsed) {
           isHidden = true;
           break;
         }
       }
       if (isHidden) continue;
 
-      const name = entry.replace(/\/$/, "").split("/").pop();
-      const indent = (depth - 1) * 14;
-      const icon = getFileIcon(entry);
-      const isCollapsed = state.treeCollapsedDirs.has(entry);
+      const name = normalEntry.replace(/\/$/, "").split("/").pop();
+      const indent = Math.max(4, (depth - 1) * 14);
+      const icon = isDir ? "📁" : getFileIcon(entry);
+      const isCollapsed = state.treeCollapsedDirs.has(normalEntry);
       const toggleChar = isDir ? (isCollapsed ? "▶" : "▼") : "";
       const isCurrent = state.activeFilePath === entry.replace(/\/$/, "");
 
       html += `
         <div class="proj-tree-row ${isDir ? "is-dir" : "is-file"} ${isCurrent ? "active-file-row" : ""}"
-             data-path="${escapeHtml(entry)}"
+             data-path="${escapeHtml(normalEntry)}"
              data-isdir="${isDir}"
-             style="padding-left: ${Math.max(4, indent)}px">
+             style="padding-left: ${indent}px">
           <span class="proj-tree-toggle">${toggleChar}</span>
           <span class="proj-tree-icon">${icon}</span>
           <span class="proj-file-path" title="${escapeHtml(entry)}">${escapeHtml(name)}</span>
@@ -632,7 +636,6 @@
     vis.querySelectorAll(".proj-tree-row").forEach((row) => {
       const path = row.getAttribute("data-path");
       const isDir = row.getAttribute("data-isdir") === "true";
-
       row.addEventListener("click", (e) => {
         e.stopPropagation();
         if (isDir) {
@@ -643,7 +646,7 @@
           }
           renderFileTree();
         } else {
-          loadFileContent(path);
+          loadFileContent(path.replace(/\/$/, ""));
         }
       });
     });
@@ -892,6 +895,14 @@
   // 6. SETUP & BINDINGS
   // ------------------------------------------------------------
 
+  const gitBtns = ["projGitStatusBtn", "projGitDiffBtn", "projGitLogBtn", "projGitBranchBtn"];
+  function setGitActiveBtn(id) {
+    gitBtns.forEach((bid) => {
+      const b = document.getElementById(bid);
+      if (b) b.classList.toggle("active", bid === id);
+    });
+  }
+
   function setupProjectTab() {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) {
@@ -924,19 +935,27 @@
           } else {
             switchPanel("search");
           }
-        } else if (panel === "viewer") {
-          switchPanel("viewer");
         }
       });
     });
 
-    // Git action buttons
-    document
-      .getElementById("projGitStatusBtn")
-      ?.addEventListener("click", () => loadGitStatus(true));
-    document.getElementById("projGitDiffBtn")?.addEventListener("click", () => loadGitDiff(""));
-    document.getElementById("projGitLogBtn")?.addEventListener("click", () => loadGitLog(true));
-    document.getElementById("projGitBranchBtn")?.addEventListener("click", loadGitBranch);
+    // Git action buttons — track active
+    document.getElementById("projGitStatusBtn")?.addEventListener("click", () => {
+      setGitActiveBtn("projGitStatusBtn");
+      loadGitStatus(true);
+    });
+    document.getElementById("projGitDiffBtn")?.addEventListener("click", () => {
+      setGitActiveBtn("projGitDiffBtn");
+      loadGitDiff("");
+    });
+    document.getElementById("projGitLogBtn")?.addEventListener("click", () => {
+      setGitActiveBtn("projGitLogBtn");
+      loadGitLog(true);
+    });
+    document.getElementById("projGitBranchBtn")?.addEventListener("click", () => {
+      setGitActiveBtn("projGitBranchBtn");
+      loadGitBranch();
+    });
 
     // Tree action & depth buttons
     document.getElementById("projTreeBtn")?.addEventListener("click", () => loadFileTree(true));
@@ -950,7 +969,11 @@
         const maxDepth = state.activeDepth;
         const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
         setViewerTitle(`📁 File Tree (${depthLabel})`);
-        renderFileTree();
+        if (state.treeEntries && state.treeEntries.length) {
+          renderFileTree();
+        } else {
+          loadFileTree(true);
+        }
       });
     });
 
@@ -972,7 +995,29 @@
     // History Navigation: Back & Forward
     document.getElementById("projHistoryBackBtn")?.addEventListener("click", goBack);
     document.getElementById("projHistoryForwardBtn")?.addEventListener("click", goForward);
-    document.getElementById("projBackBtn")?.addEventListener("click", goBack);
+
+    // Refresh button — context-aware
+    document.getElementById("projRefreshBtn")?.addEventListener("click", () => {
+      const vt = currentState?.viewType;
+      if (vt === "git-status") {
+        loadGitStatus(true);
+      } else if (vt === "git-diff") {
+        loadGitDiff(state.activeFilePath || "");
+      } else if (vt === "git-log") {
+        loadGitLog(true);
+      } else if (vt === "git-branch") {
+        loadGitBranch();
+      } else if (vt === "tree") {
+        loadFileTree(true);
+      } else if (vt === "search") {
+        runSearch();
+      } else if (vt === "code") {
+        loadFileContent(state.activeFilePath);
+      } else {
+        // fallback: refresh git status
+        loadGitStatus(true);
+      }
+    });
 
     // Copy button
     const copyBtn = document.getElementById("projCopyBtn");
@@ -997,6 +1042,7 @@
 
   function onProjectTabActivated() {
     if (!currentState) {
+      setGitActiveBtn("projGitStatusBtn");
       loadGitStatus(false);
     }
   }

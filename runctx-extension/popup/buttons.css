@@ -54,6 +54,13 @@
   color: var(--text);
 }
 
+.action-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .btn-group {
   display: flex;
   gap: var(--sp-2);

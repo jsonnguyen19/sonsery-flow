@@ -115,13 +115,12 @@
           <button id="projNavGit" class="proj-subtab-btn active" data-panel="git">🌿 Git</button>
           <button id="projNavFiles" class="proj-subtab-btn" data-panel="files">📁 Tree</button>
           <button id="projNavSearch" class="proj-subtab-btn" data-panel="search">🔍 Search</button>
-          <button id="projNavViewer" class="proj-subtab-btn" data-panel="viewer">👁️ Viewer</button>
         </div>
 
         <!-- Git Control Panel -->
         <div id="projPanelGit" class="proj-panel active">
           <div class="proj-btn-group">
-            <button id="projGitStatusBtn" class="action-btn primary">Status</button>
+            <button id="projGitStatusBtn" class="action-btn">Status</button>
             <button id="projGitDiffBtn" class="action-btn">Diff</button>
             <button id="projGitLogBtn" class="action-btn">Log</button>
             <button id="projGitBranchBtn" class="action-btn">Branch</button>
@@ -177,33 +176,6 @@
           </div>
         </div>
 
-        <!-- Viewer Control Panel (handles active file context & quick back) -->
-        <div id="projPanelViewer" class="proj-panel">
-          <div class="proj-row" style="justify-content: space-between">
-            <button
-              id="projBackBtn"
-              class="action-btn"
-              style="width: auto; padding: 4px 10px; font-size: var(--fs-xs)"
-            >
-              ← Back to list
-            </button>
-            <span
-              id="projViewerFileLabel"
-              style="
-                font-size: var(--fs-xs);
-                color: var(--text-dim);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                flex: 1;
-                text-align: right;
-                margin-left: 8px;
-              "
-              >No file opened</span
-            >
-          </div>
-        </div>
-
         <!-- Interactive Visual Viewer Card -->
         <div class="proj-viewer-card">
           <div class="proj-viewer-header">
@@ -222,11 +194,12 @@
             </div>
             <div id="projViewerTitle" class="proj-viewer-title" style="flex: 1">🌿 Git Status</div>
             <div class="proj-viewer-tools">
-              <button id="projCopyBtn" class="proj-viewer-tool-btn" title="Copy output">
-                Copy
+              <button id="projRefreshBtn" class="proj-viewer-tool-btn" title="Refresh current view">
+                ↻
               </button>
+              <button id="projCopyBtn" class="proj-viewer-tool-btn" title="Copy output">⎘</button>
               <button id="projRawToggleBtn" class="proj-viewer-tool-btn" title="Toggle raw JSON">
-                Raw
+                { }
               </button>
             </div>
           </div>
