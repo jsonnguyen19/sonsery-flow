@@ -3,6 +3,8 @@
 Giu module-level mutable globals de dong bo voi hanh vi cu cua watchctx.
 """
 
+from __future__ import annotations
+
 import re
 import threading
 
@@ -53,8 +55,6 @@ def append_log(line: str) -> None:
     - Cap ca so dong va tong ky tu.
     """
     global _log_seq
-    if line is None:
-        return
     clean = strip_ansi(str(line)).rstrip("\n").rstrip("\r")
     if not clean.strip():
         return
