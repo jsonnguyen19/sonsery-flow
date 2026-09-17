@@ -121,7 +121,7 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str], bool]:
-    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative, truncated?)."""
+    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative to root, truncated?)."""
     from .utils.fs import EXCLUDED_DIRS
 
     entries: list[str] = []
@@ -140,7 +140,7 @@ def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str],
         for child in children:
             if child.name in EXCLUDED_DIRS:
                 continue
-            rel = str(child.relative_to(_PROJECT_ROOT))
+            rel = str(child.relative_to(root))
             if len(entries) >= max_entries:
                 truncated = True
                 return entries, truncated
