@@ -142,13 +142,6 @@ body {
   background: var(--bg-2) !important;
 }
 
-.subtitle {
-  margin-top: 4px;
-  color: var(--text-mute);
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-}
-
 #statusEl {
   margin-top: 6px;
   font-family: var(--font-mono);

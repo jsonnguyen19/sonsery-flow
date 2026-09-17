@@ -20,7 +20,6 @@
 ┌───────────────────────────────────────────┐
 │ HEADER (sticky, bg-1, border-bottom)      │
 │  Sonsery Flow            ● ON / ○ OFF     │
-│  Multi-agent: Dev ↔ Reviewer              │
 │  statusEl (mono 11px, text-mute)          │
 ├───────────────────────────────────────────┤
 │ TABS — segmented control full width       │
