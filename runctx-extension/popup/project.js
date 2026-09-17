@@ -23,6 +23,8 @@
     activeTreePath: ".",
     activeFilePath: "",
     diffCollapsed: new Set(), // paths collapsed in multi-file diff
+    statusCollapsed: new Set(), // git status group keys collapsed
+    statusSelected: new Map(), // `${group}:${path}` -> checked override
   };
 
   // History Navigation Stack
@@ -213,6 +215,7 @@
   function parseGitStatus(output) {
     const lines = (output || "").split("\n");
     let branch = "detached";
+    let aheadBehind = "";
     const staged = [];
     const unstaged = [];
     const untracked = [];
@@ -221,7 +224,11 @@
       const line = rawLine.trimEnd();
       if (!line) continue;
       if (line.startsWith("## ")) {
-        branch = line.replace("## ", "").trim();
+        const rest = line.replace("## ", "").trim();
+        // e.g. "main...origin/main [ahead 1, behind 2]"
+        const m = rest.match(/^(.*?)(?:\s+\[(.*)\])?$/);
+        branch = (m && m[1]) || rest;
+        aheadBehind = (m && m[2]) || "";
         continue;
       }
 
@@ -229,20 +236,31 @@
       const file = line.substring(3).trim();
 
       if (code === "??") {
-        untracked.push({ code: "?", file });
-      } else {
-        const x = code[0];
-        const y = code[1];
-        if (x && x !== " " && x !== "?") {
-          staged.push({ code: x, file });
-        }
-        if (y && y !== " " && y !== "?") {
-          unstaged.push({ code: y, file });
-        }
+        untracked.push({ code: "?", file, group: "untracked" });
+        continue;
       }
+
+      const x = code[0];
+      const y = code[1];
+      // X = staged (index vs HEAD), Y = unstaged (worktree vs index)
+      if (x && x !== " " && x !== "?") {
+        staged.push({ code: x, file, group: "staged", xy: code });
+      }
+      if (y && y !== " " && y !== "?") {
+        unstaged.push({ code: y, file, group: "unstaged", xy: code });
+      }
+      // Renamed in index (R) may show as "R  old -> new" — keep new path only.
     }
 
-    return { branch, staged, unstaged, untracked, raw: output };
+    return { branch, aheadBehind, staged, unstaged, untracked, raw: output };
+  }
+
+  function badgeClassFor(code) {
+    if (code === "A") return "badge-a";
+    if (code === "D") return "badge-d";
+    if (code === "?") return "badge-q";
+    if (code === "R") return "badge-r";
+    return "badge-m";
   }
 
   function renderGitStatus(statusObj) {
@@ -256,6 +274,7 @@
       <div class="proj-git-status-wrap">
         <div class="proj-row">
           <div class="proj-branch-badge">🌿 ${escapeHtml(statusObj.branch)}</div>
+          ${statusObj.aheadBehind ? `<span class="proj-ahead-behind">${escapeHtml(statusObj.aheadBehind)}</span>` : ""}
         </div>
     `;
 
@@ -269,56 +288,109 @@
       return;
     }
 
-    function renderGroup(title, files, count) {
-      if (!files.length) return "";
-      let groupHtml = `
-        <div class="proj-git-group">
-          <div class="proj-git-group-title">
-            <span>${title}</span>
-            <span class="proj-count-pill">${count}</span>
-          </div>
-      `;
-      for (const f of files) {
-        let badgeClass = "badge-m";
-        if (f.code === "A") badgeClass = "badge-a";
-        else if (f.code === "D") badgeClass = "badge-d";
-        else if (f.code === "?") badgeClass = "badge-q";
+    function renderFileRow(f) {
+      const badgeClass = badgeClassFor(f.code);
+      const isCurrent = state.activeFilePath === f.file;
 
-        const isCurrent = state.activeFilePath === f.file;
-        groupHtml += `
-          <div class="proj-file-row ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(f.file)}">
-            <div class="proj-file-left" data-action="diff">
-              <span class="proj-file-badge ${badgeClass}">${escapeHtml(f.code)}</span>
-              <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
-            </div>
-            <div class="proj-file-actions">
-              <button class="proj-row-action-btn" data-action="diff" title="View Diff">Diff</button>
-              <button class="proj-row-action-btn" data-action="view" title="View File">View</button>
-            </div>
+      // Tick semantics:
+      // - staged group: checked by default (already staged) -> untick = unstage
+      // - unstaged/untracked: unchecked by default -> tick = stage
+      const checkDefault = f.group === "staged";
+      const checked = state.statusSelected.has(`${f.group}:${f.file}`)
+        ? state.statusSelected.get(`${f.group}:${f.file}`)
+        : checkDefault;
+
+      return `
+        <div class="proj-file-row ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(f.file)}" data-group="${f.group}">
+          <label class="proj-file-check" title="${f.group === "staged" ? "Uncheck to unstage" : "Check to stage"}">
+            <input type="checkbox" data-action="toggle-stage" ${checked ? "checked" : ""} />
+          </label>
+          <div class="proj-file-left" data-action="diff">
+            <span class="proj-file-badge ${badgeClass}">${escapeHtml(f.code)}</span>
+            <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
           </div>
-        `;
-      }
-      groupHtml += `</div>`;
+          <div class="proj-file-actions">
+            <button class="proj-row-action-btn" data-action="diff" title="View Diff">Diff</button>
+            <button class="proj-row-action-btn" data-action="view" title="View File">View</button>
+            <button class="proj-row-action-btn danger" data-action="discard" title="Discard changes">↺</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGroup(groupKey, title, files) {
+      if (!files.length) return "";
+      const collapsed = state.statusCollapsed.has(groupKey);
+      let groupHtml = `
+        <div class="proj-git-group ${collapsed ? "is-collapsed" : ""}" data-group="${groupKey}">
+          <div class="proj-git-group-title" data-action="toggle-group">
+            <span class="proj-tree-toggle">${collapsed ? "▶" : "▼"}</span>
+            <span>${title}</span>
+            <span class="proj-count-pill">${files.length}</span>
+          </div>
+          <div class="proj-git-group-body">
+      `;
+      for (const f of files) groupHtml += renderFileRow(f);
+      groupHtml += `</div></div>`;
       return groupHtml;
     }
 
-    html += renderGroup("Staged Changes", statusObj.staged, statusObj.staged.length);
-    html += renderGroup("Changes (Unstaged)", statusObj.unstaged, statusObj.unstaged.length);
-    html += renderGroup("Untracked Files", statusObj.untracked, statusObj.untracked.length);
+    html += renderGroup("staged", "Staged Changes", statusObj.staged);
+    html += renderGroup("unstaged", "Changes", statusObj.unstaged);
+    html += renderGroup("untracked", "Untracked Files", statusObj.untracked);
     html += `</div>`;
 
     vis.innerHTML = html;
 
-    vis
-      .querySelector("#projGitStatusRefreshBtn")
-      ?.addEventListener("click", () => loadGitStatus(true));
+    // Collapse/expand group headers
+    vis.querySelectorAll("[data-action='toggle-group']").forEach((el) => {
+      el.addEventListener("click", () => {
+        const groupEl = el.closest(".proj-git-group");
+        const key = groupEl.getAttribute("data-group");
+        if (state.statusCollapsed.has(key)) state.statusCollapsed.delete(key);
+        else state.statusCollapsed.add(key);
+        const isCollapsed = state.statusCollapsed.has(key);
+        groupEl.classList.toggle("is-collapsed", isCollapsed);
+        const t = el.querySelector(".proj-tree-toggle");
+        if (t) t.textContent = isCollapsed ? "▶" : "▼";
+      });
+    });
+
     vis.querySelectorAll(".proj-file-row").forEach((row) => {
       const filePath = row.getAttribute("data-file");
+      const group = row.getAttribute("data-group");
+      const stagedGroup = group === "staged";
+
       row.querySelectorAll("[data-action='diff']").forEach((el) => {
-        el.addEventListener("click", () => loadGitDiff(filePath));
+        el.addEventListener("click", () => loadGitDiff(filePath, { staged: stagedGroup }));
       });
       row.querySelectorAll("[data-action='view']").forEach((el) => {
         el.addEventListener("click", () => loadFileContent(filePath));
+      });
+
+      row.querySelectorAll("[data-action='discard']").forEach((el) => {
+        el.addEventListener("click", () => discardFile(filePath, group));
+      });
+
+      row.querySelectorAll("[data-action='toggle-stage']").forEach((box) => {
+        box.addEventListener("change", () => {
+          const key = `${group}:${filePath}`;
+          state.statusSelected.set(key, box.checked);
+          if (stagedGroup) {
+            if (!box.checked) {
+              unstageFile(filePath);
+            } else {
+              // staged + checked = no-op (already staged)
+              state.statusSelected.delete(key);
+            }
+          } else {
+            if (box.checked) {
+              stageFile(filePath);
+            } else {
+              state.statusSelected.delete(key);
+            }
+          }
+        });
       });
     });
   }
@@ -574,14 +646,15 @@
     );
   }
 
-  async function loadGitDiff(path = "") {
+  async function loadGitDiff(path = "", { staged = false } = {}) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
     state.activeFilePath = path;
 
-    showLoading(`Fetching diff ${path || "all"}...`);
+    const label = path ? (staged ? `Staged: ${path}` : `Changes: ${path}`) : "Working Tree";
+    showLoading(`Fetching diff ${label}...`);
     try {
-      const res = await Rpc.gitDiff(path);
+      const res = await Rpc.gitDiff(path, { staged });
       setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
@@ -589,9 +662,9 @@
         pushState({
           panel: "viewer",
           gitAction: "projGitDiffBtn",
-          navLabel: path ? `Diff: ${path}` : "Git Diff",
-          title: `🌿 Diff: <strong>${escapeHtml(path || "Working Tree")}</strong>`,
-          fileLabel: path ? `Diff: ${path}` : "Working Tree Diff",
+          navLabel: `Diff: ${label}`,
+          title: `🌿 Diff: <strong>${escapeHtml(label)}</strong>`,
+          fileLabel: `Diff: ${label}`,
           viewType: "git-diff",
           render: () => renderDiffViewer(diffText, path),
           rawText: JSON.stringify(res, null, 2),
@@ -603,6 +676,59 @@
     } catch (e) {
       showError(e.message);
     }
+  }
+
+  async function stageFile(path) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    try {
+      const res = await Rpc.gitStage(path);
+      const u = unwrapRpc(res);
+      if (!u.ok) showError(u.error || "stage failed");
+    } catch (e) {
+      showError(e.message);
+    }
+    cache.gitStatus = null;
+    state.statusSelected.delete(`unstaged:${path}`);
+    state.statusSelected.delete(`untracked:${path}`);
+    await loadGitStatus(true);
+  }
+
+  async function unstageFile(path) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    try {
+      const res = await Rpc.gitUnstage(path);
+      const u = unwrapRpc(res);
+      if (!u.ok) showError(u.error || "unstage failed");
+    } catch (e) {
+      showError(e.message);
+    }
+    cache.gitStatus = null;
+    state.statusSelected.delete(`staged:${path}`);
+    await loadGitStatus(true);
+  }
+
+  async function discardFile(path, group) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const msg =
+      group === "untracked"
+        ? `Delete untracked file?\n\n${path}`
+        : `Discard changes in ${path}?\nThis cannot be undone.`;
+    if (!window.confirm(msg)) return;
+    try {
+      const res = await Rpc.gitDiscard(path);
+      const u = unwrapRpc(res);
+      if (!u.ok) showError(u.error || "discard failed");
+    } catch (e) {
+      showError(e.message);
+    }
+    cache.gitStatus = null;
+    state.statusSelected.delete(`staged:${path}`);
+    state.statusSelected.delete(`unstaged:${path}`);
+    state.statusSelected.delete(`untracked:${path}`);
+    await loadGitStatus(true);
   }
 
   function renderGitLog(output) {

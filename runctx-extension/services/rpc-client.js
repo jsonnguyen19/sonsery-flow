@@ -27,8 +27,22 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "status" });
   },
 
-  gitDiff(path = "") {
-    return this.call("git", path ? { action: "diff", path } : { action: "diff" });
+  gitDiff(path = "", { staged = false } = {}) {
+    const params = { action: "diff", staged };
+    if (path) params.path = path;
+    return this.call("git", params);
+  },
+
+  gitStage(path) {
+    return this.call("git_write", { action: "stage", path });
+  },
+
+  gitUnstage(path) {
+    return this.call("git_write", { action: "unstage", path });
+  },
+
+  gitDiscard(path) {
+    return this.call("git_write", { action: "discard", path });
   },
 
   readFile(path, { start, end } = {}) {

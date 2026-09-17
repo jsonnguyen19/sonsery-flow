@@ -161,6 +161,11 @@ UI (project.js)
 | Nút | Gọi |
 |---|---|
 | Status | `RpcClient.gitStatus()` |
+| Diff (staged file) | `RpcClient.gitDiff(path, { staged: true })` → `git diff --cached -- <path>` |
+| Diff (unstaged file) | `RpcClient.gitDiff(path, { staged: false })` → `git diff -- <path>` |
+| Tick (unstaged/untracked) | `RpcClient.gitStage(path)` → `git add -- <path>` |
+| Tick (staged, bỏ tick) | `RpcClient.gitUnstage(path)` → `git restore --staged -- <path>` |
+| Discard `↺` | `RpcClient.gitDiscard(path)` → `git restore -- <path>` (untracked: `git clean -f -- <path>`) |
 | Log | `RpcClient.gitLog(20)` |
 | Tree | `RpcClient.tree(path)` |
 | Stat this path | `RpcClient.stat(path)` |
@@ -179,7 +184,14 @@ UI (project.js)
 - **Không đụng legacy result flow**: `GET /result`, `POST /result/consume`,
   payload-watcher, result-watcher — tab Project không liên quan.
 - **Không gọi sendMessage/rpc trực tiếp** từ UI — chỉ qua `RpcClient`.
-- **Không expose tool ghi** — tab Project chỉ gọi tool đọc.
+- **Tool ghi git có kiểm soát**: tab Project được phép `git_write` (action
+  `stage` / `unstage` / `discard`) — whitelist riêng trong `RPC_TOOLS`,
+  KHÔNG mở `shell`/`replace`/`write`. Mọi path vẫn qua `_resolve_within_root`
+  (relative, không `..`, không escape symlink, không excluded dir).
+- **Diff semantics**: staged = `git diff --cached` (HEAD↔index),
+  unstaged = `git diff` (index↔working tree). Không dùng `git diff HEAD` gộp
+  chung nữa — để khớp hành vi VSCode (sửa 1→3, add, sửa 5: staged hiện 1→3,
+  unstaged hiện 3→5).
 - Script load order trong `popup.html`:
   `logger → http-bridge → rpc-client → project → tabs → ... → popup.js`.
   `popup.js` gọi `setupProjectTab()` (có guard `if`).
@@ -195,9 +207,12 @@ UI (project.js)
 | `popup/tabs.js` | Đăng ký `#tab-project` |
 | `popup.js` | Gọi `setupProjectTab()` |
 | `popup/common.css` | `.proj-output` + `input[type="text"]` |
-| `services/rpc-client.js` | `RpcClient` wrappers |
+| `services/rpc-client.js` | `RpcClient` wrappers (git + git_write) |
 | `transports/http-bridge.js` | `callRpc()` |
 | `background.js` | Nhánh `RUNCTX_BRIDGE_RPC` |
+| `runctx/readonly.py` | `handle_git` (staged param) + `handle_git_write` |
+| `runctx/dispatcher.py` | `_dispatch_git` + `_dispatch_git_write` |
+| `runctx/constants.py` | `RPC_TOOLS` (thêm `git_write`) |
 
 ---
 
@@ -208,8 +223,10 @@ Cập nhật theo code thực tế `popup/project.js` (v0.7.0):
 | Thứ | Trạng thái | Ghi chú |
 |---|---|---|
 | Sub-tabs Git / Tree / Search | ✅ Tính năng | `.proj-subtabs` + `.proj-panel` |
-| Git `Status` | ✅ Tính năng | Parse staged/unstaged/untracked + branch badge, click file → diff/view |
-| Git `Diff` | ✅ Tính năng | Viewer tô màu add/del/hunk, line number |
+| Git `Status` | ✅ Tính năng | 3 group collapsible (Staged / Changes / Untracked), branch badge + ahead/behind, mỗi file: tick stage/unstage, Diff, View, Discard |
+| Git `Diff` | ✅ Tính năng | Viewer tô màu add/del/hunk, line number, group theo file + collapse. Staged dùng `--cached`, unstaged dùng worktree diff |
+| Git stage/unstage | ✅ Tính năng | Tick checkbox → `git add` / `git restore --staged` (tool `git_write`) |
+| Git discard | ✅ Tính năng | Nút `↺` + confirm → `git restore` (untracked: `git clean -f`) |
 | Git `Log` | ✅ Tính năng | Render danh sách commit |
 | Git `Branch` | ✅ Tính năng | Danh sách branch |
 | Tree | ✅ Tính năng | Collapsible, depth L1/L2/L3/All, expand-all, click file → xem nội dung |

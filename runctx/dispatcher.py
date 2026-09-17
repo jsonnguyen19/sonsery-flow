@@ -12,6 +12,7 @@ from .batch import process_batch
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
     handle_git,
+    handle_git_write,
     handle_list,
     handle_read_file,
     handle_search,
@@ -72,6 +73,12 @@ def _dispatch_git(payload: Dict[str, Any]) -> Result:
     return all_success, results, None if all_success else "git command failed"
 
 
+def _dispatch_git_write(payload: Dict[str, Any]) -> Result:
+    results = handle_git_write(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "git write failed"
+
+
 def _dispatch_stat(payload: Dict[str, Any]) -> Result:
     results = handle_stat(payload)
     all_success = all(r.get("success", False) for r in results)
@@ -117,6 +124,7 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "write": _dispatch_write,
     # Read-only tools (RPC)
     "git": _dispatch_git,
+    "git_write": _dispatch_git_write,
     "stat": _dispatch_stat,
     "list": _dispatch_list,
     "tree": _dispatch_tree,

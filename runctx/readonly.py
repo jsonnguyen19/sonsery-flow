@@ -79,7 +79,13 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
         args = ["git", "status", "--porcelain=v1", "--branch"]
     elif action == "diff":
         target_path = params.get("path")
-        args = ["git", "diff", "HEAD"]
+        staged = bool(params.get("staged", False))
+        if staged:
+            # HEAD <-> index (thay doi da add)
+            args = ["git", "diff", "--cached"]
+        else:
+            # index <-> working tree (thay doi chua add)
+            args = ["git", "diff"]
         if target_path:
             args.extend(["--", str(target_path)])
     elif action == "log":
@@ -99,6 +105,73 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
             "success": result["code"] == 0,
             "exit_code": result["code"],
             "output": result["output"],
+        }
+    ]
+
+
+# ============ GIT WRITE (stage / unstage / discard) ============
+
+
+def handle_git_write(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Git mutation (co kiem soat): stage, unstage, discard.
+
+    params: {action: "stage"|"unstage"|"discard", path: str}
+    - stage:   git add -- <path>
+    - unstage: git restore --staged -- <path> (fallback git reset HEAD -- <path>)
+    - discard: git restore -- <path> (tracked); untracked -> git clean -f -- <path>
+    """
+    action = str(params.get("action", ""))
+    target_path = params.get("path")
+
+    if not target_path or not isinstance(target_path, str):
+        return [{"action": action, "success": False, "error": "'path' is required"}]
+
+    if action == "stage":
+        args = ["git", "add", "--", target_path]
+    elif action == "unstage":
+        # git restore --staged co the fail neu repo qua cu; fallback reset.
+        result = _run(["git", "restore", "--staged", "--", target_path])
+        if result.get("code") != 0:
+            result = _run(["git", "reset", "HEAD", "--", target_path])
+        return [
+            {
+                "action": action,
+                "path": target_path,
+                "success": result.get("code") == 0,
+                "exit_code": result.get("code"),
+                "output": result.get("output", ""),
+                "error": result.get("error"),
+            }
+        ]
+    elif action == "discard":
+        # tracked -> restore; neu restore fail (untracked) -> clean
+        result = _run(["git", "restore", "--", target_path])
+        if result.get("code") != 0:
+            result = _run(["git", "clean", "-f", "--", target_path])
+        return [
+            {
+                "action": action,
+                "path": target_path,
+                "success": result.get("code") == 0,
+                "exit_code": result.get("code"),
+                "output": result.get("output", ""),
+                "error": result.get("error"),
+            }
+        ]
+    else:
+        return [
+            {"action": action, "success": False, "error": f"unknown git_write action: {action}"}
+        ]
+
+    result = _run(args)
+    return [
+        {
+            "action": action,
+            "path": target_path,
+            "success": result.get("code") == 0,
+            "exit_code": result.get("code"),
+            "output": result.get("output", ""),
+            "error": result.get("error"),
         }
     ]
 
