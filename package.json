@@ -1,6 +1,6 @@
 {
   "name": "sonsery-flow",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "description": "AI workflow automation: bridge AI chat voi terminal",
   "scripts": {
@@ -17,6 +17,8 @@
     "typecheck": ".venv-test/bin/basedpyright",
     "test": ".venv-test/bin/python -m pytest",
     "test:watch": ".venv-test/bin/python -m pytest -f",
+    "test:js": "vitest run",
+    "test:js:watch": "vitest",
     "check": "pnpm lint && pnpm lint:js && pnpm format:check && pnpm format:js:check && pnpm typecheck && pnpm test",
     "check:py": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "check:js": "pnpm lint:js && pnpm format:js:check",
@@ -42,6 +44,7 @@
     "globals": "^17.12.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.5.1",
-    "prettier": "^3.9.6"
+    "prettier": "^3.9.6",
+    "vitest": "^2.1.8"
   }
 }

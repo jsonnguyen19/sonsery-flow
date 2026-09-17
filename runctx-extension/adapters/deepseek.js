@@ -4,6 +4,135 @@ window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 window.__RUNCTX__.AppAdapters.deepseek = {
   matches: () => location.hostname.includes("chat.deepseek.com"),
 
+  // @mention support — DeepSeek (2026) dung TEXTAREA, khong phai contenteditable.
+  // => caret tinh bang selectionStart/End, insert bang setRangeText/value.
+  // => getCaretRect override de neo dropdown theo vi tri caret trong textarea.
+  supportsMention: true,
+  getChatInput: () => document.querySelector("textarea"),
+
+  /**
+   * Tinh rect cua caret trong textarea bang cach do text truoc caret.
+   * Tra DOMRect-like {top,left,bottom,right,width,height}.
+   */
+  getCaretRect(composer) {
+    if (!composer || composer.tagName !== "TEXTAREA") {
+      return window.__RUNCTX__.Mention?.defaultGetCaretRect?.() || null;
+    }
+    try {
+      const pos = composer.selectionStart ?? 0;
+      const before = composer.value.slice(0, pos);
+      const after = composer.value.slice(pos);
+
+      // Mirror div de do vi tri caret.
+      const mirror = document.createElement("div");
+      const cs = window.getComputedStyle(composer);
+      const props = [
+        "boxSizing",
+        "width",
+        "height",
+        "overflowX",
+        "overflowY",
+        "borderTopWidth",
+        "borderRightWidth",
+        "borderBottomWidth",
+        "borderLeftWidth",
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+        "fontStyle",
+        "fontVariant",
+        "fontWeight",
+        "fontStretch",
+        "fontSize",
+        "fontFamily",
+        "lineHeight",
+        "textAlign",
+        "textTransform",
+        "textIndent",
+        "letterSpacing",
+        "wordSpacing",
+        "whiteSpace",
+        "wordWrap",
+        "wordBreak",
+      ];
+      for (const p of props) mirror.style[p] = cs[p];
+      mirror.style.position = "absolute";
+      mirror.style.visibility = "hidden";
+      mirror.style.whiteSpace = "pre-wrap";
+      mirror.style.wordWrap = "break-word";
+      mirror.style.overflow = "hidden";
+      mirror.style.width = cs.width;
+
+      const span = document.createElement("span");
+      span.textContent = before.length ? before.slice(-1) : " ";
+      // Dat text truoc caret + marker.
+      mirror.textContent = before;
+      const marker = document.createElement("span");
+      marker.textContent = "\u200b";
+      mirror.appendChild(marker);
+      mirror.appendChild(document.createTextNode(after));
+      document.body.appendChild(mirror);
+
+      const composerRect = composer.getBoundingClientRect();
+      const markerRect = marker.getBoundingClientRect();
+      const mirrorRect = mirror.getBoundingClientRect();
+      const scrollTop = composer.scrollTop || 0;
+
+      // Neu caret ngoai vung nhin thay -> fallback ve goc textarea.
+      let top = composerRect.top + (markerRect.top - mirrorRect.top) - scrollTop;
+      let left = composerRect.left + (markerRect.left - mirrorRect.left);
+
+      // Clamp trong textarea.
+      const minTop = composerRect.top;
+      const maxTop = composerRect.bottom - 18;
+      if (top < minTop) top = minTop;
+      if (top > maxTop) top = maxTop;
+      if (left < composerRect.left) left = composerRect.left;
+      if (left > composerRect.right) left = composerRect.right;
+
+      document.body.removeChild(mirror);
+      return {
+        top,
+        left,
+        bottom: top + 18,
+        right: left,
+        width: 0,
+        height: 18,
+      };
+    } catch {
+      return window.__RUNCTX__.Mention?.defaultGetCaretRect?.() || null;
+    }
+  },
+
+  /**
+   * Chen text vao textarea tai caret (selectionStart), giu nguyen text cu.
+   * Tra true neu thanh cong.
+   */
+  insertText(composer, text) {
+    if (!composer || composer.tagName !== "TEXTAREA") return false;
+    try {
+      const start = composer.selectionStart ?? composer.value.length;
+      const end = composer.selectionEnd ?? start;
+      const before = composer.value.slice(0, start);
+      const after = composer.value.slice(end);
+      composer.value = before + text + after;
+      const caret = start + text.length;
+      composer.selectionStart = caret;
+      composer.selectionEnd = caret;
+      composer.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertText",
+          data: text,
+        })
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   getBusyReason: () => {
     const busySelectors = [
       'div[role="button"].ds-button[aria-label*="Stop"]',
