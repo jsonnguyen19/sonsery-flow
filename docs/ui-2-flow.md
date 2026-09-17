@@ -1,4 +1,4 @@
-# UI (NEW) — Tab Flow
+# UI — Tab Flow
 
 > Redesign tab mặc định. Logic/hành vi giữ nguyên theo `ui-2-flow.md` gốc.
 

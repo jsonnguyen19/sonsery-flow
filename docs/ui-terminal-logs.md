@@ -318,7 +318,7 @@ Tái dùng convention đã có trong `popup/*.css`. Cụ thể:
 </div>
 ```
 
-> **Convention:** dùng `.section-header` (uppercase micro-label, `--fs-xs`, `--text-mute`, letter-spacing 0.06em) cho tiêu đề — khớp redesign trong `ui-0-checklist-new.md` §2. Không tự tạo class heading mới cho `Terminal Logs`.
+> **Convention:** dùng `.section-header` (uppercase micro-label, `--fs-xs`, `--text-mute`, letter-spacing 0.06em) cho tiêu đề — khớp redesign trong `ui-0-checklist.md` §2. Không tự tạo class heading mới cho `Terminal Logs`.
 
 ---
 
@@ -430,7 +430,7 @@ if (message?.type === "RUNCTX_BRIDGE_GET_LOG") {
 | `runctx-extension/popup/tabs.js` | sửa **object `tabContents` hard-code** (line 6–12) để thêm `terminal: document.getElementById("tab-terminal")`; thêm nhánh `if (tabName === "terminal")` start polling + `else` stop polling khi chuyển tab |
 | `runctx-extension/background.js` | + message handler `RUNCTX_BRIDGE_GET_LOG` (callback-style + `return true`, đặt cạnh `RUNCTX_BRIDGE_GET_RESULT`) |
 
-> **Về script order & file CSS mới:** `ui-0-checklist-new.md` §3 ghi "Thứ tự load script: giữ nguyên" và §4 "Không thêm file CSS mới trừ khi cập nhật `popup.html` (không khuyến khích)". Thêm `terminal.css` + `terminal.js` là **ngoại lệ có kiểm soát** — cần cập nhật `ui-0-checklist-new.md` §3 để ghi rõ ngoại lệ này và vị trí chèn script:
+> **Về script order & file CSS mới:** `ui-0-checklist.md` §3 ghi "Thứ tự load script: giữ nguyên" và §4 "Không thêm file CSS mới trừ khi cập nhật `popup.html` (không khuyến khích)". Thêm `terminal.css` + `terminal.js` là **ngoại lệ có kiểm soát** — cần cập nhật `ui-0-checklist.md` §3 để ghi rõ ngoại lệ này và vị trí chèn script:
 >
 > ```
 > ... popup/project.js → popup/tabs.js → popup/terminal.js → popup/actions.js ...

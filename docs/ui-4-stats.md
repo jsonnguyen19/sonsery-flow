@@ -1,4 +1,4 @@
-# UI (NEW) — Tab Stats
+# UI — Tab Stats
 
 > Chuyển sang dạng **số liệu kỹ thuật**: số dùng mono, label uppercase nhỏ, bar mảnh.
 

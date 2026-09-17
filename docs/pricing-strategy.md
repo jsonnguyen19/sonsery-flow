@@ -1,6 +1,6 @@
 # Sonsery Flow — Chiến lược bán hàng (Pricing Strategy)
 
-> Ngày tạo: 2026-09-13 · Cập nhật: 2026-09-17 · Phiên bản sản phẩm: v0.6.7
+> Ngày tạo: 2026-09-13 · Cập nhật: 2026-09-17 · Phiên bản sản phẩm: v0.7.0
 
 ---
 
