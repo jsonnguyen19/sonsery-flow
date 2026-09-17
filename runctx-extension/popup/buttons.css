@@ -55,10 +55,11 @@
 }
 
 .action-btn.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--bg-1);
+  border-color: var(--border-strong);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: var(--shadow-1);
 }
 
 .btn-group {
