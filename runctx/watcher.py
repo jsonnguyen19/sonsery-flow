@@ -36,6 +36,9 @@ STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
 PID_FILE = STATE_DIR / "watchctx.pid"
+# PWD cua watchctx luc khoi dong. Bridge RPC doc file nay lam project root
+# thay vi hardcode parent cua package (giong logic clipboard flow).
+PWD_FILE = STATE_DIR / "watchctx.pwd"
 
 # So dong dau duoc kiem tra de detect tool declaration (strict check)
 _TOOL_DECL_PREVIEW_LINES = 3
@@ -132,6 +135,13 @@ def main() -> int:
     # Write current PID
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+
+    # Write current PWD so Bridge RPC resolves paths against the same root
+    # as the clipboard flow (read/write/replace/shell), not the package dir.
+    try:
+        PWD_FILE.write_text(str(Path.cwd()), encoding="utf-8")
+    except OSError:
+        pass
 
     server = start_bridge_server()
 
@@ -235,6 +245,11 @@ def main() -> int:
         # Remove PID file on exit
         try:
             PID_FILE.unlink(missing_ok=True)
+        except Exception:
+            pass
+        # Remove PWD file on exit (Bridge falls back to package root).
+        try:
+            PWD_FILE.unlink(missing_ok=True)
         except Exception:
             pass
         if server:

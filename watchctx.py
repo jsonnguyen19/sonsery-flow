@@ -101,6 +101,7 @@ __all__ = [
     "LAST_INPUT_HASH_FILE",
     "LAST_OUTPUT_HASH_FILE",
     "PID_FILE",
+    "PWD_FILE",
 ]
 
 
@@ -110,6 +111,7 @@ STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
 LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
 PID_FILE = STATE_DIR / "watchctx.pid"
+PWD_FILE = STATE_DIR / "watchctx.pwd"
 
 
 if __name__ == "__main__":

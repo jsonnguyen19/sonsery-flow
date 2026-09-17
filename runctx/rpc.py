@@ -8,12 +8,30 @@ Tach khoi bridge.py de de test doc lap va giu bridge.py mong.
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from .constants import RPC_TOOLS
+from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, RPC_TOOLS
 from .dispatcher import process_payload
 from .utils.fs import EXCLUDED_DIRS
 
-# Project root = parent cua package `runctx/` (giong runner.py)
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# Fallback: parent cua package `runctx/` khi watchctx chua ghi PWD file.
+_PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+_PWD_FILE = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state" / "watchctx.pwd"
+
+
+def _get_project_root() -> Path:
+    """Project root cho RPC = PWD cua watchctx dang chay.
+
+    Giong logic clipboard flow (read/write/replace/shell dung cwd process).
+    Doc tu _PWD_FILE; fallback ve _PACKAGE_ROOT neu file chua co / invalid.
+    """
+    try:
+        raw = _PWD_FILE.read_text(encoding="utf-8").strip()
+        if raw:
+            p = Path(raw)
+            if p.is_absolute() and p.is_dir():
+                return p
+    except OSError:
+        pass
+    return _PACKAGE_ROOT
 
 
 class RpcError(Exception):
@@ -43,13 +61,14 @@ def _resolve_within_root(value: str) -> Path:
     if ".." in raw.parts:
         raise RpcError(400, f"parent traversal is not allowed: {value}")
 
-    # Resolve ca symlink: target phai nam trong project root
+    # Resolve ca symlink: target phai nam trong project root (PWD cua watchctx)
+    project_root = _get_project_root()
     try:
-        resolved = (raw if raw.is_absolute() else _PROJECT_ROOT / raw).resolve()
+        resolved = (raw if raw.is_absolute() else project_root / raw).resolve()
     except OSError as exc:
         raise RpcError(400, f"cannot resolve path: {exc}") from exc
 
-    if not resolved.is_relative_to(_PROJECT_ROOT):
+    if not resolved.is_relative_to(project_root):
         raise RpcError(400, f"path escapes project root: {value}")
 
     # Chan excluded dirs (giong safe_path) — tru khi caller cho phep

@@ -15,12 +15,28 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from .constants import RPC_SUBPROCESS_TIMEOUT
+from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, RPC_SUBPROCESS_TIMEOUT
 
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# Fallback khi watchctx chua ghi PWD file.
+_PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+_PWD_FILE = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state" / "watchctx.pwd"
+
+
+def _get_project_root() -> Path:
+    """Project root cho RPC = PWD cua watchctx dang chay (giong clipboard flow)."""
+    try:
+        raw = _PWD_FILE.read_text(encoding="utf-8").strip()
+        if raw:
+            p = Path(raw)
+            if p.is_absolute() and p.is_dir():
+                return p
+    except OSError:
+        pass
+    return _PACKAGE_ROOT
+
 
 # Gioi han traversal/match cho tree/search
-MAX_TREE_ENTRIES = 2000
+MAX_TREE_ENTRIES = 1000
 MAX_TREE_DEPTH = 8
 MAX_SEARCH_MATCHES = 200
 
@@ -30,7 +46,7 @@ def _run(args: list[str], cwd: Path | None = None) -> dict[str, Any]:
     try:
         proc = subprocess.run(
             args,
-            cwd=str(cwd or _PROJECT_ROOT),
+            cwd=str(cwd or _get_project_root()),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -96,7 +112,7 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
     params: {path: str}
     """
     rel = str(params.get("path", "."))
-    path = _PROJECT_ROOT / rel
+    path = _get_project_root() / rel
 
     if not path.exists():
         return [{"path": rel, "success": False, "error": f"not found: {rel}"}]
@@ -160,7 +176,8 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     """
     rel = str(params.get("path", "."))
     recursive = bool(params.get("recursive", False))
-    root = _PROJECT_ROOT / rel
+    project_root = _get_project_root()
+    root = project_root / rel
 
     if not root.exists() or not root.is_dir():
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
@@ -187,7 +204,7 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     for child in children:
         if child.name in EXCLUDED_DIRS:
             continue
-        rel_child = str(child.relative_to(_PROJECT_ROOT))
+        rel_child = str(child.relative_to(project_root))
         entries.append(rel_child + ("/" if child.is_dir() else ""))
 
     return [{"path": rel, "success": True, "entries": entries}]
@@ -209,7 +226,7 @@ def handle_search(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     rel = str(params.get("path", "."))
     mode = str(params.get("mode", "content"))
-    root = _PROJECT_ROOT / rel
+    root = _get_project_root() / rel
 
     if not root.exists():
         return [{"query": query, "success": False, "error": f"path not found: {rel}"}]
@@ -225,18 +242,19 @@ def _search_by_name(query: str, rel: str) -> list[dict[str, Any]]:
     """Glob theo ten, gioi han so match."""
     from .utils.fs import EXCLUDED_DIRS
 
-    root = _PROJECT_ROOT / rel
+    project_root = _get_project_root()
+    root = project_root / rel
     matches: list[str] = []
     truncated = False
 
     for path in root.rglob(f"*{query}*"):
-        parts = path.relative_to(_PROJECT_ROOT).parts
+        parts = path.relative_to(project_root).parts
         if any(p in EXCLUDED_DIRS for p in parts):
             continue
         if len(matches) >= MAX_SEARCH_MATCHES:
             truncated = True
             break
-        matches.append(str(path.relative_to(_PROJECT_ROOT)))
+        matches.append(str(path.relative_to(project_root)))
 
     return [
         {
@@ -315,7 +333,7 @@ def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
     from .utils.output import normalize_output
 
     rel = str(params.get("path", ""))
-    path = _PROJECT_ROOT / rel
+    path = _get_project_root() / rel
 
     if not path.exists():
         return [{"path": rel, "success": False, "error": f"File not found: {rel}"}]
