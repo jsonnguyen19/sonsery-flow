@@ -177,6 +177,8 @@
     if (s.rawText) setRawOutput(s.rawText);
     state.lastCopiedText = s.copiedText || "";
 
+    setGitActiveBtn(s.gitAction || null);
+
     if (typeof s.render === "function") {
       s.render();
     }
@@ -327,6 +329,7 @@
     if (!forceRefresh && cache.gitStatus) {
       pushState({
         panel: "git",
+        gitAction: "projGitStatusBtn",
         navLabel: "Git Status",
         title: "🌿 Git Status",
         viewType: "git-status",
@@ -347,6 +350,7 @@
         cache.gitStatus = parsed;
         pushState({
           panel: "git",
+          gitAction: "projGitStatusBtn",
           navLabel: "Git Status",
           title: "🌿 Git Status",
           viewType: "git-status",
@@ -422,6 +426,7 @@
         const diffText = u.item?.output || "";
         pushState({
           panel: "viewer",
+          gitAction: "projGitDiffBtn",
           navLabel: path ? `Diff: ${path}` : "Git Diff",
           title: `🌿 Diff: <strong>${escapeHtml(path || "Working Tree")}</strong>`,
           fileLabel: path ? `Diff: ${path}` : "Working Tree Diff",
@@ -473,6 +478,7 @@
     if (!forceRefresh && cache.gitLog) {
       pushState({
         panel: "git",
+        gitAction: "projGitLogBtn",
         navLabel: "Git Log",
         title: "🌿 Git Log (Recent Commits)",
         viewType: "git-log",
@@ -492,6 +498,7 @@
         cache.gitLog = output;
         pushState({
           panel: "git",
+          gitAction: "projGitLogBtn",
           navLabel: "Git Log",
           title: "🌿 Git Log (Recent Commits)",
           viewType: "git-log",
@@ -538,6 +545,7 @@
         };
         pushState({
           panel: "git",
+          gitAction: "projGitBranchBtn",
           navLabel: "Git Branches",
           title: `🌿 Git Branches (${lines.length})`,
           viewType: "git-branch",
@@ -931,7 +939,7 @@
   function setGitActiveBtn(id) {
     gitBtns.forEach((bid) => {
       const b = document.getElementById(bid);
-      if (b) b.classList.toggle("active", bid === id);
+      if (b) b.classList.toggle("active", !!id && bid === id);
     });
   }
 
