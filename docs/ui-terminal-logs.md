@@ -106,11 +106,13 @@ Dùng regex rộng, không chỉ SGR (`\x1b[...m`):
 
 ```python
 import re
+
 _ANSI_RE = re.compile(
-    r"\x1b\[[0-9;?]*[A-Za-z]"       # CSI (SGR, cursor, ?25l/h...)
-    r"|\x1b\][^\x07]*\x07"          # OSC (set title, ...)
-    r"|\x1b[()][A-Z0-9]"            # charset select
+    r"\x1b\[[0-9;?]*[A-Za-z]"  # CSI (SGR, cursor, ?25l/h...)
+    r"|\x1b\][^\x07]*\x07"  # OSC (set title, ...)
+    r"|\x1b[()][A-Z0-9]"  # charset select
 )
+
 
 def strip_ansi(s: str) -> str:
     return _ANSI_RE.sub("", s)

@@ -32,6 +32,9 @@
     "**/*.py": [
       ".venv-test/bin/ruff check --fix",
       ".venv-test/bin/ruff format"
+    ],
+    "**/*.md": [
+      ".venv-test/bin/ruff format"
     ]
   },
   "engines": {
