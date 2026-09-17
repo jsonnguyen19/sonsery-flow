@@ -1,4 +1,4 @@
-# UI (NEW) — Tab Settings
+# UI — Tab Settings
 
 > Settings theo nhóm, dùng select native style hoá. Bỏ emoji trong label option.
 

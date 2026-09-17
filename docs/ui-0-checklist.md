@@ -1,6 +1,6 @@
-# UI Redesign Checklist (NEW) — Hợp đồng UI ↔ Logic
+# UI Checklist — Hợp đồng UI ↔ Logic
 
-> Bản đề xuất redesign. **Vẫn giữ nguyên 100% hợp đồng kỹ thuật** ở bản gốc (`ui-0-checklist.md`); file này chỉ bổ sung **quy ước visual mới** và **component tokens** để dev/designer bám theo.
+> Hợp đồng kỹ thuật giữa UI và logic, kèm **quy ước visual** và **component tokens** để dev/designer bám theo. Đây là nguồn sự thật duy nhất — không còn bản gốc tách riêng.
 
 ---
 

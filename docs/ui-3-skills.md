@@ -1,4 +1,4 @@
-# UI (NEW) — Tab Skills
+# UI — Tab Skills
 
 > Danh sách skill chuyển từ "card rời" sang **row list phẳng**, cảm giác technical.
 
@@ -50,7 +50,7 @@
 
 ## 4. Danh sách skill (giữ nguyên)
 
-7 skill như bản gốc; **chỉ đổi label hiển thị bỏ emoji**:
+7 skill; **label hiển thị đã bỏ emoji**:
 
 | ID | Label mới | Mô tả |
 |---|---|---|

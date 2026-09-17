@@ -1,6 +1,6 @@
-# UI Overview (NEW) — Sonsery Flow
+# UI Overview — Sonsery Flow
 
-> Đề xuất redesign tổng thể. Tài liệu gốc `ui-1-overview.md` vẫn là nguồn sự thật về hành vi; file này mô tả **diện mạo mới**.
+> Mô tả **diện mạo** tổng thể của side panel extension. Nguồn sự thật duy nhất — không còn bản gốc tách riêng.
 
 ---
 

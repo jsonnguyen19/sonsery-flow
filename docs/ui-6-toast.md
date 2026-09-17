@@ -1,4 +1,4 @@
-# UI (NEW) — In-Tab Toast System
+# UI — In-Tab Toast System
 
 > Thiết kế hệ thống Toast thông báo hiển thị trên trang AI chat (`runctx-extension/utils/toast.js`).
 
