@@ -458,6 +458,29 @@
   transition: transform 120ms ease;
 }
 
+.proj-tree-toggle:hover {
+  color: var(--accent);
+}
+
+.proj-tree-up {
+  color: var(--text-mute);
+  font-style: italic;
+  border-bottom: 1px dashed var(--border);
+  margin-bottom: 2px;
+  padding-bottom: 4px;
+  opacity: 0.85;
+}
+
+.proj-tree-up:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.proj-tree-up .proj-file-path {
+  color: inherit;
+  font-weight: 500;
+}
+
 /* Search Results */
 .proj-search-results {
   display: flex;

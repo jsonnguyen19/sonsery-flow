@@ -34,7 +34,7 @@
     gitStatus: null,
     gitLog: null,
     gitBranch: null,
-    treeEntries: null,
+    tree: null, // { root: string, entries: string[] }
     searchResult: null,
   };
 
@@ -571,18 +571,44 @@
     return clean.split("/").length;
   }
 
-  function renderFileTree() {
+  function getParentPath(p) {
+    if (!p) return ".";
+    const clean = p.replace(/\/$/, "");
+    if (!clean || clean === ".") return null;
+    const idx = clean.lastIndexOf("/");
+    if (idx <= 0) return ".";
+    return clean.slice(0, idx);
+  }
+
+  // Navigate into a directory: set the current root path and load that tree.
+  async function navigateIntoDir(dirPath) {
+    const clean = dirPath.replace(/\/$/, "");
+    if (!clean) return;
+    const pathInput = document.getElementById("projPathInput");
+    if (pathInput) pathInput.value = clean;
+    cache.tree = null;
+    state.treeCollapsedDirs.clear();
+    await loadFileTree(true);
+  }
+
+  function renderFileTree(snapshotEntries, snapshotRoot) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
-    if (!state.treeEntries || !state.treeEntries.length) {
+    // Allow rendering a historical snapshot (used by Back/Forward navigation).
+    // Falls back to live state when called without arguments.
+    const treeEntries = snapshotEntries || state.treeEntries;
+    const rootPath = snapshotRoot !== undefined ? snapshotRoot : state.activeTreePath;
+    const collapsedDirs = state.treeCollapsedDirs;
+
+    if (!treeEntries || !treeEntries.length) {
       vis.innerHTML = `<div class="proj-state-empty"><span>No directory entries found.</span></div>`;
       return;
     }
 
     // Normalise: ensure dirs have trailing slash, then sort DFS-style so
     // that every parent appears immediately before its children.
-    const entries = state.treeEntries
+    const entries = treeEntries
       .map((e) => e)
       .slice()
       .sort((a, b) => {
@@ -612,6 +638,22 @@
 
     const maxDepth = state.activeDepth; // 0 = all
     let html = `<div class="proj-tree-list">`;
+
+    // Up-one-level row (like a file explorer "..")
+    const parentPath = getParentPath(rootPath);
+    if (parentPath !== null) {
+      html += `
+        <div class="proj-tree-row is-dir proj-tree-up"
+             data-action="up"
+             data-path="${escapeHtml(parentPath)}"
+             style="padding-left: 4px">
+          <span class="proj-tree-toggle"></span>
+          <span class="proj-tree-icon">⬆</span>
+          <span class="proj-file-path" title="Go to parent: ${escapeHtml(parentPath)}">..</span>
+        </div>
+      `;
+    }
+
     for (const entry of entries) {
       const isDir = entry.endsWith("/") || knownDirs.has(entry + "/");
       const normalEntry = isDir && !entry.endsWith("/") ? entry + "/" : entry;
@@ -621,7 +663,7 @@
 
       // Hide if inside a collapsed dir
       let isHidden = false;
-      for (const collapsed of state.treeCollapsedDirs) {
+      for (const collapsed of collapsedDirs) {
         if (normalEntry.startsWith(collapsed) && normalEntry !== collapsed) {
           isHidden = true;
           break;
@@ -632,7 +674,7 @@
       const name = normalEntry.replace(/\/$/, "").split("/").pop();
       const indent = Math.max(4, (depth - 1) * 18);
       const icon = isDir ? "📁" : getFileIcon(entry);
-      const isCollapsed = state.treeCollapsedDirs.has(normalEntry);
+      const isCollapsed = collapsedDirs.has(normalEntry);
       // Only show a toggle if this dir actually has children that would be
       // visible under the current depth filter. Otherwise showing "▶" is
       // misleading (clicking would expand nothing).
@@ -667,7 +709,7 @@
     // Sync toggle-all button icon + tooltip with current collapse state
     const toggleAllBtn = document.getElementById("projTreeToggleAllBtn");
     if (toggleAllBtn) {
-      const anyCollapsed = state.treeCollapsedDirs.size > 0;
+      const anyCollapsed = collapsedDirs.size > 0;
       toggleAllBtn.textContent = anyCollapsed ? "⤢" : "⤡";
       toggleAllBtn.title = anyCollapsed ? "Expand all" : "Collapse all";
     }
@@ -675,20 +717,76 @@
     vis.querySelectorAll(".proj-tree-row").forEach((row) => {
       const path = row.getAttribute("data-path");
       const isDir = row.getAttribute("data-isdir") === "true";
-      row.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (isDir) {
-          if (state.treeCollapsedDirs.has(path)) {
-            state.treeCollapsedDirs.delete(path);
-          } else {
-            state.treeCollapsedDirs.add(path);
-          }
-          renderFileTree();
-        } else {
-          loadFileContent(path.replace(/\/$/, ""));
+      const isUp = row.getAttribute("data-action") === "up";
+
+      // ".." row: navigate to parent directory
+      if (isUp) {
+        row.addEventListener("click", (e) => {
+          e.stopPropagation();
+          navigateIntoDir(path);
+        });
+        return;
+      }
+
+      const toggleEl = row.querySelector(".proj-tree-toggle");
+
+      if (isDir) {
+        // Click toggle icon: collapse/expand in place (no navigation).
+        // stopPropagation prevents the row's navigate handler from firing.
+        if (toggleEl && toggleEl.textContent.trim()) {
+          toggleEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (state.treeCollapsedDirs.has(path)) {
+              state.treeCollapsedDirs.delete(path);
+            } else {
+              state.treeCollapsedDirs.add(path);
+            }
+            renderFileTree();
+            syncCurrentTreeSnapshot();
+          });
         }
-      });
+
+        // Single handler on the row: any click that isn't on the toggle
+        // icon (which stops propagation) navigates into the folder.
+        row.addEventListener("click", (e) => {
+          e.stopPropagation();
+          navigateIntoDir(path);
+        });
+      } else {
+        // File: open its content (entries are relative to current root)
+        row.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const root = state.activeTreePath || ".";
+          const rel = path.replace(/\/$/, "");
+          const fullPath = root === "." || root === "" ? rel : `${root}/${rel}`;
+          loadFileContent(fullPath);
+        });
+      }
     });
+  }
+
+  // Re-freeze the current history entry's snapshot to match live state.
+  // Called after in-place mutations (toggle collapse, depth change) that
+  // don't push a new history entry but should still be reflected on
+  // Back/Forward.
+  function syncCurrentTreeSnapshot() {
+    if (!currentState || currentState.viewType !== "tree") return;
+    const snapEntries = state.treeEntries ? state.treeEntries.slice() : [];
+    const snapRoot = state.activeTreePath || ".";
+    const snapCollapsed = new Set(state.treeCollapsedDirs);
+    const snapDepth = state.activeDepth;
+    const dLabel = snapDepth === 0 ? "All" : `Level ${snapDepth}`;
+    currentState.title = `📁 <strong>${escapeHtml(snapRoot)}</strong> (${dLabel})`;
+    currentState.render = () => {
+      state.activeTreePath = snapRoot;
+      state.treeEntries = snapEntries;
+      state.treeCollapsedDirs = new Set(snapCollapsed);
+      state.activeDepth = snapDepth;
+      const pathInput = document.getElementById("projPathInput");
+      if (pathInput) pathInput.value = snapRoot;
+      renderFileTree(snapEntries, snapRoot);
+    };
+    currentState.copiedText = snapEntries.join("\n");
   }
 
   async function loadFileTree(forceRefresh = false) {
@@ -698,18 +796,42 @@
     const rootPath = (pathInput?.value || "").trim() || ".";
     state.activeTreePath = rootPath;
 
-    if (!forceRefresh && cache.treeEntries) {
-      state.treeEntries = cache.treeEntries;
-      const maxDepth = state.activeDepth;
-      const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
+    // Helper: push a tree view state with full snapshot (entries + root + collapsed dirs)
+    // so Back/Forward restores the EXACT view the user saw.
+    const pushTreeState = (snapEntries, snapRoot, rawText) => {
+      const snapCollapsed = new Set(state.treeCollapsedDirs);
+      const snapDepth = state.activeDepth;
+      const depthLabel = snapDepth === 0 ? "All" : `Level ${snapDepth}`;
       pushState({
         panel: "files",
         navLabel: "File Tree",
-        title: `📁 <strong>${escapeHtml(rootPath)}</strong> (${depthLabel})`,
+        title: `📁 <strong>${escapeHtml(snapRoot)}</strong> (${depthLabel})`,
         viewType: "tree",
-        render: renderFileTree,
-        copiedText: state.treeEntries.join("\n"),
+        render: () => {
+          state.activeTreePath = snapRoot;
+          state.treeEntries = snapEntries;
+          state.treeCollapsedDirs = new Set(snapCollapsed);
+          state.activeDepth = snapDepth;
+          // Sync depth seg-btn UI with restored depth.
+          document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((b) => {
+            b.classList.toggle(
+              "active",
+              parseInt(b.getAttribute("data-depth") || "2", 10) === snapDepth
+            );
+          });
+          const pathInput = document.getElementById("projPathInput");
+          if (pathInput) pathInput.value = snapRoot;
+          renderFileTree(snapEntries, snapRoot);
+        },
+        rawText,
+        copiedText: snapEntries.join("\n"),
       });
+    };
+
+    // Cache hit only when cached root matches the requested root.
+    if (!forceRefresh && cache.tree && cache.tree.root === rootPath) {
+      state.treeEntries = cache.tree.entries;
+      pushTreeState(cache.tree.entries.slice(), rootPath, undefined);
       return;
     }
 
@@ -720,19 +842,9 @@
       const u = unwrapRpc(res);
       if (u.ok) {
         state.treeEntries = u.item?.entries || [];
-        cache.treeEntries = state.treeEntries;
+        cache.tree = { root: rootPath, entries: state.treeEntries };
         state.treeCollapsedDirs.clear();
-        const maxDepth = state.activeDepth;
-        const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
-        pushState({
-          panel: "files",
-          navLabel: "File Tree",
-          title: `📁 <strong>${escapeHtml(rootPath)}</strong> (${depthLabel})`,
-          viewType: "tree",
-          render: renderFileTree,
-          rawText: JSON.stringify(res, null, 2),
-          copiedText: state.treeEntries.join("\n"),
-        });
+        pushTreeState(state.treeEntries.slice(), rootPath, JSON.stringify(res, null, 2));
       } else {
         showError(u.error);
       }
@@ -1014,11 +1126,12 @@
         state.activeDepth = parseInt(btn.getAttribute("data-depth") || "2", 10);
         const maxDepth = state.activeDepth;
         const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
-        setViewerTitle(
-          `📁 <strong>${escapeHtml(state.activeTreePath || ".")}</strong> (${depthLabel})`
-        );
+        const curRoot = state.activeTreePath || ".";
+        setViewerTitle(`📁 <strong>${escapeHtml(curRoot)}</strong> (${depthLabel})`);
         if (state.treeEntries && state.treeEntries.length) {
           renderFileTree();
+          // Keep current history entry's snapshot in sync with new depth.
+          syncCurrentTreeSnapshot();
         } else {
           loadFileTree(true);
         }
@@ -1047,6 +1160,7 @@
         state.treeCollapsedDirs = dirs;
       }
       renderFileTree();
+      syncCurrentTreeSnapshot();
     });
 
     // Search controls
