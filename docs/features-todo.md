@@ -45,31 +45,19 @@
 - **Là gì:** Pin file/folder vào context của phiên làm việc. AI luôn thấy các file đang pin, không cần inject lại.
 - **Vì sao cần:** Biến inject 1 lần thành context động, dùng lâu dài.
 
-### 8. Diff preview trước khi apply
-- **Là gì:** Trước khi AI ghi/sửa file, hiện preview thay đổi để user duyệt.
-- **Vì sao cần:** An toàn, tránh AI phá code. Đây là tính năng tạo niềm tin để bán.
-
 ---
 
 ## Tầng 3 — Giữ chân người dùng (nuôi subscription)
 
-### 9. Undo / Rollback theo phiên
-- **Là gì:** Tự động lưu snapshot trước mỗi lần ghi/sửa file. Cần thì rollback lại.
-- **Vì sao cần:** Cứu mạng user. Lý do chính đáng để trả phí hàng tháng.
-
-### 10. Lịch sử payload / result
+### 8. Lịch sử payload / result
 - **Là gì:** Log lại mọi payload đã chạy và kết quả, xem lại / chạy lại được.
 - **Vì sao cần:** Debug dễ, rất hợp với tab Stats hiện có.
 
-### 11. Multi-project workspace
-- **Là gì:** Mở nhiều project cùng lúc, switch qua lại nhanh.
-- **Vì sao cần:** Bản Free giới hạn 1 project → đây là lý do rõ ràng để nâng cấp Pro.
-
-### 12. Cloud prompt / context sync
+### 9. Cloud prompt / context sync
 - **Là gì:** Đồng bộ prompt và context lên cloud, dùng nhiều máy.
 - **Vì sao cần:** Đã ghi trong pricing Pro, cần làm thật để justify subscription.
 
-### 13. Terminal output viewer
+### 10. Terminal output viewer
 - **Là gì:** Xem output của shell command ngay trong tab Project.
 - **Vì sao cần:** Bổ trợ tab Project, giảm switch sang terminal.
 
@@ -79,11 +67,11 @@
 
 | # | Tính năng | Gói |
 |---|---|---|
-| 14 | Custom tool — user tự định nghĩa tool mới | Team+ |
-| 15 | Team shared prompt library + admin dashboard | Team |
-| 16 | Adapter cho Cursor / Windsurf | Pro+ |
-| 17 | Usage analytics dashboard | Team |
-| 18 | Voice → payload | Sau |
+| 11 | Custom tool — user tự định nghĩa tool mới | Team+ |
+| 12 | Team shared prompt library + admin dashboard | Team |
+| 13 | Adapter cho Cursor / Windsurf | Pro+ |
+| 14 | Usage analytics dashboard | Team |
+| 15 | Voice → payload | Sau |
 
 ---
 
@@ -96,16 +84,14 @@
 
 **Sprint 2 — Tính năng bán**
 4. @mention trong chat input
-5. Diff preview trước khi apply
 
 **Sprint 3 — Giữ chân**
-6. Undo / Rollback + lịch sử payload
-7. Multi-project + license key
+5. Lịch sử payload + license key
 
 ---
 
 ## Ghi chú
 
-- Ba tính năng quyết định doanh thu: **@mention** (demo viral), **Diff preview** (niềm tin để trả tiền), **Multi-project** (ép nâng cấp Pro).
+- Tính năng quyết định doanh thu: **@mention** (demo viral).
 - Phải làm **Bridge RPC trước** — không có nó thì Project tab và @mention không chạy được đúng cách.
 - @mention khó hơn tưởng tượng vì mỗi AI web dùng editor khác nhau — cần làm riêng cho từng site (ChatGPT / Claude / Gemini / DeepSeek).

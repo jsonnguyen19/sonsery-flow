@@ -41,8 +41,8 @@ Mô hình tốt nhất = **kết hợp cả hai**:
 
 | Gói                          | Giá                | Nội dung                                                                                                                                               |
 | ---------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Free / Trial**             | $0                 | - watchctx.py cơ bản<br>- Extension cơ bản<br>- 2 adapter (ChatGPT, Claude)<br>- Giới hạn 1 project<br>- Không hỗ trợ                                  |
-| **Lifetime Solo** (bán chạy) | **$39** (1 lần)    | - Full extension<br>- TẤT CẢ adapter (GPT/Claude/Gemini/DS)<br>- TẤT CẢ prompt skills<br>- Cập nhật minor miễn phí mãi mãi<br>- Không giới hạn project |
+| **Free / Trial**             | $0                 | - watchctx.py cơ bản<br>- Extension cơ bản<br>- 2 adapter (ChatGPT, Claude)<br>- Không hỗ trợ                                                        |
+| **Lifetime Solo** (bán chạy) | **$39** (1 lần)    | - Full extension<br>- TẤT CẢ adapter (GPT/Claude/Gemini/DS)<br>- TẤT CẢ prompt skills<br>- Cập nhật minor miễn phí mãi mãi                             |
 | **Pro**                      | $7 / tháng         | - Mọi thứ của Lifetime, CỘNG:<br>- Cập nhật MAJOR version<br>- Cloud prompt sync<br>- Adapter mới sớm (early access)<br>- Priority support             |
 | **Team**                     | $19 / tháng / seat | - Mọi thứ của Pro, CỘNG:<br>- Shared prompt library<br>- SSO<br>- Admin dashboard<br>- Usage analytics                                                 |
 
