@@ -454,6 +454,36 @@ body:has(#tab-project.is-maximized) .tabs {
   gap: var(--sp-3);
 }
 
+/* Branch list (tab Git > Branches): flat rows, no nested frame.
+   Badge reuses the exact .proj-branch-badge style from the Status tab so
+   the two views look consistent. */
+.proj-git-group.proj-branch-list {
+  gap: 4px;
+}
+
+.proj-branch-item {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border-radius: var(--r-sm);
+  transition: background 100ms ease;
+}
+
+.proj-branch-item:hover {
+  background: var(--bg-2);
+}
+
+.proj-branch-item.is-current {
+  background: var(--accent-soft);
+}
+
+.proj-branch-item .proj-file-left {
+  cursor: default;
+  gap: 8px;
+  flex: 0 1 auto;
+  padding: 0;
+}
+
 .proj-branch-badge {
   display: inline-flex;
   align-items: center;
@@ -466,6 +496,10 @@ body:has(#tab-project.is-maximized) .tabs {
   font-size: var(--fs-xs);
   color: var(--text);
   width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .proj-branch-badge svg {

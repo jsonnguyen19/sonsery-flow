@@ -1227,12 +1227,12 @@
         const output = u.item?.output || "";
         const lines = output.split("\n").filter((l) => l.trim());
         const renderBranches = () => {
-          let html = `<div class="proj-git-status-wrap"><div class="proj-git-group">`;
+          let html = `<div class="proj-git-status-wrap"><div class="proj-git-group proj-branch-list">`;
           for (const l of lines) {
             const isCurrent = l.startsWith("*");
             const bName = l.replace("*", "").trim();
             html += `
-              <div class="proj-file-row">
+              <div class="proj-branch-item ${isCurrent ? "is-current" : ""}">
                 <div class="proj-file-left">
                   <span class="proj-branch-badge">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
