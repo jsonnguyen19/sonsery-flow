@@ -8,9 +8,17 @@
   const POLL_INTERVAL_MS = 700;
   const LIMIT = 200;
   const NEAR_BOTTOM_PX = 40;
+  // Persist `since` qua chrome.storage.local.
+  // KHONG dung chrome.storage.session: thuc te bi clear khi reload extension
+  // (da verify bang console log: loadSince -> 0 sau reload du saveSince chay deu).
+  // chrome.storage.local survive ca browser restart -> can guard bang cach so
+  // sanh `next < since` de detect watcher restart (buffer reset, _log_seq ve 0):
+  // khi do reset view + since=0 de render lai tu dau (dung ngu nghia log moi).
+  const SINCE_KEY = "runctx_terminal_since";
 
   const termState = {
     since: 0,
+    hydrated: false,
     timer: null,
     running: false,
     autoScroll: true,
@@ -18,6 +26,25 @@
 
   function $(id) {
     return document.getElementById(id);
+  }
+
+  async function loadSince() {
+    try {
+      const data = await chrome.storage.local.get([SINCE_KEY]);
+      const v = data?.[SINCE_KEY];
+      return Number.isInteger(v) && v >= 0 ? v : 0;
+    } catch (e) {
+      console.warn("[terminal] loadSince failed:", e);
+      return 0;
+    }
+  }
+
+  function saveSince(v) {
+    if (!Number.isInteger(v) || v < 0) return;
+    // Fire-and-forget: khong block poll loop.
+    chrome.storage.local.set({ [SINCE_KEY]: v }).catch((e) => {
+      console.warn("[terminal] saveSince failed:", e);
+    });
   }
 
   function setLive(kind, label) {
@@ -109,28 +136,75 @@
     if (!termState.running) return;
     try {
       const res = await bridgeGetLog(termState.since, LIMIT);
+      // Guard race: stopTerminalPolling() co the da chay trong luc await.
+      // Khong duoc append/setLive sau khi da stop (tranh nhay dot + render muon).
+      if (!termState.running) return;
       if (!res?.ok || !res?.data?.ok) {
         setLive("off", "OFFLINE");
         return;
       }
       const { lines, next, dropped } = res.data;
+      // Detect watcher restart: server tra `next` < `since` khi `since` vuot qua
+      // _log_seq cua buffer moi (buffer reset, _log_seq ve 0). Truong hop nay
+      // xay ra khi watcher restart nhung popup khong (storage.local survive).
+      // -> clear view + reset since=0 de render lai tu dau (dung ngu nghia:
+      // watcher moi, log moi). Re-poll ngay trong cung tick de lay full buffer.
+      //
+      // Known limitation: neu watcher restart va buffer moi da vuot `since` cu
+      // (vd since=50, buffer moi co 60 dong) thi `next > since` -> KHONG detect
+      // duoc. Client se render seq 51-60 cua watcher moi nhu the la tiep noi.
+      // Chap nhan duoc: watcher restart thuong keo theo banner "watchctx started"
+      // trong buffer moi -> user thay ro. Fix triet de can server expose sessionId.
+      if (Number.isInteger(next) && next < termState.since) {
+        console.warn(
+          "[terminal] WATCHER RESTART detect: next=",
+          next,
+          "< since=",
+          termState.since,
+          "-> reset view + since=0"
+        );
+        const out = $("termOutput");
+        const empty = $("termEmpty");
+        if (out) out.textContent = "";
+        if (empty) empty.style.display = "";
+        termState.since = 0;
+        saveSince(0);
+        // Re-poll ngay (khong doi interval) — khong lo flood vi chi 1 lan.
+        pollLog();
+        return;
+      }
       if (dropped) appendBanner("…older log lines dropped (buffer cap)…");
       if (lines && lines.length) appendLines(lines);
-      if (Number.isInteger(next)) termState.since = next;
+      if (Number.isInteger(next)) {
+        termState.since = next;
+        saveSince(next);
+      }
       setLive("on", "LIVE");
     } catch {
       setLive("off", "OFFLINE");
     }
   }
 
-  function startTerminalPolling() {
+  async function startTerminalPolling() {
+    if (termState.running) return;
+    // Hydrate `since` tu local storage TRUOC khi poll lan dau, de tranh
+    // fetch lai toan bo buffer sau khi reload extension.
+    if (!termState.hydrated) {
+      termState.since = await loadSince();
+      termState.hydrated = true;
+    }
+    // Re-check sau await: neu stopTerminalPolling() da chay trong luc await
+    // (user doi tab nhanh), khong duoc start lai.
     if (termState.running) return;
     termState.running = true;
     termState.autoScroll = true;
     setLive("off", "IDLE");
     const viewport = $("termViewport");
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
-    pollLog();
+    await pollLog();
+    // Race check lan 2: neu running da bi clear trong luc await pollLog,
+    // khong set interval.
+    if (!termState.running) return;
     termState.timer = setInterval(pollLog, POLL_INTERVAL_MS);
   }
 
@@ -159,6 +233,7 @@
     if (out) out.textContent = "";
     if (empty) empty.style.display = "";
     // Khong reset termState.since — tranh fetch lai toan bo buffer.
+    // Va khong xoa SINCE_KEY trong local storage — cung ly do.
   }
 
   function bindControls() {
