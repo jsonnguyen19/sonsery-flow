@@ -76,9 +76,12 @@
 
 ## 4. Thứ tự CSS load (đề xuất)
 
-`base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css`
+`base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css`
 
-> **Giữ nguyên thứ tự**, chỉ thay nội dung file. Không thêm file CSS mới trừ khi cập nhật `popup.html` (không khuyến khích).
+> Thứ tự này **KHÔNG đổi**; file CSS mới của tab mới chèn **cuối** (sau `terminal.css`). Chi tiết xem `ui-0-checklist.md` §3.1.
+>
+> **Tab hiện có (6):** Flow · Project · Terminal · Skills · Stats · Settings.
+> Prefix class theo tab: `.proj-*`, `.term-*`, `.skill-*`, `.stat-*` (các tab cũ dùng class global — legacy, không nhân rộng).
 
 ---
 
@@ -86,3 +89,13 @@
 
 - Toàn bộ ID/class/data-tab/option value/storage key/message type/script order — xem `ui-0-checklist.md`.
 - Hành vi ẩn/hiện `#manualControls`, active role, badge ON/OFF.
+
+---
+
+## 6. Tài liệu liên quan
+
+- Component style guide: `ui-9-component-library.md`.
+- Sub-tab pattern: `ui-10-subtab-pattern.md`.
+- Tab Terminal: `ui-8-terminal-tab.md`.
+- Tab Project: `ui-7-project.md`.
+- Hợp đồng UI ↔ Logic: `ui-0-checklist.md`.

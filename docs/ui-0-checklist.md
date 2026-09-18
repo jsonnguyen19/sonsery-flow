@@ -58,8 +58,14 @@
 
 ### 1.6 Typography
 
-- Font stack: `ui-sans-serif, -apple-system, "Segoe UI", Inter, sans-serif`
-- Mono (ID, token, payload): `ui-monospace, "JetBrains Mono", SFMono-Regular, monospace`
+Token font (dùng qua `var(--font-sans)` / `var(--font-mono)`, **không hard-code font stack** trong component):
+
+| Token | Giá trị |
+|---|---|
+| `--font-sans` | `ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif` |
+| `--font-mono` | `ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace` |
+
+- Mono dùng cho: ID, token, payload, số liệu Stats, log Terminal, role status, badge text, select-arrow, viewer title.
 - Scale: `--fs-xs:11px` `--fs-sm:12px` `--fs-md:13px` `--fs-lg:15px` `--fs-xl:18px`
 - Weight: 400 / 500 / 600 (không dùng 800 nữa — nặng nề).
 
@@ -87,7 +93,34 @@
 
 ---
 
-## 3. Ràng buộc kỹ thuật (KHÔNG được đổi)
+## 3. Quy ước class & prefix (BẮT BUỘC)
+
+- **Mỗi tab mới PHẢI có prefix class riêng** `<tab>-*` cho mọi class riêng của tab đó (không đụng global).
+  - Tab Project: `.proj-*` ✅
+  - Tab Terminal: `.term-*` ✅
+  - Tab Flow / Skills / Stats: dùng class global từ trước (`.skill-item`, `.stat`, `.row`) — **legacy, không nhân rộng** cho tab mới.
+- **Class global chỉ thêm mới khi dùng ở ≥2 tab.** Ví dụ `.action-btn`, `.section-header`, `.row`, `.label` là global hợp lệ.
+- **Không hard-code hex** trong component — luôn qua token (ngoại lệ duy nhất: `#ffffff` cho thumb switch, `rgba(0,0,0,*)` cho shadow).
+
+### 3.1 Thứ tự load CSS (popup.html)
+
+```
+base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css
+```
+
+- `project.css` và `terminal.css` load **sau** `buttons.css` để có thể override `.action-btn` khi cần (như `.proj-btn-group .action-btn`).
+- File CSS mới của tab mới → chèn **cuối danh sách** (sau `terminal.css`).
+- **Không** chèn CSS mới vào giữa — tránh phá cascade hiện có.
+
+### 3.2 Thứ tự load JS (content_scripts trong manifest.json)
+
+Xem `manifest.json` — thứ tự JS trong content_scripts là contract. Khi thêm tab mới:
+- Script JS mới (dạng `popup/<name>.js` không thuộc content script) chèn **sau `tabs.js`, trước `popup.js`** trong `popup.html`.
+- Xem `ui-9-component-library.md` §10 checklist đầy đủ.
+
+---
+
+## 3.3 Ràng buộc kỹ thuật (KHÔNG được đổi)
 
 Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 
@@ -98,13 +131,33 @@ Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 - Stats: `.stats-grid`, `.stat`, `#sessionTokens`, `#inputTokens`, `#outputTokens`, `#inputBar`, `#outputBar`, `#opCount`, `#avgTokens`, `#resetTokensBtn`; giữ class `.fill.input/.output/.zero`.
 - Settings: `#showToasts`, `#speedModeSelect`, `#shellSelect`, `#techStackSelect`, `#pmSelect`, `#maxResponseLength` — **option value giữ nguyên**.
 - Storage keys & message types: giữ nguyên.
-- Thứ tự load script: giữ nguyên, **trừ ngoại lệ có kiểm soát**: `popup/terminal.js` (tính năng Terminal Logs) chèn **sau `popup/tabs.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.startTerminalPolling()` / `.stopTerminalPolling()` do `terminal.js` expose. CSS mới `popup/terminal.css` chèn sau `popup/project.css`. Xem `docs/ui-terminal-logs.md` §4.
+- Thứ tự load script: xem §3.1 (CSS) và §3.2 (JS). Ngoại lệ có kiểm soát: `popup/terminal.js` chèn **sau `popup/tabs.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.startTerminalPolling()` / `.stopTerminalPolling()` do `terminal.js` expose. CSS `popup/terminal.css` chèn sau `popup/project.css`.
+- Ngoại lệ **glow**: `.term-live-dot.on` được phép `box-shadow: 0 0 6px var(--success)` vì là liveness indicator. Không nhân rộng. Xem `ui-8-terminal-tab.md` §3.2.
 
 ---
 
-## 4. Nguyên tắc áp dụng
+## 4. Tài liệu liên quan
+
+| Doc | Nội dung |
+|---|---|
+| `ui-1-overview.md` | Layout tổng, header, tabs |
+| `ui-2-flow.md` | Tab Flow (automation, role, inject) |
+| `ui-3-skills.md` | Tab Skills (row list) |
+| `ui-4-stats.md` | Tab Stats (stat card, bar) |
+| `ui-5-settings.md` | Tab Settings (select, switch) |
+| `ui-6-toast.md` | Toast system (in-tab) |
+| `ui-7-project.md` | Tab Project (git, tree, search, viewer) |
+| `ui-8-terminal-tab.md` | Tab Terminal (log viewer, semantic line) |
+| **`ui-9-component-library.md`** | **Style guide thực hành — code snippet cho mọi component + checklist thêm tab mới** |
+| **`ui-10-subtab-pattern.md`** | **Sub-tab vs tab chính vs segmented — khi nào dùng cái nào** |
+| `ui-terminal-logs.md` | Pipeline backend log (ring buffer, hook, endpoint) |
+
+---
+
+## 5. Nguyên tắc áp dụng
 
 1. Chỉ sửa CSS/markup tĩnh, **không sửa JS logic**. Ngoại lệ: bỏ event hover trong `skills.js` (chuyển sang CSS) — optional.
 2. Mọi màu mới phải đi qua token, **không hard-code hex** trong component.
 3. Inline style do JS set (`#pinTabBtn`, `.fill` width, badge) vẫn giữ, nhưng giá trị màu sẽ map sang token mới — cập nhật ở JS tương ứng khi cần.
 4. Giữ dark-only (panel extension vốn dark). Không thêm light theme.
+5. Khi thêm component/tab mới → **bắt buộc** đọc `ui-9-component-library.md` và tuân theo checklist §10 ở đó.
