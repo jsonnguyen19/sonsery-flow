@@ -1384,9 +1384,13 @@
 
         // Single handler on the row: any click that isn't on the toggle
         // icon (which stops propagation) navigates into the folder.
+        // Entries are relative to the current root, so join with activeTreePath.
         row.addEventListener("click", (e) => {
           e.stopPropagation();
-          navigateIntoDir(path);
+          const root = state.activeTreePath || ".";
+          const rel = path.replace(/\/$/, "");
+          const fullPath = root === "." || root === "" ? rel : `${root}/${rel}`;
+          navigateIntoDir(fullPath);
         });
       } else {
         // File: open its content (entries are relative to current root)
