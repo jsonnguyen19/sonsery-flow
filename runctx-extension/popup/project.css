@@ -192,6 +192,47 @@
   color: var(--text);
 }
 
+/* ============================================================ */
+/* MAXIMIZE MODE — viewer chiếm toàn bộ tab-project             */
+/* ============================================================ */
+/* Maximize: viewer dùng position:fixed để phủ lên .tabs và mọi tab-content khác */
+#tab-project.is-maximized {
+  padding: 0;
+  gap: 0;
+  overflow: visible !important;
+}
+
+#tab-project.is-maximized .proj-subtabs,
+#tab-project.is-maximized .proj-panel {
+  display: none !important;
+}
+
+/* Che luôn thanh tabs chính bên ngoài #tab-project */
+body:has(#tab-project.is-maximized) .tabs {
+  visibility: hidden;
+}
+
+#tab-project.is-maximized .proj-viewer-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  border: none;
+  border-radius: 0;
+  background: var(--bg-1);
+  margin: 0;
+}
+
+#tab-project.is-maximized .proj-viewer-header {
+  border-radius: 0;
+}
+
+#tab-project.is-maximized .proj-viewer-body {
+  font-size: var(--fs-sm);
+}
+
 /* Empty & Loading & Error States */
 .proj-state-empty,
 .proj-state-loading,

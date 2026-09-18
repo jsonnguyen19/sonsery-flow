@@ -1741,6 +1741,26 @@
       if (vis) vis.style.display = state.isRawMode ? "none" : "block";
       if (out) out.style.display = state.isRawMode ? "block" : "none";
     });
+
+    // Maximize toggle — viewer chiếm trọn khung, ẩn subtabs + panel.
+    const maxBtn = document.getElementById("projMaximizeBtn");
+    const tabProject = document.getElementById("tab-project");
+    const applyMaximize = (on) => {
+      tabProject?.classList.toggle("is-maximized", on);
+      maxBtn?.classList.toggle("active", on);
+      if (maxBtn) {
+        maxBtn.textContent = on ? "⛗" : "⛶";
+        maxBtn.title = on ? "Restore (Esc)" : "Maximize (Esc to exit)";
+      }
+    };
+    maxBtn?.addEventListener("click", () => {
+      applyMaximize(!tabProject?.classList.contains("is-maximized"));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && tabProject?.classList.contains("is-maximized")) {
+        applyMaximize(false);
+      }
+    });
   }
 
   function onProjectTabActivated() {
