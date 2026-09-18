@@ -785,6 +785,47 @@ body:has(#tab-project.is-maximized) .tabs {
   display: block;
 }
 
+/* Stash list (tab Git > Stash): reuses .proj-branch-badge + .proj-branch-item spacing */
+.proj-git-group.proj-stash-list {
+  gap: 4px;
+}
+
+.proj-stash-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+  transition: background 100ms ease;
+}
+
+.proj-stash-item:hover {
+  background: var(--bg-2);
+}
+
+.proj-stash-item .proj-file-left {
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.proj-stash-subject {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.proj-stash-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-mute);
+  flex-shrink: 0;
+}
+
 /* Git Log Cards */
 .proj-log-list {
   display: flex;

@@ -73,6 +73,14 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "branch" });
   },
 
+  gitStashList() {
+    return this.call("git", { action: "stash-list" });
+  },
+
+  gitStashShow(ref) {
+    return this.call("git", { action: "stash-show", ref });
+  },
+
   gitShow(ref) {
     return this.call("git", { action: "show", ref });
   },

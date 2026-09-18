@@ -44,6 +44,7 @@
     gitStatus: null,
     gitLog: null,
     gitBranch: null,
+    gitStash: null,
     tree: null, // { root: string, entries: string[] }
     searchResult: null,
   };
@@ -1265,6 +1266,120 @@
     }
   }
 
+  // ---- Stash (list + detail) ----
+
+  function renderGitStash(output) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    const lines = (output || "").split("\n").filter((l) => l.trim());
+    if (!lines.length) {
+      vis.innerHTML = `<div class="proj-state-empty"><span>No stashes found.</span></div>`;
+      return;
+    }
+
+    let html = `<div class="proj-git-status-wrap"><div class="proj-git-group proj-stash-list">`;
+    for (const line of lines) {
+      // Format tu backend: <ref>|<date>|<subject>
+      const parts = line.split("|");
+      const ref = (parts[0] || "").trim();
+      const date = (parts[1] || "").trim();
+      const subject = parts.slice(2).join("|").trim();
+      html += `
+        <div class="proj-stash-item is-clickable" data-ref="${escapeHtml(ref)}" title="View stash details">
+          <div class="proj-file-left">
+            <span class="proj-branch-badge">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"></path><path d="M1 3h22v5H1z"></path><path d="M10 12h4"></path></svg>
+              ${escapeHtml(ref)}
+            </span>
+            <span class="proj-stash-subject" title="${escapeHtml(subject)}">${escapeHtml(subject) || "(no message)"}</span>
+          </div>
+          <span class="proj-stash-date">${escapeHtml(date)}</span>
+        </div>
+      `;
+    }
+    html += `</div></div>`;
+    vis.innerHTML = html;
+
+    vis.querySelectorAll(".proj-stash-item.is-clickable").forEach((el) => {
+      const ref = el.getAttribute("data-ref");
+      el.addEventListener("click", () => loadGitStashDetail(ref));
+    });
+  }
+
+  async function loadGitStash(forceRefresh = false) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+
+    if (!forceRefresh && cache.gitStash) {
+      pushState({
+        panel: "git",
+        gitAction: "projGitStashBtn",
+        navLabel: "Git Stash",
+        title: "Git Stash",
+        viewType: "git-stash",
+        render: () => renderGitStash(cache.gitStash),
+        copiedText: cache.gitStash,
+      });
+      return;
+    }
+
+    showLoading("Fetching git stash...");
+    try {
+      const res = await Rpc.gitStashList();
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const output = u.item?.output || "";
+        cache.gitStash = output;
+        pushState({
+          panel: "git",
+          gitAction: "projGitStashBtn",
+          navLabel: "Git Stash",
+          title: "Git Stash",
+          viewType: "git-stash",
+          render: () => renderGitStash(output),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: output,
+        });
+      } else {
+        showGitError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  async function loadGitStashDetail(ref) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    if (!ref) return;
+    showLoading(`Fetching stash ${ref}...`);
+    try {
+      const res = await Rpc.gitStashShow(ref);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const diffText = u.item?.output || "";
+        pushState({
+          panel: "git",
+          gitAction: "projGitStashBtn",
+          navLabel: `Stash: ${ref}`,
+          title: `<strong>Stash</strong> <span class="proj-hash-pill">${escapeHtml(ref)}</span>`,
+          viewType: "git-stash-show",
+          render: () => renderDiffViewer(diffText, ""),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: diffText,
+          stashRef: ref,
+        });
+      } else {
+        showGitError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
   // ------------------------------------------------------------
   // 3. FILE TREE VIEWER
   // ------------------------------------------------------------
@@ -1757,7 +1872,13 @@
   // 6. SETUP & BINDINGS
   // ------------------------------------------------------------
 
-  const gitBtns = ["projGitStatusBtn", "projGitDiffBtn", "projGitLogBtn", "projGitBranchBtn"];
+  const gitBtns = [
+    "projGitStatusBtn",
+    "projGitDiffBtn",
+    "projGitLogBtn",
+    "projGitBranchBtn",
+    "projGitStashBtn",
+  ];
   function setGitActiveBtn(id) {
     gitBtns.forEach((bid) => {
       const b = document.getElementById(bid);
@@ -1836,6 +1957,7 @@
     cache.gitStatus = null;
     cache.gitLog = null;
     cache.gitBranch = null;
+    cache.gitStash = null;
     cache.tree = null;
     cache.searchResult = null;
   }
@@ -1949,6 +2071,10 @@
       setGitActiveBtn("projGitBranchBtn");
       loadGitBranch();
     });
+    document.getElementById("projGitStashBtn")?.addEventListener("click", () => {
+      setGitActiveBtn("projGitStashBtn");
+      loadGitStash(true);
+    });
 
     // Tree action & depth buttons
     document.getElementById("projTreeBtn")?.addEventListener("click", () => loadFileTree(true));
@@ -2043,6 +2169,10 @@
         if (currentState?.commitRef) loadGitCommit(currentState.commitRef);
       } else if (vt === "git-branch") {
         loadGitBranch();
+      } else if (vt === "git-stash") {
+        loadGitStash(true);
+      } else if (vt === "git-stash-show") {
+        if (currentState?.stashRef) loadGitStashDetail(currentState.stashRef);
       } else if (vt === "tree") {
         loadFileTree(true);
       } else if (vt === "search") {

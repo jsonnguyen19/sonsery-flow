@@ -46,6 +46,18 @@ def _is_safe_git_ref(ref: str) -> bool:
     return bool(_GIT_REF_RE.match(ref))
 
 
+# Stash ref dang 'stash@{N}' — khong lot qua _GIT_REF_RE (co '{', '}', '@'),
+# nen can regex rieng, gioi han N de tranh argument injection.
+_STASH_REF_RE = re.compile(r"^stash@\{(\d{1,3})\}$")
+
+
+def _is_safe_stash_ref(ref: str) -> bool:
+    """True neu ref la 'stash@{N}' hop le (N: 0..999)."""
+    if not isinstance(ref, str):
+        return False
+    return bool(_STASH_REF_RE.match(ref))
+
+
 def _run(args: list[str], cwd: Path | None = None) -> dict[str, Any]:
     """Chay subprocess co timeout. Tra {code, output, error?}."""
     try:
@@ -101,6 +113,19 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
         args = ["git", "log", f"-{max(1, min(limit, 100))}", "--oneline"]
     elif action == "branch":
         args = ["git", "branch", "--list"]
+    elif action == "stash-list":
+        # Format gon, de parse: <ref>|<date>|<subject>
+        args = [
+            "git",
+            "stash",
+            "list",
+            "--format=%gd|%ci|%gs",
+        ]
+    elif action == "stash-show":
+        ref = str(params.get("ref", "")).strip()
+        if not _is_safe_stash_ref(ref):
+            return [{"action": action, "success": False, "error": "invalid or missing stash 'ref'"}]
+        args = ["git", "stash", "show", "--no-color", "--patch", ref]
     elif action == "show":
         ref = str(params.get("ref", "")).strip()
         if not _is_safe_git_ref(ref):
