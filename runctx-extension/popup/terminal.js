@@ -2,12 +2,17 @@
 // TERMINAL LOGS TAB — POLL GET /log, RENDER, AUTO-SCROLL
 // ============================================================
 // View-only log viewer cua watcher. Khong input, khong Ctrl+C.
-// Poll khi tab terminal active; dung khi roi tab (tabs.js goi).
+// Polling LUON chay khi popup mo (bat dau tu init), khong dung khi roi tab.
+// Khi tab terminal khong active: lines duoc tich vao `pending` (memory),
+// KHONG dung DOM -> tranh giat + tranh flood khi user quay lai tab.
+// Khi quay lai tab: flush `pending` vao DOM 1 lan -> hien logs moi ngay.
 
 (() => {
-  const POLL_INTERVAL_MS = 700;
+  const POLL_INTERVAL_MS = 700; // khi tab terminal active
+  const POLL_INTERVAL_HIDDEN_MS = 1500; // khi tab khac dang active (do ton CPU)
   const LIMIT = 200;
   const NEAR_BOTTOM_PX = 40;
+  const PENDING_CAP_LINES = 2000; // tranh phinh RAM khi o tab khac qua lau
   // Persist `since` qua chrome.storage.local.
   // KHONG dung chrome.storage.session: thuc te bi clear khi reload extension
   // (da verify bang console log: loadSince -> 0 sau reload du saveSince chay deu).
@@ -22,6 +27,9 @@
     timer: null,
     running: false,
     autoScroll: true,
+    tabActive: false, // tab terminal co dang hien khong
+    pending: [], // lines cho render khi tab terminal an
+    pendingDropped: false,
   };
 
   function $(id) {
@@ -136,7 +144,7 @@
     if (!termState.running) return;
     try {
       const res = await bridgeGetLog(termState.since, LIMIT);
-      // Guard race: stopTerminalPolling() co the da chay trong luc await.
+      // Guard race: pollLog() co the da bi huy (running=false) trong luc await.
       // Khong duoc append/setLive sau khi da stop (tranh nhay dot + render muon).
       if (!termState.running) return;
       if (!res?.ok || !res?.data?.ok) {
@@ -167,14 +175,34 @@
         const empty = $("termEmpty");
         if (out) out.textContent = "";
         if (empty) empty.style.display = "";
+        // Clear ca pending: neu watcher restart khi user dang o tab khac,
+        // pending dang giu lines cua watcher CU. Khong clear -> khi quay lai
+        // tab se flush log cu tron lan log moi. Xem review 2026-09-18.
+        termState.pending = [];
+        termState.pendingDropped = false;
         termState.since = 0;
         saveSince(0);
         // Re-poll ngay (khong doi interval) — khong lo flood vi chi 1 lan.
         pollLog();
         return;
       }
-      if (dropped) appendBanner("…older log lines dropped (buffer cap)…");
-      if (lines && lines.length) appendLines(lines);
+      if (dropped) {
+        if (termState.tabActive) {
+          appendBanner("…older log lines dropped (buffer cap)…");
+        } else {
+          termState.pending.push("…older log lines dropped (buffer cap)…");
+          termState.pendingDropped = true;
+          trimPending();
+        }
+      }
+      if (lines && lines.length) {
+        if (termState.tabActive) {
+          appendLines(lines);
+        } else {
+          for (const ln of lines) termState.pending.push(ln);
+          trimPending();
+        }
+      }
       if (Number.isInteger(next)) {
         termState.since = next;
         saveSince(next);
@@ -185,36 +213,77 @@
     }
   }
 
-  async function startTerminalPolling() {
+  function trimPending() {
+    if (termState.pending.length <= PENDING_CAP_LINES) return;
+    const excess = termState.pending.length - PENDING_CAP_LINES;
+    termState.pending.splice(0, excess);
+    termState.pendingDropped = true;
+  }
+
+  function flushPending() {
+    if (!termState.pending.length) return;
+    const lines = termState.pending;
+    termState.pending = [];
+    const hadDropped = termState.pendingDropped;
+    termState.pendingDropped = false;
+    if (hadDropped) appendBanner("…older log lines dropped (buffer cap)…");
+    appendLines(lines);
+    // Sau flush luon nhay xuong day de user thay log moi nhat.
+    const viewport = $("termViewport");
+    if (viewport) viewport.scrollTop = viewport.scrollHeight;
+  }
+
+  // Bat dau polling nen. Goi 1 lan tu init (khong doi tab terminal active).
+  // `since` duoc hydrate tu storage TRUOC khi poll lan dau de tranh fetch lai
+  // toan bo buffer sau khi reload extension.
+  async function startBackgroundPolling() {
     if (termState.running) return;
-    // Hydrate `since` tu local storage TRUOC khi poll lan dau, de tranh
-    // fetch lai toan bo buffer sau khi reload extension.
     if (!termState.hydrated) {
       termState.since = await loadSince();
       termState.hydrated = true;
     }
-    // Re-check sau await: neu stopTerminalPolling() da chay trong luc await
-    // (user doi tab nhanh), khong duoc start lai.
     if (termState.running) return;
     termState.running = true;
-    termState.autoScroll = true;
     setLive("off", "IDLE");
-    const viewport = $("termViewport");
-    if (viewport) viewport.scrollTop = viewport.scrollHeight;
     await pollLog();
-    // Race check lan 2: neu running da bi clear trong luc await pollLog,
-    // khong set interval.
     if (!termState.running) return;
-    termState.timer = setInterval(pollLog, POLL_INTERVAL_MS);
+    scheduleNext();
+  }
+
+  function scheduleNext() {
+    if (termState.timer) {
+      clearTimeout(termState.timer);
+      termState.timer = null;
+    }
+    if (!termState.running) return;
+    const interval = termState.tabActive ? POLL_INTERVAL_MS : POLL_INTERVAL_HIDDEN_MS;
+    termState.timer = setTimeout(async () => {
+      await pollLog();
+      scheduleNext();
+    }, interval);
+  }
+
+  // Duoc tabs.js goi khi doi tab. Khong dung polling — chi doi che do + flush.
+  function setTerminalTabActive(active) {
+    const wasActive = termState.tabActive;
+    termState.tabActive = !!active;
+    if (active && !wasActive) {
+      // Quay lai tab terminal: render ngay pending (logs moi) + nhay xuong day.
+      termState.autoScroll = true;
+      flushPending();
+      // Doi interval ve nhanh + poll ngay 1 lan de bat kip log moi nhat.
+      pollLog();
+    }
+    scheduleNext();
+  }
+
+  // Tuong thich nguoc: giu ten cu nhung chi doi che do, khong start/stop.
+  function startTerminalPolling() {
+    setTerminalTabActive(true);
   }
 
   function stopTerminalPolling() {
-    termState.running = false;
-    if (termState.timer) {
-      clearInterval(termState.timer);
-      termState.timer = null;
-    }
-    setLive("off", "IDLE");
+    setTerminalTabActive(false);
   }
 
   function forceRefresh() {
@@ -263,4 +332,21 @@
   window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   window.__RUNCTX_POPUP__.startTerminalPolling = startTerminalPolling;
   window.__RUNCTX_POPUP__.stopTerminalPolling = stopTerminalPolling;
+  window.__RUNCTX_POPUP__.setTerminalTabActive = setTerminalTabActive;
+  window.__RUNCTX_POPUP__.startBackgroundPolling = startBackgroundPolling;
+
+  // Khoi dong polling nen ngay khi script load (popup mo). Neu tab terminal
+  // dang active san (vi du popup luu tab cu), set active luon.
+  function initPolling() {
+    startBackgroundPolling();
+    const activeBtn = document.querySelector(".tab-btn.active");
+    if (activeBtn && activeBtn.dataset.tab === "terminal") {
+      setTerminalTabActive(true);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPolling);
+  } else {
+    initPolling();
+  }
 })();

@@ -42,12 +42,10 @@ function setupTabs() {
         window.__RUNCTX_POPUP__?.onProjectTabActivated?.();
       }
 
-      // Terminal: start/stop log polling khi vao/roi tab
-      if (tabName === "terminal") {
-        window.__RUNCTX_POPUP__?.startTerminalPolling?.();
-      } else {
-        window.__RUNCTX_POPUP__?.stopTerminalPolling?.();
-      }
+      // Terminal: polling LUON chay nen. Chi doi che do render khi vao/roi tab.
+      // Vao tab terminal -> flush pending + poll ngay (hien logs moi ngay).
+      // Roi tab -> gom lines vao pending (khong dung DOM) de tranh flood.
+      window.__RUNCTX_POPUP__?.setTerminalTabActive?.(tabName === "terminal");
     });
   });
 }
