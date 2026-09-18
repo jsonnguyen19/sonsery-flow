@@ -326,7 +326,7 @@
 }
 
 .proj-viewer-tool-btn.copied {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--success-bg);
   color: var(--success);
   border-color: var(--success);
 }
@@ -647,29 +647,29 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .badge-m {
-  background: rgba(245, 158, 11, 0.15);
+  background: var(--warning-bg);
   color: var(--warning);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  border: 1px solid var(--warning-border);
 }
 .badge-a {
-  background: rgba(16, 185, 129, 0.15);
+  background: var(--success-bg-strong);
   color: var(--success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  border: 1px solid var(--success-border);
 }
 .badge-d {
-  background: rgba(244, 63, 94, 0.15);
+  background: var(--danger-bg-strong);
   color: var(--danger);
-  border: 1px solid rgba(244, 63, 94, 0.3);
+  border: 1px solid var(--danger-border);
 }
 .badge-q {
-  background: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.3);
+  background: var(--purple-bg);
+  color: var(--purple);
+  border: 1px solid var(--purple-border);
 }
 .badge-r {
-  background: rgba(14, 165, 233, 0.15);
+  background: var(--info-bg);
   color: var(--info);
-  border: 1px solid rgba(14, 165, 233, 0.3);
+  border: 1px solid var(--info-border);
 }
 
 .proj-ahead-behind {
@@ -684,8 +684,8 @@ body:has(#tab-project.is-maximized) .tabs {
   font-size: 10px;
   font-weight: 700;
   color: var(--success);
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: var(--success-bg-strong);
+  border: 1px solid var(--success-border);
   border-radius: var(--r-full);
   padding: 2px 8px;
   flex-shrink: 0;
@@ -1069,7 +1069,7 @@ body:has(#tab-project.is-maximized) .tabs {
   font-family: var(--font-mono);
   font-size: 11px;
   cursor: pointer;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--row-divider);
   transition: background 100ms ease;
 }
 
@@ -1093,8 +1093,8 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .proj-match-snippet mark {
-  background: rgba(99, 102, 241, 0.35);
-  color: #ffffff;
+  background: var(--mark-bg);
+  color: var(--mark-fg);
   border-radius: 2px;
   padding: 0 2px;
 }
@@ -1120,22 +1120,22 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .proj-code-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--row-hover);
 }
 
 .proj-code-row.diff-add {
-  background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
 }
 
 .proj-code-row.diff-del {
-  background: rgba(244, 63, 94, 0.12);
-  color: #fb7185;
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
 }
 
 .proj-code-row.diff-hunk {
-  background: rgba(99, 102, 241, 0.1);
-  color: #818cf8;
+  background: var(--diff-hunk-bg);
+  color: var(--diff-hunk-fg);
   font-weight: 600;
 }
 
@@ -1169,8 +1169,8 @@ body:has(#tab-project.is-maximized) .tabs {
 .proj-diff-stat-add {
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.12);
+  color: var(--diff-add-fg);
+  background: var(--diff-add-bg);
   padding: 1px 5px;
   border-radius: var(--r-sm);
 }
@@ -1178,8 +1178,8 @@ body:has(#tab-project.is-maximized) .tabs {
 .proj-diff-stat-del {
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #fb7185;
-  background: rgba(244, 63, 94, 0.12);
+  color: var(--diff-del-fg);
+  background: var(--diff-del-bg);
   padding: 1px 5px;
   border-radius: var(--r-sm);
 }
@@ -1226,13 +1226,13 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .proj-diff-kind.new {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.15);
+  color: var(--diff-add-fg);
+  background: var(--diff-add-bg-strong);
 }
 
 .proj-diff-kind.del {
-  color: #fb7185;
-  background: rgba(244, 63, 94, 0.15);
+  color: var(--diff-del-fg);
+  background: var(--diff-del-bg-strong);
 }
 
 .proj-diff-file-body {
@@ -1249,7 +1249,7 @@ body:has(#tab-project.is-maximized) .tabs {
   padding: 0 8px;
   color: var(--text-mute);
   text-align: right;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--code-num-bg);
   border-right: 1px solid var(--border);
   flex-shrink: 0;
 }

@@ -4,6 +4,57 @@
 
 const SETTINGS_KEY = "envSettings";
 
+const THEME_KEY = "theme";
+const THEME_VALUES = ["system", "dark", "light"];
+const DEFAULT_THEME = "system";
+
+function normalizeTheme(value) {
+  return THEME_VALUES.includes(value) ? value : DEFAULT_THEME;
+}
+
+async function getTheme() {
+  const data = await chrome.storage.local.get([THEME_KEY]);
+  return normalizeTheme(data[THEME_KEY]);
+}
+
+async function saveTheme(theme) {
+  const normalized = normalizeTheme(theme);
+  await chrome.storage.local.set({ [THEME_KEY]: normalized });
+  return normalized;
+}
+
+const _themeMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+let _currentTheme = DEFAULT_THEME;
+
+function _resolveEffectiveTheme(theme) {
+  if (theme === "system") {
+    return _themeMedia && _themeMedia.matches ? "light" : "dark";
+  }
+  return theme;
+}
+
+function _applyEffective() {
+  const effective = _resolveEffectiveTheme(_currentTheme);
+  document.documentElement.setAttribute("data-theme", effective);
+}
+
+function applyTheme(theme) {
+  _currentTheme = normalizeTheme(theme);
+  _applyEffective();
+}
+
+async function initTheme() {
+  const theme = await getTheme();
+  applyTheme(theme);
+  if (_themeMedia) {
+    const onChange = () => {
+      if (_currentTheme === "system") _applyEffective();
+    };
+    if (_themeMedia.addEventListener) _themeMedia.addEventListener("change", onChange);
+    else if (_themeMedia.addListener) _themeMedia.addListener(onChange);
+  }
+}
+
 async function getEnvSettings() {
   const data = await chrome.storage.local.get([SETTINGS_KEY]);
   const defaultSettings = {
@@ -128,6 +179,11 @@ async function loadSettingsToUI() {
   const pmSelect = document.getElementById("pmSelect");
   const maxLengthSelect = document.getElementById("maxResponseLength");
   const speedModeSelect = document.getElementById("speedModeSelect");
+  const themeSelect = document.getElementById("themeSelect");
+
+  if (themeSelect) {
+    themeSelect.value = await getTheme();
+  }
 
   if (shellSelect) {
     shellSelect.value = settings.shell || "auto";
@@ -157,6 +213,14 @@ function setupSettingsAutoSave() {
   const pmSelect = document.getElementById("pmSelect");
   const maxLengthSelect = document.getElementById("maxResponseLength");
   const speedModeSelect = document.getElementById("speedModeSelect");
+  const themeSelect = document.getElementById("themeSelect");
+
+  if (themeSelect) {
+    themeSelect.addEventListener("change", async () => {
+      const normalized = await saveTheme(themeSelect.value);
+      applyTheme(normalized);
+    });
+  }
 
   const saveAndUpdate = async () => {
     await updateSettingsFromUI();
@@ -184,6 +248,14 @@ function setupSettingsAutoSave() {
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.SETTINGS_KEY = SETTINGS_KEY;
+window.__RUNCTX_POPUP__.THEME_KEY = THEME_KEY;
+window.__RUNCTX_POPUP__.THEME_VALUES = THEME_VALUES;
+window.__RUNCTX_POPUP__.DEFAULT_THEME = DEFAULT_THEME;
+window.__RUNCTX_POPUP__.normalizeTheme = normalizeTheme;
+window.__RUNCTX_POPUP__.getTheme = getTheme;
+window.__RUNCTX_POPUP__.saveTheme = saveTheme;
+window.__RUNCTX_POPUP__.applyTheme = applyTheme;
+window.__RUNCTX_POPUP__.initTheme = initTheme;
 window.__RUNCTX_POPUP__.getEnvSettings = getEnvSettings;
 window.__RUNCTX_POPUP__.saveEnvSettings = saveEnvSettings;
 window.__RUNCTX_POPUP__.getShellDisplay = getShellDisplay;

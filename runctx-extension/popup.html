@@ -11,6 +11,26 @@
     <link rel="stylesheet" href="popup/buttons.css" />
     <link rel="stylesheet" href="popup/project.css" />
     <link rel="stylesheet" href="popup/terminal.css" />
+    <script>
+      // Anti-FOUC: set data-theme trước khi body render.
+      (async () => {
+        try {
+          const KEY = "theme";
+          const data = await chrome.storage.local.get([KEY]);
+          const raw = data[KEY];
+          const theme = ["system", "dark", "light"].includes(raw) ? raw : "system";
+          let effective = theme;
+          if (theme === "system") {
+            effective = window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+          }
+          document.documentElement.setAttribute("data-theme", effective);
+        } catch (_) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <main class="card">
@@ -547,6 +567,18 @@
       <!-- Tab: Settings -->
       <div id="tab-settings" class="tab-content">
         <div class="section-header">General</div>
+        <div class="row">
+          <div class="label">
+            <strong>Theme</strong>
+            <span>System follows your OS</span>
+          </div>
+          <select id="themeSelect">
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+
         <div class="row">
           <div class="label">
             <strong>Show Toasts</strong>

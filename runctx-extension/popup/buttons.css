@@ -28,13 +28,13 @@
 
 .action-btn.primary {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-fg);
   border-color: var(--accent);
 }
 
 .action-btn.primary:hover:not(:disabled) {
-  background: #4f46e5;
-  border-color: #4f46e5;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .action-btn.danger {
@@ -44,7 +44,7 @@
 }
 
 .action-btn.danger:hover:not(:disabled) {
-  background: rgba(244, 63, 94, 0.08);
+  background: var(--danger-bg);
   border-color: var(--danger);
 }
 

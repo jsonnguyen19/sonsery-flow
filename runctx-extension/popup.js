@@ -21,6 +21,11 @@
 // Setup tabs
 setupTabs();
 
+// Init theme (system/dark/light) — đăng ký listener OS khi mode=system
+if (window.__RUNCTX_POPUP__?.initTheme) {
+  window.__RUNCTX_POPUP__.initTheme();
+}
+
 // Setup settings auto-save
 setupSettingsAutoSave();
 
