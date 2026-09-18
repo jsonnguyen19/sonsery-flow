@@ -56,6 +56,18 @@
   box-shadow: var(--shadow-1);
 }
 
+.proj-subtab-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.proj-subtab-btn.active .proj-subtab-icon {
+  opacity: 1;
+  color: var(--accent);
+}
+
 /* Control Panels */
 .proj-panel {
   display: none;
@@ -112,8 +124,8 @@
 
 .proj-root-refresh {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -126,12 +138,19 @@
   line-height: 1;
   cursor: pointer;
   padding: 0;
-  transition: all 100ms ease;
+  transition: all 120ms ease;
 }
 
 .proj-root-refresh:hover {
   color: var(--text);
   border-color: var(--border-strong);
+  background: var(--bg-2);
+}
+
+.proj-root-refresh svg {
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
 }
 
 .proj-root-row {
@@ -183,10 +202,11 @@
   color: var(--text-dim);
   cursor: pointer;
   border-radius: 4px;
-  transition: all 100ms ease;
+  transition: all 120ms ease;
 }
 
 .proj-seg-btn:hover {
+  background: var(--bg-2);
   color: var(--text);
 }
 
@@ -194,6 +214,35 @@
   background: var(--bg-1);
   color: var(--text);
   font-weight: 600;
+}
+
+.proj-icon-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  line-height: 1;
+}
+
+.proj-icon-seg-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  pointer-events: none;
+  display: block;
+}
+
+/* Toggle-all: expand icon by default, collapse icon when is-collapsed */
+.proj-icon-seg-btn .proj-ico-collapse-all {
+  display: none;
+}
+
+.proj-icon-seg-btn.is-collapsed .proj-ico-expand-all {
+  display: none;
+}
+
+.proj-icon-seg-btn.is-collapsed .proj-ico-collapse-all {
+  display: block;
 }
 
 /* Viewer Container */
@@ -243,23 +292,30 @@
 }
 
 .proj-viewer-tool-btn {
-  padding: 2px 7px;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 11px;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
   background: var(--bg-3);
   color: var(--text-dim);
   cursor: pointer;
-  transition: all 100ms ease;
+  transition: all 120ms ease;
+  flex-shrink: 0;
 }
 
 .proj-viewer-tool-btn:hover:not(:disabled) {
   color: var(--text);
   border-color: var(--border-strong);
+  background: var(--bg-2);
 }
 
 .proj-viewer-tool-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -267,6 +323,33 @@
   background: var(--accent-soft);
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.proj-viewer-tool-btn.copied {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.proj-viewer-tool-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  pointer-events: none;
+  display: block;
+}
+
+/* Maximize button: swap icon between max / restore states */
+.proj-viewer-tool-btn .proj-ico-restore {
+  display: none;
+}
+
+.proj-viewer-tool-btn.active .proj-ico-max {
+  display: none;
+}
+
+.proj-viewer-tool-btn.active .proj-ico-restore {
+  display: block;
 }
 
 .proj-viewer-body {
@@ -385,6 +468,14 @@ body:has(#tab-project.is-maximized) .tabs {
   width: fit-content;
 }
 
+.proj-branch-badge svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  color: var(--accent);
+  pointer-events: none;
+}
+
 .proj-status-toolbar {
   display: flex;
   align-items: center;
@@ -468,12 +559,14 @@ body:has(#tab-project.is-maximized) .tabs {
   background: var(--bg-3);
 }
 
-.proj-row-caret {
+.proj-row-caret,
+.proj-diff-caret {
   background: transparent;
   border: none;
   cursor: pointer;
   padding: 0;
   line-height: 1;
+  color: var(--text-dim);
 }
 
 .proj-file-row-diff {
@@ -593,22 +686,44 @@ body:has(#tab-project.is-maximized) .tabs {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
   font-size: 11px;
+  font-family: inherit;
   line-height: 1;
   border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--bg-1);
   color: var(--text-dim);
   cursor: pointer;
-  transition: all 100ms ease;
+  transition: all 120ms ease;
 }
 
 .proj-row-action-btn:hover {
   color: var(--text);
-  border-color: var(--accent);
+  border-color: var(--border-strong);
+  background: var(--bg-3);
+}
+
+.proj-row-action-btn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  pointer-events: none;
+}
+
+/* Toggle swap: show expand icon by default, collapse icon when .is-collapsed */
+.proj-row-action-btn .proj-ico-collapse-all {
+  display: none;
+}
+
+.proj-row-action-btn.is-collapsed .proj-ico-expand-all {
+  display: none;
+}
+
+.proj-row-action-btn.is-collapsed .proj-ico-collapse-all {
+  display: block;
 }
 
 /* Git Log Cards */
@@ -687,25 +802,76 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .proj-tree-icon {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 14px;
-  text-align: center;
-  font-size: 11px;
+  height: 14px;
   flex-shrink: 0;
+  color: var(--text-mute);
+}
+
+.proj-tree-row.is-dir .proj-tree-icon {
+  color: var(--accent);
+}
+
+.proj-tree-icon svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+  pointer-events: none;
 }
 
 .proj-tree-toggle {
-  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
   color: var(--text-mute);
-  width: 10px;
   text-align: center;
-  display: inline-block;
   flex-shrink: 0;
-  transition: transform 120ms ease;
+  transition:
+    transform 120ms ease,
+    color 120ms ease;
 }
 
 .proj-tree-toggle:hover {
   color: var(--accent);
+}
+
+.proj-tree-toggle.is-collapsed {
+  transform: rotate(0deg);
+}
+
+.proj-tree-toggle.is-expanded {
+  transform: rotate(90deg);
+}
+
+.proj-tree-toggle svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+  pointer-events: none;
+}
+
+/* Diff/status carets: nút nhỏ có vùng bấm rộng + hover nền nhẹ */
+.proj-row-caret.proj-tree-toggle,
+.proj-diff-caret.proj-tree-toggle {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--text-dim);
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.proj-row-caret.proj-tree-toggle:hover,
+.proj-diff-caret.proj-tree-toggle:hover {
+  background: var(--bg-3);
+  color: var(--text);
 }
 
 .proj-tree-up {
@@ -893,14 +1059,6 @@ body:has(#tab-project.is-maximized) .tabs {
   top: 33px;
   z-index: 1;
   cursor: default;
-}
-
-.proj-diff-caret {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
 }
 
 .proj-diff-caret:hover {

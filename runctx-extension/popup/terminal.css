@@ -132,3 +132,22 @@
   padding: 5px 10px;
   font-size: var(--fs-xs);
 }
+
+.term-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.term-action-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.term-action-btn:hover:not(:disabled) svg {
+  opacity: 1;
+}

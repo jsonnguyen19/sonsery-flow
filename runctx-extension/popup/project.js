@@ -59,33 +59,46 @@
       .replace(/'/g, "&#039;");
   }
 
+  // Icon SVG đồng bộ cho tree — tránh emoji vì lệch baseline/size.
+  const TREE_ICON_DIR = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>`;
+  const TREE_ICON_FILE = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>`;
+  const TREE_ICON_CODE = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`;
+  const TREE_ICON_MARKUP = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>`;
+  const TREE_ICON_DATA = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`;
+
   function getFileIcon(path) {
-    if (path.endsWith("/")) return "📁";
+    if (path.endsWith("/")) return TREE_ICON_DIR;
     const ext = path.split(".").pop().toLowerCase();
     switch (ext) {
       case "js":
       case "mjs":
       case "jsx":
-        return "🟨";
       case "ts":
       case "tsx":
-        return "🔷";
       case "py":
-        return "🐍";
-      case "json":
-        return "📦";
-      case "html":
-        return "🌐";
-      case "css":
-        return "🎨";
-      case "md":
-      case "txt":
-        return "📝";
+      case "go":
+      case "rs":
+      case "java":
+      case "rb":
+      case "php":
       case "sh":
       case "bash":
-        return "⚙️";
+        return TREE_ICON_CODE;
+      case "json":
+      case "yaml":
+      case "yml":
+      case "toml":
+        return TREE_ICON_DATA;
+      case "html":
+      case "css":
+      case "scss":
+      case "vue":
+      case "svelte":
+      case "md":
+      case "txt":
+        return TREE_ICON_MARKUP;
       default:
-        return "📄";
+        return TREE_ICON_FILE;
     }
   }
 
@@ -156,10 +169,17 @@
   function copyToClipboard(text, btn) {
     if (!text) return;
     navigator.clipboard.writeText(text).then(() => {
-      const orig = btn.textContent;
-      btn.textContent = "Copied!";
+      const origHtml = btn.innerHTML;
+      const origTitle = btn.getAttribute("title");
+      btn.classList.add("copied");
+      btn.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+      btn.setAttribute("title", "Copied!");
       setTimeout(() => {
-        btn.textContent = orig;
+        btn.innerHTML = origHtml;
+        btn.classList.remove("copied");
+        if (origTitle) btn.setAttribute("title", origTitle);
+        else btn.removeAttribute("title");
       }, 1200);
     });
   }
@@ -298,14 +318,37 @@
     let html = `
       <div class="proj-git-status-wrap">
         <div class="proj-row proj-status-toolbar">
-          <div class="proj-branch-badge">🌿 ${escapeHtml(statusObj.branch)}</div>
+          <div class="proj-branch-badge">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
+            ${escapeHtml(statusObj.branch)}
+          </div>
           ${statusObj.aheadBehind ? `<span class="proj-ahead-behind">${escapeHtml(statusObj.aheadBehind)}</span>` : ""}
           <div class="proj-status-toolbar-actions">
-            ${statusObj.unstaged.length + statusObj.untracked.length > 0 ? `<button class="proj-row-action-btn" data-status-cmd="stage-all" title="Stage all changes">+</button>` : ""}
-            ${statusObj.staged.length > 0 ? `<button class="proj-row-action-btn" data-status-cmd="unstage-all" title="Unstage all">−</button>` : ""}
-            ${totalChanges > 0 ? `<button class="proj-row-action-btn danger" data-status-cmd="discard-all" title="Discard all changes">↺</button>` : ""}
-            <button class="proj-row-action-btn" data-status-action="expand-all" title="Expand all groups and files">⤢</button>
-            <button class="proj-row-action-btn" data-status-action="collapse-all" title="Collapse all groups and files">⤡</button>
+            ${
+              statusObj.unstaged.length + statusObj.untracked.length > 0
+                ? `<button class="proj-row-action-btn" data-status-cmd="stage-all" title="Stage all changes">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>`
+                : ""
+            }
+            ${
+              statusObj.staged.length > 0
+                ? `<button class="proj-row-action-btn" data-status-cmd="unstage-all" title="Unstage all">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>`
+                : ""
+            }
+            ${
+              totalChanges > 0
+                ? `<button class="proj-row-action-btn danger" data-status-cmd="discard-all" title="Discard all changes">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            </button>`
+                : ""
+            }
+            <button class="proj-row-action-btn" data-status-action="toggle-groups" title="Expand all">
+              <svg class="proj-ico-expand-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              <svg class="proj-ico-collapse-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            </button>
           </div>
         </div>
     `;
@@ -354,7 +397,9 @@
         <div class="proj-file-row ${isCurrent ? "active-file-row" : ""} ${isOpen ? "is-diff-open" : ""}"
              data-file="${escapeHtml(f.file)}" data-group="${f.group}">
           <div class="proj-file-row-head">
-            <button class="proj-tree-toggle proj-row-caret" data-action="toggle-diff" title="Show/hide diff">${isOpen ? "▼" : "▶"}</button>
+            <button class="proj-tree-toggle proj-row-caret ${isOpen ? "is-expanded" : "is-collapsed"}" data-action="toggle-diff" title="Show/hide diff">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
             <label class="proj-file-check" title="${f.group === "staged" ? "Uncheck to unstage" : "Check to stage"}">
               <input type="checkbox" data-action="toggle-stage" ${checked ? "checked" : ""} />
             </label>
@@ -363,7 +408,9 @@
               <span class="proj-file-path" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
             </div>
             <div class="proj-file-actions">
-              <button class="proj-row-action-btn danger" data-action="discard" title="Discard changes">↺</button>
+              <button class="proj-row-action-btn danger" data-action="discard" title="Discard changes">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
             </div>
           </div>
           ${isOpen ? `<div class="proj-file-row-diff">${diffBody}</div>` : ""}
@@ -377,7 +424,9 @@
       let groupHtml = `
         <div class="proj-git-group ${collapsed ? "is-collapsed" : ""}" data-group="${groupKey}">
           <div class="proj-git-group-title" data-action="toggle-group">
-            <span class="proj-tree-toggle">${collapsed ? "▶" : "▼"}</span>
+            <span class="proj-tree-toggle ${collapsed ? "is-collapsed" : "is-expanded"}">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </span>
             <span>${title}</span>
             <span class="proj-count-pill">${files.length}</span>
           </div>
@@ -405,14 +454,20 @@
         const isCollapsed = state.statusCollapsed.has(key);
         groupEl.classList.toggle("is-collapsed", isCollapsed);
         const t = el.querySelector(".proj-tree-toggle");
-        if (t) t.textContent = isCollapsed ? "▶" : "▼";
+        if (t) {
+          t.classList.toggle("is-collapsed", isCollapsed);
+          t.classList.toggle("is-expanded", !isCollapsed);
+        }
       });
     });
 
-    // Expand/collapse all: tac dong ca group lan inline diff tung file.
-    vis.querySelectorAll("[data-status-action]").forEach((btn) => {
+    // Expand/collapse all: 1 toggle button cho ca group lan inline diff tung file.
+    vis.querySelectorAll("[data-status-action='toggle-groups']").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const collapseAll = btn.getAttribute("data-status-action") === "collapse-all";
+        const anyExpanded = state.statusCollapsed.size > 0;
+        const collapseAll = !anyExpanded;
+        btn.classList.toggle("is-collapsed", collapseAll);
+        btn.title = collapseAll ? "Expand all" : "Collapse all";
 
         // Step 1: Expand/collapse all groups first
         vis.querySelectorAll(".proj-git-group").forEach((groupEl) => {
@@ -421,7 +476,10 @@
           else state.statusCollapsed.delete(key);
           groupEl.classList.toggle("is-collapsed", collapseAll);
           const t = groupEl.querySelector(".proj-git-group-title .proj-tree-toggle");
-          if (t) t.textContent = collapseAll ? "▶" : "▼";
+          if (t) {
+            t.classList.toggle("is-expanded", !collapseAll);
+            t.classList.toggle("is-collapsed", collapseAll);
+          }
         });
 
         // Step 2: Then handle inline diffs for all files
@@ -570,7 +628,10 @@
     const isOpen = state.statusDiffOpen.has(rowKey);
     target.classList.toggle("is-diff-open", isOpen);
     const caret = target.querySelector("[data-action='toggle-diff']");
-    if (caret) caret.textContent = isOpen ? "▼" : "▶";
+    if (caret) {
+      caret.classList.toggle("is-expanded", isOpen);
+      caret.classList.toggle("is-collapsed", !isOpen);
+    }
 
     let diffEl = target.querySelector(".proj-file-row-diff");
     if (!isOpen) {
@@ -606,7 +667,7 @@
         panel: "git",
         gitAction: "projGitStatusBtn",
         navLabel: "Git Status",
-        title: "🌿 Git Status",
+        title: "Git Status",
         viewType: "git-status",
         render: () => renderGitStatus(cache.gitStatus),
         rawText: cache.gitStatus.raw || "",
@@ -631,7 +692,7 @@
           panel: "git",
           gitAction: "projGitStatusBtn",
           navLabel: "Git Status",
-          title: "🌿 Git Status",
+          title: "Git Status",
           viewType: "git-status",
           render: () => renderGitStatus(parsed),
           rawText: JSON.stringify(res, null, 2),
@@ -811,8 +872,10 @@
         <span class="proj-diff-stat-add">+${totalAdd}</span>
         <span class="proj-diff-stat-del">−${totalDel}</span>
         <div class="proj-diff-summary-actions">
-          <button class="proj-row-action-btn" data-diff-action="expand-all" title="Expand all">⤢</button>
-          <button class="proj-row-action-btn" data-diff-action="collapse-all" title="Collapse all">⤡</button>
+          <button class="proj-row-action-btn" data-diff-action="toggle-files" title="Expand all">
+            <svg class="proj-ico-expand-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            <svg class="proj-ico-collapse-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          </button>
         </div>
       </div>
     `;
@@ -834,7 +897,9 @@
       html += `
         <div class="proj-diff-file ${collapsed ? "is-collapsed" : ""}" data-file="${escapeHtml(f.path)}">
           <div class="proj-diff-file-header">
-            <button class="proj-tree-toggle proj-diff-caret" data-diff-action="toggle-collapse" title="Collapse/Expand">${collapsed ? "▶" : "▼"}</button>
+            <button class="proj-tree-toggle proj-diff-caret ${collapsed ? "is-collapsed" : "is-expanded"}" data-diff-action="toggle-collapse" title="Collapse/Expand">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
             <span class="proj-diff-file-path" title="${escapeHtml(fileTitle)}">${escapeHtml(shortPath(fileTitle))}</span>
             ${kindTag}
             <span class="proj-diff-stat-add">+${f.adds}</span>
@@ -858,27 +923,29 @@
         if (state.diffCollapsed.has(path)) state.diffCollapsed.delete(path);
         else state.diffCollapsed.add(path);
         fileEl.classList.toggle("is-collapsed");
-        collapseBtn.textContent = fileEl.classList.contains("is-collapsed") ? "▶" : "▼";
+        const isCollapsed = fileEl.classList.contains("is-collapsed");
+        collapseBtn.classList.toggle("is-collapsed", isCollapsed);
+        collapseBtn.classList.toggle("is-expanded", !isCollapsed);
       });
     });
 
-    vis.querySelectorAll("[data-diff-action='collapse-all']").forEach((b) =>
+    vis.querySelectorAll("[data-diff-action='toggle-files']").forEach((b) =>
       b.addEventListener("click", () => {
-        files.forEach((f) => state.diffCollapsed.add(f.path));
-        vis.querySelectorAll(".proj-diff-file").forEach((el) => {
-          el.classList.add("is-collapsed");
-          const c = el.querySelector("[data-diff-action='toggle-collapse']");
-          if (c) c.textContent = "▶";
+        const anyExpanded = files.some((f) => !state.diffCollapsed.has(f.path));
+        const collapseAll = anyExpanded;
+        b.classList.toggle("is-collapsed", collapseAll);
+        b.title = collapseAll ? "Expand all" : "Collapse all";
+        files.forEach((f) => {
+          if (collapseAll) state.diffCollapsed.add(f.path);
+          else state.diffCollapsed.delete(f.path);
         });
-      })
-    );
-    vis.querySelectorAll("[data-diff-action='expand-all']").forEach((b) =>
-      b.addEventListener("click", () => {
-        files.forEach((f) => state.diffCollapsed.delete(f.path));
         vis.querySelectorAll(".proj-diff-file").forEach((el) => {
-          el.classList.remove("is-collapsed");
+          el.classList.toggle("is-collapsed", collapseAll);
           const c = el.querySelector("[data-diff-action='toggle-collapse']");
-          if (c) c.textContent = "▼";
+          if (c) {
+            c.classList.toggle("is-collapsed", collapseAll);
+            c.classList.toggle("is-expanded", !collapseAll);
+          }
         });
       })
     );
@@ -912,7 +979,7 @@
           panel: "viewer",
           gitAction: "projGitDiffBtn",
           navLabel: `Diff: ${label}`,
-          title: `🌿 Diff: <strong>${escapeHtml(label)}</strong>`,
+          title: `Diff: <strong>${escapeHtml(label)}</strong>`,
           fileLabel: `Diff: ${label}`,
           viewType: "git-diff",
           render: () => renderDiffViewer(diffText, path),
@@ -1044,7 +1111,7 @@
         panel: "git",
         gitAction: "projGitLogBtn",
         navLabel: "Git Log",
-        title: "🌿 Git Log (Recent Commits)",
+        title: "Git Log (Recent Commits)",
         viewType: "git-log",
         render: () => renderGitLog(cache.gitLog),
         copiedText: cache.gitLog,
@@ -1064,7 +1131,7 @@
           panel: "git",
           gitAction: "projGitLogBtn",
           navLabel: "Git Log",
-          title: "🌿 Git Log (Recent Commits)",
+          title: "Git Log (Recent Commits)",
           viewType: "git-log",
           render: () => renderGitLog(output),
           rawText: JSON.stringify(res, null, 2),
@@ -1111,7 +1178,7 @@
           panel: "git",
           gitAction: "projGitBranchBtn",
           navLabel: "Git Branches",
-          title: `🌿 Git Branches (${lines.length})`,
+          title: `Git Branches (${lines.length})`,
           viewType: "git-branch",
           render: renderBranches,
           rawText: JSON.stringify(res, null, 2),
@@ -1212,7 +1279,9 @@
              data-path="${escapeHtml(parentPath)}"
              style="padding-left: 4px">
           <span class="proj-tree-toggle"></span>
-          <span class="proj-tree-icon">⬆</span>
+          <span class="proj-tree-icon">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+          </span>
           <span class="proj-file-path" title="Go to parent: ${escapeHtml(parentPath)}">..</span>
         </div>
       `;
@@ -1237,7 +1306,7 @@
 
       const name = normalEntry.replace(/\/$/, "").split("/").pop();
       const indent = Math.max(4, (depth - 1) * 18);
-      const icon = isDir ? "📁" : getFileIcon(entry);
+      const icon = getFileIcon(entry);
       const isCollapsed = collapsedDirs.has(normalEntry);
       // Only show a toggle if this dir actually has children that would be
       // visible under the current depth filter. Otherwise showing "▶" is
@@ -1253,7 +1322,10 @@
           }
         }
       }
-      const toggleChar = isDir && hasVisibleChild ? (isCollapsed ? "▶" : "▼") : "";
+      const chevronSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+      const toggleChar = isDir && hasVisibleChild ? chevronSvg : "";
+      const toggleClass =
+        isDir && hasVisibleChild ? (isCollapsed ? "is-collapsed" : "is-expanded") : "";
       const isCurrent = state.activeFilePath === entry.replace(/\/$/, "");
 
       html += `
@@ -1261,7 +1333,7 @@
              data-path="${escapeHtml(normalEntry)}"
              data-isdir="${isDir}"
              style="padding-left: ${indent}px">
-          <span class="proj-tree-toggle">${toggleChar}</span>
+          <span class="proj-tree-toggle ${toggleClass}">${toggleChar}</span>
           <span class="proj-tree-icon">${icon}</span>
           <span class="proj-file-path" title="${escapeHtml(entry)}">${escapeHtml(name)}</span>
         </div>
@@ -1274,7 +1346,7 @@
     const toggleAllBtn = document.getElementById("projTreeToggleAllBtn");
     if (toggleAllBtn) {
       const anyCollapsed = collapsedDirs.size > 0;
-      toggleAllBtn.textContent = anyCollapsed ? "⤢" : "⤡";
+      toggleAllBtn.classList.toggle("is-collapsed", anyCollapsed);
       toggleAllBtn.title = anyCollapsed ? "Expand all" : "Collapse all";
     }
 
@@ -1340,7 +1412,7 @@
     const snapCollapsed = new Set(state.treeCollapsedDirs);
     const snapDepth = state.activeDepth;
     const dLabel = snapDepth === 0 ? "All" : `Level ${snapDepth}`;
-    currentState.title = `📁 <strong>${escapeHtml(snapRoot)}</strong> (${dLabel})`;
+    currentState.title = `<strong>${escapeHtml(snapRoot)}</strong> (${dLabel})`;
     currentState.render = () => {
       state.activeTreePath = snapRoot;
       state.treeEntries = snapEntries;
@@ -1369,7 +1441,7 @@
       pushState({
         panel: "files",
         navLabel: "File Tree",
-        title: `📁 <strong>${escapeHtml(snapRoot)}</strong> (${depthLabel})`,
+        title: `<strong>${escapeHtml(snapRoot)}</strong> (${depthLabel})`,
         viewType: "tree",
         render: () => {
           state.activeTreePath = snapRoot;
@@ -1442,7 +1514,9 @@
               <span class="proj-file-path">${escapeHtml(m)}</span>
             </div>
             <div class="proj-file-actions">
-              <button class="proj-row-action-btn" data-action="view">View</button>
+              <button class="proj-row-action-btn" data-action="view" title="Open file">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              </button>
             </div>
           </div>
         `;
@@ -1529,8 +1603,8 @@
           state.searchMode === "name" ? data.matches?.length || 0 : data.matches?.length || 0;
         const title =
           state.searchMode === "name"
-            ? `🔍 Files: '<strong>${escapeHtml(query)}</strong>' (${count})`
-            : `🔍 Grep: '<strong>${escapeHtml(query)}</strong>' (${count} hits)`;
+            ? `Files: '<strong>${escapeHtml(query)}</strong>' (${count})`
+            : `Grep: '<strong>${escapeHtml(query)}</strong>' (${count} hits)`;
         cache.searchResult = { query, mode: state.searchMode, data, title };
         pushState({
           panel: "search",
@@ -1628,13 +1702,13 @@
     if (!sel) return;
     sel.innerHTML = roots
       .map((r) => {
-        let prefix = "📁";
+        let prefix = "";
         let suffix = "";
         if (r.kind === "workspace") {
           prefix = "●";
           suffix = " (workspace)";
         } else if (r.is_git) {
-          prefix = "🌿";
+          prefix = "";
         } else {
           suffix = " (not a repo)";
         }
@@ -1822,7 +1896,7 @@
         const maxDepth = state.activeDepth;
         const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
         const curRoot = state.activeTreePath || ".";
-        setViewerTitle(`📁 <strong>${escapeHtml(curRoot)}</strong> (${depthLabel})`);
+        setViewerTitle(`<strong>${escapeHtml(curRoot)}</strong> (${depthLabel})`);
         if (state.treeEntries && state.treeEntries.length) {
           renderFileTree();
           // Keep current history entry's snapshot in sync with new depth.
@@ -1934,7 +2008,6 @@
       tabProject?.classList.toggle("is-maximized", on);
       maxBtn?.classList.toggle("active", on);
       if (maxBtn) {
-        maxBtn.textContent = on ? "⛗" : "⛶";
         maxBtn.title = on ? "Restore (Esc)" : "Maximize (Esc to exit)";
       }
     };
