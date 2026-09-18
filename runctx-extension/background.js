@@ -168,6 +168,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_BRIDGE_SHUTDOWN") {
+    proxyBridgeRequest("/shutdown", { method: "POST" })
+      .then((res) => {
+        sendResponse({ ok: res.ok, status: res.status });
+      })
+      .catch((err) => {
+        sendResponse({ error: err.message });
+      });
+    return true;
+  }
+
   if (message?.type === "RUNCTX_BRIDGE_RPC") {
     const tool = message.tool;
     const params = message.params || {};

@@ -1,7 +1,10 @@
-"""HTTP bridge server (GET /result, GET /log, POST /result/consume, POST /rpc)."""
+"""HTTP bridge server (GET /result, GET /log, POST /result/consume, POST /rpc, POST /shutdown)."""
 
 import json
+import os
+import signal
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -72,7 +75,28 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._handle_rpc()
             return
 
+        if self.path.startswith("/shutdown"):
+            self._handle_shutdown()
+            return
+
         self._send_empty(404)
+
+    def _handle_shutdown(self) -> None:
+        """POST /shutdown: tra 204 truoc, roi gui SIGTERM cho chinh process.
+
+        Delay ngan de response kip flush ra client truoc khi process chet.
+        """
+        self._send_empty(204)
+
+        def _kill() -> None:
+            time.sleep(0.1)
+            try:
+                os.kill(os.getpid(), signal.SIGTERM)
+            except Exception:
+                # Fallback: thoat cung
+                os._exit(0)
+
+        threading.Thread(target=_kill, daemon=True).start()
 
     def _read_body(self) -> bytes:
         """Doc request body voi gioi han kich thuoc.

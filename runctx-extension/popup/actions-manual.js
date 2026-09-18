@@ -98,9 +98,29 @@ function setupManualControls() {
     }
   });
 
+  const killWatchctxBtn = document.getElementById("killWatchctxBtn");
+  if (killWatchctxBtn) {
+    killWatchctxBtn.addEventListener("click", async () => {
+      killWatchctxBtn.disabled = true;
+      killWatchctxBtn.textContent = "Killing...";
+
+      try {
+        await new Promise((resolve) => {
+          chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_SHUTDOWN" }, (res) => resolve(res));
+        });
+        toastInTab("💀 watchctx killed", "success");
+      } catch (error) {
+        toastInTab("❌ Failed to kill watchctx: " + error.message, "error");
+      } finally {
+        killWatchctxBtn.disabled = false;
+        killWatchctxBtn.textContent = "Kill watchctx";
+      }
+    });
+  }
+
   clearToolsBtn.addEventListener("click", async () => {
     clearToolsBtn.disabled = true;
-    clearToolsBtn.textContent = "Clearing...";
+    clearToolsBtn.textContent = "Resetting...";
 
     try {
       // 1. Clear clipboard (browser side)
@@ -142,7 +162,7 @@ function setupManualControls() {
         "lastResultAt",
       ]);
 
-      toastInTab("🧹 Cleared clipboard & watchctx result", "success");
+      toastInTab("🧹 Tools reset (clipboard & result cleared)", "success");
 
       // 5. Re-render to update UI
       await render();
@@ -150,7 +170,7 @@ function setupManualControls() {
       toastInTab("❌ Failed to clear: " + error.message, "error");
     } finally {
       clearToolsBtn.disabled = false;
-      clearToolsBtn.textContent = "Clear clipboard & result";
+      clearToolsBtn.textContent = "Reset tools";
     }
   });
 }
