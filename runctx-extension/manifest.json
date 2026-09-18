@@ -54,6 +54,7 @@
       "js": [
         "utils/hash.js",
         "utils/sleep.js",
+        "utils/speed-config.js",
         "utils/speed.js",
         "utils/toast.js",
         "utils/logger.js",

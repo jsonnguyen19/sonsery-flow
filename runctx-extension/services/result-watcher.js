@@ -183,17 +183,33 @@ window.__RUNCTX__.ResultWatcher = {
     }
 
     if (injected) {
-      setTimeout(async () => {
-        const sent = await window.__RUNCTX__.AdapterRegistry.clickSendButtonWhenReady();
-        logger.info("Auto send finished", { sent });
-        if (!sent) {
-          if (await window.__RUNCTX__.shouldShowToasts()) {
-            window.__RUNCTX__.showToast("⚠️ Send button not found", "warn");
+      // Delay trước auto-send để giãn nhịp gửi request → giảm rate limit.
+      // Base delay lấy từ speed-config, scale theo speedMode hiện tại.
+      // veryFast (factor 0) -> scaledDelayMs = 0 -> bypass, send ngay.
+      const baseDelayMs = window.__RUNCTX_SPEED__?.RESULT_TO_SEND_BASE_MS ?? 800;
+      const scaledDelayMs = window.__RUNCTX__.Speed?.scale(baseDelayMs) ?? baseDelayMs;
+      logger.info("Auto send scheduled", { baseDelayMs, scaledDelayMs });
+
+      const doSend = async () => {
+        try {
+          const sent = await window.__RUNCTX__.AdapterRegistry.clickSendButtonWhenReady();
+          logger.info("Auto send finished", { sent });
+          if (!sent) {
+            if (await window.__RUNCTX__.shouldShowToasts()) {
+              window.__RUNCTX__.showToast("⚠️ Send button not found", "warn");
+            }
           }
+        } catch (error) {
+          logger.error("Auto send crashed", error);
         }
-      }).catch(async (error) => {
-        logger.error("Auto send crashed", error);
-      });
+      };
+
+      if (scaledDelayMs <= 0) {
+        // Bypass: gọi async nhưng không chờ (giữ nguyên semantics không-block).
+        doSend();
+      } else {
+        setTimeout(doSend, scaledDelayMs);
+      }
     }
   },
 };

@@ -38,6 +38,8 @@ const runctxGlobals = {
   updateSettingsFromUI: "readonly",
   loadSettingsToUI: "readonly",
   setupSettingsAutoSave: "readonly",
+  // utils/speed-config.js
+  __RUNCTX_SPEED__: "readonly",
   // popup/speed.js
   SPEED_MODE_KEY: "readonly",
   DEFAULT_SPEED_MODE: "readonly",
@@ -98,6 +100,9 @@ export default [
         ...globals.browser,
         // Chrome Extension APIs
         chrome: "readonly",
+        // Service worker API (background.js) — self, importScripts
+        self: "readonly",
+        importScripts: "readonly",
         // Global bridge namespaces
         __RUNCTX__: "writable",
         __RUNCTX_POPUP__: "writable",

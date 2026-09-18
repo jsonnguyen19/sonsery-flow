@@ -1,3 +1,7 @@
+// Import single source of truth cho speed factors.
+// Background là service worker (dùng self, không có window).
+importScripts("utils/speed-config.js");
+
 // Bridge proxy to bypass Private Network Access (PNA) restriction
 const BRIDGE_URL = "http://127.0.0.1:8765";
 
@@ -11,13 +15,15 @@ chrome.sidePanel
 // ============================================================
 // SPEED MULTIPLIER (background / service worker side)
 // ============================================================
-const BG_SPEED_FACTORS = { slow: 1.5, normal: 1.0, fast: 0.5 };
+// ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js
+// và được importScripts() ở đầu file này. Không hardcode lại.
 
 async function getSpeedScaledMs(baseMs) {
   try {
+    const cfg = self.__RUNCTX_SPEED__;
     const data = await chrome.storage.local.get(["speedMode", "envSettings"]);
-    const mode = data.speedMode || data.envSettings?.speedMode || "normal";
-    const factor = BG_SPEED_FACTORS[mode] || 1.0;
+    const mode = data.speedMode || data.envSettings?.speedMode || cfg.DEFAULT_SPEED_MODE;
+    const factor = cfg.getSpeedFactorFromMode(mode);
     return Math.round(baseMs * factor);
   } catch {
     return baseMs;

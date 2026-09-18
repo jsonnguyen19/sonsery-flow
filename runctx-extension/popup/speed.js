@@ -1,26 +1,21 @@
 // ============================================================
 // AUTOMATION SPEED (popup side)
 // ============================================================
-// Speed multiplier for the popup UI (load/save speed mode). The content
-// script keeps its own copy in utils/speed.js on purpose for MVP; the two
-// maps must stay in sync. normal (1.0) keeps the original timing behaviour.
+// Speed multiplier cho popup UI (load/save speed mode).
+//
+// ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js.
+// File này chỉ đọc lại từ window.__RUNCTX_SPEED__.
+
+const _SPEED_CFG = window.__RUNCTX_SPEED__;
+if (!_SPEED_CFG) {
+  throw new Error("[popup/speed.js] utils/speed-config.js must be loaded first");
+}
 
 const SPEED_MODE_KEY = "speedMode";
-const DEFAULT_SPEED_MODE = "normal";
-
-const SPEED_FACTORS = {
-  slow: 1.5,
-  normal: 1.0,
-  fast: 0.5,
-};
-
-function normalizeSpeedMode(mode) {
-  return SPEED_FACTORS[mode] ? mode : DEFAULT_SPEED_MODE;
-}
-
-function getSpeedFactorFromMode(mode) {
-  return SPEED_FACTORS[normalizeSpeedMode(mode)];
-}
+const DEFAULT_SPEED_MODE = _SPEED_CFG.DEFAULT_SPEED_MODE;
+const SPEED_FACTORS = _SPEED_CFG.SPEED_FACTORS;
+const normalizeSpeedMode = _SPEED_CFG.normalizeSpeedMode;
+const getSpeedFactorFromMode = _SPEED_CFG.getSpeedFactorFromMode;
 
 async function getSpeedMode() {
   const data = await chrome.storage.local.get([SPEED_MODE_KEY]);
