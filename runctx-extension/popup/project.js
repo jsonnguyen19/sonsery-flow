@@ -28,6 +28,10 @@
     statusDiffOpen: new Set(), // `${group}:${path}` rows with inline diff expanded
     statusDiffCache: new Map(), // `${group}:${path}` -> diff text
     gitDiffMode: null, // last git-diff options: { all?:bool, staged?:bool, path?:string }
+    // Root Bar
+    activeRoot: ".", // path relative to base root; "." = base root
+    rootList: [], // [{path, name, kind, is_git, branch}]
+    rootChangeSeq: 0, // tăng mỗi lần user đổi root; dùng chống race
   };
 
   // History Navigation Stack
@@ -85,9 +89,27 @@
     }
   }
 
+  // Lưu title HTML gốc (chưa kèm scope) để refreshViewerScope() re-render
+  // mà không phải đọc lại từ DOM (tránh double-escape entity).
+  let viewerTitleHtml = "";
+
   function setViewerTitle(html) {
+    viewerTitleHtml = html || "";
+    renderViewerTitle();
+  }
+
+  function renderViewerTitle() {
     const el = document.getElementById("projViewerTitle");
-    if (el) el.innerHTML = html;
+    if (!el) return;
+    el.innerHTML = viewerTitleHtml;
+    // Scope (root đang thao tác) — append sau title, ẩn khi root = base root.
+    const root = state.activeRoot || ".";
+    if (root !== ".") {
+      const scope = document.createElement("span");
+      scope.className = "proj-scope";
+      scope.textContent = ` · ${root}`;
+      el.appendChild(scope);
+    }
   }
 
   function showLoading(msg = "Loading...") {
@@ -616,11 +638,43 @@
           copiedText: u.item?.output || "",
         });
       } else {
-        showError(u.error);
+        // Git fail: neu do root hien tai khong phai repo → empty-state than thien.
+        if (isNotARepoError(u.error)) {
+          showNotARepoState();
+        } else {
+          showError(u.error);
+        }
       }
     } catch (e) {
       showError(e.message);
     }
+  }
+
+  function isNotARepoError(msg) {
+    if (!msg) return false;
+    const s = String(msg).toLowerCase();
+    return s.includes("not a git repository") || s.includes("not a git repo");
+  }
+
+  function showNotARepoState() {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    vis.innerHTML = `
+      <div class="proj-state-empty">
+        <span class="proj-state-icon">⚠</span>
+        <div>Root hiện tại không phải git repo.</div>
+        <div class="proj-state-hint">Chọn repo con ở Root Bar phía trên</div>
+      </div>
+    `;
+  }
+
+  /**
+   * Helper hiển thị lỗi git: nếu là 'not a git repository' thì show empty-state
+   * thân thiện, ngược lại show error thô. Dùng cho mọi git view.
+   */
+  function showGitError(msg) {
+    if (isNotARepoError(msg)) showNotARepoState();
+    else showError(msg);
   }
 
   // ------------------------------------------------------------
@@ -866,7 +920,7 @@
           copiedText: diffText,
         });
       } else {
-        showError(u.error);
+        showGitError(u.error);
       }
     } catch (e) {
       showError(e.message);
@@ -1017,7 +1071,7 @@
           copiedText: output,
         });
       } else {
-        showError(u.error);
+        showGitError(u.error);
       }
     } catch (e) {
       showError(e.message);
@@ -1064,7 +1118,7 @@
           copiedText: output,
         });
       } else {
-        showError(u.error);
+        showGitError(u.error);
       }
     } catch (e) {
       showError(e.message);
@@ -1565,12 +1619,143 @@
     });
   }
 
+  // ============================================================
+  // ROOT BAR — chọn repo/workspace đang thao tác
+  // ============================================================
+
+  function renderRootOptions(roots) {
+    const sel = document.getElementById("projRootSelect");
+    if (!sel) return;
+    sel.innerHTML = roots
+      .map((r) => {
+        let prefix = "📁";
+        let suffix = "";
+        if (r.kind === "workspace") {
+          prefix = "●";
+          suffix = " (workspace)";
+        } else if (r.is_git) {
+          prefix = "🌿";
+        } else {
+          suffix = " (not a repo)";
+        }
+        const label = `${prefix} ${r.name}${suffix}`;
+        return `<option value="${escapeHtml(r.path)}">${escapeHtml(label)}</option>`;
+      })
+      .join("");
+    sel.value = state.activeRoot || ".";
+  }
+
+  /**
+   * Load danh sach roots tu server va render dropdown.
+   *
+   * expectedSeq: optional. Neu truyen, chi apply state neu seq van khop
+   * voi state.rootChangeSeq (chong race khi user doi root nhanh). Goi tu
+   * setupRootBar/refresh thi khong truyen.
+   */
+  async function loadRoots(expectedSeq) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const sel = document.getElementById("projRootSelect");
+    if (sel) sel.disabled = true;
+    try {
+      const res = await Rpc.roots();
+      if (expectedSeq !== undefined && expectedSeq !== state.rootChangeSeq) return;
+      const u = unwrapRpc(res);
+      if (!u.ok) {
+        console.warn("[popup] roots failed:", u.error);
+        return;
+      }
+      // u.item = {success, base, current, roots: [...]}
+      const payload = u.item;
+      const roots = payload?.roots;
+      if (!Array.isArray(roots)) return;
+      state.rootList = roots;
+      // Server la source of truth: current = active root hien tai.
+      state.activeRoot = payload?.current || ".";
+      renderRootOptions(roots);
+      refreshViewerScope();
+    } finally {
+      if (sel && (expectedSeq === undefined || expectedSeq === state.rootChangeSeq)) {
+        sel.disabled = false;
+      }
+    }
+  }
+
+  function refreshViewerScope() {
+    // Re-render title (dùng HTML gốc đã lưu) để scope cập nhật theo root mới.
+    renderViewerTitle();
+  }
+
+  function invalidateCache() {
+    cache.gitStatus = null;
+    cache.gitLog = null;
+    cache.gitBranch = null;
+    cache.tree = null;
+    cache.searchResult = null;
+  }
+
+  async function setupRootBar() {
+    state.activeRoot = state.activeRoot || ".";
+    await loadRoots();
+
+    document.getElementById("projRootSelect")?.addEventListener("change", async (e) => {
+      const val = e.target.value;
+      const Rpc = window.__RUNCTX__?.RpcClient;
+      if (!Rpc) return;
+      const sel = e.target;
+
+      // Sequence token chống race: user đổi root nhanh liên tục → nhiều request
+      // song song. Chỉ request mới nhất được phép apply kết quả (set state,
+      // reload view). Request cũ khi về sẽ tự bỏ qua.
+      const seq = ++state.rootChangeSeq;
+
+      sel.disabled = true;
+      try {
+        const res = await Rpc.setGitRoot(val);
+        if (seq !== state.rootChangeSeq) return; // stale
+
+        const u = unwrapRpc(res);
+        if (!u.ok) {
+          console.warn("[popup] setGitRoot failed:", u.error);
+          // Rollback selection về giá trị đang đúng ở state.
+          sel.value = state.activeRoot || ".";
+          return;
+        }
+        // Sync lại từ server (current) để state.activeRoot luôn đúng.
+        // Truyền seq để loadRoots không apply kết quả nếu đã có request mới hơn.
+        await loadRoots(seq);
+        if (seq !== state.rootChangeSeq) return; // stale sau loadRoots
+
+        invalidateCache();
+        // Reload view hiện tại theo root mới (nếu đang có view).
+        const vt = currentState?.viewType;
+        if (vt === "git-status") loadGitStatus(true);
+        else if (vt === "git-log") loadGitLog(true);
+        else if (vt === "git-branch") loadGitBranch();
+        else if (vt === "tree") loadFileTree(true);
+        else if (vt === "search") runSearch();
+      } finally {
+        // Chỉ bật lại select nếu đây là request mới nhất — tránh trường hợp
+        // request cũ về muộn bật select trong khi request mới đang chạy.
+        if (seq === state.rootChangeSeq) sel.disabled = false;
+      }
+    });
+
+    document.getElementById("projRootRefreshBtn")?.addEventListener("click", () => {
+      // Truyền seq hiện tại để nếu user đang đổi root (change handler chạy) thì
+      // refresh này tự bỏ qua — tránh enable select sớm hoặc apply state cũ.
+      loadRoots(state.rootChangeSeq);
+    });
+  }
+
   function setupProjectTab() {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) {
       console.warn("[popup] RpcClient not available");
       return;
     }
+
+    setupRootBar();
 
     // Subtabs click
     document.querySelectorAll(".proj-subtab-btn").forEach((btn) => {

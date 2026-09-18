@@ -86,6 +86,85 @@
   font-size: var(--fs-xs);
 }
 
+/* ============================================================ */
+/* ROOT BAR — chọn repo/workspace đang thao tác                 */
+/* ============================================================ */
+
+.proj-root-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.proj-root-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.proj-root-refresh {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: all 100ms ease;
+}
+
+.proj-root-refresh:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.proj-root-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.proj-root-select {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+  padding: 5px 8px;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.proj-root-select:hover {
+  border-color: var(--border-strong);
+}
+
+.proj-root-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 /* Segmented depth / mode selector */
 .proj-seg-control {
   display: inline-flex;
@@ -148,6 +227,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.proj-scope {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-mute);
 }
 
 .proj-viewer-tools {
@@ -249,6 +335,17 @@ body:has(#tab-project.is-maximized) .tabs {
 
 .proj-state-error {
   color: var(--danger);
+}
+
+.proj-state-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.proj-state-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-mute);
 }
 
 .proj-spinner {

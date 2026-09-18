@@ -179,6 +179,37 @@ UI (project.js)
 
 ---
 
+### 4.5 Root Bar (v0.8.0)
+
+Cho user chọn repo/workspace đang thao tác khi watchctx khởi động ở
+workspace cha (chứa nhiều repo con).
+
+- Layout: `ROOT` label + `#projRootSelect` (select, flex 1) + `#projRootRefreshBtn`
+  (icon `↻`, 24×24).
+- Option format:
+  - `● . (workspace)` — base root, nếu không phải git repo.
+  - `● . (repo)` — nếu chính base root là git repo (hiển thị `🌿`).
+  - `🌿 <name>` — folder con là git repo.
+  - `📁 <name> (not a repo)` — folder con không phải git.
+- Đổi select → gọi RPC `git_root { path }` → backend ghi `.state/watchctx.active-root`
+  → `_get_project_root()` ưu tiên active-root (nếu nằm trong base) → mọi RPC
+  git/tree/search/read sau đó scope theo root mới.
+- Nút `↻` → gọi RPC `roots` → re-scan 1 cấp con trong base root.
+- Khi git command fail với `not a git repository` → UI hiển thị empty-state
+  hướng dẫn chọn repo con (`.proj-state-empty` + `.proj-state-hint`).
+- Server là source of truth: response `roots` trả `current` (path relative của
+  active root) → UI sync `state.activeRoot` theo `current`, không tự track.
+
+**RPC mới:**
+
+| Tool | Params | Trả về |
+|---|---|---|
+| `roots` | `{}` | `[{success, base, current, roots: [{path, name, kind, is_git, branch}]}]` |
+| `git_root` | `{path: str}` | `[{path, success, root, is_git?, branch?}]` |
+
+`git_root` validate `path` theo **base root** (không phải active root) — vì path
+được chọn TRƯỚC khi active-root set. Các tool khác validate theo active root.
+
 ## 6. Ràng buộc giữ nguyên
 
 - **Không đụng legacy result flow**: `GET /result`, `POST /result/consume`,
@@ -210,9 +241,11 @@ UI (project.js)
 | `services/rpc-client.js` | `RpcClient` wrappers (git + git_write) |
 | `transports/http-bridge.js` | `callRpc()` |
 | `background.js` | Nhánh `RUNCTX_BRIDGE_RPC` |
-| `runctx/readonly.py` | `handle_git` (staged param) + `handle_git_write` |
-| `runctx/dispatcher.py` | `_dispatch_git` + `_dispatch_git_write` |
-| `runctx/constants.py` | `RPC_TOOLS` (thêm `git_write`) |
+| `runctx/readonly.py` | `handle_git` (staged param) + `handle_git_write` + `handle_roots` + `handle_git_root` |
+| `runctx/dispatcher.py` | `_dispatch_git` + `_dispatch_git_write` + `_dispatch_roots` + `_dispatch_git_root` |
+| `runctx/constants.py` | `RPC_TOOLS` (thêm `git_write`, `roots`, `git_root`) |
+| `runctx/rpc.py` | `_get_project_root` (ưu tiên active-root), `_resolve_within_root` (nhận `base_root`) |
+| `runctx/watcher.py` | Xoá `watchctx.active-root` khi exit |
 
 ---
 

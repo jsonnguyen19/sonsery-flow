@@ -92,7 +92,7 @@ Response: { "id": <int>, "success": <bool>, "data": [...], "error": <str|null> }
 
 - **Không** mở rộng `RUNCTX_TOOLS` rồi dùng chung làm whitelist RPC —
   `RUNCTX_TOOLS` hiện có `shell`, `replace`, `write` (tool ghi/nguy hiểm).
-- Thêm hằng số **riêng** `RPC_TOOLS = {"git", "list", "tree", "search", "grep", "stat"}`
+- Thêm hằng số **riêng** `RPC_TOOLS = {"git", "git_write", "list", "tree", "search", "grep", "stat", "read", "roots", "git_root"}`
   trong `runctx/constants.py`.
 - Tool ngoài whitelist → HTTP 404 (unknown) / 403 (known nhưng bị cấm).
 

@@ -12,9 +12,11 @@ from .batch import process_batch
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
     handle_git,
+    handle_git_root,
     handle_git_write,
     handle_list,
     handle_read_file,
+    handle_roots,
     handle_search,
     handle_stat,
 )
@@ -117,6 +119,18 @@ def _dispatch_grep(payload: Dict[str, Any]) -> Result:
     return all_success, results, None if all_success else "grep failed"
 
 
+def _dispatch_roots(payload: Dict[str, Any]) -> Result:
+    results = handle_roots(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "roots failed"
+
+
+def _dispatch_git_root(payload: Dict[str, Any]) -> Result:
+    results = handle_git_root(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "git_root failed"
+
+
 _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "shell": _dispatch_shell,
     "read": _dispatch_read,
@@ -130,6 +144,8 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "tree": _dispatch_tree,
     "search": _dispatch_search,
     "grep": _dispatch_grep,
+    "roots": _dispatch_roots,
+    "git_root": _dispatch_git_root,
 }
 
 

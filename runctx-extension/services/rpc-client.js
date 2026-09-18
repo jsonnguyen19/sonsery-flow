@@ -92,4 +92,14 @@ window.__RUNCTX__.RpcClient = {
   grep(query, { path = "." } = {}) {
     return this.call("grep", { query, path });
   },
+
+  // ===== Root Bar (chọn repo/workspace) =====
+
+  roots() {
+    return this.call("roots", {});
+  },
+
+  setGitRoot(path) {
+    return this.call("git_root", { path });
+  },
 };

@@ -111,6 +111,19 @@
 
       <!-- Tab: Project -->
       <div id="tab-project" class="tab-content">
+        <!-- Root Bar: chọn repo/workspace đang thao tác -->
+        <div class="proj-root-bar">
+          <span class="proj-root-label">Root</span>
+          <div class="proj-root-row">
+            <select id="projRootSelect" class="proj-root-select">
+              <option value=".">● . (workspace)</option>
+            </select>
+            <button id="projRootRefreshBtn" class="proj-root-refresh" title="Refresh roots">
+              ↻
+            </button>
+          </div>
+        </div>
+
         <!-- Sub Navigation -->
         <div class="proj-subtabs">
           <button id="projNavGit" class="proj-subtab-btn active" data-panel="git">🌿 Git</button>
@@ -196,7 +209,9 @@
                 →
               </button>
             </div>
-            <div id="projViewerTitle" class="proj-viewer-title" style="flex: 1">🌿 Git Status</div>
+            <div id="projViewerTitle" class="proj-viewer-title" style="flex: 1">
+              Git Status<span class="proj-scope"></span>
+            </div>
             <div class="proj-viewer-tools">
               <button id="projRefreshBtn" class="proj-viewer-tool-btn" title="Refresh current view">
                 ↻

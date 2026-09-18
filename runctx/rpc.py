@@ -8,30 +8,11 @@ Tach khoi bridge.py de de test doc lap va giu bridge.py mong.
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, RPC_TOOLS
+from .constants import RPC_TOOLS
 from .dispatcher import process_payload
+from .root import get_base_root as _get_base_root
+from .root import get_project_root as _get_project_root
 from .utils.fs import EXCLUDED_DIRS
-
-# Fallback: parent cua package `runctx/` khi watchctx chua ghi PWD file.
-_PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-_PWD_FILE = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state" / "watchctx.pwd"
-
-
-def _get_project_root() -> Path:
-    """Project root cho RPC = PWD cua watchctx dang chay.
-
-    Giong logic clipboard flow (read/write/replace/shell dung cwd process).
-    Doc tu _PWD_FILE; fallback ve _PACKAGE_ROOT neu file chua co / invalid.
-    """
-    try:
-        raw = _PWD_FILE.read_text(encoding="utf-8").strip()
-        if raw:
-            p = Path(raw)
-            if p.is_absolute() and p.is_dir():
-                return p
-    except OSError:
-        pass
-    return _PACKAGE_ROOT
 
 
 class RpcError(Exception):
@@ -46,8 +27,21 @@ class RpcError(Exception):
 # ============ PATH VALIDATION ============
 
 
-def _resolve_within_root(value: str) -> Path:
-    """Validate path: relative, trong project root, khong symlink escape.
+def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
+    """Validate + resolve path trong root. Trả ABSOLUTE path đã resolve.
+
+    base_root: root de resolve (mac dinh = _get_project_root(), tuc active root).
+    Voi tool git_root thi caller truyen base_root=_get_base_root() vi path duoc
+    chon TRUOC khi active-root duoc set.
+
+    Validate:
+    - relative (khong absolute).
+    - khong co '..' trong path parts.
+    - sau resolve (bao gom symlink) phai nam trong root.
+    - khong chua EXCLUDED_DIRS.
+
+    Trả về path đã resolve (tuyệt đối, symlink đã follow) để caller dùng
+    nhất quán — tránh việc caller tự ghép root + raw rồi lệch nhau.
 
     Khac safe_path() cua utils/fs.py (ham do sys.exit, khong dung cho server).
     Raise RpcError(400) khi invalid.
@@ -61,14 +55,13 @@ def _resolve_within_root(value: str) -> Path:
     if ".." in raw.parts:
         raise RpcError(400, f"parent traversal is not allowed: {value}")
 
-    # Resolve ca symlink: target phai nam trong project root (PWD cua watchctx)
-    project_root = _get_project_root()
+    root = base_root if base_root is not None else _get_project_root()
     try:
-        resolved = (raw if raw.is_absolute() else project_root / raw).resolve()
+        resolved = (raw if raw.is_absolute() else root / raw).resolve()
     except OSError as exc:
         raise RpcError(400, f"cannot resolve path: {exc}") from exc
 
-    if not resolved.is_relative_to(project_root):
+    if not resolved.is_relative_to(root):
         raise RpcError(400, f"path escapes project root: {value}")
 
     # Chan excluded dirs (giong safe_path) — tru khi caller cho phep
@@ -76,12 +69,18 @@ def _resolve_within_root(value: str) -> Path:
         excluded = next(part for part in raw.parts if part in EXCLUDED_DIRS)
         raise RpcError(400, f"path contains excluded directory '{excluded}': {value}")
 
-    return raw
+    return resolved
 
 
 def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
     """Validate moi truong 'path' trong params theo tool."""
-    # Cac tool dung truong 'path'
+    if tool == "git_root":
+        # git_root chon sub-root TRONG base root (chua ap active-root),
+        # nen validate phai resolve theo base root, khong theo active root.
+        if "path" in params:
+            _resolve_within_root(params["path"], base_root=_get_base_root())
+        return
+    # Cac tool khac dung truong 'path' — resolve theo active root.
     if "path" in params:
         _resolve_within_root(params["path"])
 

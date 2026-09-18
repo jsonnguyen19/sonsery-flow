@@ -252,6 +252,14 @@ def main() -> int:
             PWD_FILE.unlink(missing_ok=True)
         except Exception:
             pass
+        # Remove active-root on exit — tranh carry-over sang phien khac.
+        # Dung shared helper de dong bo voi root.py.
+        try:
+            from .root import clear_active_root
+
+            clear_active_root()
+        except Exception:
+            pass
         if server:
             server.shutdown()
         if listener_process and listener_process.poll() is None:
