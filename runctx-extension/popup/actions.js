@@ -63,7 +63,9 @@ function setupRoleButtons() {
     } else {
       // Set role
       const result = await setTabRole("dev");
-      if (!result?.success) {
+      if (result?.success) {
+        toastInTab("✅ Set Dev role", "success");
+      } else {
         toastInTab("❌ Failed to set role", "error");
       }
     }
@@ -100,7 +102,9 @@ function setupRoleButtons() {
     } else {
       // Set role
       const result = await setTabRole("reviewer");
-      if (!result?.success) {
+      if (result?.success) {
+        toastInTab("✅ Set Reviewer role", "success");
+      } else {
         toastInTab("❌ Failed to set role", "error");
       }
     }
