@@ -79,15 +79,27 @@ window.__RUNCTX__.ResultWatcher = {
     resetResultToastStateIfNeeded(result.hash);
 
     // Manual mode: result is ready, user pastes it themselves.
-    // Dismiss sticky progress and show the normal result toast.
+    // Dismiss sticky progress, show toast, and consume to avoid repeated toasts.
     if (!state.enabled) {
       if (await window.__RUNCTX__.shouldShowToasts()) {
         window.__RUNCTX__.hideStickyToast("runctx-progress");
         window.__RUNCTX__.showToast("📥 Result received", "success");
       }
+      // Consume result in manual mode to prevent repeated detection
+      await window.__RUNCTX__.HttpBridgeTransport.consumeResult();
+      // Update counters
+      await chrome.storage.local.set({
+        resultCount: state.resultCount + 1,
+        lastResultAt: new Date().toLocaleTimeString(),
+      });
+      // Mark as processed to prevent re-detection
+      if (result.hash) {
+        _lastInjectedResultHash = result.hash;
+      }
       return;
     }
 
+    // Automation mode
     logger.info("New result detected", {
       source: result.source,
       length: trimmed.length,
