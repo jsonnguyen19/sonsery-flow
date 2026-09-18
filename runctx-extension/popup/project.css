@@ -642,6 +642,22 @@ body:has(#tab-project.is-maximized) .tabs {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.proj-branch-active {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--success);
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--r-full);
+  padding: 2px 8px;
+  flex-shrink: 0;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
 }
 
 .proj-file-check {
