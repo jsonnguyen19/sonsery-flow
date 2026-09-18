@@ -161,6 +161,88 @@ describe("unwrapRpcEntry", () => {
   });
 });
 
+describe("MentionFileIndex.reload (cwd change bug)", () => {
+  // Regression test: index tung cache `paths` vinh vien sau lan load dau,
+  // nen khi watchctx doi pwd thi dropdown van hien file cua pwd cu.
+
+  function makeRpc(responses) {
+    // responses: mang cac `entries` tra ve theo tung lan goi (FIFO).
+    let i = 0;
+    return async (tool, params) => {
+      if (tool !== "tree") throw new Error("unexpected tool: " + tool);
+      const entries = responses[Math.min(i, responses.length - 1)];
+      i++;
+      return { ok: true, status: 200, data: { id: 1, success: true, data: [{ entries }] } };
+    };
+  }
+
+  it("load() only fetches once (baseline cache behavior)", async () => {
+    const rpc = makeRpc([["old/a.js"], ["new/b.js"]]);
+    const idx = new M.MentionFileIndex({ rpcFn: rpc, onReady: () => {} });
+    await idx.load();
+    await idx.load(); // phai bi chan boi guard loaded
+    expect(idx.paths).toEqual(["old/a.js"]);
+  });
+
+  it("reload() forces refetch and updates paths to new cwd", async () => {
+    const rpc = makeRpc([["old/a.js"], ["new/b.js", "new/c.js"]]);
+    const idx = new M.MentionFileIndex({ rpcFn: rpc, onReady: () => {} });
+    await idx.load();
+    expect(idx.paths).toEqual(["old/a.js"]);
+
+    await idx.reload();
+    expect(idx.paths).toEqual(["new/b.js", "new/c.js"]);
+  });
+
+  it("reload() invokes onReady after refetch", async () => {
+    const rpc = makeRpc([["old/a.js"], ["new/b.js"]]);
+    let readyCalls = 0;
+    const idx = new M.MentionFileIndex({ rpcFn: rpc, onReady: () => readyCalls++ });
+    await idx.load();
+    const afterFirst = readyCalls;
+    await idx.reload();
+    expect(readyCalls).toBe(afterFirst + 1);
+  });
+
+  it("reload() while loading is a no-op (no concurrent fetch)", async () => {
+    let calls = 0;
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const rpc = async () => {
+      calls++;
+      await gate;
+      return { ok: true, status: 200, data: { id: 1, success: true, data: [{ entries: ["x"] }] } };
+    };
+    const idx = new M.MentionFileIndex({ rpcFn: rpc, onReady: () => {} });
+    const p1 = idx.load();
+    idx.reload(); // dang loading -> khong fetch them
+    release();
+    await p1;
+    expect(calls).toBe(1);
+  });
+
+  it("reload() keeps old paths on RPC failure", async () => {
+    let call = 0;
+    const rpc = async () => {
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          status: 200,
+          data: { id: 1, success: true, data: [{ entries: ["old/a.js"] }] },
+        };
+      }
+      throw new Error("network down");
+    };
+    const idx = new M.MentionFileIndex({ rpcFn: rpc, onReady: () => {} });
+    await idx.load();
+    await idx.reload();
+    // paths cu van con nguyen, failed=true
+    expect(idx.paths).toEqual(["old/a.js"]);
+    expect(idx.failed).toBe(true);
+  });
+});
+
 describe("filterIndex", () => {
   const paths = [
     "src/auth.js",

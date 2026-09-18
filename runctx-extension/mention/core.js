@@ -457,8 +457,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._pendingQuery = null;
     }
 
-    async load() {
-      if (this.loading || this.loaded) return;
+    async load({ force = false } = {}) {
+      if (this.loading) return;
+      if (this.loaded && !force) return;
       this.loading = true;
       try {
         const res = await this.rpcFn("tree", { path: "." });
@@ -488,6 +489,19 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
     filter(query) {
       return filterIndex(this.paths, query, 20);
+    }
+
+    /**
+     * Force reload index tu server. Goi khi dropdown mo tu trang thai dong
+     * de bat kip cwd moi (watchctx co the da doi pwd giua 2 lan mo).
+     * Khong await de khong chan UI: onReady se refresh dropdown khi xong.
+     */
+    reload() {
+      // Clear cache + coi nhu chua load. Giu nguyen paths cu de UI con hien
+      // tam trong khi cho RPC (tranh nhay sang "No matching files").
+      this.loaded = false;
+      this.failed = false;
+      return this.load({ force: true });
     }
 
     /**
@@ -614,6 +628,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
     _openDropdown(query) {
       const wasVisible = this.dropdown?.isVisible();
+
+      // Cwd co the da doi (watchctx) tu lan mo truoc -> force reload index.
+      // Chi lam khi transition closed->open de tranh spam RPC moi keystroke.
+      if (!wasVisible) {
+        this.index?.reload?.();
+      }
+
       // Luu query de xoa trigger (@query) khi chon file.
       this._savedQuery = query;
 
@@ -623,12 +644,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._savedRange = this._captureRange();
 
       const loaded = Boolean(this.index?.loaded);
-      const stillLoading = !loaded && Boolean(this.index?.loading);
-      const items = loaded ? this.index.filter(query) : [];
+      const isLoading = Boolean(this.index?.loading);
+      // Trong luc reload (loaded=false, loading=true): van filter tren paths cu
+      // de dropdown khong nhay sang "Loading…" moi lan mo. paths cu chi bi thay
+      // khi RPC xong (xem MentionFileIndex.load).
+      const hasCachedPaths = Array.isArray(this.index?.paths) && this.index.paths.length > 0;
+      const items = hasCachedPaths || loaded ? this.index.filter(query) : [];
 
-      // Chi hien "Loading…" khi THAT SU dang tai. Neu da load xong (du fail/
-      // rong) thi hien "No matching files".
-      this.dropdown.render(loaded ? items : [], { loading: stillLoading });
+      // "Loading…" chi khi chua co gi de hien (lan dau load that su).
+      this.dropdown.render(items, { loading: isLoading && !hasCachedPaths });
 
       const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
       this.dropdown.setCaretRect(rect);
