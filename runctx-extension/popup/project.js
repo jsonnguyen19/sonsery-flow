@@ -354,12 +354,11 @@
     `;
 
     if (totalChanges === 0) {
-      html += `
+      vis.innerHTML = `
         <div class="proj-state-empty">
           <span>✨ Working tree clean — no uncommitted changes.</span>
         </div>
-      </div>`;
-      vis.innerHTML = html;
+      `;
       return;
     }
 
