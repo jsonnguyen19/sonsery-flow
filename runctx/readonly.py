@@ -11,6 +11,7 @@ Moi traversal/search co limit.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,19 @@ from .root import (
 MAX_TREE_ENTRIES = 1000
 MAX_TREE_DEPTH = 8
 MAX_SEARCH_MATCHES = 200
+
+# Ref (hash/branch/tag) cho git show — chi cho ky tu an toan, khong bat dau bang
+# '-', khong chua '..' de tranh argument injection / path traversal.
+_GIT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
+
+
+def _is_safe_git_ref(ref: str) -> bool:
+    """True neu ref an toan de truyen thang vao git CLI."""
+    if not isinstance(ref, str):
+        return False
+    if ".." in ref:
+        return False
+    return bool(_GIT_REF_RE.match(ref))
 
 
 def _run(args: list[str], cwd: Path | None = None) -> dict[str, Any]:
@@ -87,6 +101,20 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
         args = ["git", "log", f"-{max(1, min(limit, 100))}", "--oneline"]
     elif action == "branch":
         args = ["git", "branch", "--list"]
+    elif action == "show":
+        ref = str(params.get("ref", "")).strip()
+        if not _is_safe_git_ref(ref):
+            return [{"action": action, "success": False, "error": "invalid or missing 'ref'"}]
+        # --stat + --patch + message day du; --no-color de output sach.
+        args = [
+            "git",
+            "show",
+            "--no-color",
+            "--stat",
+            "--patch",
+            "--format=fuller",
+            ref,
+        ]
     else:
         return [{"action": action, "success": False, "error": f"unknown git action: {action}"}]
 

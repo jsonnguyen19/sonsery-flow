@@ -1089,7 +1089,7 @@
       const hash = parts[0];
       const msg = parts.slice(1).join(" ");
       html += `
-        <div class="proj-log-item">
+        <div class="proj-log-item is-clickable" data-hash="${escapeHtml(hash)}" title="View commit details">
           <div class="proj-log-meta">
             <span class="proj-hash-pill" title="Commit hash">${escapeHtml(hash)}</span>
           </div>
@@ -1099,6 +1099,77 @@
     }
     html += `</div>`;
     vis.innerHTML = html;
+
+    vis.querySelectorAll(".proj-log-item.is-clickable").forEach((el) => {
+      const hash = el.getAttribute("data-hash");
+      el.addEventListener("click", () => loadGitCommit(hash));
+    });
+  }
+
+  // ---- Commit detail (git show) ----
+
+  function renderGitCommit(ref, output) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+
+    const text = output || "";
+    if (!text.trim()) {
+      vis.innerHTML = `<div class="proj-state-empty"><span>No commit data for ${escapeHtml(ref)}.</span></div>`;
+      return;
+    }
+
+    // git show --format=fuller: header lines roi den 'diff --git ...'
+    const lines = text.split("\n");
+    let headerEnd = lines.findIndex((l) => l.startsWith("diff --git "));
+    if (headerEnd === -1) headerEnd = lines.length;
+    const headerLines = lines.slice(0, headerEnd);
+    const diffLines = lines.slice(headerEnd);
+
+    const metaHtml = headerLines
+      .filter((l) => l.trim())
+      .map((l) => `<div class="proj-commit-meta-line">${escapeHtml(l)}</div>`)
+      .join("");
+
+    const diffHtml = diffLines.length
+      ? `<div class="proj-code-viewer"><div class="proj-code-lines">${renderDiffRows(diffLines, 1).html}</div></div>`
+      : `<div class="proj-state-empty"><span>No diff (empty commit or merge).</span></div>`;
+
+    vis.innerHTML = `
+      <div class="proj-commit-view">
+        <div class="proj-commit-meta">${metaHtml}</div>
+        ${diffHtml}
+      </div>
+    `;
+  }
+
+  async function loadGitCommit(ref) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    if (!ref) return;
+    showLoading(`Fetching commit ${ref}...`);
+    try {
+      const res = await Rpc.gitShow(ref);
+      setRawOutput(res);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        const output = u.item?.output || "";
+        pushState({
+          panel: "git",
+          gitAction: "projGitLogBtn",
+          navLabel: `Commit: ${ref}`,
+          title: `<strong>Commit</strong> <span class="proj-hash-pill">${escapeHtml(ref)}</span>`,
+          viewType: "git-commit",
+          render: () => renderGitCommit(ref, output),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: output,
+          commitRef: ref,
+        });
+      } else {
+        showGitError(u.error);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
   }
 
   async function loadGitLog(forceRefresh = false) {
@@ -1968,6 +2039,8 @@
         }
       } else if (vt === "git-log") {
         loadGitLog(true);
+      } else if (vt === "git-commit") {
+        if (currentState?.commitRef) loadGitCommit(currentState.commitRef);
       } else if (vt === "git-branch") {
         loadGitBranch();
       } else if (vt === "tree") {

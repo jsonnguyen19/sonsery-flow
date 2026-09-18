@@ -793,6 +793,46 @@ body:has(#tab-project.is-maximized) .tabs {
   line-height: 1.3;
 }
 
+.proj-log-item.is-clickable {
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.proj-log-item.is-clickable:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-3);
+}
+
+/* Commit detail (git show) */
+.proj-commit-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.proj-commit-meta {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proj-commit-meta-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.proj-commit-meta-line:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* File Tree Viewer */
 .proj-tree-list {
   display: flex;

@@ -73,6 +73,10 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "branch" });
   },
 
+  gitShow(ref) {
+    return this.call("git", { action: "show", ref });
+  },
+
   stat(path) {
     return this.call("stat", { path });
   },

@@ -47,6 +47,26 @@ def test_git_log_limit_clamped():
     assert body["success"] is True
 
 
+def test_git_show_head():
+    status, body = _rpc("git", {"action": "show", "ref": "HEAD"})
+    assert status == 200
+    item = _first_data(body)
+    assert item["action"] == "show"
+    assert item["success"] is True
+    assert "commit " in item["output"]
+
+
+@pytest.mark.parametrize(
+    "bad_ref",
+    ["", "-bad", "../etc", "foo..bar", "a;rm -rf /", "a b"],
+)
+def test_git_show_rejects_bad_ref(bad_ref):
+    status, body = _rpc("git", {"action": "show", "ref": bad_ref})
+    assert status == 200
+    assert body["success"] is False
+    assert "invalid or missing 'ref'" in body["data"][0]["error"]
+
+
 # ============ STAT ============
 
 

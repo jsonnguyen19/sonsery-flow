@@ -167,6 +167,7 @@ UI (project.js)
 | Tick (staged, bỏ tick) | `RpcClient.gitUnstage(path)` → `git restore --staged -- <path>` |
 | Discard `↺` | `RpcClient.gitDiscard(path)` → `git restore -- <path>` (untracked: `git clean -f -- <path>`) |
 | Log | `RpcClient.gitLog(20)` |
+| Commit detail (click commit) | `RpcClient.gitShow(ref)` → `git show --stat --patch --format=fuller <ref>` |
 | Tree | `RpcClient.tree(path)` |
 | Stat this path | `RpcClient.stat(path)` |
 | Search | `RpcClient.search(query, { path, mode: "content" })` |
@@ -260,7 +261,7 @@ Cập nhật theo code thực tế `popup/project.js` (v0.7.0):
 | Git `Diff` | ✅ Tính năng | Viewer tô màu add/del/hunk, line number, group theo file + collapse. Staged dùng `--cached`, unstaged dùng worktree diff |
 | Git stage/unstage | ✅ Tính năng | Tick checkbox → `git add` / `git restore --staged` (tool `git_write`) |
 | Git discard | ✅ Tính năng | Nút `↺` + confirm → `git restore` (untracked: `git clean -f`) |
-| Git `Log` | ✅ Tính năng | Render danh sách commit |
+| Git `Log` | ✅ Tính năng | Render danh sách commit, click → xem chi tiết (message + stat + diff) |
 | Git `Branch` | ✅ Tính năng | Danh sách branch |
 | Tree | ✅ Tính năng | Collapsible, depth L1/L2/L3/All, expand-all, click file → xem nội dung |
 | Search | ✅ Tính năng | 2 mode Name (glob) / Grep (content), click kết quả → mở file |
