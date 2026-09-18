@@ -16,6 +16,7 @@
     activeDepth: 2, // 1, 2, 3, 0=all
     searchMode: "name", // 'name' | 'content'
     isRawMode: false,
+    mdPreview: false, // markdown preview mode (only for .md files)
     lastRawText: "No output yet.",
     lastCopiedText: "",
     treeEntries: [],
@@ -103,6 +104,178 @@
     }
   }
 
+  function isMarkdownFile(path) {
+    const ext = (path || "").split(".").pop().toLowerCase();
+    return ext === "md" || ext === "markdown" || ext === "mdx";
+  }
+
+  // ------------------------------------------------------------
+  // MINI MARKDOWN RENDERER
+  // ------------------------------------------------------------
+  // Renders a safe subset: headings, bold, italic, inline code, code fences,
+  // lists (ul/ol), blockquote, hr, links, paragraphs, tables (basic).
+  // ALL text is HTML-escaped BEFORE any markup is inserted, so no XSS from
+  // untrusted .md content. Links only allow http/https/mailto and are forced
+  // to target=_blank rel=noopener.
+  function renderMarkdown(src) {
+    const lines = String(src || "")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
+    const out = [];
+    let i = 0;
+
+    const esc = escapeHtml;
+
+    // Inline formatting applied on already-escaped text.
+    function inline(text) {
+      let s = text;
+      // inline code `code`
+      s = s.replace(/`([^`]+)`/g, (_, c) => `<code class="md-code-inline">${c}</code>`);
+      // bold **text** or __text__
+      s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+      // italic *text* or _text_
+      s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+      s = s.replace(/(^|[^_])_([^_]+)_(?!_)/g, "$1<em>$2</em>");
+      // links [label](url)
+      s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+        const u = url.trim();
+        if (!/^(https?:|mailto:)/i.test(u)) return `[${label}](${u})`;
+        return `<a href="${u}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      });
+      // images ![alt](url) -> link only (no external fetch inside popup)
+      s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
+        const u = url.trim();
+        if (!/^(https?:)/i.test(u)) return `![${alt}](${u})`;
+        return `<img class="md-img" src="${u}" alt="${alt}" loading="lazy">`;
+      });
+      return s;
+    }
+
+    while (i < lines.length) {
+      const raw = lines[i];
+      const line = raw;
+
+      // fenced code block
+      const fence = line.match(/^\s*```(.*)$/);
+      if (fence) {
+        const lang = (fence[1] || "").trim();
+        const buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+          buf.push(lines[i]);
+          i++;
+        }
+        i++; // skip closing fence
+        const code = esc(buf.join("\n"));
+        out.push(
+          `<pre class="md-pre"><code class="md-code"${lang ? ` data-lang="${esc(lang)}"` : ""}>${code}</code></pre>`
+        );
+        continue;
+      }
+
+      // blank line
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+
+      // hr
+      if (/^\s*([-*_])\s*\1\s*\1[\s\1]*$/.test(line)) {
+        out.push('<hr class="md-hr">');
+        i++;
+        continue;
+      }
+
+      // heading
+      const h = line.match(/^\s*(#{1,6})\s+(.*)$/);
+      if (h) {
+        const lvl = h[1].length;
+        out.push(`<h${lvl} class="md-h md-h${lvl}">${inline(esc(h[2]))}</h${lvl}>`);
+        i++;
+        continue;
+      }
+
+      // blockquote
+      if (/^\s*>\s?/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          buf.push(lines[i].replace(/^\s*>\s?/, ""));
+          i++;
+        }
+        out.push(`<blockquote class="md-quote">${inline(esc(buf.join(" ")))}</blockquote>`);
+        continue;
+      }
+
+      // table (header row + separator)
+      if (/\|/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+        const splitRow = (r) =>
+          r
+            .replace(/^\s*\|/, "")
+            .replace(/\|\s*$/, "")
+            .split("|")
+            .map((c) => c.trim());
+        const header = splitRow(lines[i]);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && /\|/.test(lines[i]) && lines[i].trim()) {
+          rows.push(splitRow(lines[i]));
+          i++;
+        }
+        let t = `<table class="md-table"><thead><tr>`;
+        t += header.map((c) => `<th>${inline(esc(c))}</th>`).join("");
+        t += `</tr></thead><tbody>`;
+        for (const r of rows) {
+          t += `<tr>` + r.map((c) => `<td>${inline(esc(c))}</td>`).join("") + `</tr>`;
+        }
+        t += `</tbody></table>`;
+        out.push(t);
+        continue;
+      }
+
+      // unordered list
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          buf.push(lines[i].replace(/^\s*[-*+]\s+/, ""));
+          i++;
+        }
+        out.push(
+          `<ul class="md-ul">` + buf.map((b) => `<li>${inline(esc(b))}</li>`).join("") + `</ul>`
+        );
+        continue;
+      }
+
+      // ordered list
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          buf.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+          i++;
+        }
+        out.push(
+          `<ol class="md-ol">` + buf.map((b) => `<li>${inline(esc(b))}</li>`).join("") + `</ol>`
+        );
+        continue;
+      }
+
+      // paragraph (collect until blank/special)
+      const buf = [line];
+      i++;
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^\s*(#{1,6}\s|[-*+]\s|\d+\.\s|>\s?|```)/.test(lines[i])
+      ) {
+        buf.push(lines[i]);
+        i++;
+      }
+      out.push(`<p class="md-p">${inline(esc(buf.join(" ")))}</p>`);
+    }
+
+    return out.join("\n");
+  }
+
   // Lưu title HTML gốc (chưa kèm scope) để refreshViewerScope() re-render
   // mà không phải đọc lại từ DOM (tránh double-escape entity).
   let viewerTitleHtml = "";
@@ -124,6 +297,17 @@
       scope.textContent = ` · ${root}`;
       el.appendChild(scope);
     }
+  }
+
+  // Show/hide the Markdown preview button depending on the current file type.
+  // Also keeps the button's active state in sync with state.mdPreview.
+  function syncMdToggleButton(filePath) {
+    const btn = document.getElementById("projMdToggleBtn");
+    if (!btn) return;
+    const isMd = isMarkdownFile(filePath || state.activeFilePath || "");
+    btn.style.display = isMd ? "inline-flex" : "none";
+    btn.classList.toggle("active", isMd && state.mdPreview);
+    btn.title = state.mdPreview ? "Show source" : "Preview Markdown";
   }
 
   function showLoading(msg = "Loading...") {
@@ -200,6 +384,10 @@
     }
     currentState = newState;
     applyState(currentState);
+    // Hide the MD preview button for non-code views (tree, git, search...).
+    if (newState.viewType !== "code") {
+      syncMdToggleButton("");
+    }
   }
 
   function goBack() {
@@ -228,9 +416,22 @@
 
     setGitActiveBtn(s.gitAction || null);
 
+    if (s.viewType === "code" && s.filePath) {
+      state.activeFilePath = s.filePath;
+    }
+
     if (typeof s.render === "function") {
       s.render();
     }
+
+    // Keep the MD preview button visibility/active state aligned with the
+    // view being restored (Back/Forward navigation).
+    if (s.viewType === "code") {
+      syncMdToggleButton(s.filePath || state.activeFilePath);
+    } else {
+      syncMdToggleButton("");
+    }
+
     updateNavButtons();
   }
 
@@ -1818,6 +2019,12 @@
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
+    // Markdown preview mode — only meaningful for markdown files.
+    if (state.mdPreview && isMarkdownFile(filePath)) {
+      vis.innerHTML = `<div class="proj-md-preview">${renderMarkdown(content)}</div>`;
+      return;
+    }
+
     const lines = (content || "").split("\n");
     let rowsHtml = "";
     let lineNo = 1;
@@ -1850,12 +2057,16 @@
       const u = unwrapRpc(res);
       if (u.ok) {
         const content = u.item?.content || "";
+        // Reset markdown preview state whenever we open a (possibly) new file.
+        state.mdPreview = false;
+        syncMdToggleButton(filePath);
         pushState({
           panel: "viewer",
           navLabel: `File: ${filePath}`,
           title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>`,
           fileLabel: `Viewing: ${filePath}`,
           viewType: "code",
+          filePath: filePath,
           render: () => renderCodeViewer(filePath, content),
           rawText: JSON.stringify(res, null, 2),
           copiedText: content,
@@ -2203,6 +2414,26 @@
       const out = document.getElementById("projOutput");
       if (vis) vis.style.display = state.isRawMode ? "none" : "block";
       if (out) out.style.display = state.isRawMode ? "block" : "none";
+    });
+
+    // Markdown preview toggle — only shown for markdown files.
+    const mdBtn = document.getElementById("projMdToggleBtn");
+    mdBtn?.addEventListener("click", () => {
+      if (currentState?.viewType !== "code") return;
+      const filePath = currentState.filePath || state.activeFilePath;
+      if (!isMarkdownFile(filePath)) return;
+      state.mdPreview = !state.mdPreview;
+      // Raw JSON mode and MD preview are mutually exclusive.
+      if (state.mdPreview && state.isRawMode) {
+        state.isRawMode = false;
+        rawBtn?.classList.remove("active");
+        const vis = document.getElementById("projVisualView");
+        const out = document.getElementById("projOutput");
+        if (vis) vis.style.display = "block";
+        if (out) out.style.display = "none";
+      }
+      syncMdToggleButton(filePath);
+      if (typeof currentState?.render === "function") currentState.render();
     });
 
     // Maximize toggle — viewer chiếm trọn khung, ẩn subtabs + panel.

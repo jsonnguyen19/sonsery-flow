@@ -352,6 +352,19 @@
   display: block;
 }
 
+/* Markdown toggle button: swap icon between source (file-text) and preview (eye) */
+.proj-viewer-tool-btn .proj-ico-md-preview {
+  display: none;
+}
+
+.proj-viewer-tool-btn.active .proj-ico-md-source {
+  display: none;
+}
+
+.proj-viewer-tool-btn.active .proj-ico-md-preview {
+  display: block;
+}
+
 .proj-viewer-body {
   flex: 1;
   overflow: auto;
@@ -1259,6 +1272,153 @@ body:has(#tab-project.is-maximized) .tabs {
   white-space: pre;
   flex: 1;
   word-break: normal;
+}
+
+/* ============================================================ */
+/* MARKDOWN PREVIEW                                             */
+/* ============================================================ */
+.proj-md-preview {
+  padding: var(--sp-4) var(--sp-5);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text);
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.proj-md-preview > *:first-child {
+  margin-top: 0;
+}
+
+.proj-md-preview > *:last-child {
+  margin-bottom: 0;
+}
+
+.md-h {
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.1em 0 0.5em;
+}
+
+.md-h1 {
+  font-size: 1.5em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25em;
+}
+
+.md-h2 {
+  font-size: 1.3em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.2em;
+}
+
+.md-h3 {
+  font-size: 1.15em;
+}
+
+.md-h4,
+.md-h5,
+.md-h6 {
+  font-size: 1em;
+  color: var(--text-dim);
+}
+
+.md-p {
+  margin: 0.6em 0;
+}
+
+.md-ul,
+.md-ol {
+  margin: 0.6em 0;
+  padding-left: 1.6em;
+}
+
+.md-ul li,
+.md-ol li {
+  margin: 0.2em 0;
+}
+
+.md-quote {
+  margin: 0.7em 0;
+  padding: 0.4em 0.9em;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.md-hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+
+.md-code-inline {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+}
+
+.md-pre {
+  margin: 0.7em 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-0);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow-x: auto;
+}
+
+.md-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre;
+}
+
+.md-table {
+  border-collapse: collapse;
+  margin: 0.7em 0;
+  font-size: 0.92em;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.md-table th,
+.md-table td {
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  text-align: left;
+}
+
+.md-table th {
+  background: var(--bg-2);
+  font-weight: 600;
+}
+
+.md-img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r-sm);
+  margin: 0.4em 0;
+}
+
+.proj-md-preview a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 120ms ease;
+}
+
+.proj-md-preview a:hover {
+  border-bottom-color: var(--accent);
 }
 
 /* Raw JSON viewer */
