@@ -1369,7 +1369,7 @@
       if (isDir) {
         // Click toggle icon: collapse/expand in place (no navigation).
         // stopPropagation prevents the row's navigate handler from firing.
-        if (toggleEl && toggleEl.textContent.trim()) {
+        if (toggleEl && toggleEl.querySelector("svg")) {
           toggleEl.addEventListener("click", (e) => {
             e.stopPropagation();
             if (state.treeCollapsedDirs.has(path)) {
