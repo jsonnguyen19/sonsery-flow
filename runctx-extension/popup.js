@@ -29,6 +29,11 @@ if (window.__RUNCTX_POPUP__?.initTheme) {
 // Setup settings auto-save
 setupSettingsAutoSave();
 
+// Setup Automation Speed details modal
+if (window.__RUNCTX_POPUP__?.setupSpeedDetails) {
+  window.__RUNCTX_POPUP__.setupSpeedDetails();
+}
+
 // Setup role buttons
 setupRoleButtons();
 

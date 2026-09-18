@@ -245,6 +245,85 @@ function setupSettingsAutoSave() {
   }
 }
 
+// ============================================================
+// AUTOMATION SPEED — DETAILS MODAL
+// ============================================================
+
+const SPEED_MODE_META = {
+  slow: { label: "Slow", note: "Chậm, giãn nhịp nhiều — an toàn nhất" },
+  normal: { label: "Normal", note: "Baseline mặc định" },
+  fast: { label: "Fast", note: "Nhanh hơn baseline" },
+  veryFast: { label: "Very Fast", note: "Bypass — bỏ mọi delay, gửi ngay" },
+};
+
+const SPEED_BASE_DELAY_MS =
+  (typeof window !== "undefined" && window.__RUNCTX_SPEED__?.RESULT_TO_SEND_BASE_MS) || 800;
+
+function formatMs(ms) {
+  return `${ms}ms`;
+}
+
+async function renderSpeedDetails() {
+  const tbody = document.getElementById("speedDetailsBody");
+  if (!tbody) return;
+
+  const factors = (window.__RUNCTX_POPUP__ && window.__RUNCTX_POPUP__.SPEED_FACTORS) || {};
+  const currentMode = await getSpeedMode();
+
+  const order = ["slow", "normal", "fast", "veryFast"];
+  tbody.innerHTML = "";
+
+  order.forEach((mode) => {
+    const factor = factors[mode];
+    const meta = SPEED_MODE_META[mode] || { label: mode, note: "" };
+    const isBypass = factor === 0;
+    const delay = isBypass ? 0 : Math.round(SPEED_BASE_DELAY_MS * factor);
+
+    const tr = document.createElement("tr");
+    if (mode === currentMode) tr.classList.add("is-active");
+
+    const noteText = isBypass ? `${meta.note} (delay = 0)` : `${meta.note} ×${factor}`;
+
+    tr.innerHTML = `
+      <td class="speed-mode-name">${meta.label}${mode === currentMode ? " •" : ""}</td>
+      <td class="speed-col-mono">${factor}</td>
+      <td class="speed-col-mono">${formatMs(delay)}</td>
+      <td>${noteText}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+async function openSpeedDetailsModal() {
+  const modal = document.getElementById("speedDetailsModal");
+  if (!modal) return;
+  await renderSpeedDetails();
+  modal.hidden = false;
+}
+
+function closeSpeedDetailsModal() {
+  const modal = document.getElementById("speedDetailsModal");
+  if (modal) modal.hidden = true;
+}
+
+function setupSpeedDetails() {
+  const btn = document.getElementById("speedDetailsBtn");
+  const modal = document.getElementById("speedDetailsModal");
+  const closeBtn = document.getElementById("speedDetailsClose");
+  if (!btn || !modal) return;
+
+  btn.addEventListener("click", openSpeedDetailsModal);
+  if (closeBtn) closeBtn.addEventListener("click", closeSpeedDetailsModal);
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeSpeedDetailsModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) closeSpeedDetailsModal();
+  });
+}
+
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.SETTINGS_KEY = SETTINGS_KEY;
@@ -265,3 +344,6 @@ window.__RUNCTX_POPUP__.buildEnvironmentContext = buildEnvironmentContext;
 window.__RUNCTX_POPUP__.updateSettingsFromUI = updateSettingsFromUI;
 window.__RUNCTX_POPUP__.loadSettingsToUI = loadSettingsToUI;
 window.__RUNCTX_POPUP__.setupSettingsAutoSave = setupSettingsAutoSave;
+window.__RUNCTX_POPUP__.setupSpeedDetails = setupSpeedDetails;
+window.__RUNCTX_POPUP__.openSpeedDetailsModal = openSpeedDetailsModal;
+window.__RUNCTX_POPUP__.closeSpeedDetailsModal = closeSpeedDetailsModal;

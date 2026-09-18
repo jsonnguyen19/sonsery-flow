@@ -633,12 +633,22 @@
             <strong>Automation Speed</strong>
             <span>Adjust polling &amp; delay timing</span>
           </div>
-          <select id="speedModeSelect">
-            <option value="slow">Slow</option>
-            <option value="normal">Normal</option>
-            <option value="fast">Fast</option>
-            <option value="veryFast">Very Fast (no delay)</option>
-          </select>
+          <div class="speed-row-controls">
+            <button
+              id="speedDetailsBtn"
+              class="action-btn"
+              type="button"
+              title="Xem chi tiết thông số"
+            >
+              Chi tiết
+            </button>
+            <select id="speedModeSelect">
+              <option value="slow">Slow</option>
+              <option value="normal">Normal</option>
+              <option value="fast">Fast</option>
+              <option value="veryFast">Very Fast (no delay)</option>
+            </select>
+          </div>
         </div>
 
         <div class="section-divider">
@@ -723,6 +733,41 @@
               <option value="900">900</option>
               <option value="1000">1000</option>
             </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="speedDetailsModal" class="speed-modal-overlay" hidden>
+        <div
+          class="speed-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="speedDetailsTitle"
+        >
+          <div class="speed-modal-header">
+            <strong id="speedDetailsTitle">Automation Speed — Chi tiết thông số</strong>
+            <button id="speedDetailsClose" class="action-btn" type="button" aria-label="Đóng">
+              ✕
+            </button>
+          </div>
+          <div class="speed-modal-body">
+            <table class="speed-details-table">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th>Hệ số</th>
+                  <th>Delay auto-send</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody id="speedDetailsBody"></tbody>
+            </table>
+            <p class="speed-details-note">
+              <strong>Hệ số</strong> nhân với các mốc thời gian gốc (base ms).
+              <strong>Delay auto-send</strong> = <code>800ms × hệ số</code> — khoảng chờ giữa lúc
+              inject kết quả xong và lúc tự động bấm gửi. <strong>Very Fast (0)</strong> là chế độ
+              bypass: bỏ mọi delay, gửi ngay.
+            </p>
           </div>
         </div>
       </div>
