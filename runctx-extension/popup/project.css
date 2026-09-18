@@ -698,6 +698,15 @@ body:has(#tab-project.is-maximized) .tabs {
   flex-shrink: 0;
 }
 
+/* Search (name mode) row: single horizontal line, no trailing action button.
+   .proj-file-row defaults to column layout (for Git status rows), so override
+   here to keep icon + path inline and vertically centered. */
+.proj-file-row.proj-file-row-inline {
+  flex-direction: row;
+  align-items: center;
+  padding: 5px 8px;
+}
+
 .proj-row-action-btn {
   display: inline-flex;
   align-items: center;
