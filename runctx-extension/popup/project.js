@@ -558,7 +558,7 @@
     if (totalChanges === 0) {
       vis.innerHTML = `
         <div class="proj-state-empty">
-          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
+          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.7 2.7L16.5 9"></path></svg></span>
           <span>Working tree clean — no uncommitted changes.</span>
         </div>
       `;
@@ -1039,8 +1039,8 @@
     if (!diffText || !diffText.trim()) {
       vis.innerHTML = `
         <div class="proj-state-empty">
-          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 10 17l-5-5"></path><path d="M20 12a8 8 0 1 1-3.3-6.5"></path></svg></span>
-          <span>✨ Working tree clean — no uncommitted changes.</span>
+          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10"></path><path d="m14 4 3 3-3 3"></path><path d="M17 17H7"></path><path d="m10 14-3 3 3 3"></path></svg></span>
+          <span>Working tree clean — no uncommitted changes.</span>
         </div>
       `;
       return;
