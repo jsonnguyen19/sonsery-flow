@@ -4,7 +4,6 @@ let enabled = false;
 let payloadCount = 0;
 let resultCount = 0;
 let lastCodeHash = "";
-let lastSwitchHash = "";
 let lastResultHash = "";
 
 async function loadState() {
@@ -13,7 +12,6 @@ async function loadState() {
     "payloadCount",
     "resultCount",
     "lastCodeHash",
-    "lastSwitchHash",
     "lastResultHash",
   ]);
 
@@ -21,7 +19,6 @@ async function loadState() {
   payloadCount = Number(state.payloadCount || 0);
   resultCount = Number(state.resultCount || 0);
   lastCodeHash = String(state.lastCodeHash || "");
-  lastSwitchHash = String(state.lastSwitchHash || "");
   lastResultHash = String(state.lastResultHash || "");
 }
 
@@ -31,7 +28,6 @@ function getRuntimeState() {
     payloadCount,
     resultCount,
     lastCodeHash,
-    lastSwitchHash,
     lastResultHash,
   };
 }
@@ -44,14 +40,12 @@ function setRuntimeState(patch) {
     resultCount = Number(patch.resultCount || 0);
   if (Object.prototype.hasOwnProperty.call(patch, "lastCodeHash"))
     lastCodeHash = String(patch.lastCodeHash || "");
-  if (Object.prototype.hasOwnProperty.call(patch, "lastSwitchHash"))
-    lastSwitchHash = String(patch.lastSwitchHash || "");
   if (Object.prototype.hasOwnProperty.call(patch, "lastResultHash"))
     lastResultHash = String(patch.lastResultHash || "");
 }
 
-// Guard for the manual switch-retry tick (RUNCTX_REFRESH_SWITCH).
-// Declared before the listener so it is initialized when the handler runs.
+// Guard for the manual switch-retry (RUNCTX_REFRESH_SWITCH):
+// lấy payload switch cuối cùng trong chat rồi gửi sang tab bên kia.
 let pendingSwitchTick = false;
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -85,22 +79,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     pendingSwitchTick = true;
     (async () => {
       try {
-        await chrome.storage.local.remove("lastSwitchHash");
-        setRuntimeState({ lastSwitchHash: "" });
-        window.__RUNCTX__.PayloadStability.resetPendingPayload();
-        const tickResult = await __RUNCTX__.PayloadWatcher.copyPayloadIfNeeded({
-          getState: getRuntimeState,
-          setState: setRuntimeState,
-          onSwitch: handleSwitchPayload,
-        });
-        // tickResult.handled === true  -> switch fired successfully
-        // tickResult.handled === false -> switch payload found but not handled
-        // undefined                     -> no switch payload found at all
-        const handled = tickResult?.handled === true;
-        sendResponse({
-          ok: handled,
-          error: handled ? undefined : "No switch payload detected",
-        });
+        // Retry = lấy payload switch CUỐI CÙNG trong chat rồi gửi sang bên kia.
+        const payload = window.__RUNCTX__.PayloadDetector.getLastPayloadBlock();
+        if (!payload) {
+          sendResponse({ ok: false, error: "No payload found" });
+          return;
+        }
+
+        let isSwitch = false;
+        try {
+          const parsed = JSON.parse(payload);
+          isSwitch = parsed.type === "switch" || parsed.tool === "switch";
+        } catch {
+          // not JSON
+        }
+        if (!isSwitch) {
+          sendResponse({ ok: false, error: "Last payload is not a switch" });
+          return;
+        }
+
+        const handled = await handleSwitchPayload(payload);
+        sendResponse(handled ? { ok: true } : { ok: false, error: "Switch payload not handled" });
       } catch (e) {
         sendResponse({ ok: false, error: String(e?.message || e) });
       } finally {
@@ -716,8 +715,8 @@ async function handleSwitchPayload(payload) {
       } catch {
         hash = window.__RUNCTX__.HashUtils.hashText(payload);
       }
-      setRuntimeState({ lastSwitchHash: hash });
-      await chrome.storage.local.set({ lastSwitchHash: hash });
+      setRuntimeState({ lastCodeHash: hash });
+      await chrome.storage.local.set({ lastCodeHash: hash });
       return true;
     } else {
       if (showToasts) {

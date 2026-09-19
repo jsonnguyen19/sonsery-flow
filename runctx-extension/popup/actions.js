@@ -137,9 +137,9 @@ function setupSwitchRoleButton() {
   });
 }
 
-// Manual retry: ask the content script to clear lastSwitchHash and run one
-// payload tick immediately. Used when a switch payload was lost due to side
-// panel reload / service worker restart.
+// Manual retry: ask the content script to grab the LAST switch payload in the
+// chat and send it to the other tab. Used when a switch payload was lost due to
+// side panel reload / service worker restart.
 function setupRefreshSwitchButton() {
   const refreshSwitchBtn = document.getElementById("refreshSwitchBtn");
   if (!refreshSwitchBtn) return;
