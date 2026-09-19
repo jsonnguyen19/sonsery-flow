@@ -111,14 +111,19 @@ function setupRoleButtons() {
   });
 }
 
-// Manual switch: jump to the tab currently holding the target role.
+// Manual switch: jump to the tab currently holding the OTHER role.
 // Reuses the existing RUNCTX_SWITCH_TAB pipeline. No message is injected -
 // this is a plain tab jump so the user can continue manually.
-function setupGotoRoleButtons() {
-  const gotoDevBtn = document.getElementById("gotoDevBtn");
-  const gotoReviewerBtn = document.getElementById("gotoReviewerBtn");
+// The target is derived from the current role on this tab (set in renderRoleStatus):
+//   current=dev      -> target=reviewer
+//   current=reviewer -> target=dev
+function setupSwitchRoleButton() {
+  const switchRoleBtn = document.getElementById("switchRoleBtn");
+  if (!switchRoleBtn) return;
 
-  const gotoRole = async (target) => {
+  switchRoleBtn.addEventListener("click", async () => {
+    const target = switchRoleBtn.dataset.target;
+    if (!target) return;
     const result = await new Promise((resolve) => {
       chrome.runtime.sendMessage({ type: "RUNCTX_SWITCH_TAB", target, message: "" }, (res) =>
         resolve(res)
@@ -129,10 +134,7 @@ function setupGotoRoleButtons() {
     } else {
       toastInTab(`❌ ${result?.error || "Switch failed"}`, "error");
     }
-  };
-
-  gotoDevBtn.addEventListener("click", () => gotoRole("dev"));
-  gotoReviewerBtn.addEventListener("click", () => gotoRole("reviewer"));
+  });
 }
 
 function setupPinButton() {
@@ -171,6 +173,6 @@ function setupResetTokensButton() {
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.sendStateToTab = sendStateToTab;
 window.__RUNCTX_POPUP__.setupRoleButtons = setupRoleButtons;
-window.__RUNCTX_POPUP__.setupGotoRoleButtons = setupGotoRoleButtons;
+window.__RUNCTX_POPUP__.setupSwitchRoleButton = setupSwitchRoleButton;
 window.__RUNCTX_POPUP__.setupPinButton = setupPinButton;
 window.__RUNCTX_POPUP__.setupResetTokensButton = setupResetTokensButton;

@@ -37,8 +37,8 @@ if (window.__RUNCTX_POPUP__?.setupSpeedDetails) {
 // Setup role buttons
 setupRoleButtons();
 
-// Setup manual goto-role (switch tab) buttons
-setupGotoRoleButtons();
+// Setup switch-role button (jump to the other role's tab)
+setupSwitchRoleButton();
 
 // Setup pin button
 setupPinButton();

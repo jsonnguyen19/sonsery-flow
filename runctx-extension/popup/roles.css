@@ -71,9 +71,60 @@
   background: var(--text-mute);
 }
 
-/* Manual tab switch (Switch Tab section) */
-.goto-role-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Role row: 2 role buttons + switch icon button on the right */
+.role-row {
+  display: flex;
+  align-items: stretch;
   gap: var(--sp-2);
+}
+
+.role-row .role-buttons {
+  flex: 1;
+  min-width: 0;
+}
+
+.switch-role-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.switch-role-btn:hover:not(:disabled) {
+  background: var(--bg-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.switch-role-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.switch-role-btn .switch-role-icon {
+  flex-shrink: 0;
+  transition: transform 200ms ease;
+}
+
+.switch-role-btn:hover:not(:disabled) .switch-role-icon {
+  transform: rotate(180deg);
+}
+
+.switch-role-label {
+  line-height: 1;
 }

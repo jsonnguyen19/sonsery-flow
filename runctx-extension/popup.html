@@ -60,22 +60,34 @@
         <!-- Tab Role -->
         <div class="section-divider">
           <div class="section-header">Tab Role</div>
-          <div class="role-buttons">
-            <button id="setDevBtn" class="role-btn dev">Dev</button>
-            <button id="setReviewerBtn" class="role-btn reviewer">Reviewer</button>
+          <div class="role-row">
+            <div class="role-buttons">
+              <button id="setDevBtn" class="role-btn dev">Dev</button>
+              <button id="setReviewerBtn" class="role-btn reviewer">Reviewer</button>
+            </div>
+            <button id="switchRoleBtn" class="switch-role-btn" title="Switch to other role tab">
+              <svg
+                class="switch-role-icon"
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+              >
+                <path
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M3 5.5h8.5M9 3l2.5 2.5L9 8M13 10.5H4.5M7 8l-2.5 2.5L7 13"
+                />
+              </svg>
+              <span class="switch-role-label">Switch</span>
+            </button>
           </div>
           <div id="roleStatus">
             <span class="role-indicator none"></span>
             <span class="role-text">Not set</span>
-          </div>
-        </div>
-
-        <!-- Switch Tab (manual) -->
-        <div class="section-divider">
-          <div class="section-header">Switch Tab</div>
-          <div class="goto-role-buttons">
-            <button id="gotoDevBtn" class="action-btn">Switch to Dev</button>
-            <button id="gotoReviewerBtn" class="action-btn">Switch to Reviewer</button>
           </div>
         </div>
 

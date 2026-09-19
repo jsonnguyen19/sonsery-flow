@@ -25,6 +25,7 @@ async function renderRoleStatus() {
   const roleStatus = document.getElementById("roleStatus");
   const setDevBtn = document.getElementById("setDevBtn");
   const setReviewerBtn = document.getElementById("setReviewerBtn");
+  const switchRoleBtn = document.getElementById("switchRoleBtn");
 
   // Clear existing content
   roleStatus.innerHTML = "";
@@ -55,16 +56,37 @@ async function renderRoleStatus() {
     textSpan.textContent = `Dev (ID: ${sessionId})`;
     setDevBtn.classList.add("active");
     setReviewerBtn.classList.remove("active");
+    if (switchRoleBtn) {
+      const label = switchRoleBtn.querySelector(".switch-role-label");
+      if (label) label.textContent = "To Reviewer";
+      switchRoleBtn.dataset.target = "reviewer";
+      switchRoleBtn.disabled = false;
+      switchRoleBtn.title = "Switch to Reviewer tab";
+    }
   } else if (role === "reviewer") {
     indicator.className = "role-indicator reviewer";
     textSpan.textContent = `Reviewer (ID: ${sessionId})`;
     setReviewerBtn.classList.add("active");
     setDevBtn.classList.remove("active");
+    if (switchRoleBtn) {
+      const label = switchRoleBtn.querySelector(".switch-role-label");
+      if (label) label.textContent = "To Dev";
+      switchRoleBtn.dataset.target = "dev";
+      switchRoleBtn.disabled = false;
+      switchRoleBtn.title = "Switch to Dev tab";
+    }
   } else {
     indicator.className = "role-indicator none";
     textSpan.textContent = `Not set (ID: ${sessionId})`;
     setDevBtn.classList.remove("active");
     setReviewerBtn.classList.remove("active");
+    if (switchRoleBtn) {
+      const label = switchRoleBtn.querySelector(".switch-role-label");
+      if (label) label.textContent = "Switch";
+      switchRoleBtn.dataset.target = "";
+      switchRoleBtn.disabled = true;
+      switchRoleBtn.title = "Set a role first";
+    }
   }
 }
 

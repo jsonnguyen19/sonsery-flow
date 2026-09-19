@@ -70,7 +70,7 @@ const runctxGlobals = {
   // popup/actions.js
   sendStateToTab: "readonly",
   setupRoleButtons: "readonly",
-  setupGotoRoleButtons: "readonly",
+  setupSwitchRoleButton: "readonly",
   setupPinButton: "readonly",
   setupManualControls: "readonly",
   setupInjectButton: "readonly",
