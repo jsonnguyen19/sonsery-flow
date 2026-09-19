@@ -105,11 +105,11 @@ Token font (dùng qua `var(--font-sans)` / `var(--font-mono)`, **không hard-cod
 ### 3.1 Thứ tự load CSS (popup.html)
 
 ```
-base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css
+base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css → chat.css
 ```
 
 - `project.css` và `terminal.css` load **sau** `buttons.css` để có thể override `.action-btn` khi cần (như `.proj-btn-group .action-btn`).
-- File CSS mới của tab mới → chèn **cuối danh sách** (sau `terminal.css`).
+- File CSS mới của tab mới → chèn **cuối danh sách** (sau `terminal.css`/`chat.css`).
 - **Không** chèn CSS mới vào giữa — tránh phá cascade hiện có.
 
 ### 3.2 Thứ tự load JS (content_scripts trong manifest.json)
@@ -132,7 +132,8 @@ Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 - Settings: `#showToasts`, `#speedModeSelect`, `#shellSelect`, `#techStackSelect`, `#pmSelect`, `#maxResponseLength` — **option value giữ nguyên**.
 - Storage keys & message types: giữ nguyên.
 - Thứ tự load script: xem §3.1 (CSS) và §3.2 (JS). Ngoại lệ có kiểm soát: `popup/terminal.js` chèn **sau `popup/tabs.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.startTerminalPolling()` / `.stopTerminalPolling()` do `terminal.js` expose. CSS `popup/terminal.css` chèn sau `popup/project.css`.
-- Ngoại lệ **glow**: `.term-live-dot.on` được phép `box-shadow: 0 0 6px var(--success)` vì là liveness indicator. Không nhân rộng. Xem `ui-8-terminal-tab.md` §3.2.
+- Ngoại lệ **glow**: `.term-live-dot.on` và `.chat-live-dot.on` được phép `box-shadow: 0 0 6px var(--success)` vì là liveness indicator. Không nhân rộng. Xem `ui-8-terminal-tab.md` §3.2 và `ui-11-chat-tab.md` §3.2.
+- Ngoại lệ load order JS: `popup/chat.js` chèn **sau `popup/terminal.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.setChatTabActive()` do `chat.js` expose. CSS `popup/chat.css` chèn sau `popup/terminal.css`.
 
 ---
 
@@ -148,6 +149,7 @@ Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 | `ui-6-toast.md` | Toast system (in-tab) |
 | `ui-7-project.md` | Tab Project (git, tree, search, viewer) |
 | `ui-8-terminal-tab.md` | Tab Terminal (log viewer, semantic line) |
+| `ui-11-chat-tab.md` | Tab Chat (mirror DeepSeek chat DOM, HTML viewer) |
 | **`ui-9-component-library.md`** | **Style guide thực hành — code snippet cho mọi component + checklist thêm tab mới** |
 | **`ui-10-subtab-pattern.md`** | **Sub-tab vs tab chính vs segmented — khi nào dùng cái nào** |
 | `ui-terminal-logs.md` | Pipeline backend log (ring buffer, hook, endpoint) |

@@ -8,6 +8,7 @@ function setupTabs() {
     flow: document.getElementById("tab-flow"),
     project: document.getElementById("tab-project"),
     terminal: document.getElementById("tab-terminal"),
+    chat: document.getElementById("tab-chat"),
     skills: document.getElementById("tab-skills"),
     stats: document.getElementById("tab-stats"),
     settings: document.getElementById("tab-settings"),
@@ -46,6 +47,9 @@ function setupTabs() {
       // Vao tab terminal -> flush pending + poll ngay (hien logs moi ngay).
       // Roi tab -> gom lines vao pending (khong dung DOM) de tranh flood.
       window.__RUNCTX_POPUP__?.setTerminalTabActive?.(tabName === "terminal");
+
+      // Chat: polling LUON chay nen. Chi doi che do render khi vao/roi tab.
+      window.__RUNCTX_POPUP__?.setChatTabActive?.(tabName === "chat");
     });
   });
 }

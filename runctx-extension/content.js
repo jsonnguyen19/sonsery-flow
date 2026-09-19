@@ -67,6 +67,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_SCRAPE_CHAT") {
+    try {
+      const data = scrapeDeepSeekChat();
+      sendResponse({ ok: true, data });
+    } catch (e) {
+      sendResponse({ ok: false, error: String(e?.message || e) });
+    }
+    return true;
+  }
+
   if (message?.type === "RUNCTX_REFRESH_SWITCH") {
     if (pendingSwitchTick) {
       sendResponse({ ok: true, skipped: true });
@@ -104,6 +114,167 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 loadState();
+
+// ============================================================
+// DEEPSEEK CHAT SCRAPER (cho tab Chat trong side panel)
+// ============================================================
+// Lay snapshot DOM chat cua DeepSeek -> sanitize -> tra ve popup.
+// Selector dua tren DOM DeepSeek 2026 (da verify qua user cung cap):
+//   - Message wrapper: .ds-message
+//   - Assistant body:  .ds-markdown.ds-assistant-message-main-content
+//   - Action bar:      .ds-flex._0a3d93b (nut copy/regenerate/...)
+//   - User text:       .ds-message khong chua assistant body
+//
+// Sanitize: whitelist tag + attr. Loai bo script/style/iframe/svg/button.
+// Tra ve {messages:[{role, html}], hash}.
+
+const CHAT_SCRAPE_MAX_MESSAGES = 200;
+const CHAT_SANITIZE_ALLOWED_TAGS = new Set([
+  "P",
+  "BR",
+  "HR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "U",
+  "S",
+  "DEL",
+  "INS",
+  "MARK",
+  "CODE",
+  "PRE",
+  "UL",
+  "OL",
+  "LI",
+  "BLOCKQUOTE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TH",
+  "TD",
+  "A",
+  "IMG",
+  "SPAN",
+  "DIV",
+]);
+const CHAT_SANITIZE_ALLOWED_ATTRS = {
+  A: ["href", "title", "target", "rel"],
+  IMG: ["src", "alt", "title", "width", "height"],
+  // Tat ca cac tag khac: khong cho attr (tru class — se strip luon).
+};
+
+function sanitizeChatHtml(node) {
+  // Clone de khong pha DOM goc.
+  const clone = node.cloneNode(true);
+
+  // 1) Remove cac node khong mong muon (selector-level).
+  clone
+    .querySelectorAll(
+      ".ds-flex._0a3d93b, svg, script, style, iframe, noscript, button, [role='button'], [role='toolbar']"
+    )
+    .forEach((el) => el.remove());
+
+  // 2) Walk tree: chi giu whitelist tag + attr, con lai unwrap.
+  const walker = document.createTreeWalker(clone, NodeFilter.SHOW_ELEMENT, null);
+  const toUnwrap = [];
+  while (walker.nextNode()) {
+    const el = walker.currentNode;
+    const tag = el.tagName;
+    if (!CHAT_SANITIZE_ALLOWED_TAGS.has(tag)) {
+      toUnwrap.push(el);
+      continue;
+    }
+    // Strip attr ngoai whitelist.
+    const allowed = CHAT_SANITIZE_ALLOWED_ATTRS[tag] || [];
+    for (const attr of Array.from(el.attributes)) {
+      if (!allowed.includes(attr.name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+    // Guard href/src: chan javascript: va data: ngoai image.
+    if (tag === "A" && el.hasAttribute("href")) {
+      const href = el.getAttribute("href") || "";
+      if (/^\s*javascript:/i.test(href)) el.removeAttribute("href");
+      // Mo link ngoai tab moi an toan hon.
+      if (el.hasAttribute("href")) {
+        el.setAttribute("target", "_blank");
+        el.setAttribute("rel", "noopener noreferrer");
+      }
+    }
+    if (tag === "IMG" && el.hasAttribute("src")) {
+      const src = el.getAttribute("src") || "";
+      if (!/^(https?:|data:image\/)/i.test(src)) el.removeAttribute("src");
+    }
+  }
+  // Unwrap nguoc tu sau ve truoc (con truoc cha) de giu thu tu.
+  for (let i = toUnwrap.length - 1; i >= 0; i--) {
+    const el = toUnwrap[i];
+    const parent = el.parentNode;
+    if (!parent) continue;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  }
+  return clone.innerHTML;
+}
+
+function scrapeDeepSeekChat() {
+  const wrappers = Array.from(document.querySelectorAll(".ds-message"));
+  const limited = wrappers.slice(-CHAT_SCRAPE_MAX_MESSAGES);
+
+  const messages = [];
+  for (const wrap of limited) {
+    // Assistant body co class ds-assistant-message-main-content.
+    const assistantBody = wrap.querySelector(".ds-assistant-message-main-content");
+    const role = assistantBody ? "assistant" : "user";
+
+    // Body de scrape:
+    //  - assistant: .ds-markdown ben trong main-content (bo action bar).
+    //  - user: tim .ds-markdown khac, hoac fallback text trong wrapper.
+    let bodyEl = null;
+    if (role === "assistant") {
+      bodyEl =
+        wrap.querySelector(".ds-assistant-message-main-content .ds-markdown") ||
+        wrap.querySelector(".ds-assistant-message-main-content");
+    } else {
+      // User message: thu .ds-markdown (mot so version co), neu khong co
+      // thi lay toan bo text cua wrapper tru khi cac node action.
+      bodyEl = wrap.querySelector(".ds-markdown");
+    }
+
+    let html = "";
+    if (bodyEl) {
+      html = sanitizeChatHtml(bodyEl);
+    } else {
+      // Fallback: escape plain text cua wrapper.
+      const text = (wrap.textContent || "").trim();
+      if (!text) continue;
+      html = `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`;
+    }
+
+    if (!html.trim()) continue;
+    messages.push({ role, html });
+  }
+
+  // Hash don gian tu noi dung messages de dedup o popup.
+  // Khong dung crypto: chi can detect thay doi.
+  let hashInput = "";
+  for (const m of messages) hashInput += m.role + "\u0001" + m.html + "\u0002";
+  let h = 0;
+  for (let i = 0; i < hashInput.length; i++) {
+    h = (h * 31 + hashInput.charCodeAt(i)) | 0;
+  }
+  const hash = String(h) + ":" + messages.length;
+
+  return { messages, hash };
+}
 
 let payloadTickRunning = false;
 let resultTickRunning = false;
