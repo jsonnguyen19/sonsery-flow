@@ -713,19 +713,14 @@
             const filePath = row.getAttribute("data-file");
             const group = row.getAttribute("data-group");
             const key = `${group}:${filePath}`;
-            const stagedGroup = group === "staged";
             if (!state.statusDiffCache.has(key)) {
-              const Rpc = window.__RUNCTX__?.RpcClient;
-              if (Rpc) {
-                try {
-                  const res = await Rpc.gitDiff(filePath, { staged: stagedGroup });
-                  const u = unwrapRpc(res);
-                  state.statusDiffCache.set(key, u.ok ? u.item?.output || "" : `error: ${u.error}`);
-                  updateRowDiffDom(key);
-                } catch (e) {
-                  state.statusDiffCache.set(key, `error: ${e.message}`);
-                  updateRowDiffDom(key);
-                }
+              try {
+                const diff = await fetchRowDiff(filePath, group);
+                state.statusDiffCache.set(key, diff);
+                updateRowDiffDom(key);
+              } catch (e) {
+                state.statusDiffCache.set(key, `error: ${e.message}`);
+                updateRowDiffDom(key);
               }
             }
           });
@@ -751,7 +746,7 @@
       row.querySelectorAll("[data-action='toggle-diff']").forEach((el) => {
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          toggleRowDiff(rowKey, filePath, stagedGroup);
+          toggleRowDiff(rowKey, filePath, group);
         });
       });
 
@@ -790,8 +785,49 @@
     });
   }
 
+  // Build a synthetic unified diff for an UNTRACKED file.
+  // git diff khong thay untracked file (chua nam trong index) nen tra ve rong.
+  // Giong VSCode/Zed: hien thi toan bo noi dung file nhu diff toan-add.
+  async function buildUntrackedDiff(filePath) {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc || typeof Rpc.readFile !== "function") return "";
+    const res = await Rpc.readFile(filePath);
+    const u = unwrapRpc(res);
+    if (!u.ok) return `error: ${u.error || "failed to read file"}`;
+    const item = Array.isArray(u.item) ? u.item[0] : u.item;
+    if (!item || item.success === false) {
+      return `error: ${item?.error || "failed to read file"}`;
+    }
+    const content = item.content ?? "";
+    const rawLines = content.length ? content.replace(/\n$/, "").split("\n") : [];
+    const header = [
+      `diff --git a/${filePath} b/${filePath}`,
+      "new file mode 100644",
+      "--- /dev/null",
+      `+++ b/${filePath}`,
+      `@@ -0,0 +1,${rawLines.length} @@`,
+    ];
+    const body = rawLines.map((l) => `+${l}`);
+    return header.concat(body).join("\n");
+  }
+
+  // Fetch diff text for a status row.
+  // - untracked: doc file va tao synthetic diff (toan-add).
+  // - con lai: goi git diff (staged/unstaged).
+  async function fetchRowDiff(filePath, group) {
+    if (group === "untracked") {
+      return await buildUntrackedDiff(filePath);
+    }
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return "";
+    const stagedGroup = group === "staged";
+    const res = await Rpc.gitDiff(filePath, { staged: stagedGroup });
+    const u = unwrapRpc(res);
+    return u.ok ? u.item?.output || "" : `error: ${u.error}`;
+  }
+
   // Toggle inline diff for a status row (lazy-load + cache).
-  async function toggleRowDiff(rowKey, filePath, stagedGroup) {
+  async function toggleRowDiff(rowKey, filePath, group) {
     if (state.statusDiffOpen.has(rowKey)) {
       state.statusDiffOpen.delete(rowKey);
       updateRowDiffDom(rowKey);
@@ -802,15 +838,11 @@
     updateRowDiffDom(rowKey); // show "Loading…"
 
     if (!state.statusDiffCache.has(rowKey)) {
-      const Rpc = window.__RUNCTX__?.RpcClient;
-      if (Rpc) {
-        try {
-          const res = await Rpc.gitDiff(filePath, { staged: stagedGroup });
-          const u = unwrapRpc(res);
-          state.statusDiffCache.set(rowKey, u.ok ? u.item?.output || "" : `error: ${u.error}`);
-        } catch (e) {
-          state.statusDiffCache.set(rowKey, `error: ${e.message}`);
-        }
+      try {
+        const diff = await fetchRowDiff(filePath, group);
+        state.statusDiffCache.set(rowKey, diff);
+      } catch (e) {
+        state.statusDiffCache.set(rowKey, `error: ${e.message}`);
       }
     }
     updateRowDiffDom(rowKey);
