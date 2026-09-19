@@ -93,7 +93,9 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
     limit = int(params.get("limit", 20))
 
     if action == "status":
-        args = ["git", "status", "--porcelain=v1", "--branch"]
+        # -uall: liet ke TUNG file trong thu muc untracked (giong VSCode),
+        # khong de git gop ca thu muc thanh 1 dong "?? dir/".
+        args = ["git", "status", "--porcelain=v1", "--branch", "-uall"]
     elif action == "diff":
         target_path = params.get("path")
         staged = bool(params.get("staged", False))
