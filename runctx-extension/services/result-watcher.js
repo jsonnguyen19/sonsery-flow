@@ -85,6 +85,7 @@ window.__RUNCTX__.ResultWatcher = {
         window.__RUNCTX__.hideStickyToast("runctx-progress");
         window.__RUNCTX__.showToast("📥 Result received", "success");
       }
+      window.__RUNCTX__.playResultSound();
       // Consume result in manual mode to prevent repeated detection
       await window.__RUNCTX__.HttpBridgeTransport.consumeResult();
       // Update counters
@@ -151,6 +152,7 @@ window.__RUNCTX__.ResultWatcher = {
       window.__RUNCTX__.hideStickyToast("runctx-progress");
       window.__RUNCTX__.showToast("📥 Result received", "success");
     }
+    window.__RUNCTX__.playResultSound();
 
     // Track token usage
     try {

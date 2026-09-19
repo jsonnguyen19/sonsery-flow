@@ -57,6 +57,7 @@
         "utils/speed-config.js",
         "utils/speed.js",
         "utils/toast.js",
+        "utils/sound.js",
         "utils/logger.js",
         "transports/clipboard.js",
         "transports/http-bridge.js",
@@ -89,7 +90,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["mention/mention.css"],
+      "resources": ["mention/mention.css", "assets/sounds/ding.wav"],
       "matches": [
         "https://chatgpt.com/*",
         "https://gemini.google.com/*",

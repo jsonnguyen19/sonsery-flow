@@ -55,6 +55,9 @@ setupInjectButton();
 // Setup showToasts toggle
 setupShowToastsToggle();
 
+// Setup play-result-sound toggle
+setupPlayResultSoundToggle();
+
 // Setup reset tokens button
 setupResetTokensButton();
 
@@ -69,6 +72,9 @@ automationInput.addEventListener("change", sendStateToTab);
 
 // Load showToasts state
 loadShowToastsState();
+
+// Load play-result-sound state
+loadPlayResultSoundState();
 
 // Load settings after DOM is ready
 setTimeout(() => {

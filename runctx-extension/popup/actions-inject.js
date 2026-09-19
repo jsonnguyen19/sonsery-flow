@@ -108,8 +108,27 @@ async function loadShowToastsState() {
   }
 }
 
+function setupPlayResultSoundToggle() {
+  const toggle = document.getElementById("playResultSound");
+  if (!toggle) return;
+  toggle.addEventListener("change", async () => {
+    await chrome.storage.local.set({ playResultSound: toggle.checked });
+  });
+}
+
+async function loadPlayResultSoundState() {
+  const state = await chrome.storage.local.get(["playResultSound"]);
+  const enabled = state.playResultSound === true;
+  const toggle = document.getElementById("playResultSound");
+  if (toggle) {
+    toggle.checked = enabled;
+  }
+}
+
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.setupInjectButton = setupInjectButton;
 window.__RUNCTX_POPUP__.setupShowToastsToggle = setupShowToastsToggle;
 window.__RUNCTX_POPUP__.loadShowToastsState = loadShowToastsState;
+window.__RUNCTX_POPUP__.setupPlayResultSoundToggle = setupPlayResultSoundToggle;
+window.__RUNCTX_POPUP__.loadPlayResultSoundState = loadPlayResultSoundState;

@@ -77,6 +77,8 @@ const runctxGlobals = {
   setupInjectButton: "readonly",
   setupShowToastsToggle: "readonly",
   loadShowToastsState: "readonly",
+  setupPlayResultSoundToggle: "readonly",
+  loadPlayResultSoundState: "readonly",
   setupResetTokensButton: "readonly",
 };
 
