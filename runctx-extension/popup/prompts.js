@@ -348,6 +348,8 @@ Exclude: \`node_modules\`, \`.git\`, \`.next\`, \`dist\`, \`build\`, \`coverage\
 
 Với shell search (\`rg\`, \`grep\`, \`find\`), phải áp dụng exclusions.
 
+Path restrictions phụ thuộc setting **Global Access** trong Settings tab (user quyết định).
+
 ---
 
 ## FILE SIZE RULES
