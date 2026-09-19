@@ -443,7 +443,16 @@ async function handleSwitchTab(target, message) {
       await chrome.scripting.executeScript({
         target: { tabId: targetTabId },
         func: (msg) => {
-          // Try to inject message into chat input
+          // Uu tien DomTransport -> di qua AdapterRegistry.getChatInput()
+          // + native setter + beforeinput/input/change/keyup.
+          // Can thiet cho React controlled composer (Qwen, ChatGPT, Claude...).
+          const transport = window.__RUNCTX__?.DomTransport;
+          if (transport?.inject) {
+            const ok = transport.inject(msg);
+            if (ok) return true;
+          }
+
+          // Fallback: selector generic (giu nguyen behavior cu).
           const selectors = [
             'div[contenteditable="true"]',
             "textarea",

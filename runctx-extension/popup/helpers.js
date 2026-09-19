@@ -92,6 +92,17 @@ async function injectContext(tabId, contextText) {
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: (text) => {
+        // Uu tien DomTransport -> di qua AdapterRegistry.getChatInput()
+        // (native setter + beforeinput/input/change/keyup). Can thiet cho
+        // React controlled composer (Qwen, ChatGPT, Claude...).
+        const transport = window.__RUNCTX__?.DomTransport;
+        if (transport?.inject) {
+          const ok = transport.inject(text);
+          if (ok) return true;
+        }
+
+        // Fallback: selector generic (giu nguyen behavior cu cho site
+        // khong co adapter match hoac DomTransport fail).
         const selectors = [
           'div[contenteditable="true"]',
           "textarea",
@@ -143,18 +154,27 @@ async function getCurrentInputContent(tabId) {
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
-        const selectors = [
-          'div[contenteditable="true"]',
-          "textarea",
-          '[contenteditable="true"]',
-          "#prompt-textarea",
-          '[data-testid="prompt-textarea"]',
-        ];
-
+        // Uu tien adapter cua site hien tai (Qwen/Gemini/DeepSeek...).
         let target = null;
-        for (const selector of selectors) {
-          target = document.querySelector(selector);
-          if (target) break;
+        try {
+          target = window.__RUNCTX__?.AdapterRegistry?.getChatInput?.() || null;
+        } catch {
+          target = null;
+        }
+
+        // Fallback: selector generic (giu behavior cu).
+        if (!target) {
+          const selectors = [
+            'div[contenteditable="true"]',
+            "textarea",
+            '[contenteditable="true"]',
+            "#prompt-textarea",
+            '[data-testid="prompt-textarea"]',
+          ];
+          for (const selector of selectors) {
+            target = document.querySelector(selector);
+            if (target) break;
+          }
         }
 
         if (!target) return "";
