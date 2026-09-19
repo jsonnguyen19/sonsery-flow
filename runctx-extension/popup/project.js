@@ -558,7 +558,8 @@
     if (totalChanges === 0) {
       vis.innerHTML = `
         <div class="proj-state-empty">
-          <span>✨ Working tree clean — no uncommitted changes.</span>
+          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
+          <span>Working tree clean — no uncommitted changes.</span>
         </div>
       `;
       return;
