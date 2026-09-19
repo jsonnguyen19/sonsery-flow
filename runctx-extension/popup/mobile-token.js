@@ -52,13 +52,13 @@
       const input = $("mobileExtTokenInput");
       if (typeof token === "string" && token) {
         if (input && !input.value) input.value = token;
-        setStatus("on", `Đã set: ${maskToken(token)}`);
+        setStatus("on", `Set: ${maskToken(token)}`);
       } else {
-        setStatus("off", "Chưa set token");
+        setStatus("off", "No token set");
       }
     } catch (e) {
       log("load failed:", e);
-      setStatus("off", "Không đọc được storage");
+      setStatus("off", "Storage read failed");
     }
   }
 
@@ -67,16 +67,16 @@
     if (!input) return;
     const value = input.value.trim();
     if (!value) {
-      setStatus("off", "Token rỗng — nhập gì đó đã");
+      setStatus("off", "Token is empty — paste something first");
       return;
     }
     try {
       await chrome.storage.local.set({ [TOKEN_KEY]: value });
-      setStatus("on", `Đã lưu: ${maskToken(value)}`);
+      setStatus("on", `Saved: ${maskToken(value)}`);
       log("saved token", maskToken(value));
     } catch (e) {
       log("save failed:", e);
-      setStatus("off", "Lưu thất bại");
+      setStatus("off", "Save failed");
     }
   }
 
@@ -85,11 +85,11 @@
       await chrome.storage.local.remove([TOKEN_KEY]);
       const input = $("mobileExtTokenInput");
       if (input) input.value = "";
-      setStatus("off", "Đã xoá token");
+      setStatus("off", "Token cleared");
       log("cleared token");
     } catch (e) {
       log("clear failed:", e);
-      setStatus("off", "Xoá thất bại");
+      setStatus("off", "Clear failed");
     }
   }
 
@@ -115,9 +115,9 @@
       if (area !== "local" || !changes[TOKEN_KEY]) return;
       const next = changes[TOKEN_KEY].newValue;
       if (typeof next === "string" && next) {
-        setStatus("on", `Đã set: ${maskToken(next)}`);
+        setStatus("on", `Set: ${maskToken(next)}`);
       } else {
-        setStatus("off", "Chưa set token");
+        setStatus("off", "No token set");
       }
     });
   } catch {
