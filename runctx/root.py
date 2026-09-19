@@ -17,13 +17,27 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME
+from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME, GLOBAL_ACCESS_FILE_NAME
 
 # Fallback khi watchctx chưa ghi PWD file (vd: chạy test, chạy lần đầu).
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
 PWD_FILE = STATE_DIR / "watchctx.pwd"
 ACTIVE_ROOT_FILE = STATE_DIR / "watchctx.active-root"
+GLOBAL_ACCESS_FILE = STATE_DIR / GLOBAL_ACCESS_FILE_NAME
+
+
+def is_global_access_enabled() -> bool:
+    """True neu user da bat 'Global Access' trong Settings tab.
+
+    Doc state file watchctx.global-access. Bat ky loi doc nao (file thieu,
+    OSError) → coi nhu TAT (mac dinh an toan: chi trong pwd).
+    """
+    try:
+        raw = GLOBAL_ACCESS_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return raw == "1"
 
 
 def _read_root_file(path: Path) -> Path | None:
@@ -45,6 +59,9 @@ def get_base_root() -> Path:
 
     Fallback về PACKAGE_ROOT nếu watchctx.pwd chưa có / invalid.
     Đây là root mà user thấy khi chọn ". (workspace)" trong Root Bar.
+
+    LUON la project context (khong phu thuoc Global Access). Global Access
+    chi noi long path validation o tang resolve, khong doi project root.
     """
     pwd_root = _read_root_file(PWD_FILE)
     return pwd_root if pwd_root is not None else PACKAGE_ROOT
@@ -92,3 +109,42 @@ def clear_active_root() -> None:
         ACTIVE_ROOT_FILE.unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def set_global_access(enabled: bool) -> None:
+    """Ghi/xoa state file Global Access. Caller validate `enabled` la bool."""
+    if enabled:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        GLOBAL_ACCESS_FILE.write_text("1", encoding="utf-8")
+    else:
+        GLOBAL_ACCESS_FILE.unlink(missing_ok=True)
+
+
+def clear_global_access() -> None:
+    """Xoa state file Global Access (dung khi watchctx exit). Best-effort."""
+    try:
+        GLOBAL_ACCESS_FILE.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def resolve_tool_path(value: str) -> Path:
+    """Resolve path cho tool file (stat/read/list/tree/search).
+
+    - Global Access OFF: ghep vao project root → path relative trong pwd.
+      Absolute/'..' se bi caller (safe_path / _resolve_within_root) chan.
+    - Global Access ON: tra Path(value).expanduser().resolve() — ho tro
+      ca '~', absolute, '..', va file ngoai pwd.
+
+    Luu y ve error handling: ham nay CO THE raise OSError tu resolve() khi
+    path invalid hoac permission denied. Caller (handle_stat, handle_read_file,
+    handle_list, handle_search) da catch OSError/Exception va tra dict
+    {success: False, error: ...} cho client → khong can wrap them o day.
+
+    Luu y ve '~': expanduser() chi duoc goi khi global ON vi khi OFF moi
+    path phai la relative trong pwd (Path('~/x') khi OFF se bi coi la
+    literal dirname '~', caller se chan lai).
+    """
+    if is_global_access_enabled():
+        return Path(value).expanduser().resolve()
+    return get_project_root() / value

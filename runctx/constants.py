@@ -15,10 +15,13 @@ RPC_TOOLS = {
     "read",
     "roots",
     "git_root",
+    "get_global_access",
+    "set_global_access",
 }
 
 CONFIG_DIR_NAME = ".config"
 CONFIG_APP_NAME = "sonsery"
+GLOBAL_ACCESS_FILE_NAME = "watchctx.global-access"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
 

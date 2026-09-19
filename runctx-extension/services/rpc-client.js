@@ -114,4 +114,14 @@ window.__RUNCTX__.RpcClient = {
   setGitRoot(path) {
     return this.call("git_root", { path });
   },
+
+  // ===== Global Access =====
+
+  getGlobalAccess() {
+    return this.call("get_global_access", {});
+  },
+
+  setGlobalAccess(enabled) {
+    return this.call("set_global_access", { enabled: !!enabled });
+  },
 };

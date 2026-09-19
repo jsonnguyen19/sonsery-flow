@@ -62,12 +62,60 @@ async function getEnvSettings() {
     techStack: "auto",
     packageManager: "auto",
     autoInject: true,
+    globalAccess: false,
   };
   if (!data[SETTINGS_KEY]) {
     await chrome.storage.local.set({ [SETTINGS_KEY]: defaultSettings });
     return defaultSettings;
   }
   return { ...defaultSettings, ...data[SETTINGS_KEY] };
+}
+
+// ============================================================
+// GLOBAL ACCESS — sync toggle <-> backend state file qua RPC
+// ============================================================
+
+// Debounce timer cho sync RPC khi user toggle lien tuc. Chi request cuoi
+// cung sau khoang debounce moi duoc gui, tranh race condition last-write-wins
+// nham gia tri.
+let _globalAccessSyncTimer = null;
+let _globalAccessPendingValue = null;
+const GLOBAL_ACCESS_SYNC_DEBOUNCE_MS = 250;
+
+async function syncGlobalAccessToBackend(enabled) {
+  _globalAccessPendingValue = !!enabled;
+  if (_globalAccessSyncTimer) clearTimeout(_globalAccessSyncTimer);
+  _globalAccessSyncTimer = setTimeout(async () => {
+    const valueToSend = _globalAccessPendingValue;
+    _globalAccessSyncTimer = null;
+    _globalAccessPendingValue = null;
+
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    try {
+      const res = await Rpc.setGlobalAccess(valueToSend);
+      if (!res?.ok) {
+        console.warn("[popup] setGlobalAccess failed:", res?.error);
+      }
+    } catch (e) {
+      console.warn("[popup] setGlobalAccess error:", e);
+    }
+  }, GLOBAL_ACCESS_SYNC_DEBOUNCE_MS);
+}
+
+async function loadGlobalAccessFromBackend() {
+  const Rpc = window.__RUNCTX__?.RpcClient;
+  if (!Rpc) return null;
+  try {
+    const res = await Rpc.getGlobalAccess();
+    if (!res?.ok) return null;
+    // Response shape: { success, data: [{ enabled }] }
+    const item = Array.isArray(res.data) ? res.data[0] : res.data;
+    if (item && typeof item.enabled === "boolean") return item.enabled;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 async function saveEnvSettings(settings) {
@@ -158,6 +206,7 @@ async function updateSettingsFromUI() {
   const techSelect = document.getElementById("techStackSelect");
   const pmSelect = document.getElementById("pmSelect");
   const maxLengthSelect = document.getElementById("maxResponseLength");
+  const globalAccessInput = document.getElementById("globalAccess");
 
   const settings = {
     shell: shellSelect?.value || "auto",
@@ -165,6 +214,9 @@ async function updateSettingsFromUI() {
     packageManager: pmSelect?.value || "auto",
     maxResponseLength: parseInt(maxLengthSelect?.value) || 0,
   };
+  if (globalAccessInput) {
+    settings.globalAccess = !!globalAccessInput.checked;
+  }
 
   const existing = await getEnvSettings();
   const merged = { ...existing, ...settings };
@@ -201,6 +253,21 @@ async function loadSettingsToUI() {
     maxLengthSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  // Global Access: uu tien doc tu backend (source of truth). Neu backend
+  // khong phan hoi, fallback ve gia tri da luu trong chrome.storage.
+  const globalAccessInput = document.getElementById("globalAccess");
+  if (globalAccessInput) {
+    const backendVal = await loadGlobalAccessFromBackend();
+    const enabled = backendVal !== null ? backendVal : !!settings.globalAccess;
+    globalAccessInput.checked = enabled;
+    // Sync lai storage cho khop voi backend (truong hop state file bi xoa
+    // khi watchctx restart, hoac user bat truc tiep qua API).
+    if (enabled !== !!settings.globalAccess) {
+      const merged = { ...settings, globalAccess: enabled };
+      await saveEnvSettings(merged);
+    }
+  }
+
   if (speedModeSelect) {
     const mode = await getSpeedMode();
     speedModeSelect.value = mode;
@@ -214,6 +281,7 @@ function setupSettingsAutoSave() {
   const maxLengthSelect = document.getElementById("maxResponseLength");
   const speedModeSelect = document.getElementById("speedModeSelect");
   const themeSelect = document.getElementById("themeSelect");
+  const globalAccessInput = document.getElementById("globalAccess");
 
   if (themeSelect) {
     themeSelect.addEventListener("change", async () => {
@@ -237,6 +305,13 @@ function setupSettingsAutoSave() {
   }
   if (maxLengthSelect) {
     maxLengthSelect.addEventListener("change", saveAndUpdate);
+  }
+  if (globalAccessInput) {
+    globalAccessInput.addEventListener("change", async () => {
+      // Ghi vao storage truoc, roi sync sang backend qua RPC.
+      await saveAndUpdate();
+      await syncGlobalAccessToBackend(globalAccessInput.checked);
+    });
   }
   if (speedModeSelect) {
     speedModeSelect.addEventListener("change", async () => {
@@ -337,6 +412,8 @@ window.__RUNCTX_POPUP__.applyTheme = applyTheme;
 window.__RUNCTX_POPUP__.initTheme = initTheme;
 window.__RUNCTX_POPUP__.getEnvSettings = getEnvSettings;
 window.__RUNCTX_POPUP__.saveEnvSettings = saveEnvSettings;
+window.__RUNCTX_POPUP__.syncGlobalAccessToBackend = syncGlobalAccessToBackend;
+window.__RUNCTX_POPUP__.loadGlobalAccessFromBackend = loadGlobalAccessFromBackend;
 window.__RUNCTX_POPUP__.getShellDisplay = getShellDisplay;
 window.__RUNCTX_POPUP__.getTechDisplay = getTechDisplay;
 window.__RUNCTX_POPUP__.getPmDisplay = getPmDisplay;

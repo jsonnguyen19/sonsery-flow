@@ -12,6 +12,7 @@ from .constants import RPC_TOOLS
 from .dispatcher import process_payload
 from .root import get_base_root as _get_base_root
 from .root import get_project_root as _get_project_root
+from .root import is_global_access_enabled as _is_global_access_enabled
 from .utils.fs import EXCLUDED_DIRS
 
 
@@ -48,6 +49,15 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     """
     if not isinstance(value, str) or not value:
         raise RpcError(400, "'path' must be a non-empty string")
+
+    # Global Access: cho phep absolute + '..' + '~' + excluded dirs.
+    # Chi con validate kieu du lieu va resolve (khong check root boundary).
+    if _is_global_access_enabled():
+        raw = Path(value).expanduser()
+        try:
+            return raw.resolve()
+        except OSError as exc:
+            raise RpcError(400, f"cannot resolve path: {exc}") from exc
 
     raw = Path(value)
     if raw.is_absolute():

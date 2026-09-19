@@ -10,7 +10,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 2. read: đọc file
    {"tool": "read", "files": [
-       {"path": "config.js", "start": 10, "end": 25}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "config.js", "start": 10, "end": 25},
        {"path": "package.json"}, // đọc toàn bộ (không start/end)
        {"path": "src/index.js", "start": 1, "end": 50}, // ⚠️ start/end là số dòng (1-based)
        ...
@@ -20,13 +20,13 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 3. replace: sửa file
    {"tool": "replace", "files": [
        {"path": "file1.js", "search": "cũ", "replace": "mới"}, // ⚠️ search phải match ĐÚNG 1 lần
-       {"path": "file2.js", "search": "cũ", "replace": "mới"}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "file2.js", "search": "cũ", "replace": "mới"},
        ...
    ]}
 
 4. write: tạo/ghi file
    {"tool": "write", "files": [
-       {"path": "file1.js", "content": "..."}, // ⚠️ path: relative, KHÔNG absolute
+       {"path": "file1.js", "content": "..."},
        {"path": "file2.js", "content": "..."}, // ⚠️ content sẽ tự thêm newline cuối
        ...
    ]}
@@ -829,14 +829,13 @@ log('If branch:', isTrue ? 'TRUE' : 'FALSE')
 - **Fix từng lỗi** một, không fix nhiều lỗi cùng lúc`;
 
 // Expose to window for other scripts
-window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
-window.__RUNCTX_POPUP__.AGENTCTX_CONTENT = AGENTCTX_CONTENT;
-window.__RUNCTX_POPUP__.DEV_CONTENT = DEV_CONTENT;
-window.__RUNCTX_POPUP__.REVIEWER_CONTENT = REVIEWER_CONTENT;
-window.__RUNCTX_POPUP__.PAYLOAD_SKILL_CONTENT = PAYLOAD_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.DEV_SKILL_CONTENT = DEV_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.REVIEWER_SKILL_CONTENT = REVIEWER_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.PROJECT_CHECK_SKILL_CONTENT = PROJECT_CHECK_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.TEST_WRITING_SKILL_CONTENT = TEST_WRITING_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.REFACTOR_SKILL_CONTENT = REFACTOR_SKILL_CONTENT;
-window.__RUNCTX_POPUP__.DEBUGGING_SKILL_CONTENT = DEBUGGING_SKILL_CONTENT;
+window.AGENTCTX_CONTENT = AGENTCTX_CONTENT;
+window.DEV_CONTENT = DEV_CONTENT;
+window.REVIEWER_CONTENT = REVIEWER_CONTENT;
+window.PAYLOAD_SKILL_CONTENT = PAYLOAD_SKILL_CONTENT;
+window.DEV_SKILL_CONTENT = DEV_SKILL_CONTENT;
+window.REVIEWER_SKILL_CONTENT = REVIEWER_SKILL_CONTENT;
+window.PROJECT_CHECK_SKILL_CONTENT = PROJECT_CHECK_SKILL_CONTENT;
+window.TEST_WRITING_SKILL_CONTENT = TEST_WRITING_SKILL_CONTENT;
+window.REFACTOR_SKILL_CONTENT = REFACTOR_SKILL_CONTENT;
+window.DEBUGGING_SKILL_CONTENT = DEBUGGING_SKILL_CONTENT;
