@@ -191,10 +191,11 @@ function buildEnvironmentContext(settings) {
     if (pmName) parts.push(`pm=${pmName}`);
   }
 
-  // Add max response length limit if set (> 0)
+  // Add max response length limit if set (> 0). Phrased as a plain
+  // instruction so the AI understands it as a constraint on its own reply.
   const maxLen = settings?.maxResponseLength || 0;
   if (maxLen > 0) {
-    parts.push(`maxResponse=${maxLen}`);
+    parts.push(`the response payload must be under an estimated ${maxLen} tokens`);
   }
 
   if (parts.length === 0) return "";

@@ -34,17 +34,6 @@
     return `${t.slice(0, 6)}…${t.slice(-4)}`;
   }
 
-  function setStatus(kind, text) {
-    const dot = $("mobileExtTokenDot");
-    const label = $("mobileExtTokenStatusText");
-    if (dot) {
-      dot.classList.remove("on", "off");
-      if (kind === "on") dot.classList.add("on");
-      else if (kind === "off") dot.classList.add("off");
-    }
-    if (label) label.textContent = text;
-  }
-
   async function loadToken() {
     try {
       const data = await chrome.storage.local.get([TOKEN_KEY]);
@@ -52,13 +41,9 @@
       const input = $("mobileExtTokenInput");
       if (typeof token === "string" && token) {
         if (input && !input.value) input.value = token;
-        setStatus("on", `Set: ${maskToken(token)}`);
-      } else {
-        setStatus("off", "No token set");
       }
     } catch (e) {
       log("load failed:", e);
-      setStatus("off", "Storage read failed");
     }
   }
 
@@ -66,17 +51,12 @@
     const input = $("mobileExtTokenInput");
     if (!input) return;
     const value = input.value.trim();
-    if (!value) {
-      setStatus("off", "Token is empty — paste something first");
-      return;
-    }
+    if (!value) return;
     try {
       await chrome.storage.local.set({ [TOKEN_KEY]: value });
-      setStatus("on", `Saved: ${maskToken(value)}`);
       log("saved token", maskToken(value));
     } catch (e) {
       log("save failed:", e);
-      setStatus("off", "Save failed");
     }
   }
 
@@ -85,11 +65,9 @@
       await chrome.storage.local.remove([TOKEN_KEY]);
       const input = $("mobileExtTokenInput");
       if (input) input.value = "";
-      setStatus("off", "Token cleared");
       log("cleared token");
     } catch (e) {
       log("clear failed:", e);
-      setStatus("off", "Clear failed");
     }
   }
 
@@ -107,21 +85,6 @@
         }
       });
     }
-  }
-
-  // Theo dõi token đổi (nếu bị đổi từ nơi khác) -> refresh status.
-  try {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local" || !changes[TOKEN_KEY]) return;
-      const next = changes[TOKEN_KEY].newValue;
-      if (typeof next === "string" && next) {
-        setStatus("on", `Set: ${maskToken(next)}`);
-      } else {
-        setStatus("off", "No token set");
-      }
-    });
-  } catch {
-    /* noop */
   }
 
   function init() {

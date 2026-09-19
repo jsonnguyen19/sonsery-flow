@@ -250,15 +250,19 @@
     }
   }
 
+  window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+  window.__RUNCTX_POPUP__.setChatTabActive = setChatTabActive;
+  window.__RUNCTX_POPUP__.startChatPolling = startBackgroundPolling;
+
+  // Unplugged when the chatTab feature flag is off: no DOM is present and
+  // polling must not start. Flip window.__RUNCTX_FLAGS__.chatTab to re-enable.
+  if (window.__RUNCTX_FLAGS__?.chatTab !== true) return;
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bindControls);
   } else {
     bindControls();
   }
-
-  window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
-  window.__RUNCTX_POPUP__.setChatTabActive = setChatTabActive;
-  window.__RUNCTX_POPUP__.startChatPolling = startBackgroundPolling;
 
   function initPolling() {
     startBackgroundPolling();

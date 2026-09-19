@@ -43,30 +43,3 @@
   padding: 6px 12px;
   white-space: nowrap;
 }
-
-.mobile-token-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-mute);
-  margin-top: 4px;
-}
-
-.mobile-token-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-mute);
-  flex: 0 0 auto;
-}
-
-.mobile-token-dot.on {
-  background: var(--success);
-  box-shadow: 0 0 6px var(--success);
-}
-
-.mobile-token-dot.off {
-  background: var(--danger);
-}

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="popup/terminal.css" />
     <link rel="stylesheet" href="popup/chat.css" />
     <link rel="stylesheet" href="popup/mobile-token.css" />
+    <script src="popup/features.js"></script>
     <script src="popup/theme-init.js"></script>
   </head>
   <body>
@@ -26,7 +27,7 @@
       </section>
 
       <!-- Tabs -->
-      <div class="tabs">
+      <div class="tabs" id="tabsBar">
         <button class="tab-btn active" data-tab="flow">Flow</button>
         <button class="tab-btn" data-tab="project">Project</button>
         <button class="tab-btn" data-tab="terminal">Terminal</button>
@@ -34,6 +35,18 @@
         <button class="tab-btn" data-tab="skills">Skills</button>
         <button class="tab-btn" data-tab="stats">Stats</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
+        <div class="tabs-overflow" id="tabsOverflow">
+          <button
+            class="tab-btn tabs-overflow-btn"
+            id="tabsOverflowBtn"
+            title="More tabs"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >
+            ⋯
+          </button>
+          <div class="tabs-overflow-menu" id="tabsOverflowMenu" hidden></div>
+        </div>
       </div>
 
       <!-- Tab: Flow -->
@@ -798,7 +811,7 @@
               <span>Default shell for commands</span>
             </div>
             <select id="shellSelect">
-              <option value="auto">Auto-detect</option>
+              <option value="auto">Auto</option>
               <option value="bash">Bash</option>
               <option value="zsh">Zsh</option>
               <option value="powershell">PowerShell</option>
@@ -859,7 +872,7 @@
           <div class="row">
             <div class="label">
               <strong>Max Response Length</strong>
-              <span>Limit AI response tokens</span>
+              <span>Estimated max tokens per response</span>
             </div>
             <select id="maxResponseLength">
               <option value="0">Unlimited</option>
@@ -896,10 +909,6 @@
               <button id="mobileExtTokenClear" class="action-btn" type="button" title="Clear">
                 Clear
               </button>
-            </div>
-            <div id="mobileExtTokenStatus" class="mobile-token-status">
-              <span class="mobile-token-dot" id="mobileExtTokenDot"></span>
-              <span id="mobileExtTokenStatusText">No token set</span>
             </div>
           </div>
         </div>
