@@ -32,7 +32,18 @@ window.__RUNCTX__.PayloadWatcher = {
       payloadHash = window.__RUNCTX__.HashUtils.hashText(payload);
     }
 
-    if (payloadHash === state.lastCodeHash) {
+    // Determine payload kind EARLY so we can pick the right dedup key.
+    // switch payloads use lastSwitchHash; everything else uses lastCodeHash.
+    let isSwitchPayload = false;
+    try {
+      const parsed = JSON.parse(payload);
+      isSwitchPayload = parsed.type === "switch" || parsed.tool === "switch";
+    } catch {
+      // not JSON -> treat as normal payload
+    }
+    const cmpHash = isSwitchPayload ? state.lastSwitchHash : state.lastCodeHash;
+
+    if (payloadHash === cmpHash) {
       return;
     }
 
@@ -50,24 +61,48 @@ window.__RUNCTX__.PayloadWatcher = {
       stableHash = window.__RUNCTX__.HashUtils.hashText(stablePayload.payload);
     }
 
-    if (stableHash === state.lastCodeHash) {
+    // Re-evaluate switch-ness on the STABLE payload (must match the earlier check).
+    let stableIsSwitch = isSwitchPayload;
+    if (!stableIsSwitch) {
+      try {
+        const parsedStable = JSON.parse(stablePayload.payload);
+        stableIsSwitch = parsedStable.type === "switch" || parsedStable.tool === "switch";
+      } catch {
+        // not JSON -> normal payload
+      }
+    }
+    const cmpStableHash = stableIsSwitch ? state.lastSwitchHash : state.lastCodeHash;
+
+    if (stableHash === cmpStableHash) {
       return;
     }
 
     // Check for switch payload
-    try {
-      const parsed = JSON.parse(stablePayload.payload);
-      if (parsed.type === "switch" || parsed.tool === "switch") {
-        if (onSwitch) {
-          const handled = await onSwitch(stablePayload.payload);
-          if (handled) {
-            window.__RUNCTX__.PayloadStability.resetPendingPayload();
-            return;
-          }
+    if (stableIsSwitch) {
+      let handled = false;
+      if (onSwitch) {
+        handled = await onSwitch(stablePayload.payload);
+        if (handled) {
+          window.__RUNCTX__.PayloadStability.resetPendingPayload();
+          return { handled: true };
         }
+      } else {
+        // A switch payload was found but the caller did not provide onSwitch.
+        // This is a programming error (content.js always passes it), so log
+        // loudly instead of silently swallowing the payload into a poison hash.
+        window.__RUNCTX__.Logger?.warn?.("Switch payload detected but onSwitch not provided", {
+          hash: stableHash,
+        });
       }
-    } catch {
-      // Not JSON or invalid, proceed with normal copy
+      // switch payload but NOT handled (target not set / target tab closed / parse fail).
+      // Write a POISON hash so the next tick does not re-fire onSwitch every 700ms
+      // (which would spam RUNCTX_SWITCH_TAB + toasts). User can retry manually via
+      // the Retry button, which clears lastSwitchHash before running one tick.
+      setState({ lastSwitchHash: stableHash });
+      await chrome.storage.local.set({ lastSwitchHash: stableHash });
+      // Do NOT fall through to clipboard copy: a switch payload pasted as text
+      // would pollute the composer.
+      return { handled: false };
     }
 
     const copied = await window.__RUNCTX__.ClipboardTransport.write(stablePayload.payload);

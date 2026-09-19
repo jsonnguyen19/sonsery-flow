@@ -40,6 +40,9 @@ setupRoleButtons();
 // Setup switch-role button (jump to the other role's tab)
 setupSwitchRoleButton();
 
+// Setup refresh-switch button (retry tracking a pending switch payload)
+setupRefreshSwitchButton();
+
 // Setup pin button
 setupPinButton();
 

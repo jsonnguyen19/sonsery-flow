@@ -128,3 +128,10 @@
 .switch-role-label {
   line-height: 1;
 }
+
+/* Retry button reuses .switch-role-btn but its icon is a refresh arrow.
+   The generic 180deg hover-rotate was designed for the switch-arrow icon and
+   looks odd on the refresh glyph — use a gentler quarter turn instead. */
+#refreshSwitchBtn:hover:not(:disabled) .switch-role-icon {
+  transform: rotate(-90deg);
+}

@@ -137,6 +137,36 @@ function setupSwitchRoleButton() {
   });
 }
 
+// Manual retry: ask the content script to clear lastSwitchHash and run one
+// payload tick immediately. Used when a switch payload was lost due to side
+// panel reload / service worker restart.
+function setupRefreshSwitchButton() {
+  const refreshSwitchBtn = document.getElementById("refreshSwitchBtn");
+  if (!refreshSwitchBtn) return;
+
+  refreshSwitchBtn.addEventListener("click", async () => {
+    const tab = await getActiveTab();
+    if (!tab?.id) {
+      toastInTab("No active tab", "error");
+      return;
+    }
+    const result = await new Promise((resolve) => {
+      chrome.tabs.sendMessage(tab.id, { type: "RUNCTX_REFRESH_SWITCH" }, (res) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message });
+        } else {
+          resolve(res || { ok: false, error: "no response" });
+        }
+      });
+    });
+    if (result?.ok) {
+      toastInTab("🔄 Retrying switch...", "info");
+    } else {
+      toastInTab(`❌ ${result?.error || "Refresh failed"}`, "error");
+    }
+  });
+}
+
 function setupPinButton() {
   const pinTabBtn = document.getElementById("pinTabBtn");
   pinTabBtn.addEventListener("click", async () => {
@@ -174,5 +204,6 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.sendStateToTab = sendStateToTab;
 window.__RUNCTX_POPUP__.setupRoleButtons = setupRoleButtons;
 window.__RUNCTX_POPUP__.setupSwitchRoleButton = setupSwitchRoleButton;
+window.__RUNCTX_POPUP__.setupRefreshSwitchButton = setupRefreshSwitchButton;
 window.__RUNCTX_POPUP__.setupPinButton = setupPinButton;
 window.__RUNCTX_POPUP__.setupResetTokensButton = setupResetTokensButton;

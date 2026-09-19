@@ -71,6 +71,7 @@ const runctxGlobals = {
   sendStateToTab: "readonly",
   setupRoleButtons: "readonly",
   setupSwitchRoleButton: "readonly",
+  setupRefreshSwitchButton: "readonly",
   setupPinButton: "readonly",
   setupManualControls: "readonly",
   setupInjectButton: "readonly",

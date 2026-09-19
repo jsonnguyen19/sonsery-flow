@@ -26,6 +26,14 @@ async function renderRoleStatus() {
   const setDevBtn = document.getElementById("setDevBtn");
   const setReviewerBtn = document.getElementById("setReviewerBtn");
   const switchRoleBtn = document.getElementById("switchRoleBtn");
+  const refreshSwitchBtn = document.getElementById("refreshSwitchBtn");
+
+  // Refresh (retry switch tracking) only makes sense when a role is set.
+  const hasRole = role === "dev" || role === "reviewer";
+  if (refreshSwitchBtn) {
+    refreshSwitchBtn.disabled = !hasRole;
+    refreshSwitchBtn.title = hasRole ? "Retry tracking switch payload" : "Set a role first";
+  }
 
   // Clear existing content
   roleStatus.innerHTML = "";
