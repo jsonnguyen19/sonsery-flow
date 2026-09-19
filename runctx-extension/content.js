@@ -110,9 +110,17 @@ let resultTickRunning = false;
 
 // Cache own tabId once via background
 let ownTabId = null;
-chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
-  ownTabId = res?.tabId ?? null;
-});
+try {
+  chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
+    // When the extension has just been reloaded this callback can fire with
+    // chrome.runtime.lastError set and res === undefined. Swallow it silently:
+    // the orphaned script will be torn down by handleContextInvalidated().
+    void chrome.runtime.lastError;
+    ownTabId = res?.tabId ?? null;
+  });
+} catch {
+  // chrome.runtime already gone — nothing to do here.
+}
 
 // Constants (base values, scaled at runtime by Speed factor)
 const PAYLOAD_INTERVAL_MS = 700;
@@ -141,6 +149,37 @@ function isContextValid() {
   }
 }
 
+// Called once when the content script detects that its extension context has
+// been invalidated (e.g. the user reloaded the extension). The old content
+// script becomes "orphaned": chrome.runtime is gone, so it can never receive
+// messages or storage events again. The only clean recovery is to reload the
+// page so the freshly reloaded extension re-injects a new content script.
+let contextInvalidatedHandled = false;
+function handleContextInvalidated() {
+  if (contextInvalidatedHandled) return;
+  contextInvalidatedHandled = true;
+  isContextValidFlag = false;
+  stopAllIntervals();
+  // Use debug level to avoid noisy console spam on every reload.
+  window.__RUNCTX__?.Logger?.debug?.(
+    "[content] Extension context invalidated — reloading page to re-init"
+  );
+  // Auto-reload so the new content script from the reloaded extension kicks in.
+  // Guard with a session flag to avoid reload loops if injection itself fails.
+  try {
+    const KEY = "__runctx_ctx_reload_at";
+    const last = Number(sessionStorage.getItem(KEY) || 0);
+    const now = Date.now();
+    // Only auto-reload at most once every 5s to prevent tight loops.
+    if (now - last > 5000) {
+      sessionStorage.setItem(KEY, String(now));
+      window.location.reload();
+    }
+  } catch {
+    // sessionStorage may be unavailable on some pages; fall back to no-op.
+  }
+}
+
 function stopAllIntervals() {
   if (payloadIntervalId) {
     clearInterval(payloadIntervalId);
@@ -160,9 +199,7 @@ function stopAllIntervals() {
 function startPayloadInterval() {
   payloadIntervalId = setInterval(async () => {
     if (!isContextValid()) {
-      console.warn("⚠️ Extension context invalidated, stopping checks");
-      isContextValidFlag = false;
-      stopAllIntervals();
+      handleContextInvalidated();
       return;
     }
     if (payloadTickRunning) return;
@@ -187,9 +224,7 @@ function startPayloadInterval() {
 function startResultInterval() {
   resultIntervalId = setInterval(async () => {
     if (!isContextValid()) {
-      console.warn("⚠️ Extension context invalidated, stopping checks");
-      isContextValidFlag = false;
-      stopAllIntervals();
+      handleContextInvalidated();
       return;
     }
     if (resultTickRunning) return;
@@ -227,10 +262,10 @@ async function isPinnedToThisTab() {
     if (!state.pinnedTabId) return false;
     return ownTabId !== null && state.pinnedTabId === ownTabId;
   } catch (e) {
-    console.warn("⚠️ isPinnedToThisTab error:", e.message);
-    if (e.message?.includes("context")) {
-      isContextValidFlag = false;
-      stopAllIntervals();
+    if (e.message?.includes("context") || e.message?.includes("Extension context")) {
+      handleContextInvalidated();
+    } else {
+      window.__RUNCTX__?.Logger?.warn?.("isPinnedToThisTab error:", e.message);
     }
     return false;
   }
