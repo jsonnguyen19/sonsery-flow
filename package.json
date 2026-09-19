@@ -34,7 +34,7 @@
       ".venv-test/bin/ruff format"
     ],
     "**/*.md": [
-      ".venv-test/bin/ruff format"
+      "prettier --write"
     ]
   },
   "engines": {
