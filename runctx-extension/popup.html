@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="popup/project.css" />
     <link rel="stylesheet" href="popup/terminal.css" />
     <link rel="stylesheet" href="popup/chat.css" />
+    <link rel="stylesheet" href="popup/mobile-token.css" />
     <script src="popup/theme-init.js"></script>
   </head>
   <body>
@@ -862,6 +863,35 @@
             </select>
           </div>
         </div>
+
+        <div class="section-divider">
+          <div class="section-header">Mobile Remote</div>
+          <div class="row" style="flex-direction: column; align-items: stretch; gap: var(--sp-2)">
+            <div class="label">
+              <strong>Ext Token</strong>
+              <span>Dán token từ console server (<code>Ext-token: ...</code>)</span>
+            </div>
+            <div class="mobile-token-row">
+              <input
+                id="mobileExtTokenInput"
+                type="text"
+                placeholder="dán ext-token vào đây…"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button id="mobileExtTokenSave" class="action-btn" type="button" title="Lưu">
+                Save
+              </button>
+              <button id="mobileExtTokenClear" class="action-btn" type="button" title="Xoá">
+                Clear
+              </button>
+            </div>
+            <div id="mobileExtTokenStatus" class="mobile-token-status">
+              <span class="mobile-token-dot" id="mobileExtTokenDot"></span>
+              <span id="mobileExtTokenStatusText">Chưa set token</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="speedDetailsModal" class="speed-modal-overlay" hidden>
@@ -915,6 +945,7 @@
     <script src="popup/tabs.js"></script>
     <script src="popup/terminal.js"></script>
     <script src="popup/chat.js"></script>
+    <script src="popup/mobile-token.js"></script>
     <script src="popup/actions.js"></script>
     <script src="popup/actions-manual.js"></script>
     <script src="popup/actions-inject.js"></script>

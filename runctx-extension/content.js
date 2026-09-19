@@ -115,6 +115,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 loadState();
 
+// Expose cho mobile-bridge.js (content script cùng context) tái sử dụng.
+// Không phá logic cũ — chỉ bổ sung tham chiếu trên namespace __RUNCTX__.
+//
+// LƯU Ý BẢO MẬT: content script chạy ở ISOLATED world (manifest không khai
+// báo world:'MAIN'), nên `window.__RUNCTX__` KHÔNG nhìn thấy từ page script.
+// Nếu sau này đổi bất kỳ script nào sang MAIN world, PHẢI review lại việc
+// expose scrapeDeepSeekChat ở đây (có thể leak nội dung chat ra page).
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+
 // ============================================================
 // DEEPSEEK CHAT SCRAPER (cho tab Chat trong side panel)
 // ============================================================
@@ -275,6 +284,225 @@ function scrapeDeepSeekChat() {
 
   return { messages, hash };
 }
+
+// Gắn scraper lên namespace để mobile-bridge.js gọi trực tiếp (cùng tab).
+window.__RUNCTX__.scrapeDeepSeekChat = scrapeDeepSeekChat;
+
+// ============================================================
+// LOAD HISTORY — cuộn ngầm để lấy message cũ hơn (cho mobile)
+// ============================================================
+//
+// DeepSeek dùng virtual list (.ds-virtual-list) — chỉ render ~5-8 message
+// quanh viewport. Muốn lấy cũ hơn phải scroll container lên đầu, chờ render,
+// rồi scrape. Sau đó trả scroll về vị trí cũ để user laptop không thấy nhảy.
+//
+// Trả về {messages, hasMore, scrolledToTop} hoặc null nếu fail.
+// Chỉ ĐỌC + scroll container — không sửa DOM message.
+function findScrollContainer() {
+  const msg = document.querySelector(".ds-message");
+  if (!msg) return null;
+  let el = msg.parentElement;
+  while (el && el !== document.body) {
+    const cs = window.getComputedStyle(el);
+    if (
+      (cs.overflowY === "auto" || cs.overflowY === "scroll") &&
+      el.scrollHeight > el.clientHeight
+    ) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  // Fallback: chính .ds-virtual-list.
+  return document.querySelector(".ds-virtual-list");
+}
+
+async function scrollAndScrapeOlder(batchSize = 10, oldestKey = null) {
+  const container = findScrollContainer();
+  if (!container) return null;
+
+  // Lưu vị trí hiện tại để trả về sau (không cho user thấy nhảy).
+  const beforeScrollTop = container.scrollTop;
+
+  // Nếu đã ở sát đỉnh rồi -> hết message cũ.
+  if (beforeScrollTop <= 2) {
+    return { messages: [], hasMore: false, scrolledToTop: true };
+  }
+
+  // Scroll LÊN 1 đoạn nhỏ (~1 viewport) để DeepSeek render message liền trước.
+  // KHÔNG nhảy về 0 (đó là message đầu tiên cả chat).
+  const step = Math.max(200, Math.floor(container.clientHeight * 0.8));
+  const targetTop = Math.max(0, beforeScrollTop - step);
+  container.scrollTop = targetTop;
+
+  // Chờ render (virtual list cần vài trăm ms).
+  await new Promise((r) => setTimeout(r, 700));
+
+  // Scrape sau khi scroll -> có thêm message cũ hơn.
+  const scraped = scrapeDeepSeekChat();
+  const messages = scraped?.messages || [];
+
+  // Cắt batch: nếu có oldestKey (do phone gửi) -> lấy mọi message cũ hơn
+  // message đó (tức mọi message TRƯỚC vị trí oldestKey trong mảng).
+  // Nếu không -> fallback lấy batchSize message đầu.
+  let batch;
+  if (oldestKey) {
+    const idx = messages.findIndex((m) => msgKey(m) === oldestKey);
+    if (idx > 0) {
+      // Message cũ hơn = mọi thứ trước idx. Lấy tối đa batchSize gần nhất.
+      batch = messages.slice(Math.max(0, idx - batchSize), idx);
+    } else {
+      // Không tìm thấy oldestKey (DeepSeek đã đổi DOM) -> lấy batch đầu.
+      batch = messages.slice(0, batchSize);
+    }
+  } else {
+    batch = messages.slice(0, batchSize);
+  }
+
+  // Nếu batch rỗng (không có gì cũ hơn) -> coi như hết.
+  if (!batch.length) {
+    container.scrollTop = beforeScrollTop;
+    return { messages: [], hasMore: false, scrolledToTop: true };
+  }
+
+  // Trả scroll về vị trí cũ (giữ nguyên cho user).
+  container.scrollTop = beforeScrollTop;
+
+  // Còn tin cũ nếu chưa chạm đỉnh container.
+  const nowAtTop = targetTop <= 2;
+  return {
+    messages: batch,
+    hasMore: !nowAtTop,
+    scrolledToTop: nowAtTop,
+  };
+}
+
+// Key cho 1 message — PHẢI khớp công thức với mobile app.js (djb2 + role + length)
+// để oldestKey dedup chính xác giữa 2 bên.
+function msgKey(m) {
+  const html = m.html || "";
+  let h = 5381;
+  for (let i = 0; i < html.length; i++) {
+    h = ((h << 5) + h + html.charCodeAt(i)) | 0;
+  }
+  return `${m.role}::${h}::${html.length}`;
+}
+
+window.__RUNCTX__.scrollAndScrapeOlder = scrollAndScrapeOlder;
+
+// ============================================================
+// READ FULL HISTORY FROM INDEXEDDB
+// ============================================================
+//
+// DeepSeek lưu toàn bộ lịch sử chat trong IndexedDB:
+//   DB:    deepseek-chat
+//   Store: history-message
+//   Key:   <session-id> (UUID, khớp với URL /a/chat/s/<uuid>)
+//   Value: { data: { chat_session, chat_messages: [...] } }
+//
+// Mỗi message: { message_id, parent_id, role: USER|ASSISTANT, fragments: [...] }
+// Content nằm ở fragments[].content với type REQUEST (user) / RESPONSE (assistant).
+//
+// Trả về mảng [{ role: 'user'|'assistant', html }] theo thứ tự message_id tăng dần,
+// hoặc null nếu fail.
+function escapeHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Render markdown đơn giản: escape + giữ xuống dòng + code fence.
+// Không full markdown (tránh phụ thuộc lib), nhưng đủ cho chat.
+function renderMarkdownSimple(md) {
+  if (!md) return "";
+  const escaped = escapeHtml(md);
+  // Code fence ```...```
+  const parts = escaped.split(/```/);
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 1) {
+      // Trong code block
+      out += `<pre><code>${parts[i].trim()}</code></pre>`;
+    } else {
+      // Ngoài code: xuống dòng -> <br>, đoạn -> <p>
+      const text = parts[i]
+        .split(/\n\n+/)
+        .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
+        .join("");
+      out += text;
+    }
+  }
+  return out;
+}
+
+function extractMessageText(msg) {
+  const fragments = msg?.fragments || [];
+  const wantType = msg.role === "USER" ? "REQUEST" : "RESPONSE";
+  const frag = fragments.find((f) => f.type === wantType);
+  return frag?.content || "";
+}
+
+function readFullHistoryFromIDB(sessionId) {
+  return new Promise((resolve) => {
+    if (!sessionId) {
+      resolve(null);
+      return;
+    }
+    let open;
+    try {
+      open = indexedDB.open("deepseek-chat");
+    } catch {
+      resolve(null);
+      return;
+    }
+    open.onerror = () => resolve(null);
+    open.onsuccess = () => {
+      const db = open.result;
+      let tx;
+      try {
+        tx = db.transaction("history-message", "readonly");
+      } catch {
+        resolve(null);
+        return;
+      }
+      const store = tx.objectStore("history-message");
+      const req = store.get(sessionId);
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const record = req.result;
+        if (!record || !record.data || !Array.isArray(record.data.chat_messages)) {
+          resolve(null);
+          return;
+        }
+        const raw = record.data.chat_messages;
+        // Sort theo message_id tăng dần (thứ tự thời gian).
+        const sorted = [...raw].sort((a, b) => (a.message_id || 0) - (b.message_id || 0));
+        const messages = [];
+        for (const m of sorted) {
+          const role = m.role === "USER" ? "user" : "assistant";
+          const text = extractMessageText(m);
+          if (!text) continue;
+          const html =
+            role === "user"
+              ? `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`
+              : renderMarkdownSimple(text);
+          messages.push({ role, html });
+        }
+        resolve(messages);
+      };
+    };
+  });
+}
+
+window.__RUNCTX__.readFullHistoryFromIDB = readFullHistoryFromIDB;
+
+// Lấy session id từ URL hiện tại.
+function getCurrentSessionId() {
+  const m = location.pathname.match(/\/s\/([a-f0-9-]+)/i);
+  return m ? m[1] : null;
+}
+window.__RUNCTX__.getCurrentSessionId = getCurrentSessionId;
 
 let payloadTickRunning = false;
 let resultTickRunning = false;

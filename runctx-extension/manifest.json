@@ -30,7 +30,8 @@
     "https://duck.ai/*",
     "https://arena.ai/*",
     "https://aistudio.google.com/*",
-    "http://127.0.0.1:8765/*"
+    "http://127.0.0.1:8765/*",
+    "http://127.0.0.1:8899/*"
   ],
   "content_scripts": [
     {
@@ -83,7 +84,8 @@
         "services/rpc-client.js",
         "mention/rpc-bridge.js",
         "mention/core.js",
-        "content.js"
+        "content.js",
+        "mobile-bridge.js"
       ],
       "run_at": "document_idle"
     }

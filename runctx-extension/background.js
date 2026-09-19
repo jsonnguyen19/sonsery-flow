@@ -104,16 +104,35 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   //   delete it blindly (could point at another tab with same role).
   //   Trade-off: stale tabUrls[role] may remain until role is re-set or
   //   overwritten. This is acceptable to avoid removing a live entry.
-  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
+  const state = await chrome.storage.local.get(["tabRoles", "tabUrls", "pinnedTabId"]);
   const roles = state.tabRoles || {};
   const urls = state.tabUrls || {};
+
+  // Nếu tab vừa đóng là tab đang được extension ghim (pinnedTabId dùng cho
+  // mobile bridge) -> xoá để mobile không còn target tới tab đã chết.
+  // mobile-bridge.js của tab pinned sẽ tự đóng WS khi storage thay đổi.
+  const clearPinned = state.pinnedTabId === tabId;
+
   const entry = normalizeRoleEntry(roles[tabId]);
-  if (!entry || !entry.role) return;
-  if (entry.sessionUrl && urls[entry.role] === entry.sessionUrl) {
+  const hasRole = Boolean(entry && entry.role);
+  if (hasRole && entry.sessionUrl && urls[entry.role] === entry.sessionUrl) {
     delete urls[entry.role];
   }
-  delete roles[tabId];
-  await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
+  if (hasRole) {
+    delete roles[tabId];
+  }
+
+  // Gộp 1 lần set để tránh trạng thái nửa vời nếu SW bị kill giữa chừng.
+  if (clearPinned || hasRole) {
+    const patch = {};
+    if (clearPinned) patch.pinnedTabId = null;
+    if (hasRole) {
+      patch.tabRoles = roles;
+      patch.tabUrls = urls;
+    }
+    await chrome.storage.local.set(patch);
+    if (clearPinned) console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -490,34 +509,62 @@ async function handleSwitchTab(target, message) {
   return { ok: true, tabId: targetTabId };
 }
 
+// ============================================================
+// AUTOMATION TOGGLE — dùng chung cho hotkey + mobile-bridge
+// ============================================================
+//
+// 1 nguồn duy nhất cho logic toggle: set storage.enabled + broadcast
+// RUNCTX_SET_STATE tới mọi tab. Cả hotkey (chrome.commands) và mobile
+// (message RUNCTX_TOGGLE_AUTOMATION) đều gọi hàm này -> không lệch logic.
+async function setAutomation(nextEnabled) {
+  await chrome.storage.local.set({ enabled: nextEnabled });
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    try {
+      await chrome.tabs.sendMessage(tab.id, {
+        type: "RUNCTX_SET_STATE",
+        enabled: nextEnabled,
+      });
+    } catch {
+      // Tab chưa có content script — bỏ qua.
+    }
+  }
+  console.log(`Automation: ${nextEnabled ? "ON" : "OFF"}`);
+  return nextEnabled;
+}
+
+async function toggleAutomation() {
+  const state = await chrome.storage.local.get(["enabled"]);
+  const next = !(state.enabled || false);
+  return setAutomation(next);
+}
+
 // Handle keyboard shortcuts
 chrome.commands.onCommand.addListener(async (command) => {
   console.log("Command received:", command);
-
   if (command === "toggle-automation") {
-    // Get current state
-    const state = await chrome.storage.local.get(["enabled"]);
-    const current = state.enabled || false;
-    const newState = !current;
-
-    // Save state
-    await chrome.storage.local.set({ enabled: newState });
-
-    // Notify all tabs about state change
-    const tabs = await chrome.tabs.query({});
-    for (const tab of tabs) {
-      try {
-        await chrome.tabs.sendMessage(tab.id, {
-          type: "RUNCTX_SET_STATE",
-          enabled: newState,
-        });
-      } catch {
-        // Tab might not have content script loaded
-      }
-    }
-
-    console.log(`Toggle automation: ${newState ? "ON" : "OFF"}`);
+    await toggleAutomation();
   }
+});
+
+// Message handler cho mobile-bridge: toggle automation qua WS.
+// Tách riêng khỏi onMessage chính (đăng ký ở listener khác) để tránh
+// đụng logic cũ. Chỉ xử lý đúng type này.
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "RUNCTX_TOGGLE_AUTOMATION") {
+    toggleAutomation()
+      .then((next) => sendResponse({ ok: true, enabled: next }))
+      .catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
+    return true; // async response
+  }
+  if (message?.type === "RUNCTX_SET_AUTOMATION") {
+    const next = Boolean(message.enabled);
+    setAutomation(next)
+      .then((v) => sendResponse({ ok: true, enabled: v }))
+      .catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
+    return true;
+  }
+  return false;
 });
 
 // ============================================================

@@ -1,0 +1,72 @@
+/* ============================================================
+   MOBILE REMOTE — Ext token input (tab Settings)
+   ============================================================ */
+
+.mobile-token-row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: stretch;
+  width: 100%;
+}
+
+.mobile-token-row input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 10px;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.mobile-token-row input:focus {
+  border-color: var(--accent);
+}
+
+.mobile-token-row input::placeholder {
+  color: var(--text-mute);
+  font-family: var(--font-sans);
+}
+
+/* Override .action-btn mặc định (width: 100%) — nút chỉ rộng vừa chữ. */
+.mobile-token-row .action-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.mobile-token-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+  margin-top: 4px;
+}
+
+.mobile-token-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-mute);
+  flex: 0 0 auto;
+}
+
+.mobile-token-dot.on {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
+}
+
+.mobile-token-dot.off {
+  background: var(--danger);
+}
