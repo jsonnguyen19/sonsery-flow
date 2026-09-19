@@ -923,9 +923,9 @@
     if (!vis) return;
     vis.innerHTML = `
       <div class="proj-state-empty">
-        <span class="proj-state-icon">⚠</span>
-        <div>Root hiện tại không phải git repo.</div>
-        <div class="proj-state-hint">Chọn repo con ở Root Bar phía trên</div>
+        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg></span>
+        <div>Current root is not a Git repository.</div>
+        <div class="proj-state-hint">Select a child repository from the Root Bar above.</div>
       </div>
     `;
   }
@@ -1060,7 +1060,7 @@
     const files = parseUnifiedDiff(diffText);
     if (!files.length) {
       vis.innerHTML = `
-        <div class="proj-state-empty"><span>No changes.</span></div>
+        <div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16H6z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg></span><span>No changes.</span></div>
       `;
       return;
     }
@@ -1282,7 +1282,7 @@
 
     const lines = (output || "").split("\n").filter((l) => l.trim());
     if (!lines.length) {
-      vis.innerHTML = `<div class="proj-state-empty"><span>No commits found.</span></div>`;
+      vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg></span><span>No commits found.</span></div>`;
       return;
     }
 
@@ -1317,7 +1317,7 @@
 
     const text = output || "";
     if (!text.trim()) {
-      vis.innerHTML = `<div class="proj-state-empty"><span>No commit data for ${escapeHtml(ref)}.</span></div>`;
+      vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4M12 16h.01"></path></svg></span><span>No commit data for ${escapeHtml(ref)}.</span></div>`;
       return;
     }
 
@@ -1335,7 +1335,7 @@
 
     const diffHtml = diffLines.length
       ? `<div class="proj-code-viewer"><div class="proj-code-lines">${renderDiffRows(diffLines, 1).html}</div></div>`
-      : `<div class="proj-state-empty"><span>No diff (empty commit or merge).</span></div>`;
+      : `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5h10M7 12h10M7 19h10"></path></svg></span><span>No diff (empty commit or merge).</span></div>`;
 
     vis.innerHTML = `
       <div class="proj-commit-view">
@@ -1623,7 +1623,7 @@
     const collapsedDirs = state.treeCollapsedDirs;
 
     if (!treeEntries || !treeEntries.length) {
-      vis.innerHTML = `<div class="proj-state-empty"><span>No directory entries found.</span></div>`;
+      vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v11H3z"></path></svg></span><span>No directory entries found.</span></div>`;
       return;
     }
 
@@ -1894,7 +1894,7 @@
     if (mode === "name") {
       const matches = data.matches || [];
       if (!matches.length) {
-        vis.innerHTML = `<div class="proj-state-empty"><span>No files match pattern '${escapeHtml(query)}'</span></div>`;
+        vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg></span><span>No files match pattern '${escapeHtml(query)}'</span></div>`;
         return;
       }
       let html = `<div class="proj-git-status-wrap"><div class="proj-git-group">`;
@@ -1920,7 +1920,7 @@
     } else {
       const lines = data.matches || [];
       if (!lines.length) {
-        vis.innerHTML = `<div class="proj-state-empty"><span>No lines matching '${escapeHtml(query)}' found.</span></div>`;
+        vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h13"></path></svg></span><span>No lines matching '${escapeHtml(query)}' found.</span></div>`;
         return;
       }
 
