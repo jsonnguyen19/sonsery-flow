@@ -250,10 +250,10 @@ function setupSettingsAutoSave() {
 // ============================================================
 
 const SPEED_MODE_META = {
-  slow: { label: "Slow", note: "Chậm, giãn nhịp nhiều — an toàn nhất" },
-  normal: { label: "Normal", note: "Baseline mặc định" },
-  fast: { label: "Fast", note: "Nhanh hơn baseline" },
-  veryFast: { label: "Very Fast", note: "Bypass — bỏ mọi delay, gửi ngay" },
+  slow: { label: "Slow", note: "Slower cadence — safest pacing" },
+  normal: { label: "Normal", note: "Default baseline" },
+  fast: { label: "Fast", note: "Faster than baseline" },
+  veryFast: { label: "Very Fast", note: "Bypass — no delay" },
 };
 
 const SPEED_BASE_DELAY_MS =

@@ -1038,7 +1038,8 @@
     if (!diffText || !diffText.trim()) {
       vis.innerHTML = `
         <div class="proj-state-empty">
-          <span>No diff detected for <strong>${escapeHtml(targetPath || "Working Tree")}</strong>.</span>
+          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 10 17l-5-5"></path><path d="M20 12a8 8 0 1 1-3.3-6.5"></path></svg></span>
+          <span>✨ Working tree clean — no uncommitted changes.</span>
         </div>
       `;
       return;
@@ -1475,7 +1476,7 @@
 
     const lines = (output || "").split("\n").filter((l) => l.trim());
     if (!lines.length) {
-      vis.innerHTML = `<div class="proj-state-empty"><span>No stashes found.</span></div>`;
+      vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16"></path><path d="M6 8v11h12V8"></path><path d="M8 5h8"></path><path d="M9 12h6"></path></svg></span><span>No stashes found.</span></div>`;
       return;
     }
 

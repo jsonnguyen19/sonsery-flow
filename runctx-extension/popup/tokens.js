@@ -58,7 +58,8 @@ async function renderTokenStats() {
     const opCountEl = document.getElementById("opCount");
     const avgEl = document.getElementById("avgTokens");
 
-    if (sessionEl) sessionEl.textContent = state.session.toLocaleString();
+    if (sessionEl)
+      sessionEl.innerHTML = `${state.session.toLocaleString()} <span class="sub">tokens</span>`;
 
     const total = state.input + state.output || 1;
     const inputPct = Math.round((state.input / total) * 100);
@@ -82,7 +83,7 @@ async function renderTokenStats() {
 
     if (avgEl) {
       const avg = opCount > 0 ? Math.round(state.session / opCount) : 0;
-      avgEl.textContent = `${avg} avg`;
+      avgEl.textContent = `${avg.toLocaleString()} tokens/operation`;
     }
   } catch (e) {
     console.error("renderTokenStats error:", e);

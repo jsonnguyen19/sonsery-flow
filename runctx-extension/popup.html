@@ -507,7 +507,23 @@
 
         <div class="term-viewport" id="termViewport">
           <pre id="termOutput"></pre>
-          <div id="termEmpty">No logs yet. Waiting for watchctx…</div>
+          <div id="termEmpty">
+            <span class="term-empty-icon" aria-hidden="true"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m7 9 3 3-3 3"></path>
+                <path d="M12 15h5"></path></svg></span
+            ><span>No logs yet. Waiting for watchctx…</span>
+          </div>
         </div>
 
         <div class="term-actions">
@@ -573,8 +589,8 @@
       <div id="tab-stats" class="tab-content">
         <div class="stats-grid">
           <div class="stat wide" style="grid-column: span 2">
-            <div class="stat-title">This Session</div>
-            <div class="stat-value" id="sessionTokens">0</div>
+            <div class="stat-title">THIS SESSION</div>
+            <div class="stat-value" id="sessionTokens">0 <span class="sub">tokens</span></div>
           </div>
           <div class="stat">
             <div class="stat-title">Input</div>
@@ -641,9 +657,9 @@
               id="speedDetailsBtn"
               class="action-btn"
               type="button"
-              title="Xem chi tiết thông số"
+              title="View timing details"
             >
-              Chi tiết
+              Details
             </button>
             <select id="speedModeSelect">
               <option value="slow">Slow</option>
@@ -748,8 +764,8 @@
           aria-labelledby="speedDetailsTitle"
         >
           <div class="speed-modal-header">
-            <strong id="speedDetailsTitle">Automation Speed — Chi tiết thông số</strong>
-            <button id="speedDetailsClose" class="action-btn" type="button" aria-label="Đóng">
+            <strong id="speedDetailsTitle">Automation Speed — Timing Details</strong>
+            <button id="speedDetailsClose" class="action-btn" type="button" aria-label="Close">
               ✕
             </button>
           </div>
@@ -758,18 +774,18 @@
               <thead>
                 <tr>
                   <th>Mode</th>
-                  <th>Hệ số</th>
+                  <th>Factor</th>
                   <th>Delay auto-send</th>
-                  <th>Ghi chú</th>
+                  <th>Notes</th>
                 </tr>
               </thead>
               <tbody id="speedDetailsBody"></tbody>
             </table>
             <p class="speed-details-note">
-              <strong>Hệ số</strong> nhân với các mốc thời gian gốc (base ms).
-              <strong>Delay auto-send</strong> = <code>800ms × hệ số</code> — khoảng chờ giữa lúc
-              inject kết quả xong và lúc tự động bấm gửi. <strong>Very Fast (0)</strong> là chế độ
-              bypass: bỏ mọi delay, gửi ngay.
+              <strong>Factor</strong> multiplies the base timing values.
+              <strong>Auto-send Delay</strong> = <code>800ms × factor</code> — the wait between
+              injecting the result and automatically sending it.
+              <strong>Very Fast (0)</strong> bypasses all delays and sends immediately.
             </p>
           </div>
         </div>
