@@ -108,6 +108,50 @@ async function loadShowToastsState() {
   }
 }
 
+// ============================================================
+// DIFF PREVIEW TOGGLE
+// ============================================================
+// Storage key: diffPreviewMode ("always" | "never").
+// - always (default): hiển thị modal preview trước khi apply replace/write.
+// - never: bypass, ghi clipboard trực tiếp như hành vi cũ.
+
+const DIFF_PREVIEW_MODE_ALWAYS = "always";
+const DIFF_PREVIEW_MODE_NEVER = "never";
+
+function setupDiffPreviewToggle() {
+  const toggle = document.getElementById("diffPreviewToggle");
+  if (!toggle) return;
+  toggle.addEventListener("change", async () => {
+    const mode = toggle.checked ? DIFF_PREVIEW_MODE_ALWAYS : DIFF_PREVIEW_MODE_NEVER;
+    // Atomic: đọc envSettings hiện tại -> merge -> ghi CẢ 2 keys trong 1
+    // lần set duy nhất. Tránh trạng thái desync nếu 1 trong 2 lần set fail
+    // (top-level có giá trị mới, envSettings còn giá trị cũ).
+    try {
+      const data = await chrome.storage.local.get(["envSettings"]);
+      const merged = { ...(data.envSettings || {}), diffPreviewMode: mode };
+      await chrome.storage.local.set({
+        diffPreviewMode: mode,
+        envSettings: merged,
+      });
+    } catch {
+      // Fallback: ghi top-level (nguồn chính cho DiffPreviewModal).
+      try {
+        await chrome.storage.local.set({ diffPreviewMode: mode });
+      } catch {}
+    }
+  });
+}
+
+async function loadDiffPreviewState() {
+  const data = await chrome.storage.local.get(["diffPreviewMode", "envSettings"]);
+  const mode =
+    data.diffPreviewMode || data.envSettings?.diffPreviewMode || DIFF_PREVIEW_MODE_ALWAYS;
+  const toggle = document.getElementById("diffPreviewToggle");
+  if (toggle) {
+    toggle.checked = mode !== DIFF_PREVIEW_MODE_NEVER;
+  }
+}
+
 function setupPlayResultSoundToggle() {
   const toggle = document.getElementById("playResultSound");
   if (!toggle) return;
@@ -130,5 +174,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.setupInjectButton = setupInjectButton;
 window.__RUNCTX_POPUP__.setupShowToastsToggle = setupShowToastsToggle;
 window.__RUNCTX_POPUP__.loadShowToastsState = loadShowToastsState;
+window.__RUNCTX_POPUP__.setupDiffPreviewToggle = setupDiffPreviewToggle;
+window.__RUNCTX_POPUP__.loadDiffPreviewState = loadDiffPreviewState;
 window.__RUNCTX_POPUP__.setupPlayResultSoundToggle = setupPlayResultSoundToggle;
 window.__RUNCTX_POPUP__.loadPlayResultSoundState = loadPlayResultSoundState;

@@ -80,6 +80,8 @@ const runctxGlobals = {
   loadShowToastsState: "readonly",
   setupPlayResultSoundToggle: "readonly",
   loadPlayResultSoundState: "readonly",
+  setupDiffPreviewToggle: "readonly",
+  loadDiffPreviewState: "readonly",
   setupResetTokensButton: "readonly",
 };
 

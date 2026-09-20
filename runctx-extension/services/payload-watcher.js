@@ -12,6 +12,88 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // Toast debounce tracker
 window.__RUNCTX__.lastPayloadToast = 0;
 
+// ============================================================
+// REJECTION FEEDBACK
+// ============================================================
+// Khi user reject diff preview, thay vì chỉ hiện toast, ta inject 1 message
+// phản hồi vào composer rồi auto-send cho AI. Nhờ vậy AI biết payload bị
+// từ chối (kèm lý do nếu có) để revise thay vì gửi lại y nguyên.
+//
+// Message format:
+// - Header: rõ tool + danh sách file bị ảnh hưởng.
+// - Reason: lý do user nhập (nếu có).
+// - Instruction: yêu cầu AI revise và KHÔNG gửi lại payload y nguyên.
+//
+// Trả về true nếu inject + send thành công, false nếu fail ở bước nào.
+async function sendRejectionFeedback({ tool, reason, files }) {
+  try {
+    const lines = [];
+    lines.push("❌ User REJECTED the diff preview for the payload.");
+    lines.push("");
+    lines.push(`Tool: ${tool}`);
+    if (Array.isArray(files) && files.length) {
+      lines.push(`Files: ${files.join(", ")}`);
+    }
+    if (reason && reason.trim()) {
+      lines.push("");
+      lines.push("Reason from user:");
+      lines.push(reason.trim());
+    }
+    lines.push("");
+    lines.push("Please REVISE your approach based on the reason above, then resubmit.");
+    lines.push("Do NOT re-send the same payload unchanged.");
+    const message = lines.join("\n");
+
+    // Inject vào composer qua DomTransport (native setter + events).
+    const Dom = window.__RUNCTX__?.DomTransport;
+    let injected = false;
+    if (Dom?.inject) {
+      try {
+        injected = Dom.inject(message);
+      } catch {
+        injected = false;
+      }
+    }
+
+    // Fallback: dùng AdapterRegistry.pasteTextToChat nếu DomTransport fail.
+    if (!injected) {
+      const Registry = window.__RUNCTX__?.AdapterRegistry;
+      if (Registry?.pasteTextToChat) {
+        try {
+          injected = !!Registry.pasteTextToChat(message);
+        } catch {
+          injected = false;
+        }
+      }
+    }
+
+    if (!injected) {
+      window.__RUNCTX__.Logger?.warn?.("Rejection feedback: could not inject into composer");
+      return false;
+    }
+
+    // Auto-send sau delay ngắn (để composer kịp update state của site).
+    const Registry = window.__RUNCTX__?.AdapterRegistry;
+    if (Registry?.clickSendButtonWhenReady) {
+      try {
+        const sent = await Registry.clickSendButtonWhenReady();
+        return !!sent;
+      } catch (e) {
+        window.__RUNCTX__.Logger?.warn?.("Rejection feedback: send failed", e);
+        return false;
+      }
+    }
+
+    window.__RUNCTX__.Logger?.warn?.(
+      "Rejection feedback: AdapterRegistry.clickSendButtonWhenReady unavailable"
+    );
+    return false;
+  } catch (e) {
+    window.__RUNCTX__.Logger?.error?.("sendRejectionFeedback error", e);
+    return false;
+  }
+}
+
 window.__RUNCTX__.PayloadWatcher = {
   async copyPayloadIfNeeded({ getState, setState, onSwitch }) {
     const state = getState();
@@ -68,6 +150,88 @@ window.__RUNCTX__.PayloadWatcher = {
       }
     } catch {
       // Not JSON or invalid, proceed with normal copy
+    }
+
+    // ---- Diff preview gate (replace / write only) ----
+    // Nếu tool là replace/write VÀ setting diffPreviewMode !== "never" VÀ có
+    // DiffPreviewModal -> hiển thị modal. Chờ user Approve/Reject.
+    // Reject: KHÔNG ghi clipboard, nhưng vẫn track hash như đã xử lý.
+    try {
+      const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
+      if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
+        const parsedForPreview = JSON.parse(stablePayload.payload);
+        const previewTool = parsedForPreview.tool || parsedForPreview.type;
+        if (previewTool === "replace" || previewTool === "write") {
+          const decision = await new Promise((resolve) => {
+            PreviewModal.showDiffPreview({
+              parsed: parsedForPreview,
+              onApprove: () => resolve("approve"),
+              onReject: (reason) => resolve({ kind: "reject", reason: reason || "" }),
+            });
+          });
+
+          if (decision && decision.kind === "reject") {
+            // Track hash như đã xử lý -> không lặp lại payload này.
+            const rejectedCount = state.payloadCount + 1;
+            setState({ lastCodeHash: stableHash, payloadCount: rejectedCount });
+            await chrome.storage.local.set({
+              payloadCount: rejectedCount,
+              lastCodeHash: stableHash,
+              lastPayloadAt: new Date().toLocaleTimeString(),
+            });
+            window.__RUNCTX__.PayloadStability.resetPendingPayload();
+
+            window.__RUNCTX__.Logger?.info("Payload rejected by user", {
+              hash: stableHash,
+              tool: previewTool,
+              reason: decision.reason || null,
+            });
+
+            // Log rejection qua background (thống kê).
+            try {
+              chrome.runtime.sendMessage({
+                type: "RUNCTX_TRACK_PAYLOAD",
+                payload: stablePayload.payload,
+                label: `Rejected (${String(stableHash).slice(0, 8)})`,
+              });
+            } catch {}
+
+            // Gửi message phản hồi cho AI qua composer + auto-send.
+            // Đây là cách "nói" với AI rằng payload bị reject, để nó
+            // revise thay vì gửi lại y nguyên.
+            const feedbackSent = await sendRejectionFeedback({
+              tool: previewTool,
+              reason: decision.reason || "",
+              files: Array.isArray(parsedForPreview.files)
+                ? parsedForPreview.files.map((f) => f.path || f.file).filter(Boolean)
+                : [],
+            });
+
+            const showToastsStateRej = await chrome.storage.local.get(["showToasts"]);
+            const showToastsRej = showToastsStateRej.showToasts !== false;
+            if (showToastsRej) {
+              if (feedbackSent) {
+                window.__RUNCTX__.showToast("🚫 Rejected — feedback sent to AI", "warn");
+              } else {
+                const suffix = decision.reason ? ` — ${decision.reason}` : "";
+                window.__RUNCTX__.showToast(
+                  `🚫 Payload rejected${suffix} (could not send feedback)`,
+                  "warn"
+                );
+              }
+            }
+
+            return;
+          }
+          // Approve -> rơi xuống flow ghi clipboard bên dưới.
+        }
+      }
+    } catch (previewErr) {
+      // Nếu preview lỗi (parse, modal, ...) -> fallback ghi clipboard như cũ.
+      window.__RUNCTX__.Logger?.warn?.(
+        "Diff preview gate failed, falling back to direct copy",
+        previewErr
+      );
     }
 
     const copied = await window.__RUNCTX__.ClipboardTransport.write(stablePayload.payload);

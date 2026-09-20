@@ -1,0 +1,1076 @@
+window.__RUNCTX__ = window.__RUNCTX__ || {};
+
+// ============================================================
+// DIFF PREVIEW MODAL
+// ============================================================
+// Hiển thị preview diff changes trước khi apply tool `replace` / `write`.
+// User có thể Approve (cho phép ghi clipboard -> watchctx chạy) hoặc
+// Reject (kèm lý do tuỳ chọn).
+//
+// Dù Approve hay Reject, payload đều được coi là "đã xử lý" — hash
+// sẽ được set ở PayloadWatcher để không lặp lại. Reject KHÔNG ghi clipboard.
+//
+// API:
+//   showDiffPreview({ parsed, onApprove, onReject })
+//     -> Promise<void> (resolve khi user chọn xong)
+//
+//   isEnabled() -> Promise<boolean> (đọc setting diffPreviewMode)
+
+const MODAL_ROOT_ID = "runctx-diff-preview-root";
+
+// Cache setting (đọc từ chrome.storage.local, fallback true).
+let _diffPreviewAlways = true;
+
+async function refreshDiffPreviewSetting() {
+  try {
+    const data = await chrome.storage.local.get(["envSettings", "diffPreviewMode"]);
+    // Hỗ trợ 2 nguồn: top-level key (mới) và envSettings.diffPreviewMode (legacy).
+    const mode = data.diffPreviewMode || data.envSettings?.diffPreviewMode || "always";
+    _diffPreviewAlways = mode !== "never";
+  } catch {
+    _diffPreviewAlways = true;
+  }
+  return _diffPreviewAlways;
+}
+
+// Lắng nghe thay đổi setting realtime (khi user toggle trong popup).
+//
+// Idempotent guard: lưu listener ref trên `window.__RUNCTX__._diffPreviewListenerRef`
+// thay vì biến top-level `let`.
+//
+// Lý do: content script chạy ở ISOLATED world. Mỗi lần extension evaluate
+// lại script (reload extension, SPA soft-nav trong vài trường hợp), top-level
+// `let` KHÔNG share scope với evaluation cũ. Nhưng `window.__RUNCTX__` LÀ cùng
+// 1 object tham chiếu trong suốt vòng đời isolated world của 1 page. Lưu ref
+// ở đó đảm bảo idempotent guard hoạt động đúng.
+
+function _onDiffPreviewStorageChanged(changes, area) {
+  if (area !== "local") return;
+  if (changes.diffPreviewMode) {
+    _diffPreviewAlways = changes.diffPreviewMode.newValue !== "never";
+    return;
+  }
+  if (changes.envSettings) {
+    const next = changes.envSettings.newValue;
+    if (next && typeof next.diffPreviewMode === "string") {
+      _diffPreviewAlways = next.diffPreviewMode !== "never";
+    }
+  }
+}
+
+function _ensureDiffPreviewListener() {
+  if (window.__RUNCTX__._diffPreviewListenerRef) return;
+  if (!chrome?.storage?.onChanged) return;
+  window.__RUNCTX__._diffPreviewListenerRef = _onDiffPreviewStorageChanged;
+  chrome.storage.onChanged.addListener(_onDiffPreviewStorageChanged);
+}
+
+function _teardownDiffPreviewListener() {
+  const ref = window.__RUNCTX__._diffPreviewListenerRef;
+  if (!ref) return;
+  try {
+    chrome?.storage?.onChanged?.removeListener(ref);
+  } catch {}
+  window.__RUNCTX__._diffPreviewListenerRef = null;
+}
+
+// Cho phép caller (content.js) teardown khi context invalidated.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", _teardownDiffPreviewListener, { once: true });
+}
+
+_ensureDiffPreviewListener();
+
+// Kick off lần đọc đầu tiên (không await — sẽ tự update khi xong).
+refreshDiffPreviewSetting();
+
+function isDiffPreviewEnabled() {
+  return _diffPreviewAlways;
+}
+
+// ============================================================
+// RPC helper: đọc file content qua bridge (không ghi)
+// ============================================================
+
+async function readFileViaRpc(path) {
+  try {
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc?.call) return { ok: false, error: "RPC client unavailable" };
+    // RpcClient.call tra ve { ok, status, data, error } (tu background proxy).
+    // Voi tool "read", backend tra body: { id, success, data: [{path, success, content|error}], error }.
+    // Background boc them 1 lop { ok, status, data }, nen res.data chinh la body backend.
+    const res = await Rpc.call("read", { path });
+    if (!res || res.ok === false) {
+      return { ok: false, error: res?.error || "read failed" };
+    }
+
+    const body = res.data;
+    if (!body || typeof body !== "object") {
+      return { ok: false, error: "invalid RPC response" };
+    }
+
+    const items = Array.isArray(body.data) ? body.data : [];
+    const item = items[0];
+    if (!item || item.success === false) {
+      // Uu tien error chi tiet tu item (vd: "File not found: x").
+      const detail = item?.error || body.error || "file not found";
+      return { ok: false, error: detail };
+    }
+    if (body.success === false) {
+      return { ok: false, error: body.error || "read failed" };
+    }
+    return { ok: true, content: item.content || "" };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
+// ============================================================
+// DIFF COMPUTATION
+// ============================================================
+
+// Trả về { files: [ { path, hunks, stats, error, isNew } ] }
+async function computeDiffForPayload(parsed) {
+  const Diff = window.__RUNCTX__.DiffUtils;
+  const tool = parsed.tool || parsed.type;
+  const files = Array.isArray(parsed.files) ? parsed.files : [];
+  const out = [];
+
+  for (const item of files) {
+    const path = item.path || item.file || "(unknown)";
+
+    if (tool === "write") {
+      const newContent = String(item.content || "")
+        .replace(/\r\n?/g, "\n")
+        .replace(/\n?$/, "\n");
+      const existing = await readFileViaRpc(path);
+      if (existing.ok) {
+        const hunks = Diff.diffLines(existing.content, newContent);
+        out.push({
+          path,
+          hunks,
+          stats: Diff.diffStats(hunks),
+          isNew: false,
+        });
+      } else {
+        // File mới (hoặc không đọc được) -> hiển thị toàn bộ là add.
+        const hunks = [
+          {
+            type: "add",
+            lines: Diff.splitLines(newContent).map((text, i) => ({ text, newNo: i + 1 })),
+          },
+        ];
+        out.push({
+          path,
+          hunks,
+          stats: Diff.diffStats(hunks),
+          isNew: true,
+          note: existing.error ? `Cannot read original file: ${existing.error}` : undefined,
+        });
+      }
+      continue;
+    }
+
+    if (tool === "replace") {
+      const search = String(item.search || "");
+      const replace = String(item.replace || "");
+      const existing = await readFileViaRpc(path);
+      if (!existing.ok) {
+        out.push({
+          path,
+          hunks: [],
+          stats: { add: 0, del: 0, equal: 0 },
+          error: existing.error || "Cannot read file",
+        });
+        continue;
+      }
+      const content = existing.content;
+      const count = content.split(search).length - 1;
+      if (count !== 1) {
+        out.push({
+          path,
+          hunks: [],
+          stats: { add: 0, del: 0, equal: 0 },
+          error: `Search matched ${count} times (expected exactly 1)`,
+        });
+        continue;
+      }
+      const newContent = content.replace(search, replace);
+      const hunks = Diff.diffLines(content, newContent);
+      out.push({ path, hunks, stats: Diff.diffStats(hunks) });
+      continue;
+    }
+
+    // Tool khác: không preview (không nên tới đây).
+    out.push({
+      path,
+      hunks: [],
+      stats: { add: 0, del: 0, equal: 0 },
+      error: "Tool does not support preview",
+    });
+  }
+
+  return { files: out };
+}
+
+// ============================================================
+// MODAL RENDER
+// ============================================================
+
+function ensureStyles() {
+  if (document.getElementById("runctx-diff-preview-style")) return;
+  const style = document.createElement("style");
+  style.id = "runctx-diff-preview-style";
+  style.textContent = `
+    #${MODAL_ROOT_ID} {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    }
+    #${MODAL_ROOT_ID} .rdfx-modal {
+      width: min(900px, 92vw);
+      height: min(680px, 88vh);
+      max-height: 88vh;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #111113;
+      color: #f4f4f5;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      overflow: hidden;
+      font-size: 13px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-head,
+    #${MODAL_ROOT_ID} .rdfx-foot,
+    #${MODAL_ROOT_ID} .rdfx-reject-panel {
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid #27272a;
+      gap: 12px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    #${MODAL_ROOT_ID} .rdfx-sub {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-tool-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99,102,241,0.14);
+      color: #818cf8;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    #${MODAL_ROOT_ID} .rdfx-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0f0f11;
+    }
+    #${MODAL_ROOT_ID} .rdfx-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: #18181b;
+      border-bottom: 1px solid #27272a;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-summary[hidden] {
+      display: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-summary-files {
+      color: #f4f4f5;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+    }
+    #${MODAL_ROOT_ID} .rdfx-summary-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-summary-stats {
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      align-items: center;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle-all {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 4px;
+      border: 1px solid #3f3f46;
+      background: #111113;
+      color: #a1a1aa;
+      cursor: pointer;
+      line-height: 1;
+      transition: all 120ms ease;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle-all:hover {
+      color: #f4f4f5;
+      border-color: #52525b;
+      background: #1f1f23;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle-all svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      pointer-events: none;
+      display: block;
+    }
+    /* Toggle-all: expand icon by default, collapse icon when .is-collapsed */
+    #${MODAL_ROOT_ID} .rdfx-toggle-all .rdfx-ico-collapse-all {
+      display: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle-all.is-collapsed .rdfx-ico-expand-all {
+      display: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle-all.is-collapsed .rdfx-ico-collapse-all {
+      display: block;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file {
+      border: 1px solid #27272a;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file-head {
+      cursor: pointer;
+      user-select: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file-head:hover {
+      background: #1f1f23;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: #71717a;
+      transition: transform 120ms ease, color 120ms ease;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file-head:hover .rdfx-toggle {
+      color: #6366f1;
+    }
+    #${MODAL_ROOT_ID} .rdfx-toggle svg {
+      width: 11px;
+      height: 11px;
+      display: block;
+      pointer-events: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.collapsed .rdfx-toggle {
+      transform: rotate(0deg);
+    }
+    #${MODAL_ROOT_ID} .rdfx-file:not(.collapsed) .rdfx-toggle {
+      transform: rotate(90deg);
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.collapsed .rdfx-diff,
+    #${MODAL_ROOT_ID} .rdfx-file.collapsed .rdfx-note,
+    #${MODAL_ROOT_ID} .rdfx-file.collapsed .rdfx-more {
+      display: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #18181b;
+      border-bottom: 1px solid #27272a;
+      gap: 10px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-path-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    #${MODAL_ROOT_ID} .rdfx-path {
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      font-size: 12px;
+      color: #f4f4f5;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-error-inline {
+      color: #fb7185;
+    }
+    #${MODAL_ROOT_ID} .rdfx-stat {
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      font-size: 11px;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-stat-add { color: #34d399; }
+    #${MODAL_ROOT_ID} .rdfx-stat-del { color: #fb7185; }
+    #${MODAL_ROOT_ID} .rdfx-new-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(16,185,129,0.15);
+      color: #34d399;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    #${MODAL_ROOT_ID} .rdfx-diff {
+      font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      max-height: 260px;
+      overflow: auto;
+      background: #0a0a0b;
+    }
+    #${MODAL_ROOT_ID} .rdfx-more {
+      padding: 6px 12px;
+      color: #818cf8;
+      font-size: 11px;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      background: rgba(99,102,241,0.08);
+      border-top: 1px solid #27272a;
+      cursor: pointer;
+      text-align: center;
+    }
+    #${MODAL_ROOT_ID} .rdfx-more:hover {
+      background: rgba(99,102,241,0.14);
+    }
+    #${MODAL_ROOT_ID} .rdfx-line {
+      display: flex;
+      white-space: pre;
+      min-height: 18px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-ln {
+      flex-shrink: 0;
+      width: 44px;
+      text-align: right;
+      padding-right: 10px;
+      color: #52525b;
+      user-select: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-sign {
+      flex-shrink: 0;
+      width: 16px;
+      text-align: center;
+      color: #71717a;
+      user-select: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-text {
+      flex: 1;
+      padding-right: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #${MODAL_ROOT_ID} .rdfx-line.add {
+      background: rgba(16,185,129,0.12);
+      color: #34d399;
+    }
+    #${MODAL_ROOT_ID} .rdfx-line.del {
+      background: rgba(244,63,94,0.12);
+      color: #fb7185;
+    }
+    #${MODAL_ROOT_ID} .rdfx-line.equal {
+      color: #a1a1aa;
+    }
+    #${MODAL_ROOT_ID} .rdfx-hunk-gap {
+      text-align: center;
+      color: #52525b;
+      font-size: 11px;
+      padding: 2px 0;
+      background: rgba(99,102,241,0.08);
+    }
+    #${MODAL_ROOT_ID} .rdfx-error {
+      padding: 10px 12px;
+      color: #fb7185;
+      font-size: 12px;
+      background: rgba(244,63,94,0.08);
+    }
+    #${MODAL_ROOT_ID} .rdfx-note {
+      padding: 8px 12px;
+      color: #f59e0b;
+      font-size: 12px;
+      background: rgba(245,158,11,0.08);
+      border-top: 1px solid #27272a;
+    }
+    #${MODAL_ROOT_ID} .rdfx-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-top: 1px solid #27272a;
+      background: #111113;
+    }
+    #${MODAL_ROOT_ID} .rdfx-actions {
+      display: flex;
+      gap: 8px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-approve {
+      background: #6366f1;
+      color: #ffffff;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-approve:hover:not(:disabled) {
+      background: #4f46e5;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-reject {
+      background: transparent;
+      color: #f4f4f5;
+      border-color: #3f3f46;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-reject:hover:not(:disabled) {
+      background: #1f1f23;
+      border-color: #52525b;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-ghost {
+      background: transparent;
+      color: #a1a1aa;
+      border-color: transparent;
+    }
+    #${MODAL_ROOT_ID} .rdfx-btn-ghost:hover:not(:disabled) {
+      color: #f4f4f5;
+    }
+    #${MODAL_ROOT_ID} .rdfx-reject-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid #27272a;
+      background: #18181b;
+    }
+    #${MODAL_ROOT_ID} .rdfx-reject-panel label {
+      font-size: 11px;
+      color: #a1a1aa;
+    }
+    #${MODAL_ROOT_ID} .rdfx-reject-input {
+      width: 100%;
+      min-height: 60px;
+      resize: vertical;
+      background: #111113;
+      color: #f4f4f5;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      box-sizing: border-box;
+    }
+    #${MODAL_ROOT_ID} .rdfx-reject-input:focus {
+      outline: none;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.35);
+    }
+    #${MODAL_ROOT_ID} .rdfx-reject-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-loading {
+      padding: 40px 20px;
+      text-align: center;
+      color: #a1a1aa;
+      font-size: 13px;
+    }
+    #${MODAL_ROOT_ID} .rdfx-spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      margin-right: 10px;
+      vertical-align: -3px;
+      border: 2px solid #3f3f46;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: rdfx-spin 0.8s linear infinite;
+    }
+    @keyframes rdfx-spin {
+      to { transform: rotate(360deg); }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return node;
+}
+
+// SVG icon cho caret expand/collapse (khớp style Project tab).
+const RDFX_CARET_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+
+// SVG cho toggle-all: mũi tên 2 chiều (khớp pattern Project tab).
+const RDFX_ICO_EXPAND_ALL =
+  '<svg class="rdfx-ico-expand-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
+const RDFX_ICO_COLLAPSE_ALL =
+  '<svg class="rdfx-ico-collapse-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
+
+// Số dòng tối đa render ban đầu cho 1 file. Vượt -> hiển thị nút "Xem thêm".
+// Tránh DOM phình + layout vỡ khi file diff quá dài.
+const MAX_VISIBLE_DIFF_LINES = 200;
+
+// Render N dòng đầu của hunks vào container. Trả về số dòng đã render.
+function renderHunksInto(container, hunks, maxLines) {
+  let rendered = 0;
+  outer: for (const hunk of hunks) {
+    for (const line of hunk.lines) {
+      if (maxLines != null && rendered >= maxLines) break outer;
+      const oldNo = line.oldNo != null ? String(line.oldNo) : "";
+      const newNo = line.newNo != null ? String(line.newNo) : "";
+      const sign = hunk.type === "add" ? "+" : hunk.type === "del" ? "-" : " ";
+      const lnLabel = hunk.type === "add" ? newNo : hunk.type === "del" ? oldNo : newNo || oldNo;
+      const row = el("div", { class: `rdfx-line ${hunk.type}` }, [
+        el("span", { class: "rdfx-ln", text: lnLabel }),
+        el("span", { class: "rdfx-sign", text: sign }),
+        el("span", { class: "rdfx-text", text: line.text || "" }),
+      ]);
+      container.appendChild(row);
+      rendered++;
+    }
+  }
+  return { rendered };
+}
+
+// Đếm tổng số dòng trong hunks.
+function countHunksLines(hunks) {
+  let n = 0;
+  for (const h of hunks) n += h.lines.length;
+  return n;
+}
+
+function renderFileBlock(fileInfo) {
+  const headRight = [];
+  if (fileInfo.isNew) headRight.push(el("span", { class: "rdfx-new-badge", text: "new file" }));
+  if (fileInfo.stats) {
+    if (fileInfo.stats.add) {
+      headRight.push(el("span", { class: "rdfx-stat-add", text: `+${fileInfo.stats.add}` }));
+    }
+    if (fileInfo.stats.del) {
+      headRight.push(el("span", { class: "rdfx-stat-del", text: `-${fileInfo.stats.del}` }));
+    }
+  }
+
+  const toggle = el("span", { class: "rdfx-toggle" });
+  toggle.innerHTML = RDFX_CARET_SVG;
+  const head = el("div", { class: "rdfx-file-head" }, [
+    el("div", { class: "rdfx-path-wrap" }, [
+      toggle,
+      el("span", { class: "rdfx-path", text: fileInfo.path, title: fileInfo.path }),
+    ]),
+    el("div", { class: "rdfx-stat" }, headRight),
+  ]);
+
+  const body = el("div", { class: "rdfx-diff" });
+  let moreBtn = null;
+
+  if (fileInfo.error) {
+    body.appendChild(el("div", { class: "rdfx-error", text: fileInfo.error }));
+  } else if (fileInfo.hunks && fileInfo.hunks.length) {
+    const totalLines = countHunksLines(fileInfo.hunks);
+    const initial = totalLines > MAX_VISIBLE_DIFF_LINES ? MAX_VISIBLE_DIFF_LINES : null;
+    renderHunksInto(body, fileInfo.hunks, initial);
+
+    if (initial != null) {
+      const hiddenCount = totalLines - initial;
+      moreBtn = el("div", {
+        class: "rdfx-more",
+        text: `Show ${hiddenCount} more lines ↓`,
+      });
+      moreBtn.addEventListener("click", () => {
+        // Render nốt phần còn lại.
+        body.innerHTML = "";
+        renderHunksInto(body, fileInfo.hunks, null);
+        moreBtn.remove();
+        moreBtn = null;
+      });
+    }
+  } else {
+    body.appendChild(el("div", { class: "rdfx-loading", text: "(no changes)" }));
+  }
+
+  const wrapper = el("div", { class: "rdfx-file" }, [head, body]);
+  if (moreBtn) wrapper.appendChild(moreBtn);
+  if (fileInfo.note) {
+    wrapper.appendChild(el("div", { class: "rdfx-note", text: fileInfo.note }));
+  }
+
+  // Click header để collapse/expand (nhưng bỏ qua khi đang click vào moreBtn).
+  head.addEventListener("click", () => {
+    wrapper.classList.toggle("collapsed");
+  });
+
+  return wrapper;
+}
+
+// Render NỘI DUNG summary (không kèm wrapper) vào summaryBar đã có sẵn.
+// summaryBar là toolbar cố định ngoài scroll area -> update tại chỗ.
+//
+// `body` được truyền vào để nút "Expand/Collapse all" điều khiển các
+// .rdfx-file bên trong.
+function renderSummaryInto(summaryBar, body, files) {
+  let totalAdd = 0;
+  let totalDel = 0;
+  let errCount = 0;
+  for (const f of files) {
+    if (f.error) errCount++;
+    if (f.stats) {
+      totalAdd += f.stats.add || 0;
+      totalDel += f.stats.del || 0;
+    }
+  }
+
+  const stats = [];
+  if (totalAdd) stats.push(el("span", { class: "rdfx-stat-add", text: `+${totalAdd}` }));
+  if (totalDel) stats.push(el("span", { class: "rdfx-stat-del", text: `-${totalDel}` }));
+  if (errCount)
+    stats.push(
+      el("span", {
+        class: "rdfx-error-inline",
+        text: `${errCount} error${errCount > 1 ? "s" : ""}`,
+      })
+    );
+
+  // Toggle-all button: swap icon expand/collapse theo trạng thái.
+  // Mặc định files đang expanded -> hiển thị icon "collapse all".
+  const toggleAllBtn = el("button", {
+    class: "rdfx-toggle-all is-collapsed",
+    type: "button",
+    title: "Collapse all",
+  });
+  toggleAllBtn.innerHTML = RDFX_ICO_EXPAND_ALL + RDFX_ICO_COLLAPSE_ALL;
+
+  toggleAllBtn.addEventListener("click", () => {
+    const fileEls = Array.from(body.querySelectorAll(".rdfx-file"));
+    if (!fileEls.length) return;
+    // Nếu TẤT CẢ đang collapsed -> expand all; ngược lại collapse all.
+    const allCollapsed = fileEls.every((f) => f.classList.contains("collapsed"));
+    const collapseAll = !allCollapsed;
+    for (const f of fileEls) {
+      f.classList.toggle("collapsed", collapseAll);
+    }
+    toggleAllBtn.classList.toggle("is-collapsed", collapseAll);
+    toggleAllBtn.title = collapseAll ? "Expand all" : "Collapse all";
+  });
+
+  summaryBar.innerHTML = "";
+  summaryBar.appendChild(
+    el("div", {
+      class: "rdfx-summary-files",
+      text: `${files.length} file${files.length > 1 ? "s" : ""} changed`,
+    })
+  );
+  summaryBar.appendChild(
+    el("div", { class: "rdfx-summary-right" }, [
+      el("div", { class: "rdfx-summary-stats" }, stats),
+      toggleAllBtn,
+    ])
+  );
+  summaryBar.hidden = false;
+}
+
+// Render danh sách file vào body (KHÔNG kèm summary).
+function renderBodyContent(body, files) {
+  body.innerHTML = "";
+  if (!files.length) {
+    body.appendChild(el("div", { class: "rdfx-loading", text: "(no files to display)" }));
+    return;
+  }
+  for (const f of files) {
+    body.appendChild(renderFileBlock(f));
+  }
+}
+
+function removeModal() {
+  const existing = document.getElementById(MODAL_ROOT_ID);
+  if (existing) existing.remove();
+}
+
+// ============================================================
+// PUBLIC: showDiffPreview
+// ============================================================
+
+function showDiffPreview({ parsed, onApprove, onReject }) {
+  return new Promise((resolve) => {
+    ensureStyles();
+    removeModal();
+
+    const tool = parsed.tool || parsed.type || "replace";
+
+    const root = el("div", { id: MODAL_ROOT_ID });
+    const modal = el("div", { class: "rdfx-modal" });
+
+    // Header
+    const head = el("div", { class: "rdfx-head" }, [
+      el("div", {}, [
+        el("div", { class: "rdfx-title", text: "Review changes" }),
+        el("div", { class: "rdfx-sub", text: "Review the diff before applying to your project" }),
+      ]),
+      el("span", { class: "rdfx-tool-badge", text: tool }),
+    ]);
+    modal.appendChild(head);
+
+    // Summary bar: toolbar cố định giữa header và body (KHÔNG nằm trong
+    // scroll area) -> user cuộn file thoải mái, summary không bao giờ bị
+    // nội dung file "che". Ẩn trong lúc loading.
+    const summaryBar = el("div", { class: "rdfx-summary", hidden: "true" });
+    modal.appendChild(summaryBar);
+
+    // Body: loading state trước
+    const body = el("div", { class: "rdfx-body" });
+    body.appendChild(
+      el("div", { class: "rdfx-loading" }, [
+        el("span", { class: "rdfx-spinner" }),
+        el("span", { text: "Computing diff..." }),
+      ])
+    );
+    modal.appendChild(body);
+
+    // Footer (sẽ enable sau khi diff xong)
+    const approveBtn = el("button", {
+      class: "rdfx-btn rdfx-btn-approve",
+      type: "button",
+      disabled: "true",
+      text: "Approve",
+    });
+    const rejectBtn = el("button", {
+      class: "rdfx-btn rdfx-btn-reject",
+      type: "button",
+      disabled: "true",
+      text: "Reject",
+    });
+
+    const foot = el("div", { class: "rdfx-foot" }, [
+      el("div", { class: "rdfx-sub", text: "ESC = silent reject" }),
+      el("div", { class: "rdfx-actions" }, [rejectBtn, approveBtn]),
+    ]);
+    modal.appendChild(foot);
+
+    root.appendChild(modal);
+    document.body.appendChild(root);
+
+    // -------- Reject panel (inline, ẩn mặc định) --------
+    let rejectPanel = null;
+    let settled = false;
+    let observer = null;
+
+    // Dọn mọi listener/observer gắn với modal này. Idempotent.
+    function cleanupModalResources() {
+      try {
+        document.removeEventListener("keydown", onKey, true);
+      } catch {}
+      if (observer) {
+        try {
+          observer.disconnect();
+        } catch {}
+        observer = null;
+      }
+    }
+
+    function settle(kind, reason = "") {
+      if (settled) return;
+      settled = true;
+      cleanupModalResources();
+      removeModal();
+      if (kind === "approve") {
+        try {
+          onApprove && onApprove();
+        } catch (e) {
+          window.__RUNCTX__?.Logger?.error?.("diff-preview onApprove error", e);
+        }
+      } else {
+        try {
+          onReject && onReject(reason);
+        } catch (e) {
+          window.__RUNCTX__?.Logger?.error?.("diff-preview onReject error", e);
+        }
+      }
+      resolve();
+    }
+
+    function openRejectPanel() {
+      if (rejectPanel) return;
+      rejectPanel = el("div", { class: "rdfx-reject-panel" });
+      const label = el("label", {
+        text: "Rejection reason (optional) — you can leave it empty; the payload is still marked as handled.",
+      });
+      const textarea = el("textarea", {
+        class: "rdfx-reject-input",
+        placeholder: "e.g. diff is too broad, needs review, wrong file...",
+      });
+      const confirmBtn = el("button", {
+        class: "rdfx-btn rdfx-btn-reject",
+        type: "button",
+        text: "Confirm rejection",
+      });
+      const cancelBtn = el("button", {
+        class: "rdfx-btn rdfx-btn-ghost",
+        type: "button",
+        text: "Back",
+      });
+
+      const actions = el("div", { class: "rdfx-reject-actions" }, [cancelBtn, confirmBtn]);
+      rejectPanel.appendChild(label);
+      rejectPanel.appendChild(textarea);
+      rejectPanel.appendChild(actions);
+      modal.appendChild(rejectPanel);
+      textarea.focus();
+
+      cancelBtn.addEventListener("click", () => {
+        rejectPanel.remove();
+        rejectPanel = null;
+      });
+      confirmBtn.addEventListener("click", () => {
+        settle("reject", textarea.value.trim());
+      });
+      textarea.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          rejectPanel.remove();
+          rejectPanel = null;
+        }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          settle("reject", textarea.value.trim());
+        }
+      });
+    }
+
+    rejectBtn.addEventListener("click", openRejectPanel);
+    approveBtn.addEventListener("click", () => settle("approve"));
+
+    // ESC = reject im lặng (chỉ khi không có reject panel đang mở)
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        if (rejectPanel) return; // reject panel tự handle
+        e.preventDefault();
+        settle("reject", "");
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+
+    // Cleanup listener khi modal bị remove bởi bên ngoài (ví dụ context invalidated,
+    // hoặc 1 modal khác của cùng hệ thống bị trigger).
+    observer = new MutationObserver(() => {
+      if (!document.getElementById(MODAL_ROOT_ID)) {
+        if (!settled) {
+          settled = true;
+          cleanupModalResources();
+          // Modal bị remove bên ngoài -> coi như reject im lặng để không treo payload
+          try {
+            onReject && onReject("");
+          } catch {}
+          resolve();
+        } else {
+          // settle() đã chạy và tự dọn; chỉ đảm bảo observer disconnect.
+          cleanupModalResources();
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    // -------- Compute diff async và render --------
+    (async () => {
+      let result;
+      try {
+        result = await computeDiffForPayload(parsed);
+      } catch (e) {
+        result = {
+          files: [
+            {
+              path: "(error)",
+              hunks: [],
+              stats: { add: 0, del: 0, equal: 0 },
+              error: String(e?.message || e),
+            },
+          ],
+        };
+      }
+
+      // Nếu modal đã bị remove trong lúc compute -> thoát.
+      if (!document.getElementById(MODAL_ROOT_ID)) return;
+
+      // Update summary toolbar (ngoài scroll area) + render danh sách file.
+      renderBodyContent(body, result.files);
+      if (result.files.length) {
+        renderSummaryInto(summaryBar, body, result.files);
+      } else {
+        summaryBar.hidden = true;
+      }
+
+      approveBtn.disabled = false;
+      rejectBtn.disabled = false;
+    })();
+  });
+}
+
+window.__RUNCTX__.DiffPreviewModal = {
+  MODAL_ROOT_ID,
+  isDiffPreviewEnabled,
+  refreshDiffPreviewSetting,
+  showDiffPreview,
+  computeDiffForPayload,
+};

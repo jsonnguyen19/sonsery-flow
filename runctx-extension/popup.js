@@ -58,6 +58,9 @@ setupShowToastsToggle();
 // Setup play-result-sound toggle
 setupPlayResultSoundToggle();
 
+// Setup diff-preview toggle
+setupDiffPreviewToggle();
+
 // Setup reset tokens button
 setupResetTokensButton();
 
@@ -75,6 +78,9 @@ loadShowToastsState();
 
 // Load play-result-sound state
 loadPlayResultSoundState();
+
+// Load diff-preview state
+loadDiffPreviewState();
 
 // Load settings after DOM is ready
 setTimeout(() => {
