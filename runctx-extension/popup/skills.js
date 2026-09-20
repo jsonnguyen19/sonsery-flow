@@ -38,6 +38,15 @@ async function renderSkills() {
           ? PAYLOAD_SKILL_CONTENT
           : "# Payload Generator\n\n## PAYLOAD TYPES\n- shell: run shell commands\n- read: read files (with optional range)\n- replace: edit files (search and replace)\n- write: create/overwrite files\n\n## RULES\n- Each payload must have id (Unix timestamp ms)\n- Read exact source before replace\n- Search must match exactly once\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK",
     },
+    {
+      id: "e2e-crud-skill",
+      label: "Test: E2E CRUD Runner",
+      description: "Run 10-round CRUD scenario on tests/e2e files",
+      content:
+        typeof E2E_CRUD_SKILL_CONTENT !== "undefined"
+          ? E2E_CRUD_SKILL_CONTENT
+          : "# E2E CRUD Skill\n\nRun scenario on tests/e2e/: investigate -> mkdir -> write batches -> verify -> read -> replace -> verify -> report.\nDefault: 10 rounds, files N.js (1..10).",
+    },
   ];
 
   // Sort skills by label

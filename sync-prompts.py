@@ -38,6 +38,7 @@ PROMPT_NAMES = [
     "payload-skill",
     "dev-skill",
     "reviewer-skill",
+    "e2e-crud-skill",
 ]
 
 # Map prompt name -> JS const name
@@ -48,6 +49,7 @@ CONST_NAMES = {
     "payload-skill": "PAYLOAD_SKILL_CONTENT",
     "dev-skill": "DEV_SKILL_CONTENT",
     "reviewer-skill": "REVIEWER_SKILL_CONTENT",
+    "e2e-crud-skill": "E2E_CRUD_SKILL_CONTENT",
 }
 
 

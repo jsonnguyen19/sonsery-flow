@@ -20,6 +20,7 @@ const runctxGlobals = {
   TEST_WRITING_SKILL_CONTENT: "readonly",
   REFACTOR_SKILL_CONTENT: "readonly",
   DEBUGGING_SKILL_CONTENT: "readonly",
+  E2E_CRUD_SKILL_CONTENT: "readonly",
   // popup/tokens.js
   TOKEN_STORAGE_KEY: "readonly",
   estimateTokens: "readonly",
