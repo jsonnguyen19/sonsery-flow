@@ -73,11 +73,28 @@ window.addEventListener('resize', setScrollbarVar);
   const toggle = document.getElementById('navToggle');
   const menu = document.getElementById('navMenu');
   if (!toggle || !menu) return;
+  const mq = window.matchMedia('(min-width: 768px)');
+
+  function syncAria() {
+    // Desktop: menu always visible → never hide from AT.
+    // Mobile: mirror the open/closed state.
+    if (mq.matches) {
+      menu.removeAttribute('aria-hidden');
+      toggle.setAttribute('aria-expanded', 'false');
+      menu.classList.remove('is-open');
+    } else {
+      const open = menu.classList.contains('is-open');
+      menu.setAttribute('aria-hidden', open ? 'false' : 'true');
+    }
+  }
+
   function close() {
     toggle.setAttribute('aria-expanded', 'false');
-    menu.setAttribute('aria-hidden', 'true');
     menu.classList.remove('is-open');
+    if (!mq.matches) menu.setAttribute('aria-hidden', 'true');
+    else menu.removeAttribute('aria-hidden');
   }
+
   toggle.addEventListener('click', () => {
     const open = toggle.getAttribute('aria-expanded') === 'true';
     if (open) { close(); }
@@ -90,10 +107,14 @@ window.addEventListener('resize', setScrollbarVar);
   menu.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.addEventListener('click', (e) => {
-    // Guard: click on toggle itself already handled by toggle listener
     if (e.target === toggle || toggle.contains(e.target)) return;
     if (!e.target.closest('nav')) close();
   });
+
+  // Sync aria when the viewport crosses the mobile/desktop breakpoint.
+  if (mq.addEventListener) mq.addEventListener('change', syncAria);
+  else if (mq.addListener) mq.addListener(syncAria);
+  syncAria();
 })();
 
 // ============ PRICING MODAL ============
@@ -188,12 +209,22 @@ window.addEventListener('resize', setScrollbarVar);
   const video = modal ? modal.querySelector('video') : null;
   if (!modal || !trigger) return;
   let lastFocus = null;
+  let firstEl = null, lastEl = null;
+
+  function collectFocusables() {
+    const focusables = modal.querySelectorAll('a[href], button:not([disabled]), video, [tabindex]:not([tabindex="-1"])');
+    if (focusables.length) {
+      firstEl = focusables[0];
+      lastEl = focusables[focusables.length - 1];
+    }
+  }
 
   function open() {
     lastFocus = document.activeElement;
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
+    collectFocusables();
     if (closeBtn) closeBtn.focus();
   }
   function close() {
@@ -209,7 +240,12 @@ window.addEventListener('resize', setScrollbarVar);
   if (overlay) overlay.addEventListener('click', close);
   document.addEventListener('keydown', (e) => {
     if (!modal.classList.contains('is-open')) return;
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key === 'Tab') {
+      if (!firstEl || !lastEl) return;
+      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+    }
   });
 })();
 
@@ -224,7 +260,6 @@ window.addEventListener('resize', setScrollbarVar);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let isScriptRunning = false;
-  let pickerShown = false;
 
   const SCRIPTS = {
     refactor: [
@@ -304,7 +339,6 @@ window.addEventListener('resize', setScrollbarVar);
     if (isScriptRunning) return;
     isScriptRunning = true;
     document.querySelectorAll('.picker-chip').forEach(b => b.disabled = true);
-    picker.hidden = true;
     clearPanels();
 
     const steps = SCRIPTS[key] || SCRIPTS.refactor;
@@ -335,7 +369,8 @@ window.addEventListener('resize', setScrollbarVar);
 
   picker.addEventListener('click', (e) => {
     const chip = e.target.closest('.picker-chip');
-    if (!chip || isScriptRunning) return;
+    if (!chip) return;
+    if (isScriptRunning) return;
     runScript(chip.dataset.option);
   });
   if (skipBtn) skipBtn.addEventListener('click', () => {
@@ -344,20 +379,18 @@ window.addEventListener('resize', setScrollbarVar);
   });
 
   function showPicker() {
-    if (pickerShown || isScriptRunning) return;
-    pickerShown = true;
     picker.hidden = false;
     requestAnimationFrame(() => picker.classList.add('is-visible'));
   }
 
-  // Observer: when section 3 enters viewport, run default script immediately,
-  // then reveal picker after 2s so the user can try other tasks.
+  // On first entry: run the default script to completion, then reveal the
+  // picker 1s later so the user can replay or try other tasks.
   let booted = false;
   async function boot() {
     if (booted) return;
     booted = true;
     await runScript('refactor');
-    setTimeout(showPicker, 2000);
+    setTimeout(showPicker, 1000);
   }
 
   if ('IntersectionObserver' in window) {
