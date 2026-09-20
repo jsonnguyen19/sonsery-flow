@@ -115,11 +115,14 @@ $listener.add_ClipboardChanged({
             $text = [System.Windows.Forms.Clipboard]::GetText()
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
             $b64 = [Convert]::ToBase64String($bytes)
-            Write-Output "###CLIP_START###"
-            Write-Output $b64
-            Write-Output "###CLIP_END###"
+            [Console]::Out.WriteLine("###CLIP_START###")
+            [Console]::Out.WriteLine($b64)
+            [Console]::Out.WriteLine("###CLIP_END###")
+            [Console]::Out.Flush()
         }
-    } catch {}
+    } catch {
+        [Console]::Error.WriteLine("handler error: $($_.Exception.Message)")
+    }
 })
 
 Write-Output "###LISTENER_READY###"
