@@ -6,14 +6,25 @@ import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .constants import (
     BRIDGE_HOST,
     BRIDGE_PORT,
+    BRIDGE_PORT_SCAN_RANGE,
+    CONFIG_APP_NAME,
+    CONFIG_DIR_NAME,
     MAX_RPC_REQUEST_BYTES,
     MAX_RPC_RESPONSE_CHARS,
 )
+
+# Port thuc te ma bridge dang listen. Duoc set trong start_bridge_server().
+# Watcher + cac module khac doc bien nay de in/ghi dung port.
+active_bridge_port: int = 0
+
+STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
+BRIDGE_PORT_FILE = STATE_DIR / "watchctx.bridge-port"
 from .rpc import handle_rpc_request
 from .state import consume_latest_result, get_latest_result_payload, get_log_since
 
@@ -225,12 +236,65 @@ class BridgeHandler(BaseHTTPRequestHandler):
         return
 
 
-def start_bridge_server():
+def _try_bind(port: int):
+    """Thu bind 1 port. Tra ve server hoac None neu fail."""
     try:
-        server = ThreadingHTTPServer((BRIDGE_HOST, BRIDGE_PORT), BridgeHandler)
-    except OSError as exc:
-        print(f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT}: {exc}")
+        return ThreadingHTTPServer((BRIDGE_HOST, port), BridgeHandler)
+    except OSError:
         return None
+
+
+def _write_port_file(port: int) -> None:
+    """Ghi port dang listen vao state file de extension/CLI doc duoc."""
+    try:
+        BRIDGE_PORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        BRIDGE_PORT_FILE.write_text(str(port), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def start_bridge_server():
+    """Bind bridge server.
+
+    Thu port co dinh (BRIDGE_PORT) truoc. Neu bi chiem/block (Windows
+    WinError 10013 vi Hyper-V/WSL reserved port range, hoac process khac
+    dang dung), fallback scan cac port lan can trong BRIDGE_PORT_SCAN_RANGE.
+
+    Port thuc te duoc ghi ra BRIDGE_PORT_FILE de extension/CLI doc duoc.
+
+    Tra ve server da start, hoac None neu tat ca port deu fail.
+    """
+    global active_bridge_port
+
+    tried: list[int] = []
+
+    # Uu tien port co dinh
+    server = _try_bind(BRIDGE_PORT)
+    if server is None:
+        tried.append(BRIDGE_PORT)
+        # Fallback scan lan can
+        for offset in range(1, BRIDGE_PORT_SCAN_RANGE + 1):
+            port = BRIDGE_PORT + offset
+            server = _try_bind(port)
+            if server is not None:
+                break
+            tried.append(port)
+
+    if server is None:
+        print(
+            f"WARN: bridge server unavailable on http://{BRIDGE_HOST}:{BRIDGE_PORT} "
+            f"(tried ports: {tried})"
+        )
+        return None
+
+    active_bridge_port = server.server_address[1]
+    _write_port_file(active_bridge_port)
+
+    if active_bridge_port != BRIDGE_PORT:
+        print(
+            f"WARN: port {BRIDGE_PORT} unavailable (tried: {tried}); "
+            f"bridge listening on http://{BRIDGE_HOST}:{active_bridge_port}"
+        )
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

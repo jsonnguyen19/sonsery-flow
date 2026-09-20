@@ -136,18 +136,19 @@ function setupManualControls() {
         }
       });
 
-      // 3. Clear result from watchctx via bridge API
+      // 3. Clear result from watchctx via bridge API.
+      // Goi qua background service worker de no tu resolve port dong
+      // (bridge co the listen o port khac 8765 neu port goc bi chiem).
       try {
-        const response = await fetch("http://127.0.0.1:8765/result/consume", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+        const response = await new Promise((resolve) => {
+          chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_CONSUME_RESULT" }, (res) =>
+            resolve(res)
+          );
         });
-        if (response.ok) {
+        if (response?.ok) {
           console.log("✅ watchctx result cleared");
         } else {
-          console.warn("⚠️ Failed to clear watchctx result:", response.status);
+          console.warn("⚠️ Failed to clear watchctx result:", response?.status);
         }
       } catch {
         // Bridge might not be running - that's fine, just log

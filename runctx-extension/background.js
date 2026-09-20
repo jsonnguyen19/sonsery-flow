@@ -3,7 +3,61 @@
 importScripts("utils/speed-config.js");
 
 // Bridge proxy to bypass Private Network Access (PNA) restriction
-const BRIDGE_URL = "http://127.0.0.1:8765";
+// Bridge co the listen o port khac 8765 neu port goc bi chiem/block
+// (Windows reserved port range do Hyper-V/WSL/Docker). Danh sach nay phai
+// khop voi BRIDGE_PORT + BRIDGE_PORT_SCAN_RANGE trong runctx/constants.py.
+const BRIDGE_PORT_BASE = 8765;
+const BRIDGE_PORT_SCAN_RANGE = 20;
+const BRIDGE_PORT_CANDIDATES = [
+  BRIDGE_PORT_BASE,
+  ...Array.from({ length: BRIDGE_PORT_SCAN_RANGE }, (_, i) => BRIDGE_PORT_BASE + i + 1),
+];
+
+// Port dang dung. Duoc cache sau lan resolve dau tien. Reset khi fetch fail
+// de lan sau scan lai tu dau (bridge co the restart o port khac).
+let _activeBridgePort = BRIDGE_PORT_BASE;
+
+// Bridge co the ghi port thuc te ra file .state/watchctx.bridge-port,
+// nhung extension (service worker) khong doc duoc file he thong. Thay vao do,
+// ta probe tung port bang fetch HEAD/GET nhe de tim port song.
+let _resolvingPort = null;
+
+async function resolveBridgePort() {
+  if (_resolvingPort) return _resolvingPort;
+
+  _resolvingPort = (async () => {
+    for (const port of BRIDGE_PORT_CANDIDATES) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 400);
+        const resp = await fetch(`http://127.0.0.1:${port}/result`, {
+          method: "GET",
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        clearTimeout(t);
+        // Bat ky response nao (ke ca 404) cung chung to co HTTP server.
+        if (resp) {
+          _activeBridgePort = port;
+          return port;
+        }
+      } catch {
+        // port nay khong co gi -> thu port ke tiep
+      }
+    }
+    return _activeBridgePort;
+  })();
+
+  try {
+    return await _resolvingPort;
+  } finally {
+    _resolvingPort = null;
+  }
+}
+
+function bridgeUrl(endpoint) {
+  return `http://127.0.0.1:${_activeBridgePort}${endpoint}`;
+}
 
 // ============================================================
 // SIDE PANEL - Open panel on action icon click
@@ -31,15 +85,29 @@ async function getSpeedScaledMs(baseMs) {
 }
 
 async function proxyBridgeRequest(endpoint, options = {}) {
-  const url = `${BRIDGE_URL}${endpoint}`;
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  return response;
+  const doFetch = async () => {
+    const url = bridgeUrl(endpoint);
+    return fetch(url, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+  };
+
+  try {
+    return await doFetch();
+  } catch (err) {
+    // Fetch fail (network / connection refused) -> co the bridge da doi port.
+    // Scan lai roi thu 1 lan nua.
+    const port = await resolveBridgePort();
+    if (port === _activeBridgePort) {
+      // Khong tim thay port nao khac -> throw loi goc.
+      throw err;
+    }
+    return await doFetch();
+  }
 }
 
 // ============================================================

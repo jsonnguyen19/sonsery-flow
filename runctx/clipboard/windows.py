@@ -61,7 +61,14 @@ def start_clipboard_listener():
         return None
 
     CLIPBOARD_LISTENER_PS1 = r"""
-Add-Type -AssemblyName System.Windows.Forms
+$ErrorActionPreference = 'Stop'
+
+try {
+    Add-Type -AssemblyName System.Windows.Forms
+} catch {
+    Write-Output "###LISTENER_ERROR### Cannot load System.Windows.Forms: $($_.Exception.Message)"
+    exit 1
+}
 
 Add-Type @"
 using System;
@@ -92,7 +99,13 @@ public class RunctxClipboardListener : Form {
 
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 
-$listener = New-Object RunctxClipboardListener
+try {
+    $listener = New-Object RunctxClipboardListener
+} catch {
+    Write-Output "###LISTENER_ERROR### Cannot create listener form: $($_.Exception.Message)"
+    exit 1
+}
+
 $listener.add_ClipboardChanged({
     try {
         if ([System.Windows.Forms.Clipboard]::ContainsText()) {
@@ -107,7 +120,13 @@ $listener.add_ClipboardChanged({
 })
 
 Write-Output "###LISTENER_READY###"
-[System.Windows.Forms.Application]::Run($listener)
+
+try {
+    [System.Windows.Forms.Application]::Run($listener)
+} catch {
+    Write-Output "###LISTENER_ERROR### Run loop failed: $($_.Exception.Message)"
+    exit 1
+}
 """
 
     try:
@@ -121,7 +140,7 @@ Write-Output "###LISTENER_READY###"
                 CLIPBOARD_LISTENER_PS1,
             ],
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -132,6 +151,7 @@ Write-Output "###LISTENER_READY###"
         return None
 
     ready = threading.Event()
+    listener_error: list[str] = []
 
     def read_listener_output() -> None:
         if process.stdout is None:
@@ -144,6 +164,13 @@ Write-Output "###LISTENER_READY###"
             line = line.rstrip("\r\n")
 
             if line == "###LISTENER_READY###":
+                ready.set()
+                continue
+
+            if line.startswith("###LISTENER_ERROR###"):
+                msg = line[len("###LISTENER_ERROR###") :].strip()
+                listener_error.append(msg)
+                print(f"WARN: clipboard listener error: {msg}")
                 ready.set()
                 continue
 
@@ -165,11 +192,30 @@ Write-Output "###LISTENER_READY###"
             if capturing:
                 buffer.append(line)
 
+    def read_listener_stderr() -> None:
+        if process.stderr is None:
+            return
+        for line in process.stderr:
+            line = line.rstrip("\r\n")
+            if line:
+                print(f"WARN: clipboard listener stderr: {line}")
+
     reader_thread = threading.Thread(target=read_listener_output, daemon=True)
     reader_thread.start()
+    stderr_thread = threading.Thread(target=read_listener_stderr, daemon=True)
+    stderr_thread.start()
 
     if not ready.wait(timeout=5):
         print("WARN: clipboard listener did not become ready, falling back to polling")
+        try:
+            process.terminate()
+        except Exception:
+            pass
+        return None
+
+    # Neu PowerShell bao loi tuong minh truoc khi ready -> fallback polling.
+    if listener_error:
+        print("WARN: clipboard listener exited with error, falling back to polling")
         try:
             process.terminate()
         except Exception:

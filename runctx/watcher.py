@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 import yaml
 
-from .bridge import start_bridge_server
+from .bridge import BRIDGE_PORT_FILE, start_bridge_server
 from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
 from .clipboard.windows import clipboard_event_queue
 from .constants import BRIDGE_HOST, BRIDGE_PORT, CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
@@ -150,7 +150,12 @@ def main() -> int:
     listener_process = start_clipboard_listener()
     event_driven = listener_process is not None
 
-    print_status("Bridge", f"http://{BRIDGE_HOST}:{BRIDGE_PORT}")
+    # Port thuc te co the khac BRIDGE_PORT neu port goc bi chiem/block.
+    # Doc tu bridge.active_bridge_port (duoc set trong start_bridge_server).
+    import runctx.bridge as _bridge_mod
+
+    actual_port = _bridge_mod.active_bridge_port or BRIDGE_PORT
+    print_status("Bridge", f"http://{BRIDGE_HOST}:{actual_port}")
     mode = "clipboard (event-driven)" if event_driven else "clipboard (polling)"
     print_status("Watching", mode)
     print_status("Ready", "waiting for payload", accent=True)
@@ -250,6 +255,11 @@ def main() -> int:
         # Remove PWD file on exit (Bridge falls back to package root).
         try:
             PWD_FILE.unlink(missing_ok=True)
+        except Exception:
+            pass
+        # Remove bridge-port file on exit — tranh extension doc port cu.
+        try:
+            BRIDGE_PORT_FILE.unlink(missing_ok=True)
         except Exception:
             pass
         # Remove active-root on exit — tranh carry-over sang phien khac.

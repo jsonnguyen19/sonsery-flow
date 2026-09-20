@@ -24,6 +24,9 @@ CONFIG_APP_NAME = "sonsery"
 GLOBAL_ACCESS_FILE_NAME = "watchctx.global-access"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
+# So port scan them khi BRIDGE_PORT bi chiem/block (vi du Windows reserved
+# port range do Hyper-V/WSL/Docker). Extension cung scan cung dai nay.
+BRIDGE_PORT_SCAN_RANGE = 20
 
 MAX_COMMAND_OUTPUT_CHARS = 30000
 MAX_FILE_CHARS = 50000
