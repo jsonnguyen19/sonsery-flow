@@ -70,12 +70,12 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 │                                             │
 │    [ Get Pro — $39 ]  [ ⭐ Star on GitHub ] │  ← CTA
 │                                             │
-│    ▶ demo · MIT core · 7+ AI sites      │  ← mini trust
+│    ▶ Demo · MIT core · 7+ AI sites      │  ← mini trust
 │                                             │
 └─────────────────────────────────────────────┘
 ```
 
-**Mini trust text (dòng dưới CTA):** `▶ demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
+**Mini trust text (dòng dưới CTA):** `▶ Demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
 
 **Hero visual = CSS animation (không video):**
 - Khung terminal giả: `--bg-0`, border `--border`, radius `--r-md`, shadow nhẹ.
