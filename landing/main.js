@@ -111,14 +111,14 @@
     lastFocus = document.activeElement;
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    document.body.classList.add('modal-open');
     collectFocusables();
     if (closeBtn) closeBtn.focus();
   }
   function close() {
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    document.body.classList.remove('modal-open');
     if (lastFocus) lastFocus.focus();
   }
 
@@ -169,6 +169,69 @@
       else v.pause();
     });
   });
+})();
+
+// ============ DEMO VIDEO MODAL ============
+(function () {
+  const modal = document.getElementById('demoModal');
+  const trigger = document.getElementById('demoTrigger');
+  const closeBtn = document.getElementById('demoModalClose');
+  const overlay = document.getElementById('demoModalOverlay');
+  const video = modal ? modal.querySelector('video') : null;
+  if (!modal || !trigger) return;
+  let lastFocus = null;
+
+  function open() {
+    lastFocus = document.activeElement;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    if (closeBtn) closeBtn.focus();
+  }
+  function close() {
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    if (video) video.pause();
+    if (lastFocus) lastFocus.focus();
+  }
+
+  trigger.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  if (overlay) overlay.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    if (!modal.classList.contains('is-open')) return;
+    if (e.key === 'Escape') close();
+  });
+})();
+
+// ============ TERMINAL TYPING (Section 3) ============
+(function () {
+  const el = document.getElementById('termCmd');
+  if (!el) return;
+  const text = 'watchctx';
+  let played = false;
+  function type() {
+    if (played) return;
+    played = true;
+    el.textContent = '';
+    let i = 0;
+    (function step() {
+      if (i <= text.length) {
+        el.textContent = text.slice(0, i);
+        i++;
+        setTimeout(step, 90);
+      }
+    })();
+  }
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(en => { if (en.isIntersecting) { type(); io.disconnect(); } });
+    }, { threshold: 0.4 });
+    io.observe(el);
+  } else {
+    type();
+  }
 })();
 
 // ============ PRO BUY (placeholder) ============

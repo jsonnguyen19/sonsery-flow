@@ -88,16 +88,68 @@
 <section class="solution" id="solution">
   <div class="container">
     <h2 class="section-title">Stop copy-pasting. Start automating.</h2>
-    <div class="browser-mock">
-      <div class="browser-bar">
-        <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
-        <span class="browser-url">sonsery.flow</span>
+
+    <div class="flow-stage">
+      <!-- LEFT: Browser (AI Web side) -->
+      <div class="stage-panel stage-browser">
+        <div class="panel-bar">
+          <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+          <span class="panel-url">chatgpt.com</span>
+        </div>
+        <div class="panel-body">
+          <div class="chat-bubble chat-user">
+            <span class="chat-role">You</span>
+            refactor src/auth.ts, add JWT
+          </div>
+          <div class="chat-bubble chat-ai">
+            <span class="chat-role ai">AI</span>
+            Sure — generating payload...
+            <pre class="chat-code">{
+  "tool": "shell",
+  "commands": ["ls", "pwd"]
+}</pre>
+          </div>
+          <span class="blink-cursor"></span>
+        </div>
       </div>
-      <video class="demo-video" controls preload="none" poster="assets/demo-poster.svg">
-        <source src="assets/demo-10s.mp4" type="video/mp4">
-        Your browser does not support video.
-      </video>
+
+      <!-- CONNECTOR -->
+      <div class="stage-connector" aria-hidden="true">
+        <span class="connector-line"></span>
+        <span class="connector-badge"><span>⇄</span></span>
+        <span class="connector-line"></span>
+      </div>
+
+      <!-- RIGHT: Terminal (CLI side) -->
+      <div class="stage-panel stage-terminal">
+        <div class="panel-bar">
+          <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+          <span class="panel-url">watchctx — bash</span>
+        </div>
+        <div class="panel-body terminal-body">
+          <div class="term-line term-banner">
+            <svg class="term-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M11 8 L21 16 L11 24" stroke="#06B6D4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 8 L11 16 L21 24" stroke="#A3E635" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+            </svg>
+            <span class="term-banner-text">sonsery flow</span>
+            <span class="term-banner-ver">v1.0</span>
+          </div>
+          <div class="term-line"><span class="term-prompt">$</span> <span id="termCmd">watchctx</span></div>
+          <div class="term-line term-dim">→ payload received</div>
+          <div class="term-line term-ok">✓ shell · ls &amp;&amp; pwd</div>
+          <div class="term-line term-ok">✓ result → clipboard</div>
+          <span class="blink-cursor"></span>
+        </div>
+      </div>
+
+      <!-- Video trigger -->
+      <button class="demo-trigger" id="demoTrigger" aria-label="Watch 10s demo">
+        <span class="demo-trigger-play">▶</span>
+        <span class="demo-trigger-text">Watch 10s demo</span>
+      </button>
     </div>
+
     <ul class="solution-bullets">
       <li>No API key</li>
       <li>No subscription</li>
@@ -211,6 +263,21 @@
         </tbody>
       </table>
       <p class="modal-note">Maintenance $15/yr optional after year 1. Old version never bricked.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: VIDEO DEMO -->
+<div class="modal" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle" aria-hidden="true">
+  <div class="modal-overlay" id="demoModalOverlay"></div>
+  <div class="modal-card modal-card-video">
+    <button class="modal-close" id="demoModalClose" aria-label="Close">×</button>
+    <h2 id="demoModalTitle" class="modal-title">Sonsery Flow — 10s demo</h2>
+    <div class="modal-video-wrap">
+      <video class="demo-video" controls preload="none" poster="assets/demo-poster.svg">
+        <source src="assets/demo-10s.mp4" type="video/mp4">
+        Your browser does not support video.
+      </video>
     </div>
   </div>
 </div>
