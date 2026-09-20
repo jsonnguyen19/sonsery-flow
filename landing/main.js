@@ -156,6 +156,21 @@
   });
 })();
 
+// ============ VIDEO CLICK TO PLAY ============
+(function () {
+  document.querySelectorAll('video.demo-video').forEach((v) => {
+    v.addEventListener('click', (e) => {
+      // Don't hijack clicks on native controls (bottom bar area)
+      const rect = v.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      const controlsZone = rect.height - 48;
+      if (y >= controlsZone) return;
+      if (v.paused) v.play();
+      else v.pause();
+    });
+  });
+})();
+
 // ============ PRO BUY (placeholder) ============
 (function () {
   const btn = document.getElementById('buyPro');

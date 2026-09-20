@@ -9,8 +9,10 @@
   --text-mute: #71717a;
   --border: #27272a;
   --border-strong: #3f3f46;
-  --accent: #6366f1;
-  --accent-soft: rgba(99,102,241,0.14);
+  --accent: #06B6D4;
+  --accent-soft: rgba(6,182,212,0.14);
+  --accent-2: #A3E635;
+  --font-brand: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #f43f5e;
@@ -77,11 +79,12 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-brand);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
+  letter-spacing: -0.01em;
 }
-.nav-logo { width: 24px; height: 24px; }
+.nav-logo { width: 28px; height: 28px; flex-shrink: 0; }
 .nav-menu {
   display: flex;
   align-items: center;
@@ -228,7 +231,7 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
   border-bottom: 1px solid var(--border);
 }
 .browser-url { font-family: var(--font-mono); font-size: 11px; color: var(--text-mute); margin-left: var(--sp-2); }
-.demo-video { width: 100%; aspect-ratio: 16/9; background: var(--bg-0); object-fit: cover; }
+.demo-video { width: 100%; aspect-ratio: 16/9; background: var(--bg-0); object-fit: cover; cursor: pointer; }
 .solution-bullets {
   display: flex;
   gap: var(--sp-6);
