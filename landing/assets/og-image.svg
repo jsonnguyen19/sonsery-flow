@@ -33,7 +33,7 @@
 
   <!-- ===== LEFT COLUMN ===== -->
   <!-- Logo mark + wordmark -->
-  <g transform="translate(80,72)">
+  <g transform="translate(80,82)">
     <path d="M8 0 L24 14 L8 28" stroke="#06B6D4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M24 0 L8 14 L24 28" stroke="#A3E635" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85"/>
   </g>
