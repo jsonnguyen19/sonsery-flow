@@ -117,8 +117,42 @@ class Setup:
             run_script = self.project_root / "run.bat"
             run_content = (
                 "@echo off\n"
+                "setlocal\n"
+                "if not defined WATCHCTX_NOPROMPT (\n"
+                '  set "WATCHCTX_NOPROMPT=1"\n'
+                '  <nul call "%~f0" %*\n'
+                "  exit /b\n"
+                ")\n"
+                'set "ROOT=%~dp0"\n'
+                'set "VENV=%ROOT%venv"\n'
+                'set "PY=%VENV%\\Scripts\\python.exe"\n'
+                'set "STAMP=%VENV%\\requirements.stamp"\n'
                 "set PYTHONUTF8=1\n"
-                '"%~dp0venv\\Scripts\\python.exe" "%~dp0watchctx.py" %*\n'
+                "\n"
+                'if exist "%PY%" goto check_deps\n'
+                "\n"
+                "echo [watchctx] First run - creating virtual environment...\n"
+                "where py >nul 2>nul\n"
+                'if not errorlevel 1 (py -3 -m venv "%VENV%") else (python -m venv "%VENV%")\n'
+                'if not exist "%PY%" (\n'
+                "  echo [watchctx] ERROR: cannot create venv. Install Python 3.8 or newer "
+                "from python.org and tick Add Python to PATH.\n"
+                "  exit /b 1\n"
+                ")\n"
+                "\n"
+                ":check_deps\n"
+                'fc /b "%ROOT%requirements.txt" "%STAMP%" >nul 2>nul && goto run\n'
+                "\n"
+                "echo [watchctx] Installing dependencies...\n"
+                '"%PY%" -m pip install -q -r "%ROOT%requirements.txt"\n'
+                "if errorlevel 1 (\n"
+                "  echo [watchctx] ERROR: pip install failed.\n"
+                "  exit /b 1\n"
+                ")\n"
+                'copy /y "%ROOT%requirements.txt" "%STAMP%" >nul\n'
+                "\n"
+                ":run\n"
+                '"%PY%" "%ROOT%watchctx.py" %*\n'
             )
             sync_script = self.project_root / "sync.bat"
             sync_content = (

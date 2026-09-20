@@ -1,5 +1,10 @@
 @echo off
 setlocal
+if not defined WATCHCTX_NOPROMPT (
+  set "WATCHCTX_NOPROMPT=1"
+  <nul call "%~f0" %*
+  exit /b
+)
 set "ROOT=%~dp0"
 set "VENV=%ROOT%venv"
 set "PY=%VENV%\Scripts\python.exe"
