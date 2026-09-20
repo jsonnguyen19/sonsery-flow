@@ -77,7 +77,12 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 
 **Mini trust text (dòng dưới CTA):** `▶ 10s demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
 
-**Video hero:** abstract terminal — chữ `$` nhấp nháy, dòng lệnh `ls` chạy, output fade in. Loop 2-3s, im lặng, không UI chat. Desktop autoplay (`muted` `loop` `playsinline`). Mobile: hiện poster + nút play.
+**Hero visual = CSS animation (không video):**
+- Khung terminal giả: `--bg-0`, border `--border`, radius `--r-md`, shadow nhẹ.
+- Nội dung: dòng `$ watchctx` gõ từng ký tự (typing effect, `@keyframes typing`, ~2s), sau đó output `✓ Running...` fade in, cursor `▋` nhấp nháy loop.
+- Toàn bộ CSS keyframes, không JS, không video. Loop vô hạn, im lặng.
+- Mobile: giữ nguyên animation (nhẹ hơn video, không tốn data).
+- **Glitch hover H1:** khi hover slogan lần đầu → 1 lần glitch (text-shadow đỏ/xanh lệch 1-2px, ~150ms), không loop. Chỉ desktop (mobile không hover).
 
 ---
 
@@ -126,9 +131,11 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-**Video 10s:** record thật — chat AI bên trái, terminal bên phải, payload tự chạy, result quay lại. Không autoplay — user bấm play.
+**Video 10s (M2):** demo thật lúc dùng tool. Không autoplay — user bấm play. Attribute: `controls`, `preload="none"`, `poster="assets/demo-poster.svg"`.
 
 **Khung video:** CSS-only browser mockup (3 chấm đỏ/vàng/xanh ở top bar, radius `--r-lg`, border `--border`).
+
+**Poster M2:** Dev tự tạo `assets/demo-poster.svg` — mockup terminal với text tĩnh (`$ watchctx` + `✓ Running`) đồng bộ với hero animation. Hiện khi video chưa load hoặc chưa click play.
 
 ---
 
@@ -243,16 +250,23 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 
 ---
 
-## 4. Video inventory
+## 4. Media inventory (theo tài nguyên thật)
 
-| # | Vị trí | Độ dài | Loại | Autoplay | Ghi chú |
-|---|---|---|---|---|---|
-| V1 | Hero bg | 2-3s loop | Abstract terminal | Desktop: có (muted). Mobile: không (poster + play) | Không UI chat, chỉ text terminal |
-| V2 | Section 3 | 10s | Literal demo | Không (user bấm) | Chat AI + terminal side-by-side, record thật |
-| V3 | Section 6 | 3-5 phút | YouTube | Không (lazy-load) | Hướng dẫn setup + demo đầy đủ |
+| # | Vị trí | Loại | Nguồn | Ghi chú |
+|---|---|---|---|---|
+| M1 | Hero bg | **CSS animation** (không phải video) | Dev tự làm | Terminal typing effect + cursor nhấp nháy, keyframes CSS, không video |
+| M2 | Section 3 | **Video 10 giây** | Đại ca cung cấp | Demo literal lúc dùng tool. Poster = SVG mockup terminal do Dev tạo |
+| M3 | Section 6 | **YouTube embed** | Đại ca cung cấp URL | Demo dài + hướng dẫn setup. Lazy-load khi user click poster |
+| M4 | Nav + Footer + Favicon | **Logo SVG** | Đại ca cung cấp | Scale tốt, dùng cho mọi kích thước |
+| M5 | OG image | **SVG design → export PNG** | Dev thiết kế SVG, đại ca export PNG 1 lần | 1200×630, logo + slogan + terminal mockup |
 
-**Format video:** MP4 (H.264) + WebM (VP9) cho V1/V2. Poster JPG cho mobile.
-**Dung lượng mục tiêu:** V1 < 500KB, V2 < 2MB. Nếu vượt → dùng WebM + lazy load.
+**Quyết định thay thế:**
+- **V1 hero video → CSS animation.** Lý do: nhẹ hơn, không bug autoplay Safari iOS, không cần quay, không cần nén. Vẫn đẹp + vibe tech nếu làm kỹ (typing effect + cursor nhấp nháy + scanline nhẹ).
+- **Poster M2 → SVG mockup terminal** do Dev tạo. Lý do: đại ca không cần extract frame, không cần FFmpeg, đồng bộ vibe với hero.
+- **OG image → SVG design 1 lần.** Lý do: không cần Puppeteer/headless browser, không phụ thuộc độ phân giải màn hình.
+
+**Format video M2:** MP4 (H.264). Nếu đại ca có WebM thì tốt, không bắt buộc.
+**Dung lượng mục tiêu:** M2 < 3MB. Nếu vượt → dùng lazy-load attribute `preload="none"`.
 
 ---
 
@@ -300,31 +314,49 @@ landing/
 ├── main.js             # ~150 dòng
 ├── icons.js            # ~80 dòng — export object SVG icon
 ├── assets/
-│   ├── hero-loop.mp4   # V1
-│   ├── hero-loop.webm  # V1 fallback
-│   ├── demo-10s.mp4    # V2
-│   ├── demo-10s.webm   # V2 fallback
-│   ├── hero-poster.jpg # poster mobile
-│   ├── demo-poster.jpg
-│   └── og-image.jpg    # 1200×630 cho social share
+│   ├── logo.svg        # A1 — đại ca cung cấp
+│   ├── logo.jpg        # A2 — đại ca cung cấp
+│   ├── demo-10s.mp4    # A3 — đại ca cung cấp
+│   ├── demo-poster.svg # B2 — Dev tự tạo
+│   ├── og-image.svg    # B3 — Dev thiết kế
+│   ├── og-image.png    # export từ B3 (1 lần)
+│   └── favicon.svg     # B6 — Dev tạo từ logo
+├── robots.txt          # B7
+├── sitemap.xml         # B7
+├── 404.html            # B7
 └── README.md           # hướng dẫn deploy
 ```
 
 ---
 
-## 7. Content cần chuẩn bị
+## 7. Asset checklist (theo tài nguyên thật)
 
-| # | Asset | Ai làm | Ghi chú |
+### 7.1 Đại ca cung cấp
+
+| # | Asset | Format | Ghi chú |
 |---|---|---|---|
-| 1 | Logo SVG | Đại ca | Đơn sắc, 1 file |
-| 2 | V1 hero loop | Đại ca quay | Abstract terminal, 2-3s |
-| 3 | V2 10s demo | Đại ca quay | Literal, chat + terminal |
-| 4 | V3 YouTube | Đại ca quay | 3-5 phút setup guide |
-| 5 | Poster JPG × 2 | Đại ca | Từ frame video |
-| 6 | Screenshot extension | Đại ca | Cho section Features (nếu muốn) |
-| 7 | Copy text | Dev (em) viết → đại ca approve | Slogan, feature desc, FAQ. Dev viết xong gửi đại ca duyệt trước khi đưa vào HTML. |
-| 8 | Icon SVG | Dev (em) | 6-10 icon inline trong `icons.js` |
-| 9 | OG image 1200×630 | Đại ca | Screenshot hero + slogan, dùng cho social share |
+| A1 | Logo SVG | `.svg` | Nav + footer + favicon |
+| A2 | Logo JPG | `.jpg` | Fallback + OG image backup |
+| A3 | Video demo 10s | `.mp4` < 3MB | Section 3 |
+| A4 | URL YouTube | string | Section 6 |
+
+### 7.2 Dev (em) tự làm
+
+| # | Asset | Ghi chú |
+|---|---|---|
+| B1 | Hero CSS animation | Keyframes typing + cursor + scanline, không video |
+| B2 | `assets/demo-poster.svg` | Mockup terminal tĩnh cho video M2 |
+| B3 | `assets/og-image.svg` | 1200×630, logo + slogan + terminal mockup |
+| B4 | Copy text | Em viết → đại ca approve trước khi đưa vào HTML |
+| B5 | `icons.js` | 6-10 SVG icon từ Lucide |
+| B6 | Favicon SVG | Từ A1 |
+| B7 | 404 page + robots.txt + sitemap.xml | Cơ bản |
+
+### 7.3 Sau khi có asset
+
+- **OG image:** đại ca export `assets/og-image.svg` → PNG qua cloudconvert/svgomg (1 lần duy nhất), hoặc em hướng dẫn.
+- **Video M2:** đại ca để file vào `landing/assets/demo-10s.mp4` (hoặc gửi link, em tự tải nếu được).
+- **Logo:** đại ca để `landing/assets/logo.svg` + `logo.jpg`.
 
 ---
 
@@ -345,10 +377,12 @@ landing/
 
 - [ ] HTML valid (W3C validator).
 - [ ] Test trên Chrome / Firefox / Safari mobile + desktop.
-- [ ] **Test Safari iOS:** video hero KHÔNG autoplay (Safari iOS chặn autoplay trừ khi muted + playsinline). Verify poster hiện đúng + nút play hoạt động.
+- [ ] **Test Safari iOS:** hero CSS animation chạy mượt (không giật). Video M2 hiện poster SVG đúng, nút play hoạt động.
 - [ ] **Test Safari macOS:** check `backdrop-filter` (nếu dùng cho nav sticky) có cần prefix `-webkit-` không.
 - [ ] Lighthouse score: Performance ≥ 90, Accessibility ≥ 90.
-- [ ] Video V1 + V2 < 2.5MB tổng.
+- [ ] Video M2 < 3MB.
+- [ ] Hero CSS animation không dùng `will-change` quá nhiều (tránh tốn GPU).
+- [ ] Glitch hover H1 chỉ chạy 1 lần (không loop).
 - [ ] Tất cả link CTA đúng (Gumroad, GitHub, Discord).
 - [ ] Meta tags: og:title, og:image, twitter:card.
 - [ ] Favicon.

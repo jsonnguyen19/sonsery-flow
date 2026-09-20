@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sonsery Flow — Cursor without API keys</title>
+<meta name="description" content="Use free AI web (ChatGPT, Claude, Gemini) like Cursor. No API key, no subscription. Free open source core + Pro $39.">
+<meta property="og:title" content="Sonsery Flow — Cursor without API keys">
+<meta property="og:description" content="Use free AI web like Cursor. No API key, no subscription.">
+<meta property="og:image" content="assets/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sonsery Flow — Cursor without API keys">
+<meta name="twitter:description" content="Use free AI web like Cursor. No API key, no subscription.">
+<meta name="twitter:image" content="assets/og-image.png">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-brand">
+      <img src="assets/logo.svg" alt="Sonsery Flow" class="nav-logo" onerror="this.style.display='none'">
+      <span class="nav-brand-text">Sonsery Flow</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navMenu">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="nav-menu" id="navMenu" role="navigation" aria-hidden="true">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#demo">Demo</a>
+      <a href="https://github.com/" class="nav-link-ext" target="_blank" rel="noopener">GitHub</a>
+      <a href="#pricing" class="nav-cta">Get Pro — $39</a>
+    </div>
+  </div>
+</nav>
+
+<!-- SECTION 1: HERO -->
+<section class="hero" id="hero">
+  <div class="container">
+    <h1 class="hero-title" id="heroTitle">Cursor without API keys.</h1>
+    <p class="hero-sub">Use free AI web (ChatGPT, Claude, Gemini) like Cursor. No API key, no subscription.</p>
+    <div class="hero-cta">
+      <a href="#pricing" class="btn btn-primary">Get Pro — $39</a>
+      <a href="https://github.com/" class="btn btn-secondary" target="_blank" rel="noopener"><span id="ghIcon"></span> Star on GitHub</a>
+    </div>
+    <p class="hero-trust">▶ 10s demo · MIT core · 7+ AI sites</p>
+
+    <div class="terminal-mock" aria-hidden="true">
+      <div class="terminal-bar">
+        <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+        <span class="terminal-title">watchctx — bash</span>
+      </div>
+      <div class="terminal-body">
+        <div class="terminal-line"><span class="prompt">$</span> <span class="typing" id="typeLine">watchctx</span><span class="cursor">▋</span></div>
+        <div class="terminal-line terminal-out" id="outLine"><span class="ok">✓</span> Running payload...</div>
+        <div class="terminal-line terminal-out terminal-out-2" id="outLine2"><span class="ok">✓</span> Result published to bridge</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2: PROBLEM -->
+<section class="problem" id="problem">
+  <div class="container">
+    <h2 class="section-title">4 steps. Every time.</h2>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><span class="step-label">Copy from chat</span></div>
+      <span class="step-arrow">→</span>
+      <div class="step"><span class="step-num">2</span><span class="step-label">Paste into terminal</span></div>
+      <span class="step-arrow">→</span>
+      <div class="step"><span class="step-num">3</span><span class="step-label">Run in terminal</span></div>
+      <span class="step-arrow">→</span>
+      <div class="step"><span class="step-num">4</span><span class="step-label">Paste back to chat</span></div>
+    </div>
+    <p class="problem-foot">× 20 times a day = 80 manual steps. <strong>Just let the tool do it.</strong></p>
+  </div>
+</section>
+
+<!-- SECTION 3: SOLUTION -->
+<section class="solution" id="solution">
+  <div class="container">
+    <h2 class="section-title">Stop copy-pasting. Start automating.</h2>
+    <div class="browser-mock">
+      <div class="browser-bar">
+        <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+        <span class="browser-url">sonsery.flow</span>
+      </div>
+      <video class="demo-video" controls preload="none" poster="assets/demo-poster.svg">
+        <source src="assets/demo-10s.mp4" type="video/mp4">
+        Your browser does not support video.
+      </video>
+    </div>
+    <ul class="solution-bullets">
+      <li>No API key</li>
+      <li>No subscription</li>
+      <li>100% local</li>
+    </ul>
+  </div>
+</section>
+
+<!-- SECTION 4: FEATURES -->
+<section class="features" id="features">
+  <div class="container">
+    <h2 class="section-title">Why developers pick it</h2>
+    <div class="feature-grid" id="featureGrid"></div>
+  </div>
+</section>
+
+<!-- SECTION 5: PRICING -->
+<section class="pricing" id="pricing">
+  <div class="container">
+    <h2 class="section-title">Simple pricing. No subscription.</h2>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <h3 class="price-name">Free</h3>
+        <div class="price-amount">$0 <span class="price-per">forever</span></div>
+        <ul class="price-list">
+          <li>Open source core (MIT)</li>
+          <li>2 adapters (ChatGPT, Claude)</li>
+          <li>Flow / Stats / Settings tabs</li>
+          <li>Community support</li>
+        </ul>
+        <a href="https://github.com/" class="btn btn-secondary btn-full" target="_blank" rel="noopener">Get Free</a>
+      </div>
+      <div class="price-card price-card-pro">
+        <span class="price-badge">★ Most popular</span>
+        <h3 class="price-name">Pro</h3>
+        <div class="price-amount">$39 <span class="price-per">one-time</span></div>
+        <ul class="price-list">
+          <li>Full UI: Project / Terminal / Skills</li>
+          <li>All adapters (7+ AI sites)</li>
+          <li>Multi-agent (Dev ↔ Reviewer)</li>
+          <li>All prompt skills</li>
+          <li>1 year of updates + email support</li>
+        </ul>
+        <a href="#" class="btn btn-primary btn-full" id="buyPro">Get Pro — $39</a>
+      </div>
+    </div>
+    <p class="pricing-foot">
+      Maintenance $15/yr optional ·
+      <button class="link-btn" id="compareBtn" aria-haspopup="dialog">Compare →</button>
+    </p>
+  </div>
+</section>
+
+<!-- SECTION 6: DEMO -->
+<section class="demo" id="demo">
+  <div class="container">
+    <h2 class="section-title">See it in action</h2>
+    <div class="yt-wrap" id="ytWrap" data-yt="https://www.youtube.com/embed/vIHw_2VjSUw">
+      <button class="yt-poster" id="ytPoster" aria-label="Play video">
+        <span class="yt-play">▶</span>
+      </button>
+    </div>
+    <p class="demo-foot">Setup in 3 minutes → watch the full guide</p>
+  </div>
+</section>
+
+<!-- SECTION 7: FINAL CTA -->
+<section class="final-cta">
+  <div class="container">
+    <h2 class="section-title">Ready to stop copy-pasting?</h2>
+    <div class="hero-cta">
+      <a href="#pricing" class="btn btn-primary">Get Pro — $39</a>
+      <a href="https://github.com/" class="btn btn-secondary" target="_blank" rel="noopener">⭐ GitHub</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <span>Sonsery Flow · MIT core · © 2026</span>
+    <nav class="footer-links">
+      <a href="#">Docs</a>
+      <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+      <a href="#">Discord</a>
+      <a href="#">Twitter</a>
+    </nav>
+  </div>
+</footer>
+
+<!-- MODAL: COMPARE -->
+<div class="modal" id="pricingModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+  <div class="modal-overlay" id="modalOverlay"></div>
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose" aria-label="Close">×</button>
+    <h2 id="modalTitle" class="modal-title">Compare Free vs Pro</h2>
+    <div class="modal-body">
+      <table class="compare-table">
+        <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
+        <tbody>
+          <tr><td>Open source core (MIT)</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Automation flow</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Flow / Stats / Settings tabs</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Adapters</td><td>2 (ChatGPT, Claude)</td><td>7+</td></tr>
+          <tr><td>Project / Terminal / Skills tabs</td><td>—</td><td>✓</td></tr>
+          <tr><td>Multi-agent (Dev ↔ Reviewer)</td><td>—</td><td>✓</td></tr>
+          <tr><td>All prompt skills</td><td>—</td><td>✓</td></tr>
+          <tr><td>Diff preview</td><td>—</td><td>Roadmap</td></tr>
+          <tr><td>Updates</td><td>—</td><td>1 year</td></tr>
+          <tr><td>Support</td><td>Community</td><td>Email</td></tr>
+        </tbody>
+      </table>
+      <p class="modal-note">Maintenance $15/yr optional after year 1. Old version never bricked.</p>
+    </div>
+  </div>
+</div>
+
+<script src="icons.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
