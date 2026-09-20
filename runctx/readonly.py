@@ -293,7 +293,7 @@ def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str],
         for child in children:
             if child.name in EXCLUDED_DIRS:
                 continue
-            rel = str(child.relative_to(root))
+            rel = child.relative_to(root).as_posix()
             if len(entries) >= max_entries:
                 truncated = True
                 return entries, truncated
@@ -343,7 +343,7 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     for child in children:
         if child.name in EXCLUDED_DIRS:
             continue
-        rel_child = str(child.relative_to(display_root))
+        rel_child = child.relative_to(display_root).as_posix()
         entries.append(rel_child + ("/" if child.is_dir() else ""))
 
     return [{"path": rel, "success": True, "entries": entries}]
@@ -398,17 +398,19 @@ def _search_by_name(query: str, rel: str) -> list[dict[str, Any]]:
     for path in root.rglob(f"*{query}*"):
         try:
             rel_path = path.relative_to(display_root)
+            rel_path_str = rel_path.as_posix()
         except ValueError:
             # Path nam ngoai display_root (chi xay ra khi global on va root
             # tro ra ngoai project_root) → dung absolute path lam key.
             rel_path = path
+            rel_path_str = path.as_posix()
         parts = rel_path.parts
         if any(p in EXCLUDED_DIRS for p in parts):
             continue
         if len(matches) >= MAX_SEARCH_MATCHES:
             truncated = True
             break
-        matches.append(str(rel_path))
+        matches.append(rel_path_str)
 
     return [
         {
@@ -586,7 +588,7 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
     current_rel = "."
     try:
         rel = current_root.resolve().relative_to(base.resolve())
-        current_rel = str(rel) if str(rel) != "." else "."
+        current_rel = rel.as_posix() if str(rel) != "." else "."
     except (OSError, ValueError):
         current_rel = "."
 
