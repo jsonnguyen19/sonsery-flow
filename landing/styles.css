@@ -29,6 +29,7 @@
 /* ============ RESET ============ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 72px; }
 body {
   background: var(--bg-0);
   color: var(--text);
@@ -191,6 +192,7 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
 
 /* ============ SECTIONS ============ */
 .problem, .solution, .features, .pricing, .demo, .final-cta { padding: var(--sp-16) 0; }
+.section-title { padding-top: var(--sp-2); }
 .problem { background: var(--bg-1); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 
 /* steps */
