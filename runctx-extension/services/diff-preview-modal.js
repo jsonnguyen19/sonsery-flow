@@ -145,11 +145,12 @@ async function computeDiffForPayload(parsed) {
         .replace(/\n?$/, "\n");
       const existing = await readFileViaRpc(path);
       if (existing.ok) {
-        const hunks = Diff.diffLines(existing.content, newContent);
+        const rawHunks = Diff.diffLines(existing.content, newContent);
+        const hunks = Diff.groupHunks(rawHunks, CONTEXT_LINES);
         out.push({
           path,
           hunks,
-          stats: Diff.diffStats(hunks),
+          stats: Diff.diffStats(rawHunks),
           isNew: false,
         });
       } else {
@@ -196,8 +197,9 @@ async function computeDiffForPayload(parsed) {
         continue;
       }
       const newContent = content.replace(search, replace);
-      const hunks = Diff.diffLines(content, newContent);
-      out.push({ path, hunks, stats: Diff.diffStats(hunks) });
+      const rawHunks = Diff.diffLines(content, newContent);
+      const hunks = Diff.groupHunks(rawHunks, CONTEXT_LINES);
+      out.push({ path, hunks, stats: Diff.diffStats(rawHunks) });
       continue;
     }
 
@@ -465,6 +467,52 @@ function ensureStyles() {
       overflow: auto;
       background: #0a0a0b;
     }
+    #${MODAL_ROOT_ID} .rdfx-gap {
+      display: flex;
+      flex-direction: column;
+      background: #0f0f11;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 12px;
+      width: 100%;
+      border: none;
+      background: rgba(99,102,241,0.08);
+      color: #818cf8;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Monaco, monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-btn:hover {
+      background: rgba(99,102,241,0.16);
+      color: #a5b4fc;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-btn:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-btn:disabled:hover {
+      background: rgba(99,102,241,0.08);
+      color: #818cf8;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-btn svg {
+      width: 12px;
+      height: 12px;
+      display: block;
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-label {
+      pointer-events: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-gap-revealed {
+      display: flex;
+      flex-direction: column;
+    }
     #${MODAL_ROOT_ID} .rdfx-more {
       padding: 6px 12px;
       color: #818cf8;
@@ -673,33 +721,188 @@ const RDFX_ICO_COLLAPSE_ALL =
 // Tránh DOM phình + layout vỡ khi file diff quá dài.
 const MAX_VISIBLE_DIFF_LINES = 200;
 
-// Render N dòng đầu của hunks vào container. Trả về số dòng đã render.
-function renderHunksInto(container, hunks, maxLines) {
-  let rendered = 0;
-  outer: for (const hunk of hunks) {
-    for (const line of hunk.lines) {
-      if (maxLines != null && rendered >= maxLines) break outer;
-      const oldNo = line.oldNo != null ? String(line.oldNo) : "";
-      const newNo = line.newNo != null ? String(line.newNo) : "";
-      const sign = hunk.type === "add" ? "+" : hunk.type === "del" ? "-" : " ";
-      const lnLabel = hunk.type === "add" ? newNo : hunk.type === "del" ? oldNo : newNo || oldNo;
-      const row = el("div", { class: `rdfx-line ${hunk.type}` }, [
-        el("span", { class: "rdfx-ln", text: lnLabel }),
-        el("span", { class: "rdfx-sign", text: sign }),
-        el("span", { class: "rdfx-text", text: line.text || "" }),
-      ]);
-      container.appendChild(row);
-      rendered++;
-    }
-  }
-  return { rendered };
+// Số dòng context giữ quanh mỗi thay đổi (giống GitHub/VSCode).
+// Phần equal xa thay đổi bị gộp thành gap + nút expand.
+const CONTEXT_LINES = 3;
+
+// Mỗi lần user bấm expand gap -> thêm bao nhiêu dòng.
+const GAP_EXPAND_STEP = 20;
+
+// SVG mũi tên lên/xuống cho nút expand gap.
+const RDFX_ICO_CHEVRON_UP =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+const RDFX_ICO_CHEVRON_DOWN =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+// Tạo DOM row cho 1 dòng diff (dùng chung cho equal/add/del).
+function renderLineRow(line, type) {
+  const oldNo = line.oldNo != null ? String(line.oldNo) : "";
+  const newNo = line.newNo != null ? String(line.newNo) : "";
+  const sign = type === "add" ? "+" : type === "del" ? "-" : " ";
+  const lnLabel = type === "add" ? newNo : type === "del" ? oldNo : newNo || oldNo;
+  return el("div", { class: `rdfx-line ${type}` }, [
+    el("span", { class: "rdfx-ln", text: lnLabel }),
+    el("span", { class: "rdfx-sign", text: sign }),
+    el("span", { class: "rdfx-text", text: line.text || "" }),
+  ]);
 }
 
-// Đếm tổng số dòng trong hunks.
-function countHunksLines(hunks) {
-  let n = 0;
-  for (const h of hunks) n += h.lines.length;
-  return n;
+// Render 1 hunk 'gap' thành 2 nút expand riêng ↑ (lên) và ↓ (xuống) — giống
+// GitHub. Mỗi nút toggle expand/collapse độc lập phía của nó:
+//   - ↑ : reveal/collapse các dòng SÁT change TRÊN (đầu gap).
+//   - ↓ : reveal/collapse các dòng SÁT change DƯỚI (cuối gap).
+//
+// `gapState` = { up: number, down: number } — số dòng reveal mỗi phía.
+// `gapPosition` = 'top' | 'middle' | 'bottom':
+//   - 'top'    (gap đầu file, không có change trên) -> chỉ hiện nút ↓.
+//   - 'bottom' (gap cuối file, không có change dưới) -> chỉ hiện nút ↑.
+//   - 'middle' (gap giữa 2 change) -> hiện cả ↑ và ↓.
+// `quota` = { remaining: number } — budget dòng shared cho cả file.
+// `registry` = { refreshers: Function[] } — tập hợp hàm refresh của TẤT CẢ
+//   gap trong file. Khi 1 gap thay đổi quota, gọi registry.refreshAll() để
+//   các gap khác cập nhật lại label + disabled state (tránh stale).
+function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
+  const wrap = el("div", { class: "rdfx-gap" });
+  const total = gap.lines.length;
+
+  const canUp = gapPosition !== "top"; // có change phía trên
+  const canDown = gapPosition !== "bottom"; // có change phía dưới
+
+  // Vùng chứa dòng reveal phía TRÊN (sát change trên).
+  const revealedUp = el("div", { class: "rdfx-gap-revealed" });
+  // Vùng chứa dòng reveal phía DƯỚI (sát change dưới).
+  const revealedDown = el("div", { class: "rdfx-gap-revealed" });
+
+  const labelUp = el("span", { class: "rdfx-gap-label" });
+  const labelDown = el("span", { class: "rdfx-gap-label" });
+
+  const btnUp = el("button", { class: "rdfx-gap-btn", type: "button", title: "Expand up" });
+  btnUp.innerHTML = RDFX_ICO_CHEVRON_UP;
+  btnUp.appendChild(labelUp);
+
+  const btnDown = el("button", { class: "rdfx-gap-btn", type: "button", title: "Expand down" });
+  btnDown.innerHTML = RDFX_ICO_CHEVRON_DOWN;
+  btnDown.appendChild(labelDown);
+
+  // Tính số dòng còn ẩn thực tế (trừ cả up lẫn down đã reveal).
+  const hiddenMiddle = () => total - gapState.up - gapState.down;
+
+  const updateLabels = () => {
+    const mid = hiddenMiddle();
+    // Nút ↑: toggle. Nếu đang có up>0 -> hiển thị "Collapse" + số dòng đang mở.
+    if (canUp) {
+      if (gapState.up > 0) {
+        labelUp.textContent = `Collapse ${gapState.up} lines`;
+        btnUp.title = "Collapse up";
+        btnUp.disabled = false;
+      } else if (mid <= 0 || quota.remaining <= 0) {
+        labelUp.textContent = mid <= 0 ? "No more lines" : "Limit reached";
+        btnUp.disabled = true;
+      } else {
+        const step = Math.min(GAP_EXPAND_STEP, mid, quota.remaining);
+        labelUp.textContent = `Expand ${step} up`;
+        btnUp.title = "Expand up";
+        btnUp.disabled = false;
+      }
+    }
+    // Nút ↓: tương tự.
+    if (canDown) {
+      if (gapState.down > 0) {
+        labelDown.textContent = `Collapse ${gapState.down} lines`;
+        btnDown.title = "Collapse down";
+        btnDown.disabled = false;
+      } else if (mid <= 0 || quota.remaining <= 0) {
+        labelDown.textContent = mid <= 0 ? "No more lines" : "Limit reached";
+        btnDown.disabled = true;
+      } else {
+        const step = Math.min(GAP_EXPAND_STEP, mid, quota.remaining);
+        labelDown.textContent = `Expand ${step} down`;
+        btnDown.title = "Expand down";
+        btnDown.disabled = false;
+      }
+    }
+  };
+
+  // Render dòng reveal phía trên: lấy `up` dòng ĐẦU gap (sát change trên).
+  const renderUp = () => {
+    revealedUp.innerHTML = "";
+    if (!canUp || gapState.up <= 0) return;
+    const count = Math.min(gapState.up, total);
+    for (const line of gap.lines.slice(0, count)) {
+      revealedUp.appendChild(renderLineRow(line, "equal"));
+    }
+  };
+  // Render dòng reveal phía dưới: lấy `down` dòng CUỐI gap (sát change dưới).
+  const renderDown = () => {
+    revealedDown.innerHTML = "";
+    if (!canDown || gapState.down <= 0) return;
+    const count = Math.min(gapState.down, total);
+    for (const line of gap.lines.slice(total - count)) {
+      revealedDown.appendChild(renderLineRow(line, "equal"));
+    }
+  };
+
+  const refresh = () => {
+    renderUp();
+    renderDown();
+    updateLabels();
+  };
+
+  // Đăng ký refresh của gap này vào registry chung của file.
+  if (registry && Array.isArray(registry.refreshers)) {
+    registry.refreshers.push(refresh);
+  }
+
+  // Refresh gap này + tất cả gap khác trong cùng file (vì quota shared).
+  const refreshAll = () => {
+    if (registry && typeof registry.refreshAll === "function") {
+      registry.refreshAll();
+    } else {
+      refresh();
+    }
+  };
+
+  btnUp.addEventListener("click", () => {
+    if (gapState.up > 0) {
+      // Collapse phía trên.
+      quota.remaining += gapState.up;
+      gapState.up = 0;
+    } else {
+      const mid = hiddenMiddle();
+      if (quota.remaining <= 0 || mid <= 0) return;
+      const step = Math.min(GAP_EXPAND_STEP, mid, quota.remaining);
+      if (step <= 0) return;
+      gapState.up += step;
+      quota.remaining -= step;
+    }
+    refreshAll();
+  });
+
+  btnDown.addEventListener("click", () => {
+    if (gapState.down > 0) {
+      quota.remaining += gapState.down;
+      gapState.down = 0;
+    } else {
+      const mid = hiddenMiddle();
+      if (quota.remaining <= 0 || mid <= 0) return;
+      const step = Math.min(GAP_EXPAND_STEP, mid, quota.remaining);
+      if (step <= 0) return;
+      gapState.down += step;
+      quota.remaining -= step;
+    }
+    refreshAll();
+  });
+
+  // Layout: [nút ↑] [dòng up] [dòng down] [nút ↓].
+  // - Gap đầu file: chỉ có ↓.
+  // - Gap cuối file: chỉ có ↑.
+  if (canUp) wrap.appendChild(btnUp);
+  wrap.appendChild(revealedUp);
+  wrap.appendChild(revealedDown);
+  if (canDown) wrap.appendChild(btnDown);
+
+  refresh();
+  return wrap;
 }
 
 function renderFileBlock(fileInfo) {
@@ -725,35 +928,65 @@ function renderFileBlock(fileInfo) {
   ]);
 
   const body = el("div", { class: "rdfx-diff" });
-  let moreBtn = null;
 
   if (fileInfo.error) {
     body.appendChild(el("div", { class: "rdfx-error", text: fileInfo.error }));
   } else if (fileInfo.hunks && fileInfo.hunks.length) {
-    const totalLines = countHunksLines(fileInfo.hunks);
-    const initial = totalLines > MAX_VISIBLE_DIFF_LINES ? MAX_VISIBLE_DIFF_LINES : null;
-    renderHunksInto(body, fileInfo.hunks, initial);
-
-    if (initial != null) {
-      const hiddenCount = totalLines - initial;
-      moreBtn = el("div", {
-        class: "rdfx-more",
-        text: `Show ${hiddenCount} more lines ↓`,
-      });
-      moreBtn.addEventListener("click", () => {
-        // Render nốt phần còn lại.
-        body.innerHTML = "";
-        renderHunksInto(body, fileInfo.hunks, null);
-        moreBtn.remove();
-        moreBtn = null;
-      });
+    // Render từng hunk: equal/add/del -> dòng, gap -> nút expand.
+    //
+    // `quota.remaining` là budget dòng dùng chung cho cả file (kể cả dòng
+    // reveal qua gap) — chặn vượt MAX_VISIBLE_DIFF_LINES.
+    //
+    // gapPosition tính theo vị trí gap trong mảng hunks:
+    //   - hunk index 0       -> 'top'
+    //   - hunk cuối cùng     -> 'bottom'
+    //   - còn lại            -> 'middle'
+    const cap = MAX_VISIBLE_DIFF_LINES;
+    const quota = { remaining: cap };
+    // Registry gom hàm refresh của mọi gap trong file. Quota là shared nên
+    // khi 1 gap thay đổi, các gap khác phải update label + disabled state
+    // (tránh nút bị stale 'Limit reached' sau khi gap khác collapse).
+    const registry = {
+      refreshers: [],
+      refreshAll: () => {
+        for (const fn of registry.refreshers) fn();
+      },
+    };
+    let truncated = false;
+    const hunks = fileInfo.hunks;
+    for (let idx = 0; idx < hunks.length; idx++) {
+      if (truncated) break;
+      const hunk = hunks[idx];
+      if (hunk.type === "gap") {
+        // State expand per-gap lưu trên chính object hunk (mutable trong scope
+        // 1 lần render modal). Reset mỗi lần modal mở lại là chấp nhận được.
+        if (!hunk._gapState) hunk._gapState = { up: 0, down: 0 };
+        const gapPosition = idx === 0 ? "top" : idx === hunks.length - 1 ? "bottom" : "middle";
+        body.appendChild(renderGapHunk(hunk, hunk._gapState, gapPosition, quota, registry));
+        continue;
+      }
+      for (const line of hunk.lines) {
+        if (quota.remaining <= 0) {
+          truncated = true;
+          break;
+        }
+        body.appendChild(renderLineRow(line, hunk.type));
+        quota.remaining--;
+      }
+    }
+    if (truncated) {
+      body.appendChild(
+        el("div", {
+          class: "rdfx-more",
+          text: `Diff too large — showing first ${cap} lines. Approve to apply fully.`,
+        })
+      );
     }
   } else {
     body.appendChild(el("div", { class: "rdfx-loading", text: "(no changes)" }));
   }
 
   const wrapper = el("div", { class: "rdfx-file" }, [head, body]);
-  if (moreBtn) wrapper.appendChild(moreBtn);
   if (fileInfo.note) {
     wrapper.appendChild(el("div", { class: "rdfx-note", text: fileInfo.note }));
   }

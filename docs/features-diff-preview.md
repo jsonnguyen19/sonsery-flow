@@ -108,7 +108,26 @@ Do NOT re-send the same payload unchanged.
 - Nếu inject/send fail → toast warn `🚫 Payload rejected (could not send feedback)`.
 - Nếu thành công → toast `🚫 Rejected — feedback sent to AI`.
 
-### 3.4 Expand/Collapse all
+### 3.4 Context focusing (GitHub/VSCode-style)
+
+Với file lớn (vd 1000 dòng) chỉ edit vài dòng, modal **không hiển thị toàn bộ file** — chỉ focus vào thay đổi + N dòng context xung quanh.
+
+- `CONTEXT_LINES = 3`: giữ 3 dòng equal trước + 3 dòng equal sau mỗi thay đổi.
+- Các khoảng equal xa thay đổi bị gộp thành **gap** — render thành **2 nút riêng ↑/↓** (giống GitHub):
+  - Nút **↑** toggle expand/collapse các dòng SÁT change TRÊN.
+  - Nút **↓** toggle expand/collapse các dòng SÁT change DƯỚI.
+  - Gap đầu file → chỉ có ↓. Gap cuối file → chỉ có ↑. Gap giữa → có cả 2.
+- Bấm expand → reveal thêm `GAP_EXPAND_STEP = 20` dòng (hoặc ít hơn nếu gần hết). Bấm lại → collapse phía đó.
+- Mỗi gap có state riêng (`_gapState = { up, down }`) — expand/collapse độc lập từng phía, không ảnh hưởng gap khác.
+- Ví dụ file 1000 dòng, edit 1 dòng ở giữa:
+  ```
+  gap[1-496](496) | equal:3 | del:1 | add:1 | equal:3 | gap[504-1000](497)
+  ```
+  → Chỉ hiển thị 8 dòng thực, còn lại là 2 nút expand.
+
+Hàm `groupHunks(hunks, contextLines)` trong `utils/diff.js` thực hiện việc gộp. Hunk type mới: `'gap'` (kèm `count`, `oldStart/oldEnd`, `newStart/newEnd`, `lines`).
+
+### 3.5 Expand/Collapse all
 
 - Summary bar có nút **toggle-all** (icon 2 chiều, khớp pattern tab Project).
 - Click → nếu TẤT CẢ file đang collapsed thì expand hết, ngược lại collapse hết.
