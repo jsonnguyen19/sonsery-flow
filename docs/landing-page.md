@@ -315,7 +315,6 @@ landing/
 ├── icons.js            # ~80 dòng — export object SVG icon
 ├── assets/
 │   ├── logo.svg        # A1 — đại ca cung cấp
-│   ├── logo.jpg        # A2 — đại ca cung cấp
 │   ├── demo-10s.mp4    # A3 — đại ca cung cấp
 │   ├── demo-poster.svg # B2 — Dev tự tạo
 │   ├── og-image.svg    # B3 — Dev thiết kế
@@ -356,7 +355,7 @@ landing/
 
 - **OG image:** đại ca export `assets/og-image.svg` → PNG qua cloudconvert/svgomg (1 lần duy nhất), hoặc em hướng dẫn.
 - **Video M2:** đại ca để file vào `landing/assets/demo-10s.mp4` (hoặc gửi link, em tự tải nếu được).
-- **Logo:** đại ca để `landing/assets/logo.svg` + `logo.jpg`.
+- **Logo:** `landing/assets/logo.svg` (brand mới, transparent).
 
 ---
 
