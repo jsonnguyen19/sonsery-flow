@@ -90,7 +90,10 @@ public class RunctxClipboardListener : Form {
 
     protected override void WndProc(ref Message m) {
         if (m.Msg == WM_CLIPBOARDUPDATE) {
-            ClipboardChanged?.Invoke(this, EventArgs.Empty);
+            EventHandler handler = ClipboardChanged;
+            if (handler != null) {
+                handler(this, EventArgs.Empty);
+            }
         }
         base.WndProc(ref m);
     }
