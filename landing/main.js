@@ -1,3 +1,11 @@
+// ============ SCROLLBAR WIDTH HELPER ============
+function setScrollbarVar() {
+  const w = window.innerWidth - document.documentElement.clientWidth;
+  document.documentElement.style.setProperty('--scrollbar-w', w + 'px');
+}
+setScrollbarVar();
+window.addEventListener('resize', setScrollbarVar);
+
 // ============ HERO TYPING ANIMATION ============
 (function () {
   const el = document.getElementById('typeLine');
