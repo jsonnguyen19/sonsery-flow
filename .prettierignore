@@ -8,6 +8,7 @@ venv/
 __pycache__/
 htmlcov/
 runctx-extension/popup/prompts.js
+landing/**/*.html
 pnpm-lock.yaml
 *.min.js
 *.md

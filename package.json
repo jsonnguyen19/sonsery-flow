@@ -29,7 +29,7 @@
       "eslint",
       "prettier --write"
     ],
-    "landing/**/*.{js,css,html}": [
+    "landing/**/*.{js,css}": [
       "eslint",
       "prettier --write"
     ],
