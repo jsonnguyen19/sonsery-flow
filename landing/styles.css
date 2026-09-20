@@ -325,23 +325,7 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
   gap: 0;
   min-height: 220px;
 }
-.chat-stream:empty::before {
-  content: 'Waiting for your prompt…';
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-height: 180px;
-  color: var(--text-mute);
-  font-size: 13px;
-  font-style: italic;
-}
-.term-stream:empty::before {
-  content: 'Ready. Waiting for prompt…';
-  color: var(--text-mute);
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
+
 .prompt-picker {
   position: relative;
   z-index: 2;

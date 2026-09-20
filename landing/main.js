@@ -225,9 +225,6 @@ window.addEventListener('resize', setScrollbarVar);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let isScriptRunning = false;
   let pickerShown = false;
-  let userInteracted = false;
-  let showTimer = null;
-  let autoTimer = null;
 
   const SCRIPTS = {
     refactor: [
@@ -327,7 +324,6 @@ window.addEventListener('resize', setScrollbarVar);
     }
     isScriptRunning = false;
     document.querySelectorAll('.picker-chip').forEach(b => b.disabled = false);
-    picker.hidden = false;
   }
 
   function appendFinalAi(text) {
@@ -339,14 +335,11 @@ window.addEventListener('resize', setScrollbarVar);
 
   picker.addEventListener('click', (e) => {
     const chip = e.target.closest('.picker-chip');
-    if (!chip) return;
-    userInteracted = true;
-    clearTimeout(autoTimer);
+    if (!chip || isScriptRunning) return;
     runScript(chip.dataset.option);
   });
   if (skipBtn) skipBtn.addEventListener('click', () => {
-    userInteracted = true;
-    clearTimeout(autoTimer);
+    if (isScriptRunning) return;
     runScript('refactor');
   });
 
@@ -354,24 +347,26 @@ window.addEventListener('resize', setScrollbarVar);
     if (pickerShown || isScriptRunning) return;
     pickerShown = true;
     picker.hidden = false;
-    // Force reflow so the transition plays after [hidden] is removed
     requestAnimationFrame(() => picker.classList.add('is-visible'));
-    // Auto-play option 1 after 5s of no interaction
-    clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => {
-      if (!userInteracted && !isScriptRunning) runScript('refactor');
-    }, 5000);
   }
 
-  // Observer: when section 3 enters viewport, start 2s dwell timer
+  // Observer: when section 3 enters viewport, run default script immediately,
+  // then reveal picker after 2s so the user can try other tasks.
+  let booted = false;
+  async function boot() {
+    if (booted) return;
+    booted = true;
+    await runScript('refactor');
+    setTimeout(showPicker, 2000);
+  }
+
   if ('IntersectionObserver' in window) {
     let dwellTimer = null;
     const io = new IntersectionObserver((entries) => {
       entries.forEach(en => {
         if (en.isIntersecting && en.intersectionRatio >= 0.5) {
-          if (pickerShown) return;
           clearTimeout(dwellTimer);
-          dwellTimer = setTimeout(showPicker, 2000);
+          dwellTimer = setTimeout(boot, 300);
         } else {
           clearTimeout(dwellTimer);
         }
@@ -379,7 +374,7 @@ window.addEventListener('resize', setScrollbarVar);
     }, { threshold: [0, 0.5, 0.75] });
     io.observe(stage);
   } else {
-    setTimeout(showPicker, 2000);
+    boot();
   }
 })();
 
