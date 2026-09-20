@@ -547,6 +547,26 @@ window.addEventListener("resize", setScrollbarVar);
   }
 })();
 
+// ============ FAQ ACCORDION ============
+(function () {
+  const items = document.querySelectorAll(".faq-item");
+  if (!items.length) return;
+
+  items.forEach((item) => {
+    const btn = item.querySelector(".faq-q");
+    const panel = item.querySelector(".faq-a");
+    if (!btn || !panel) return;
+
+    btn.addEventListener("click", () => {
+      const isOpen = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", String(!isOpen));
+      item.classList.toggle("is-open", !isOpen);
+      if (isOpen) panel.setAttribute("hidden", "");
+      else panel.removeAttribute("hidden");
+    });
+  });
+})();
+
 // ============ PRO BUY (placeholder) ============
 (function () {
   const btn = document.getElementById("buyPro");

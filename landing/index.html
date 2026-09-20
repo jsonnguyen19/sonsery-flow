@@ -58,6 +58,63 @@
   ]
 }
 </script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does it really work without API keys? How is it different from Cursor?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Unlike Cursor or Aider which require paid API tokens, Sonsery Flow bridges your terminal directly to the free AI web sessions you already use (ChatGPT, Claude, Gemini). The AI outputs a structured JSON payload, the bridge executes it locally, and results paste back. Zero API costs."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is my code safe? Does it leave my machine?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Absolutely. The local bridge binds strictly to 127.0.0.1. Your code only travels directly to the official AI provider you choose — exactly as if you pasted it manually in your browser. We operate zero intermediate proxy servers and collect zero telemetry."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the difference between Free (MIT) and Pro ($39)?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Free (MIT Core, forever) includes core CLI automation, ChatGPT and Claude adapters, and basic flow tabs. Pro ($39 one-time) unlocks all 7+ adapters, multi-agent Dev and Reviewer workflows, custom prompt skills, and 1 year of software updates."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will my AI platform account get flagged or banned?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Very low risk. Sonsery Flow doesn't inject custom scripts into AI backends — it simply reads standard browser DOM output and formats local CLI commands. It mimics human interaction patterns. Just use it responsibly within fair usage limits."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which operating systems and requirements are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "macOS 11+, Windows 10+, and Linux (Ubuntu 20.04+). Requires Python 3.8+ and Chrome or Edge 100+. No Docker, no GPU, and no administrative privileges required."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is the $39 license really one-time? What happens after year 1?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, $39 pay-once, use-forever. Your Pro version continues working indefinitely. After 1 year, updates pause — you can optionally renew maintenance for $15/year to get new features, or stay on your current working build forever."
+      }
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip-link" href="#solution">Skip to content</a>
@@ -248,7 +305,70 @@
   </div>
 </section>
 
-<!-- SECTION 6: DEMO -->
+<!-- SECTION 6: FAQ -->
+<section class="faq" id="faq" aria-labelledby="faq-heading">
+  <div class="container">
+    <h2 class="section-title" id="faq-heading">Frequently asked questions</h2>
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-1" id="faq-q-1">
+          <span>Does it really work without API keys? How is it different from Cursor?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-1" role="region" aria-labelledby="faq-q-1" hidden>
+          <p>Yes. Unlike Cursor or Aider which require paid API tokens, Sonsery Flow bridges your terminal directly to the free AI web sessions you already use (ChatGPT, Claude, Gemini). The AI outputs a structured JSON payload, the bridge executes it locally, and results paste back. Zero API costs.</p>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-2" id="faq-q-2">
+          <span>Is my code safe? Does it leave my machine?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-2" role="region" aria-labelledby="faq-q-2" hidden>
+          <p>Absolutely. The local bridge binds strictly to 127.0.0.1. Your code only travels directly to the official AI provider you choose — exactly as if you pasted it manually in your browser. We operate zero intermediate proxy servers and collect zero telemetry.</p>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-3" id="faq-q-3">
+          <span>What is the difference between Free (MIT) and Pro ($39)?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-3" role="region" aria-labelledby="faq-q-3" hidden>
+          <p>Free (MIT Core, forever) includes core CLI automation, ChatGPT &amp; Claude adapters, and basic flow tabs. Pro ($39 one-time) unlocks all 7+ adapters, multi-agent Dev↔Reviewer workflows, custom prompt skills, and 1 year of software updates.</p>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-4" id="faq-q-4">
+          <span>Will my AI platform account get flagged or banned?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-4" role="region" aria-labelledby="faq-q-4" hidden>
+          <p>Very low risk. Sonsery Flow doesn't inject custom scripts into AI backends — it simply reads standard browser DOM output and formats local CLI commands. It mimics human interaction patterns. Just use it responsibly within fair usage limits.</p>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-5" id="faq-q-5">
+          <span>Which operating systems and requirements are supported?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-5" role="region" aria-labelledby="faq-q-5" hidden>
+          <p>macOS 11+, Windows 10+, and Linux (Ubuntu 20.04+). Requires Python 3.8+ and Chrome or Edge 100+. No Docker, no GPU, and no administrative privileges required.</p>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false" aria-controls="faq-a-6" id="faq-q-6">
+          <span>Is the $39 license really one-time? What happens after year 1?</span>
+          <span class="faq-icon" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a" id="faq-a-6" role="region" aria-labelledby="faq-q-6" hidden>
+          <p>Yes, $39 pay-once, use-forever. Your Pro version continues working indefinitely. After 1 year, updates pause — you can optionally renew maintenance for $15/year to get new features, or stay on your current working build forever.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 7: DEMO -->
 <section class="demo" id="demo">
   <div class="container">
     <h2 class="section-title">See it in action</h2>
