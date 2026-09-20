@@ -29,6 +29,10 @@
       "eslint",
       "prettier --write"
     ],
+    "landing/**/*.{js,css,html}": [
+      "eslint",
+      "prettier --write"
+    ],
     "**/*.py": [
       ".venv-test/bin/ruff check --fix",
       ".venv-test/bin/ruff format"

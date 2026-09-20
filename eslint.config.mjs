@@ -131,6 +131,32 @@ export default [
     },
   },
   {
+    // Landing page (vanilla JS, no ES modules). Dung browser globals + cac
+    // bien cross-file: ICONS (icons.js), setScrollbarVar (main.js).
+    files: ["landing/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: {
+        ...globals.browser,
+        ICONS: "readonly",
+      },
+    },
+    rules: {
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-cond-assign": "warn",
+      eqeqeq: ["warn", "smart"],
+      "no-var": "warn",
+      "prefer-const": "warn",
+      "no-redeclare": ["error", { builtinGlobals: false }],
+      "no-useless-assignment": "off",
+    },
+  },
+  {
     // Test files dung ES modules (vitest) — dat SAU block general de override
     // sourceType: script thanh module.
     files: ["runctx-extension/**/__tests__/**/*.js"],
