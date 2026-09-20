@@ -96,20 +96,29 @@
           <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
           <span class="panel-url">chatgpt.com</span>
         </div>
-        <div class="panel-body">
-          <div class="chat-bubble chat-user">
-            <span class="chat-role">You</span>
-            refactor src/auth.ts, add JWT
+        <div class="panel-body chat-stream" id="chatStream"></div>
+        <div class="prompt-picker" id="promptPicker" role="region" aria-label="Interactive demo options" hidden>
+          <div class="picker-head">
+            <span class="picker-title">What would you like to do?</span>
+            <span class="picker-sub">Pick a task — watch it run</span>
           </div>
-          <div class="chat-bubble chat-ai">
-            <span class="chat-role ai">AI</span>
-            Sure — generating payload...
-            <pre class="chat-code">{
-  "tool": "shell",
-  "commands": ["ls", "pwd"]
-}</pre>
+          <div class="picker-chips">
+            <button class="picker-chip" data-option="refactor">
+              <span class="picker-chip-icon">⚡</span>
+              <span class="picker-chip-text">Refactor auth.ts &amp; add JWT</span>
+            </button>
+            <button class="picker-chip" data-option="bugfix">
+              <span class="picker-chip-icon">🐛</span>
+              <span class="picker-chip-text">Fix memory leak in stream</span>
+            </button>
+            <button class="picker-chip" data-option="tests">
+              <span class="picker-chip-icon">🧪</span>
+              <span class="picker-chip-text">Generate Vitest for utils</span>
+            </button>
           </div>
-          <span class="blink-cursor"></span>
+          <div class="picker-foot">
+            <button class="picker-skip" id="pickerSkip">Auto-play</button>
+          </div>
         </div>
       </div>
 
@@ -135,11 +144,7 @@
             <span class="term-banner-text">sonsery flow</span>
             <span class="term-banner-ver">v1.0</span>
           </div>
-          <div class="term-line"><span class="term-prompt">$</span> <span id="termCmd">watchctx</span></div>
-          <div class="term-line term-dim">→ payload received</div>
-          <div class="term-line term-ok">✓ shell · ls &amp;&amp; pwd</div>
-          <div class="term-line term-ok">✓ result → clipboard</div>
-          <span class="blink-cursor"></span>
+          <div class="term-stream" id="termStream"></div>
         </div>
       </div>
 

@@ -213,32 +213,173 @@ window.addEventListener('resize', setScrollbarVar);
   });
 })();
 
-// ============ TERMINAL TYPING (Section 3) ============
+// ============ INTERACTIVE DEMO (Section 3) ============
 (function () {
-  const el = document.getElementById('termCmd');
-  if (!el) return;
-  const text = 'watchctx';
-  let played = false;
-  function type() {
-    if (played) return;
-    played = true;
-    el.textContent = '';
-    let i = 0;
-    (function step() {
-      if (i <= text.length) {
-        el.textContent = text.slice(0, i);
-        i++;
-        setTimeout(step, 90);
-      }
-    })();
+  const picker = document.getElementById('promptPicker');
+  const chatStream = document.getElementById('chatStream');
+  const termStream = document.getElementById('termStream');
+  const skipBtn = document.getElementById('pickerSkip');
+  const stage = document.querySelector('.flow-stage');
+  if (!picker || !chatStream || !termStream || !stage) return;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let isScriptRunning = false;
+  let pickerShown = false;
+  let userInteracted = false;
+  let showTimer = null;
+  let autoTimer = null;
+
+  const SCRIPTS = {
+    refactor: [
+      { side: 'browser', type: 'user', text: 'refactor src/auth.ts, add JWT' },
+      { side: 'browser', type: 'ai-thinking', delay: 500 },
+      { side: 'browser', type: 'ai-replace', delay: 700, text: 'Sure — generating payload…', code: '{\n  "tool": "shell",\n  "commands": ["ls"]\n}' },
+      { side: 'term', type: 'cmd', text: 'watchctx', delay: 700 },
+      { side: 'term', type: 'dim', text: '→ payload received', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ read src/auth.ts', delay: 350 },
+      { side: 'term', type: 'ok', text: '✓ replace: add JWT verify', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ result → clipboard', delay: 400 },
+      { side: 'browser', type: 'ai-final', delay: 400, text: 'Done. JWT verify added — paste to commit?' }
+    ],
+    bugfix: [
+      { side: 'browser', type: 'user', text: 'fix memory leak in stream handler' },
+      { side: 'browser', type: 'ai-thinking', delay: 500 },
+      { side: 'browser', type: 'ai-replace', delay: 700, text: 'Scanning for leaks…', code: '{\n  "tool": "shell",\n  "commands": ["grep", "addEventListener"]\n}' },
+      { side: 'term', type: 'cmd', text: 'watchctx', delay: 700 },
+      { side: 'term', type: 'dim', text: '→ payload received', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ grep addEventListener src/…', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ found 3 unremoved listeners', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ patch applied · leak fixed', delay: 400 },
+      { side: 'browser', type: 'ai-final', delay: 400, text: 'Fixed. 3 listeners now cleaned up.' }
+    ],
+    tests: [
+      { side: 'browser', type: 'user', text: 'generate Vitest for src/utils.ts' },
+      { side: 'browser', type: 'ai-thinking', delay: 500 },
+      { side: 'browser', type: 'ai-replace', delay: 700, text: 'Writing test suite…', code: '{\n  "tool": "write",\n  "files": ["utils.test.ts"]\n}' },
+      { side: 'term', type: 'cmd', text: 'watchctx', delay: 700 },
+      { side: 'term', type: 'dim', text: '→ payload received', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ write src/utils.test.ts', delay: 400 },
+      { side: 'term', type: 'ok', text: '✓ pnpm test · 3/3 passed', delay: 500 },
+      { side: 'browser', type: 'ai-final', delay: 400, text: 'All 3 tests pass. Ship it.' }
+    ]
+  };
+
+  function wait(ms) { return new Promise(r => setTimeout(r, reducedMotion ? 10 : ms)); }
+  function scrollTerm() { termStream.scrollTop = termStream.scrollHeight; }
+  function scrollChat() { chatStream.scrollTop = chatStream.scrollHeight; }
+
+  function clearPanels() {
+    chatStream.innerHTML = '';
+    termStream.innerHTML = '';
   }
+
+  function appendUser(text) {
+    const el = document.createElement('div');
+    el.className = 'chat-bubble chat-user';
+    el.innerHTML = '<span class="chat-role">You</span>' + text;
+    chatStream.appendChild(el); scrollChat();
+  }
+  function appendAiPlaceholder() {
+    const el = document.createElement('div');
+    el.className = 'chat-bubble chat-ai';
+    el.innerHTML = '<span class="chat-role ai">AI</span><span class="typing-dots"><span></span><span></span><span></span></span>';
+    chatStream.appendChild(el); scrollChat();
+    return el;
+  }
+  function replaceAi(el, text, code) {
+    el.innerHTML = '<span class="chat-role ai">AI</span>' + text + (code ? '<pre class="chat-code">' + code + '</pre>' : '');
+    scrollChat();
+  }
+  function appendTerm(cls, text) {
+    const el = document.createElement('div');
+    el.className = 'term-line' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+    termStream.appendChild(el); scrollTerm();
+  }
+  function appendTermCmd(text) {
+    const el = document.createElement('div');
+    el.className = 'term-line';
+    el.innerHTML = '<span class="term-prompt">$</span> ' + text;
+    termStream.appendChild(el); scrollTerm();
+  }
+
+  async function runScript(key) {
+    if (isScriptRunning) return;
+    isScriptRunning = true;
+    document.querySelectorAll('.picker-chip').forEach(b => b.disabled = true);
+    picker.hidden = true;
+    clearPanels();
+
+    const steps = SCRIPTS[key] || SCRIPTS.refactor;
+    let lastAi = null;
+    for (const step of steps) {
+      if (step.delay) await wait(step.delay);
+      if (step.side === 'browser') {
+        if (step.type === 'user') appendUser(step.text);
+        else if (step.type === 'ai-thinking') lastAi = appendAiPlaceholder();
+        else if (step.type === 'ai-replace' && lastAi) replaceAi(lastAi, step.text, step.code);
+        else if (step.type === 'ai-final') appendFinalAi(step.text);
+      } else if (step.side === 'term') {
+        if (step.type === 'cmd') appendTermCmd(step.text);
+        else if (step.type === 'dim') appendTerm('term-dim', step.text);
+        else if (step.type === 'ok') appendTerm('term-ok', step.text);
+      }
+    }
+    isScriptRunning = false;
+    document.querySelectorAll('.picker-chip').forEach(b => b.disabled = false);
+    picker.hidden = false;
+  }
+
+  function appendFinalAi(text) {
+    const el = document.createElement('div');
+    el.className = 'chat-bubble chat-ai';
+    el.innerHTML = '<span class="chat-role ai">AI</span>' + text;
+    chatStream.appendChild(el); scrollChat();
+  }
+
+  picker.addEventListener('click', (e) => {
+    const chip = e.target.closest('.picker-chip');
+    if (!chip) return;
+    userInteracted = true;
+    clearTimeout(autoTimer);
+    runScript(chip.dataset.option);
+  });
+  if (skipBtn) skipBtn.addEventListener('click', () => {
+    userInteracted = true;
+    clearTimeout(autoTimer);
+    runScript('refactor');
+  });
+
+  function showPicker() {
+    if (pickerShown || isScriptRunning) return;
+    pickerShown = true;
+    picker.hidden = false;
+    // Force reflow so the transition plays after [hidden] is removed
+    requestAnimationFrame(() => picker.classList.add('is-visible'));
+    // Auto-play option 1 after 5s of no interaction
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => {
+      if (!userInteracted && !isScriptRunning) runScript('refactor');
+    }, 5000);
+  }
+
+  // Observer: when section 3 enters viewport, start 2s dwell timer
   if ('IntersectionObserver' in window) {
+    let dwellTimer = null;
     const io = new IntersectionObserver((entries) => {
-      entries.forEach(en => { if (en.isIntersecting) { type(); io.disconnect(); } });
-    }, { threshold: 0.4 });
-    io.observe(el);
+      entries.forEach(en => {
+        if (en.isIntersecting && en.intersectionRatio >= 0.5) {
+          if (pickerShown) return;
+          clearTimeout(dwellTimer);
+          dwellTimer = setTimeout(showPicker, 2000);
+        } else {
+          clearTimeout(dwellTimer);
+        }
+      });
+    }, { threshold: [0, 0.5, 0.75] });
+    io.observe(stage);
   } else {
-    type();
+    setTimeout(showPicker, 2000);
   }
 })();
 
