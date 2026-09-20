@@ -558,24 +558,13 @@ function handleContextInvalidated() {
   contextInvalidatedHandled = true;
   isContextValidFlag = false;
   stopAllIntervals();
-  // Use debug level to avoid noisy console spam on every reload.
+  // Extension was reloaded/updated while this page was open. The old content
+  // script is now orphaned (chrome.runtime is gone) and can never recover.
+  // We deliberately DO NOT auto-reload the page: the user must manually
+  // refresh the tab if they want the extension to re-inject.
   window.__RUNCTX__?.Logger?.debug?.(
-    "[content] Extension context invalidated — reloading page to re-init"
+    "[content] Extension context invalidated — please reload the page manually to re-init"
   );
-  // Auto-reload so the new content script from the reloaded extension kicks in.
-  // Guard with a session flag to avoid reload loops if injection itself fails.
-  try {
-    const KEY = "__runctx_ctx_reload_at";
-    const last = Number(sessionStorage.getItem(KEY) || 0);
-    const now = Date.now();
-    // Only auto-reload at most once every 5s to prevent tight loops.
-    if (now - last > 5000) {
-      sessionStorage.setItem(KEY, String(now));
-      window.location.reload();
-    }
-  } catch {
-    // sessionStorage may be unavailable on some pages; fall back to no-op.
-  }
 }
 
 function stopAllIntervals() {
