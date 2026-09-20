@@ -27,7 +27,7 @@ python3 -m http.server 8000
 Đại ca đã cung cấp:
 
 - `assets/logo.svg` ✅ (đã đổi fill sang trắng để hiện trên nền tối)
-- `assets/demo-10s.mp4` ✅ (đã nén 28MB → 2.7MB, 720p)
+- `assets/demo.mp4` ✅ (đã nén 28MB → 2.7MB, 720p)
 - URL YouTube → **CHƯA CÓ**, cần sửa `data-yt` trong `index.html` dòng `#ytWrap`
 
 Dev tự tạo:
@@ -54,7 +54,7 @@ Dev tự tạo:
 - [x] YouTube video nhúng: `vIHw_2VjSUw` (section 6)
 - [x] `og-image.svg` → `og-image.png` (1200×630)
 - [x] `logo.svg` (brand mới, transparent) + `apple-touch-icon.png`
-- [x] `demo-10s.mp4` (2.7MB, 720p)
+- [x] `demo.mp4` (2.7MB, 720p)
 
 ### Còn lại
 

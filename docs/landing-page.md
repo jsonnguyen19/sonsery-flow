@@ -13,7 +13,7 @@
 | Deploy | GitHub Pages (1 lệnh push). Backup: Netlify. |
 | Layout | Single-page scroll, 7 sections. |
 | Vibe | Dark mode (near-black + indigo accent), **monospace heading**, body Inter. |
-| Video | Hero = abstract terminal loop (desktop autoplay, mobile click-to-play). Section 3 = literal 10s demo. Section 6 = YouTube embed dài. |
+| Video | Hero = abstract terminal loop (desktop autoplay, mobile click-to-play). Section 3 = literal demo. Section 6 = YouTube embed dài. |
 | Pricing | 2 card (Free / Pro) + modal chi tiết khi bấm "Compare". |
 | CTA | Gumroad (Pro) + GitHub (Star) + Discord (Join). **Không newsletter.** |
 | Responsive | Mobile-first, breakpoint 768px + 1024px. |
@@ -70,12 +70,12 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 │                                             │
 │    [ Get Pro — $39 ]  [ ⭐ Star on GitHub ] │  ← CTA
 │                                             │
-│    ▶ 10s demo · MIT core · 7+ AI sites      │  ← mini trust
+│    ▶ demo · MIT core · 7+ AI sites      │  ← mini trust
 │                                             │
 └─────────────────────────────────────────────┘
 ```
 
-**Mini trust text (dòng dưới CTA):** `▶ 10s demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
+**Mini trust text (dòng dưới CTA):** `▶ demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
 
 **Hero visual = CSS animation (không video):**
 - Khung terminal giả: `--bg-0`, border `--border`, radius `--r-md`, shadow nhẹ.
@@ -110,7 +110,7 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 
 ---
 
-### 3.3 Section 3 — Solution (video 10s literal)
+### 3.3 Section 3 — Solution (video demo literal)
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -131,7 +131,7 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-**Video 10s (M2):** demo thật lúc dùng tool. Không autoplay — user bấm play. Attribute: `controls`, `preload="none"`, `poster="assets/demo-poster.svg"`.
+**Video demo (M2):** demo thật lúc dùng tool. Không autoplay — user bấm play. Attribute: `controls`, `preload="none"`, `poster="assets/demo-poster.svg"`.
 
 **Khung video:** CSS-only browser mockup (3 chấm đỏ/vàng/xanh ở top bar, radius `--r-lg`, border `--border`).
 
@@ -315,7 +315,7 @@ landing/
 ├── icons.js            # ~80 dòng — export object SVG icon
 ├── assets/
 │   ├── logo.svg        # A1 — đại ca cung cấp
-│   ├── demo-10s.mp4    # A3 — đại ca cung cấp
+│   ├── demo.mp4        # A3 — đại ca cung cấp
 │   ├── demo-poster.svg # B2 — Dev tự tạo
 │   ├── og-image.svg    # B3 — Dev thiết kế
 │   ├── og-image.png    # export từ B3 (1 lần)
@@ -336,7 +336,7 @@ landing/
 |---|---|---|---|
 | A1 | Logo SVG | `.svg` | Nav + footer + favicon |
 | A2 | Logo JPG | `.jpg` | Fallback + OG image backup |
-| A3 | Video demo 10s | `.mp4` < 3MB | Section 3 |
+| A3 | Video demo | `.mp4` < 3MB | Section 3 |
 | A4 | URL YouTube | string | Section 6 |
 
 ### 7.2 Dev (em) tự làm
@@ -354,7 +354,7 @@ landing/
 ### 7.3 Sau khi có asset
 
 - **OG image:** đại ca export `assets/og-image.svg` → PNG qua cloudconvert/svgomg (1 lần duy nhất), hoặc em hướng dẫn.
-- **Video M2:** đại ca để file vào `landing/assets/demo-10s.mp4` (hoặc gửi link, em tự tải nếu được).
+- **Video M2:** đại ca để file vào `landing/assets/demo.mp4` (hoặc gửi link, em tự tải nếu được).
 - **Logo:** `landing/assets/logo.svg` (brand mới, transparent).
 
 ---
