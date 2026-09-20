@@ -61,6 +61,7 @@ pythonenv*
 *.txt
 !requirements.txt
 !requirements-dev.txt
+!landing/robots.txt
 !*.md
 *.log
 *.out

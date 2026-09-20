@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sonsery-flow.vercel.app/sitemap.xml
