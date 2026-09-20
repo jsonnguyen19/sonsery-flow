@@ -101,8 +101,12 @@ async function proxyBridgeRequest(endpoint, options = {}) {
   } catch (err) {
     // Fetch fail (network / connection refused) -> co the bridge da doi port.
     // Scan lai roi thu 1 lan nua.
+    //
+    // Luu y: resolveBridgePort() CAP NHAT _activeBridgePort ben trong, nen
+    // phai so sanh voi port CU (truoc khi resolve) de biet co port moi hay khong.
+    const prevPort = _activeBridgePort;
     const port = await resolveBridgePort();
-    if (port === _activeBridgePort) {
+    if (port === prevPort) {
       // Khong tim thay port nao khac -> throw loi goc.
       throw err;
     }
