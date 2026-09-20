@@ -314,25 +314,31 @@ window.addEventListener("resize", setScrollbarVar);
 
   const SCRIPTS = {
     refactor: [
-      { side: "browser", type: "user", text: "refactor src/auth.ts, add JWT" },
+      { side: "browser", type: "user", text: "refactor src/auth.ts, add JWT verify" },
       { side: "browser", type: "ai-thinking", delay: 500 },
       {
         side: "browser",
         type: "ai-replace",
         delay: 700,
-        text: "Sure — generating payload…",
-        code: '{\n  "tool": "shell",\n  "commands": ["ls"]\n}',
+        text: "On it — reading the file, then patching.",
+        code: '{\n  "tools": [\n    {"tool":"read","files":[{"path":"src/auth.ts"}]},\n    {"tool":"replace","files":[{"path":"src/auth.ts","search":"app.use(authHandler)","replace":"app.use(verifyJwt, authHandler)"}]}\n  ]\n}',
       },
       { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received", delay: 400 },
-      { side: "term", type: "ok", text: "✓ read src/auth.ts", delay: 350 },
-      { side: "term", type: "ok", text: "✓ replace: add JWT verify", delay: 400 },
-      { side: "term", type: "ok", text: "✓ result → clipboard", delay: 400 },
+      { side: "term", type: "dim", text: "→ payload received (2 tools)", delay: 300 },
+      { side: "term", type: "step", text: "✓ [1/2] read src/auth.ts (142 lines)", delay: 400 },
+      {
+        side: "term",
+        type: "step",
+        text: "✓ [2/2] replace src/auth.ts: 1 hunk applied",
+        delay: 400,
+      },
+      { side: "term", type: "info", text: "→ verifyJwt middleware attached", delay: 300 },
+      { side: "term", type: "ok", text: "✓ result copied to clipboard", delay: 300 },
       {
         side: "browser",
         type: "ai-final",
         delay: 400,
-        text: "Done. JWT verify added — paste to commit?",
+        text: "Done. JWT verify added — paste back to commit?",
       },
     ],
     bugfix: [
@@ -342,15 +348,36 @@ window.addEventListener("resize", setScrollbarVar);
         side: "browser",
         type: "ai-replace",
         delay: 700,
-        text: "Scanning for leaks…",
-        code: '{\n  "tool": "shell",\n  "commands": ["grep", "addEventListener"]\n}',
+        text: "Scanning for unremoved listeners, then patching.",
+        code: '{\n  "tools": [\n    {"tool":"shell","commands":["grep -rn \'addEventListener\' src/stream/"]},\n    {"tool":"replace","files":[{"path":"src/stream/socket.ts","search":"socket.on(\'data\', handler)","replace":"socket.on(\'data\', handler); cleanup.push(() => socket.off(\'data\', handler))"}]}\n  ]\n}',
       },
       { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received", delay: 400 },
-      { side: "term", type: "ok", text: "✓ grep addEventListener src/…", delay: 400 },
-      { side: "term", type: "ok", text: "✓ found 3 unremoved listeners", delay: 400 },
-      { side: "term", type: "ok", text: "✓ patch applied · leak fixed", delay: 400 },
-      { side: "browser", type: "ai-final", delay: 400, text: "Fixed. 3 listeners now cleaned up." },
+      { side: "term", type: "dim", text: "→ payload received (2 tools)", delay: 300 },
+      {
+        side: "term",
+        type: "step",
+        text: "⚡ [1/2] grep -rn 'addEventListener' src/stream/",
+        delay: 400,
+      },
+      {
+        side: "term",
+        type: "sub",
+        text: "→ src/stream/socket.ts:42 (uncleaned listener)",
+        delay: 300,
+      },
+      {
+        side: "term",
+        type: "step",
+        text: "✓ [2/2] replace src/stream/socket.ts: 1 hunk applied",
+        delay: 400,
+      },
+      { side: "term", type: "ok", text: "✓ socket leak patched & cleanup registered", delay: 300 },
+      {
+        side: "browser",
+        type: "ai-final",
+        delay: 400,
+        text: "Fixed. Listener cleanup now runs on close.",
+      },
     ],
     tests: [
       { side: "browser", type: "user", text: "generate Vitest for src/utils.ts" },
@@ -359,13 +386,26 @@ window.addEventListener("resize", setScrollbarVar);
         side: "browser",
         type: "ai-replace",
         delay: 700,
-        text: "Writing test suite…",
-        code: '{\n  "tool": "write",\n  "files": ["utils.test.ts"]\n}',
+        text: "Reading utils, writing the suite, then running it.",
+        code: '{\n  "tools": [\n    {"tool":"read","files":[{"path":"src/utils.ts"}]},\n    {"tool":"write","files":[{"path":"src/utils.test.ts","content":"..."}]},\n    {"tool":"shell","commands":["pnpm test src/utils.test.ts"]}\n  ]\n}',
       },
       { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received", delay: 400 },
-      { side: "term", type: "ok", text: "✓ write src/utils.test.ts", delay: 400 },
-      { side: "term", type: "ok", text: "✓ pnpm test · 3/3 passed", delay: 500 },
+      { side: "term", type: "dim", text: "→ payload received (3 tools)", delay: 300 },
+      {
+        side: "term",
+        type: "step",
+        text: "✓ [1/3] read src/utils.ts (exports: clamp, slugify)",
+        delay: 400,
+      },
+      {
+        side: "term",
+        type: "step",
+        text: "✓ [2/3] write src/utils.test.ts (32 lines)",
+        delay: 400,
+      },
+      { side: "term", type: "step", text: "⚡ [3/3] pnpm test src/utils.test.ts", delay: 400 },
+      { side: "term", type: "sub", text: "✓ utils.test.ts (3/3 passed in 0.38s)", delay: 400 },
+      { side: "term", type: "ok", text: "✓ result copied to clipboard", delay: 300 },
       { side: "browser", type: "ai-final", delay: 400, text: "All 3 tests pass. Ship it." },
     ],
   };
@@ -442,6 +482,9 @@ window.addEventListener("resize", setScrollbarVar);
         if (step.type === "cmd") appendTermCmd(step.text);
         else if (step.type === "dim") appendTerm("term-dim", step.text);
         else if (step.type === "ok") appendTerm("term-ok", step.text);
+        else if (step.type === "step") appendTerm("term-step", step.text);
+        else if (step.type === "info") appendTerm("term-info", step.text);
+        else if (step.type === "sub") appendTerm("term-sub", step.text);
       }
     }
     isScriptRunning = false;
