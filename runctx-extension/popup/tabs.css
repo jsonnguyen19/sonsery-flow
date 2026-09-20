@@ -3,7 +3,7 @@
   display: flex;
   gap: 2px;
   padding: 3px;
-  margin: var(--sp-3) var(--sp-4) 0;
+  margin: var(--sp-3) var(--sp-3) 0;
   border-radius: var(--r-md);
   background: var(--bg-2);
   border: 1px solid var(--border);
