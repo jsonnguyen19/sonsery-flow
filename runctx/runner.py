@@ -11,6 +11,7 @@ Moi line stdout doc tu subprocess duoc append vao terminal log ring buffer
 import os
 import queue
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -55,7 +56,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         # Call runctx_core facade (project root) as subprocess
         runctx_core_path = str(_RUNCTX_CORE_FACADE)
         process = subprocess.Popen(
-            ["python3", runctx_core_path, input_file, output_file.name],
+            [sys.executable, runctx_core_path, input_file, output_file.name],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

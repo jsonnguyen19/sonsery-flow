@@ -115,7 +115,11 @@ class Setup:
 
         if is_windows:
             run_script = self.project_root / "run.bat"
-            run_content = '@echo off\ncd /d "%~dp0"\n"venv\\Scripts\\python.exe" watchctx.py %*\n'
+            run_content = (
+                "@echo off\n"
+                "set PYTHONUTF8=1\n"
+                '"%~dp0venv\\Scripts\\python.exe" "%~dp0watchctx.py" %*\n'
+            )
             sync_script = self.project_root / "sync.bat"
             sync_content = (
                 '@echo off\ncd /d "%~dp0"\n"venv\\Scripts\\python.exe" sync-prompts.py %*\n'
@@ -131,6 +135,9 @@ class Setup:
             )
 
         for path, content in ((run_script, run_content), (sync_script, sync_content)):
+            if is_windows and path.name == "run.bat" and path.exists():
+                self.log(f"  Giu nguyen wrapper co san: {path}")
+                continue
             path.write_text(content, encoding="utf-8")
             if not is_windows:
                 os.chmod(path, 0o755)
@@ -181,14 +188,16 @@ class Setup:
         self.log(f"  - {self.project_root}/run        # Chay watchctx")
         self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
         self.log("")
-        self.log("De go 'watchctx' tu bat ky dau, them alias:")
-        shell_rc = (
-            "~/.zshrc"
-            if platform.system() != "Windows" and Path.home().joinpath(".zshrc").exists()
-            else "~/.bashrc"
-        )
-        self.log(f"  echo 'alias watchctx=\"{self.project_root}/run\"' >> {shell_rc}")
-        self.log(f"  source {shell_rc}")
+        if platform.system() == "Windows":
+            self.log("De go 'watchctx' tu bat ky thu muc project, them vao PowerShell profile:")
+            self.log("  notepad $PROFILE    # neu chua co file: New-Item -Force $PROFILE")
+            self.log("  Them dong sau vao file do roi mo lai PowerShell:")
+            self.log(f'  function watchctx {{ & "{self.project_root}\\run.bat" @args }}')
+        else:
+            self.log("De go 'watchctx' tu bat ky dau, them alias:")
+            shell_rc = "~/.zshrc" if Path.home().joinpath(".zshrc").exists() else "~/.bashrc"
+            self.log(f"  echo 'alias watchctx=\"{self.project_root}/run\"' >> {shell_rc}")
+            self.log(f"  source {shell_rc}")
         self.log("")
         self.log("Chay thu:")
         self.log("  ./run          # Hoac watchctx neu da them alias")
