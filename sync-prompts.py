@@ -38,10 +38,6 @@ PROMPT_NAMES = [
     "payload-skill",
     "dev-skill",
     "reviewer-skill",
-    "project-check-skill",
-    "test-writing-skill",
-    "refactor-skill",
-    "debugging-skill",
 ]
 
 # Map prompt name -> JS const name
@@ -52,10 +48,6 @@ CONST_NAMES = {
     "payload-skill": "PAYLOAD_SKILL_CONTENT",
     "dev-skill": "DEV_SKILL_CONTENT",
     "reviewer-skill": "REVIEWER_SKILL_CONTENT",
-    "project-check-skill": "PROJECT_CHECK_SKILL_CONTENT",
-    "test-writing-skill": "TEST_WRITING_SKILL_CONTENT",
-    "refactor-skill": "REFACTOR_SKILL_CONTENT",
-    "debugging-skill": "DEBUGGING_SKILL_CONTENT",
 }
 
 

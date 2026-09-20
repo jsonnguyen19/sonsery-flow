@@ -38,42 +38,6 @@ async function renderSkills() {
           ? PAYLOAD_SKILL_CONTENT
           : "# Payload Generator\n\n## PAYLOAD TYPES\n- shell: run shell commands\n- read: read files (with optional range)\n- replace: edit files (search and replace)\n- write: create/overwrite files\n\n## RULES\n- Each payload must have id (Unix timestamp ms)\n- Read exact source before replace\n- Search must match exactly once\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK",
     },
-    {
-      id: "project-check-skill",
-      label: "Project Check",
-      description: "How to check projects by tech stack (JS, Python, .NET, Go, Rust, Java)",
-      content:
-        typeof PROJECT_CHECK_SKILL_CONTENT !== "undefined"
-          ? PROJECT_CHECK_SKILL_CONTENT
-          : "Check project by tech stack.",
-    },
-    {
-      id: "test-writing-skill",
-      label: "Test Writing",
-      description: "Write tests, run single file, coverage > 90%",
-      content:
-        typeof TEST_WRITING_SKILL_CONTENT !== "undefined"
-          ? TEST_WRITING_SKILL_CONTENT
-          : "Write tests for project.",
-    },
-    {
-      id: "refactor-skill",
-      label: "Refactor",
-      description: "Safe refactoring with scope analysis and verification",
-      content:
-        typeof REFACTOR_SKILL_CONTENT !== "undefined"
-          ? REFACTOR_SKILL_CONTENT
-          : "Refactor code safely.",
-    },
-    {
-      id: "debugging-skill",
-      label: "Debugging",
-      description: "Debug with logs, read stack trace, fix errors",
-      content:
-        typeof DEBUGGING_SKILL_CONTENT !== "undefined"
-          ? DEBUGGING_SKILL_CONTENT
-          : "Debug code with logs.",
-    },
   ];
 
   // Sort skills by label
