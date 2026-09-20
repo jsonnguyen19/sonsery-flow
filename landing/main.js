@@ -560,9 +560,8 @@ window.addEventListener("resize", setScrollbarVar);
     btn.addEventListener("click", () => {
       const isOpen = btn.getAttribute("aria-expanded") === "true";
       btn.setAttribute("aria-expanded", String(!isOpen));
+      panel.setAttribute("aria-hidden", String(isOpen));
       item.classList.toggle("is-open", !isOpen);
-      if (isOpen) panel.setAttribute("hidden", "");
-      else panel.removeAttribute("hidden");
     });
   });
 })();
