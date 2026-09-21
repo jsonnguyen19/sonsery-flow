@@ -255,6 +255,8 @@
   border-radius: var(--r-md);
   background: var(--bg-1);
   overflow: hidden;
+  /* Anchor for the floating find bar so it does not scroll with the body. */
+  position: relative;
 }
 
 .proj-viewer-header {
@@ -1175,6 +1177,23 @@ mark.proj-code-mark {
   font-weight: 700;
 }
 
+/* Find-in-file matches: all matches + the active one. */
+mark.proj-find-match {
+  background: var(--find-mark-bg, rgba(99, 102, 241, 0.35));
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+  font-weight: 600;
+}
+mark.proj-find-match.active {
+  background: var(--find-active-bg, #f97316);
+  color: var(--find-active-fg, #1a1205);
+  box-shadow: 0 0 0 1px var(--find-active-bg, #f97316);
+}
+.proj-code-row.find-active-row {
+  background: var(--find-row-bg, rgba(249, 115, 22, 0.12));
+}
+
 /* Viewer highlight badge (query indicator in title) */
 .proj-viewer-hl-badge {
   display: inline-flex;
@@ -1188,6 +1207,107 @@ mark.proj-code-mark {
   padding: 1px 5px;
   margin-left: 4px;
   vertical-align: middle;
+}
+
+/* In-viewer find bar (Ctrl+F) — compact VSCode-like bar, floats at the
+   top-right of the viewer card, anchored to the card (not the scrollable body)
+   so it stays put while the code scrolls. top accounts for the ~33px header. */
+.proj-find-bar {
+  position: absolute;
+  top: 41px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 3px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.proj-find-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.18),
+    0 0 0 2px var(--accent-soft);
+}
+.proj-find-icon {
+  flex-shrink: 0;
+  color: var(--text-mute);
+  margin: 0 6px 0 5px;
+  pointer-events: none;
+}
+/* Specificity bumped with the parent class so the generic
+   `input[type="text"]` rule in common.css cannot re-add padding/border. */
+.proj-find-bar .proj-find-input,
+.proj-find-bar .proj-find-input:focus {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 150px;
+  max-width: 240px;
+  height: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  outline: none;
+  padding: 0;
+}
+.proj-find-bar .proj-find-input::placeholder {
+  color: var(--text-mute);
+}
+.proj-find-count {
+  flex-shrink: 0;
+  min-width: 36px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-mute);
+  padding: 0 6px;
+  border-left: 1px solid var(--border);
+  margin-left: 6px;
+}
+.proj-find-count.is-empty {
+  color: var(--danger-fg);
+}
+.proj-find-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--text-mute);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background 100ms ease,
+    color 100ms ease;
+}
+.proj-find-btn:hover:not(:disabled) {
+  background: var(--bg-3);
+  color: var(--text);
+}
+.proj-find-btn:active:not(:disabled) {
+  background: var(--bg-2);
+}
+.proj-find-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Code / Diff Viewer with Line Numbers */

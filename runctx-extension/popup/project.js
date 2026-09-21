@@ -32,6 +32,15 @@
     activeRoot: ".", // path relative to base root; "." = base root
     rootList: [], // [{path, name, kind, is_git, branch}]
     rootChangeSeq: 0, // tăng mỗi lần user đổi root; dùng chống race
+    // In-viewer find (Ctrl+F)
+    findOpen: false,
+    findQuery: "", // current find input value
+    findIndex: 0, // active match index (0-based)
+    findTotal: 0, // total matches for the active find query
+    // Raw content of the file currently shown in the code viewer.
+    viewerFilePath: "",
+    viewerContent: "",
+    viewerHighlightQuery: null, // search highlight to restore when find closes
   };
 
   // History Navigation Stack
@@ -451,6 +460,11 @@
 
   function applyState(s) {
     if (!s) return;
+    // Any navigation (sub-tab switch, Back/Forward, refresh) invalidates the
+    // transient in-viewer find bar, since the underlying content may change.
+    if (state.findOpen) {
+      closeFindBar({ keepValue: true, silent: true });
+    }
     const prevPanel = state.activePanel;
     state.activePanel = s.panel;
     switchPanel(s.panel, false, prevPanel);
@@ -2122,7 +2136,37 @@
   // 5. CODE FILE CONTENT VIEWER
   // ------------------------------------------------------------
 
-  function renderCodeViewer(filePath, content, highlightQuery) {
+  // Highlight every occurrence of `query` in a raw line, wrapping matches in
+  // <mark class=cls>. `activeIndexInLine` (0-based) marks which occurrence gets
+  // the extra "active" class; -1 = none active. Returns escaped HTML.
+  function highlightLineWithMarks(rawLine, query, cls, activeIndexInLine) {
+    const raw = String(rawLine == null ? "" : rawLine);
+    if (!query) return escapeHtml(raw) || " ";
+    let re;
+    try {
+      re = new RegExp(escapeRegExp(query), "gi");
+    } catch {
+      return escapeHtml(raw) || " ";
+    }
+    let out = "";
+    let last = 0;
+    let m;
+    let inLine = 0;
+    while ((m = re.exec(raw)) !== null) {
+      const segment = raw.slice(last, m.index);
+      const matched = m[0];
+      const isActive = inLine === activeIndexInLine;
+      out += escapeHtml(segment);
+      out += `<mark class="${cls}${isActive ? " active" : ""}">${escapeHtml(matched)}</mark>`;
+      last = m.index + matched.length;
+      inLine += 1;
+      if (matched.length === 0) re.lastIndex++;
+    }
+    out += escapeHtml(raw.slice(last));
+    return out || " ";
+  }
+
+  function renderCodeViewer(filePath, content, highlightQuery, findQuery, activeMatchIndex) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
@@ -2133,23 +2177,53 @@
     }
 
     const lines = (content || "").split("\n");
+
+    // Decide which highlight layer is active. An open find bar with a query
+    // takes priority over the search-result highlight so the user can focus on
+    // their in-file search.
+    const useFind = !!findQuery;
+    const layerQuery = useFind ? findQuery : highlightQuery;
+    const layerClass = useFind ? "proj-find-match" : "proj-code-mark";
+
+    // Resolve the active find match to (line, index-within-line).
+    let activeLine = -1;
+    let activeInLine = -1;
+    if (useFind && activeMatchIndex >= 0) {
+      const info = locateMatch(lines, findQuery, activeMatchIndex);
+      if (info) {
+        activeLine = info.line;
+        activeInLine = info.inLine;
+      }
+    }
+
     let rowsHtml = "";
     let lineNo = 1;
-    const hasQuery = !!highlightQuery;
-    const testRe = hasQuery ? new RegExp(escapeRegExp(highlightQuery), "i") : null;
+    let testRe = null;
+    if (layerQuery) {
+      try {
+        testRe = new RegExp(escapeRegExp(layerQuery), "i");
+      } catch {
+        testRe = null;
+      }
+    }
 
-    for (const line of lines) {
-      const cellContent = hasQuery
-        ? highlightRaw(line, highlightQuery, "proj-code-mark") || " "
-        : escapeHtml(line) || " ";
+    lines.forEach((line, li) => {
+      let cellContent;
+      if (layerQuery) {
+        const activeKey = li === activeLine ? activeInLine : -1;
+        cellContent = highlightLineWithMarks(line, layerQuery, layerClass, activeKey);
+      } else {
+        cellContent = escapeHtml(line) || " ";
+      }
       const hasMatch = testRe ? testRe.test(line) : false;
+      const rowActive = useFind && li === activeLine ? " find-active-row" : "";
       rowsHtml += `
-        <div class="proj-code-row${hasMatch ? " has-match" : ""}">
+        <div class="proj-code-row${hasMatch ? " has-match" : ""}${rowActive}">
           <div class="proj-code-num">${lineNo++}</div>
           <div class="proj-code-text">${cellContent}</div>
         </div>
       `;
-    }
+    });
 
     vis.innerHTML = `
       <div class="proj-code-viewer">
@@ -2157,13 +2231,78 @@
       </div>
     `;
 
-    // Scroll to first highlighted line
-    if (highlightQuery) {
+    // Scroll to the target line: active find match if finding, else first
+    // search highlight. We scroll the viewer body directly (instead of
+    // scrollIntoView) so only that container moves — the viewer header and the
+    // floating find bar stay anchored.
+    if (useFind && activeLine >= 0) {
+      const row = vis.querySelector(".proj-code-row.find-active-row");
+      scrollRowIntoBody(row);
+    } else if (highlightQuery) {
       const firstMatch = vis.querySelector(".proj-code-row.has-match");
-      if (firstMatch) {
-        firstMatch.scrollIntoView({ block: "center", behavior: "smooth" });
+      scrollRowIntoBody(firstMatch);
+    }
+  }
+
+  // Scroll a code row into view by moving ONLY the nearest scrollable viewer
+  // body, keeping the header and find bar fixed.
+  function scrollRowIntoBody(row) {
+    if (!row) return;
+    const body = row.closest(".proj-viewer-body");
+    if (!body) {
+      row.scrollIntoView({ block: "center" });
+      return;
+    }
+    const rowRect = row.getBoundingClientRect();
+    const bodyRect = body.getBoundingClientRect();
+    const offset = rowRect.top - bodyRect.top - body.clientHeight / 2 + rowRect.height / 2;
+    body.scrollTo({ top: body.scrollTop + offset, behavior: "smooth" });
+  }
+
+  // Locate the Nth (0-based) case-insensitive occurrence of `query` across all
+  // lines. Returns { line, inLine } or null.
+  function locateMatch(lines, query, targetIndex) {
+    if (!query || targetIndex < 0) return null;
+    let re;
+    try {
+      re = new RegExp(escapeRegExp(query), "gi");
+    } catch {
+      return null;
+    }
+    let count = 0;
+    for (let li = 0; li < lines.length; li++) {
+      re.lastIndex = 0;
+      let m;
+      let inLine = 0;
+      while ((m = re.exec(lines[li])) !== null) {
+        if (count === targetIndex) return { line: li, inLine };
+        count += 1;
+        inLine += 1;
+        if (m[0].length === 0) re.lastIndex++;
       }
     }
+    return null;
+  }
+
+  // Count all case-insensitive occurrences of `query` across lines.
+  function countMatches(lines, query) {
+    if (!query) return 0;
+    let re;
+    try {
+      re = new RegExp(escapeRegExp(query), "gi");
+    } catch {
+      return 0;
+    }
+    let count = 0;
+    for (const line of lines) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(line)) !== null) {
+        count += 1;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+    }
+    return count;
   }
 
   async function loadFileContent(filePath, highlightQuery) {
@@ -2182,6 +2321,12 @@
         state.mdPreview = false;
         syncMdToggleButton(filePath);
         const hq = highlightQuery || null;
+        // Remember raw content + highlight so the find bar can re-render the
+        // viewer without re-fetching, and restore search highlight on close.
+        state.viewerFilePath = filePath;
+        state.viewerContent = content;
+        state.viewerHighlightQuery = hq;
+        closeFindBar({ silent: true });
         pushState({
           panel: "viewer",
           navLabel: `File: ${filePath}`,
@@ -2200,6 +2345,144 @@
     } catch (e) {
       showError(e.message);
     }
+  }
+
+  // ------------------------------------------------------------
+  // 5b. IN-VIEWER FIND (Ctrl+F / Cmd+F)
+  // ------------------------------------------------------------
+
+  function isFindAvailable() {
+    return (
+      currentState &&
+      currentState.viewType === "code" &&
+      !state.isRawMode &&
+      !(state.mdPreview && isMarkdownFile(state.viewerFilePath))
+    );
+  }
+
+  function openFindBar() {
+    if (!isFindAvailable()) return false;
+    const bar = document.getElementById("projFindBar");
+    const input = document.getElementById("projFindInput");
+    if (!bar || !input) return false;
+    state.findOpen = true;
+    bar.style.display = "flex";
+    // Prefill with the search highlight query if the file was opened from a
+    // search result and the find input is still empty.
+    if (!input.value && state.viewerHighlightQuery) {
+      input.value = state.viewerHighlightQuery;
+    }
+    input.focus();
+    input.select();
+    runFind(input.value);
+    return true;
+  }
+
+  function closeFindBar(opts = {}) {
+    const bar = document.getElementById("projFindBar");
+    const input = document.getElementById("projFindInput");
+    const wasOpen = state.findOpen;
+    state.findOpen = false;
+    state.findQuery = "";
+    state.findIndex = 0;
+    state.findTotal = 0;
+    if (bar) bar.style.display = "none";
+    if (input && !opts.keepValue) input.value = "";
+    updateFindCount();
+    // Restore the viewer to the search-highlight layer (if any).
+    if (wasOpen && !opts.silent && currentState && currentState.viewType === "code") {
+      renderCodeViewer(
+        state.viewerFilePath,
+        state.viewerContent,
+        state.viewerHighlightQuery,
+        null,
+        -1
+      );
+    }
+  }
+
+  function updateFindCount() {
+    const countEl = document.getElementById("projFindCount");
+    if (!countEl) return;
+    if (!state.findQuery) {
+      countEl.textContent = "0/0";
+      countEl.classList.remove("is-empty");
+    } else if (state.findTotal === 0) {
+      countEl.textContent = "0/0";
+      countEl.classList.add("is-empty");
+    } else {
+      countEl.textContent = `${state.findIndex + 1}/${state.findTotal}`;
+      countEl.classList.remove("is-empty");
+    }
+    const prev = document.getElementById("projFindPrevBtn");
+    const next = document.getElementById("projFindNextBtn");
+    const disabled = state.findTotal === 0;
+    if (prev) prev.disabled = disabled;
+    if (next) next.disabled = disabled;
+  }
+
+  function runFind(query, resetIndex = true) {
+    if (!isFindAvailable()) return;
+    const q = String(query || "");
+    state.findQuery = q;
+    const lines = (state.viewerContent || "").split("\n");
+    state.findTotal = q ? countMatches(lines, q) : 0;
+    if (resetIndex) state.findIndex = 0;
+    if (state.findTotal > 0 && state.findIndex >= state.findTotal) {
+      state.findIndex = 0;
+    }
+    updateFindCount();
+    renderCodeViewer(
+      state.viewerFilePath,
+      state.viewerContent,
+      state.viewerHighlightQuery,
+      q || null,
+      state.findTotal > 0 ? state.findIndex : -1
+    );
+  }
+
+  function findNext(delta) {
+    if (!state.findOpen || !state.findQuery || state.findTotal === 0) return;
+    state.findIndex = (state.findIndex + delta + state.findTotal) % state.findTotal;
+    updateFindCount();
+    renderCodeViewer(
+      state.viewerFilePath,
+      state.viewerContent,
+      state.viewerHighlightQuery,
+      state.findQuery,
+      state.findIndex
+    );
+  }
+
+  function setupFindBar() {
+    const input = document.getElementById("projFindInput");
+    input?.addEventListener("input", () => runFind(input.value, true));
+    input?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (state.findTotal === 0) return;
+        findNext(e.shiftKey ? -1 : 1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFindBar();
+      }
+    });
+    document.getElementById("projFindPrevBtn")?.addEventListener("click", () => findNext(-1));
+    document.getElementById("projFindNextBtn")?.addEventListener("click", () => findNext(1));
+    document.getElementById("projFindCloseBtn")?.addEventListener("click", () => closeFindBar());
+
+    // Global shortcut: Ctrl+F / Cmd+F opens the in-viewer find bar when a code
+    // file is being viewed. Prevents the browser's page-find from hijacking it.
+    document.addEventListener("keydown", (e) => {
+      const isFindKey =
+        (e.key === "f" || e.key === "F") && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+      if (!isFindKey) return;
+      if (!isFindAvailable()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openFindBar();
+    });
   }
 
   // ------------------------------------------------------------
@@ -2533,6 +2816,8 @@
       const out = document.getElementById("projOutput");
       if (vis) vis.style.display = state.isRawMode ? "none" : "block";
       if (out) out.style.display = state.isRawMode ? "block" : "none";
+      // Find operates on the rendered code view only; hide it in raw mode.
+      if (state.isRawMode) closeFindBar({ keepValue: true, silent: true });
     });
 
     // Markdown preview toggle — only shown for markdown files.
@@ -2552,6 +2837,8 @@
         if (out) out.style.display = "none";
       }
       syncMdToggleButton(filePath);
+      // Find bar is not applicable to the rendered Markdown preview.
+      if (state.mdPreview) closeFindBar({ keepValue: true, silent: true });
       if (typeof currentState?.render === "function") currentState.render();
     });
 
@@ -2573,6 +2860,9 @@
         applyMaximize(false);
       }
     });
+
+    // In-viewer find bar (Ctrl+F / Cmd+F).
+    setupFindBar();
   }
 
   function onProjectTabActivated() {

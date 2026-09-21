@@ -77,6 +77,11 @@
   --hl-row-border: #f59e0b;
   --hl-mark-bg: #fbbf24;
   --hl-mark-fg: #1a1205;
+  /* In-viewer find (Ctrl+F) — orange/indigo, distinct from amber search */
+  --find-mark-bg: rgba(99, 102, 241, 0.45);
+  --find-active-bg: #f97316;
+  --find-active-fg: #1a1205;
+  --find-row-bg: rgba(249, 115, 22, 0.14);
   --scrollbar-thumb: #3f3f46;
 
   /* Semantic tint bgs */
@@ -167,6 +172,11 @@
   --hl-row-border: #d97706;
   --hl-mark-bg: #fde68a;
   --hl-mark-fg: #451a03;
+  /* In-viewer find (Ctrl+F) */
+  --find-mark-bg: rgba(79, 70, 229, 0.3);
+  --find-active-bg: #ea580c;
+  --find-active-fg: #ffffff;
+  --find-row-bg: rgba(234, 88, 12, 0.12);
   --scrollbar-thumb: #c8c8ce;
 
   /* Semantic tint bgs */
@@ -251,6 +261,10 @@
     --hl-row-border: #d97706;
     --hl-mark-bg: #fde68a;
     --hl-mark-fg: #451a03;
+    --find-mark-bg: rgba(79, 70, 229, 0.3);
+    --find-active-bg: #ea580c;
+    --find-active-fg: #ffffff;
+    --find-row-bg: rgba(234, 88, 12, 0.12);
     --scrollbar-thumb: #c8c8ce;
 
     --success-bg: rgba(5, 150, 105, 0.1);
