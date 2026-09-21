@@ -83,6 +83,7 @@ class _FileLock:
                 time.sleep(0.05)
 
     def _acquire(self) -> None:
+        assert self._fh is not None
         if platform.system() == "Windows":
             import msvcrt
 
@@ -93,24 +94,27 @@ class _FileLock:
             fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def __exit__(self, *_exc):
+        fh = self._fh
         try:
-            if platform.system() == "Windows":
-                import msvcrt
+            if fh is not None:
+                if platform.system() == "Windows":
+                    import msvcrt
 
-                try:
-                    msvcrt.locking(self._fh.fileno(), msvcrt.LK_UNLCK, 1)
-                except OSError:
-                    pass
-            else:
-                import fcntl
+                    try:
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                    except OSError:
+                        pass
+                else:
+                    import fcntl
 
-                try:
-                    fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
-                except OSError:
-                    pass
+                    try:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                    except OSError:
+                        pass
         finally:
             try:
-                self._fh.close()
+                if fh is not None:
+                    fh.close()
             except Exception:
                 pass
             self._fh = None

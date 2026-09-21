@@ -49,7 +49,7 @@ _GIT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
 def _is_safe_git_ref(ref: str) -> bool:
     """True neu ref an toan de truyen thang vao git CLI."""
     if not isinstance(ref, str):
-        return False
+        return False  # pyright: ignore[reportUnreachable]
     if ".." in ref:
         return False
     return bool(_GIT_REF_RE.match(ref))
@@ -63,7 +63,7 @@ _STASH_REF_RE = re.compile(r"^stash@\{(\d{1,3})\}$")
 def _is_safe_stash_ref(ref: str) -> bool:
     """True neu ref la 'stash@{N}' hop le (N: 0..999)."""
     if not isinstance(ref, str):
-        return False
+        return False  # pyright: ignore[reportUnreachable]
     return bool(_STASH_REF_RE.match(ref))
 
 
