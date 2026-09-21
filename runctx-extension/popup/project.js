@@ -14,7 +14,6 @@
   const state = {
     activePanel: "git", // 'git' | 'files' | 'search' | 'viewer'
     activeDepth: 2, // 1, 2, 3, 0=all
-    searchMode: "name", // 'name' | 'content'
     isRawMode: false,
     mdPreview: false, // markdown preview mode (only for .md files)
     lastRawText: "No output yet.",
@@ -59,6 +58,37 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  }
+
+  // Escape a regex special char class for building a literal RegExp from user input.
+  function escapeRegExp(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  // Highlight every case-insensitive occurrence of `query` inside RAW `text`,
+  // returning HTML-safe output. We escape each segment separately so keyword
+  // containing HTML special chars still matches, and injected markup is safe.
+  function highlightRaw(text, query, markClass) {
+    const raw = String(text == null ? "" : text);
+    if (!query) return escapeHtml(raw);
+    let re;
+    try {
+      re = new RegExp(escapeRegExp(query), "gi");
+    } catch {
+      return escapeHtml(raw);
+    }
+    const cls = markClass ? ` class="${markClass}"` : "";
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      out += escapeHtml(raw.slice(last, m.index));
+      out += `<mark${cls}>${escapeHtml(m[0])}</mark>`;
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++; // guard against zero-length match
+    }
+    out += escapeHtml(raw.slice(last));
+    return out;
   }
 
   // Icon SVG đồng bộ cho tree — tránh emoji vì lệch baseline/size.
@@ -1917,91 +1947,103 @@
   }
 
   // ------------------------------------------------------------
-  // 4. SEARCH (NAME & CONTENT / GREP)
+  // 4. SEARCH (GREP / CONTENT ONLY)
   // ------------------------------------------------------------
 
-  function renderSearchResults(query, mode, data) {
+  function renderSearchResults(query, data) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
-    if (mode === "name") {
-      const matches = data.matches || [];
-      if (!matches.length) {
-        vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg></span><span>No files match pattern '${escapeHtml(query)}'</span></div>`;
-        return;
+    const lines = data.matches || [];
+    if (!lines.length) {
+      vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h13"></path></svg></span><span>No lines matching '${escapeHtml(query)}' found.</span></div>`;
+      return;
+    }
+
+    const fileGroups = new Map();
+    for (const raw of lines) {
+      const parts = raw.split(":");
+      if (parts.length >= 3) {
+        const file = parts[0];
+        const lineNo = parts[1];
+        const snippet = parts.slice(2).join(":");
+        if (!fileGroups.has(file)) fileGroups.set(file, []);
+        fileGroups.get(file).push({ lineNo, snippet });
       }
-      let html = `<div class="proj-git-status-wrap"><div class="proj-git-group">`;
-      for (const m of matches) {
-        const icon = getFileIcon(m);
-        const isCurrent = state.activeFilePath === m;
-        html += `
-          <div class="proj-file-row proj-file-row-inline ${isCurrent ? "active-file-row" : ""}" data-file="${escapeHtml(m)}">
-            <div class="proj-file-left">
-              <span class="proj-tree-icon">${icon}</span>
-              <span class="proj-file-path">${escapeHtml(m)}</span>
-            </div>
+    }
+
+    // SVG caret icons (dùng chung với git/tree)
+    const caretDown = `<svg class="proj-search-caret-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+    const caretRight = `<svg class="proj-search-caret-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+
+    let html = `<div class="proj-search-results">`;
+    for (const [file, items] of fileGroups) {
+      let matchesHtml = "";
+      for (const it of items) {
+        // Highlight on RAW text first, then escape each segment to avoid
+        // breaking matches when the keyword contains HTML special chars.
+        const highlighted = highlightRaw(it.snippet, query);
+        matchesHtml += `
+          <div class="proj-search-match-item" data-file="${escapeHtml(file)}" data-line="${it.lineNo}">
+            <span class="proj-line-no">L${it.lineNo}</span>
+            <span class="proj-match-snippet">${highlighted}</span>
           </div>
         `;
       }
-      html += `</div></div>`;
-      vis.innerHTML = html;
-
-      vis.querySelectorAll(".proj-file-row").forEach((row) => {
-        const filePath = row.getAttribute("data-file");
-        row.addEventListener("click", () => loadFileContent(filePath));
-      });
-    } else {
-      const lines = data.matches || [];
-      if (!lines.length) {
-        vis.innerHTML = `<div class="proj-state-empty"><span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h13"></path></svg></span><span>No lines matching '${escapeHtml(query)}' found.</span></div>`;
-        return;
-      }
-
-      const fileGroups = new Map();
-      for (const raw of lines) {
-        const parts = raw.split(":");
-        if (parts.length >= 3) {
-          const file = parts[0];
-          const lineNo = parts[1];
-          const snippet = parts.slice(2).join(":");
-          if (!fileGroups.has(file)) fileGroups.set(file, []);
-          fileGroups.get(file).push({ lineNo, snippet });
-        }
-      }
-
-      let html = `<div class="proj-search-results">`;
-      for (const [file, items] of fileGroups) {
-        html += `
-          <div class="proj-search-file-group">
-            <div class="proj-search-file-header" data-file="${escapeHtml(file)}">
-              <span>${getFileIcon(file)} ${escapeHtml(file)}</span>
-              <span class="proj-count-pill">${items.length}</span>
-            </div>
-        `;
-        for (const it of items) {
-          const highlighted = escapeHtml(it.snippet).replace(
-            new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
-            (m) => `<mark>${m}</mark>`
-          );
-          html += `
-            <div class="proj-search-match-item" data-file="${escapeHtml(file)}" data-line="${it.lineNo}">
-              <span class="proj-line-no">L${it.lineNo}</span>
-              <span class="proj-match-snippet">${highlighted}</span>
-            </div>
-          `;
-        }
-        html += `</div>`;
-      }
-      html += `</div>`;
-      vis.innerHTML = html;
-
-      vis.querySelectorAll(".proj-search-match-item, .proj-search-file-header").forEach((el) => {
-        el.addEventListener("click", () => {
-          const f = el.getAttribute("data-file");
-          loadFileContent(f);
-        });
-      });
+      html += `
+        <div class="proj-search-file-group is-expanded" data-search-file="${escapeHtml(file)}">
+          <div class="proj-search-file-header" data-file="${escapeHtml(file)}">
+            <span class="proj-search-file-header-left">
+              <button class="proj-search-toggle is-expanded" data-search-action="toggle" title="Collapse/Expand" aria-label="Collapse/Expand" aria-expanded="true">
+                ${caretDown}
+              </button>
+              <span class="proj-tree-icon">${getFileIcon(file)}</span>
+              <span class="proj-search-file-name">${escapeHtml(file)}</span>
+            </span>
+            <span class="proj-count-pill">${items.length}</span>
+          </div>
+          <div class="proj-search-matches-body">${matchesHtml}</div>
+        </div>
+      `;
     }
+    html += `</div>`;
+    vis.innerHTML = html;
+
+    // Wire collapse/expand per file group
+    vis.querySelectorAll(".proj-search-file-group").forEach((group) => {
+      const toggleBtn = group.querySelector("[data-search-action='toggle']");
+      const header = group.querySelector(".proj-search-file-header");
+
+      const doToggle = () => {
+        const isExpanded = group.classList.contains("is-expanded");
+        group.classList.toggle("is-expanded", !isExpanded);
+        group.classList.toggle("is-collapsed", isExpanded);
+        if (toggleBtn) {
+          toggleBtn.classList.toggle("is-expanded", !isExpanded);
+          toggleBtn.classList.toggle("is-collapsed", isExpanded);
+          toggleBtn.innerHTML = isExpanded ? caretRight : caretDown;
+          toggleBtn.setAttribute("aria-expanded", String(!isExpanded));
+        }
+      };
+
+      toggleBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        doToggle();
+      });
+      header?.addEventListener("click", (e) => {
+        // Only toggle if click was not on a match item
+        if (!e.target.closest(".proj-search-match-item")) doToggle();
+      });
+    });
+
+    // Wire match item click → open file with highlight
+    vis.querySelectorAll(".proj-search-match-item").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const f = el.getAttribute("data-file");
+        loadFileContent(f, query);
+      });
+    });
   }
 
   async function runSearch() {
@@ -2014,26 +2056,22 @@
       return;
     }
 
-    showLoading(`Searching for '${query}' (${state.searchMode})...`);
+    showLoading(`Searching for '${query}'...`);
     try {
-      const res = await Rpc.search(query, { path: ".", mode: state.searchMode });
+      const res = await Rpc.search(query, { path: ".", mode: "content" });
       setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
         const data = u.item || {};
-        const count =
-          state.searchMode === "name" ? data.matches?.length || 0 : data.matches?.length || 0;
-        const title =
-          state.searchMode === "name"
-            ? `Files: '<strong>${escapeHtml(query)}</strong>' (${count})`
-            : `Grep: '<strong>${escapeHtml(query)}</strong>' (${count} hits)`;
-        cache.searchResult = { query, mode: state.searchMode, data, title };
+        const count = data.matches?.length || 0;
+        const title = `Grep: '<strong>${escapeHtml(query)}</strong>' (${count} hits)`;
+        cache.searchResult = { query, data, title };
         pushState({
           panel: "search",
           navLabel: `Search: ${query}`,
           title,
           viewType: "search",
-          render: () => renderSearchResults(query, state.searchMode, data),
+          render: () => renderSearchResults(query, data),
           rawText: JSON.stringify(res, null, 2),
           copiedText: (data.matches || []).join("\n"),
         });
@@ -2049,7 +2087,7 @@
   // 5. CODE FILE CONTENT VIEWER
   // ------------------------------------------------------------
 
-  function renderCodeViewer(filePath, content) {
+  function renderCodeViewer(filePath, content, highlightQuery) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
@@ -2062,12 +2100,18 @@
     const lines = (content || "").split("\n");
     let rowsHtml = "";
     let lineNo = 1;
+    const hasQuery = !!highlightQuery;
+    const testRe = hasQuery ? new RegExp(escapeRegExp(highlightQuery), "i") : null;
 
     for (const line of lines) {
+      const cellContent = hasQuery
+        ? highlightRaw(line, highlightQuery, "proj-code-mark") || " "
+        : escapeHtml(line) || " ";
+      const hasMatch = testRe ? testRe.test(line) : false;
       rowsHtml += `
-        <div class="proj-code-row">
+        <div class="proj-code-row${hasMatch ? " has-match" : ""}">
           <div class="proj-code-num">${lineNo++}</div>
-          <div class="proj-code-text">${escapeHtml(line) || " "}</div>
+          <div class="proj-code-text">${cellContent}</div>
         </div>
       `;
     }
@@ -2077,9 +2121,17 @@
         <div class="proj-code-lines">${rowsHtml}</div>
       </div>
     `;
+
+    // Scroll to first highlighted line
+    if (highlightQuery) {
+      const firstMatch = vis.querySelector(".proj-code-row.has-match");
+      if (firstMatch) {
+        firstMatch.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
   }
 
-  async function loadFileContent(filePath) {
+  async function loadFileContent(filePath, highlightQuery) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
     state.activeFilePath = filePath;
@@ -2094,14 +2146,16 @@
         // Reset markdown preview state whenever we open a (possibly) new file.
         state.mdPreview = false;
         syncMdToggleButton(filePath);
+        const hq = highlightQuery || null;
         pushState({
           panel: "viewer",
           navLabel: `File: ${filePath}`,
-          title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>`,
+          title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>${hq ? ` <span class="proj-viewer-hl-badge"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg> ${escapeHtml(hq)}</span>` : ""}`,
           fileLabel: `Viewing: ${filePath}`,
           viewType: "code",
           filePath: filePath,
-          render: () => renderCodeViewer(filePath, content),
+          highlightQuery: hq,
+          render: () => renderCodeViewer(filePath, content, hq),
           rawText: JSON.stringify(res, null, 2),
           copiedText: content,
         });
@@ -2285,12 +2339,7 @@
               navLabel: `Search: ${cache.searchResult.query}`,
               title: cache.searchResult.title,
               viewType: "search",
-              render: () =>
-                renderSearchResults(
-                  cache.searchResult.query,
-                  cache.searchResult.mode,
-                  cache.searchResult.data
-                ),
+              render: () => renderSearchResults(cache.searchResult.query, cache.searchResult.data),
             });
           } else {
             switchPanel("search");
@@ -2380,15 +2429,7 @@
     document.getElementById("projSearchInput")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") runSearch();
     });
-    document.querySelectorAll("#projSearchModeControls .proj-seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document
-          .querySelectorAll("#projSearchModeControls .proj-seg-btn")
-          .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.searchMode = btn.getAttribute("data-mode") || "name";
-      });
-    });
+    // Search is grep-only (content mode). Mode toggle removed by design.
 
     // History Navigation: Back & Forward
     document.getElementById("projHistoryBackBtn")?.addEventListener("click", goBack);
@@ -2423,7 +2464,8 @@
       } else if (vt === "search") {
         runSearch();
       } else if (vt === "code") {
-        loadFileContent(state.activeFilePath);
+        // Preserve search highlight if this file was opened from a search result.
+        loadFileContent(state.activeFilePath, currentState?.highlightQuery || null);
       } else {
         // fallback: refresh git status
         loadGitStatus(true);

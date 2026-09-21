@@ -1073,6 +1073,51 @@ body:has(#tab-project.is-maximized) .tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  user-select: none;
+}
+.proj-search-file-header:hover {
+  background: var(--bg-2);
+}
+.proj-search-file-header-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.proj-search-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proj-search-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-mute);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  transition: color 100ms ease;
+}
+.proj-search-toggle:hover {
+  color: var(--text);
+  background: var(--bg-1);
+}
+.proj-search-caret-icon {
+  display: block;
+  transition: transform 120ms ease;
+}
+/* Collapse state */
+.proj-search-file-group.is-collapsed .proj-search-matches-body {
+  display: none;
+}
+.proj-search-file-group.is-collapsed .proj-search-file-header {
+  border-bottom: none;
 }
 
 .proj-search-match-item {
@@ -1106,10 +1151,43 @@ body:has(#tab-project.is-maximized) .tabs {
 }
 
 .proj-match-snippet mark {
-  background: var(--mark-bg);
-  color: var(--mark-fg);
+  background: var(--hl-mark-bg, #fbbf24);
+  color: var(--hl-mark-fg, #1a1205);
   border-radius: 2px;
   padding: 0 2px;
+  font-weight: 700;
+}
+
+/* Code viewer highlight (from search) — amber tones, distinct from accent blue. */
+.proj-code-row.has-match {
+  background: var(--hl-row-bg, rgba(245, 158, 11, 0.1));
+  box-shadow: inset 2px 0 0 var(--hl-row-border, #f59e0b);
+}
+.proj-code-row.has-match .proj-code-num {
+  color: var(--hl-row-border, #d97706);
+  font-weight: 700;
+}
+mark.proj-code-mark {
+  background: var(--hl-mark-bg, #fbbf24);
+  color: var(--hl-mark-fg, #1a1205);
+  border-radius: 2px;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+/* Viewer highlight badge (query indicator in title) */
+.proj-viewer-hl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--hl-mark-fg, #451a03);
+  background: var(--hl-mark-bg, #fde68a);
+  border-radius: var(--r-sm);
+  padding: 1px 5px;
+  margin-left: 4px;
+  vertical-align: middle;
 }
 
 /* Code / Diff Viewer with Line Numbers */

@@ -72,6 +72,11 @@
   --code-num-bg: rgba(0, 0, 0, 0.2);
   --mark-bg: rgba(99, 102, 241, 0.35);
   --mark-fg: #ffffff;
+  /* Search highlight (viewer) — amber, deliberately different from accent */
+  --hl-row-bg: rgba(245, 158, 11, 0.1);
+  --hl-row-border: #f59e0b;
+  --hl-mark-bg: #fbbf24;
+  --hl-mark-fg: #1a1205;
   --scrollbar-thumb: #3f3f46;
 
   /* Semantic tint bgs */
@@ -157,6 +162,11 @@
   --code-num-bg: rgba(0, 0, 0, 0.04);
   --mark-bg: rgba(79, 70, 229, 0.22);
   --mark-fg: #1e1b4b;
+  /* Search highlight (viewer) — amber, deliberately different from accent */
+  --hl-row-bg: rgba(217, 119, 6, 0.1);
+  --hl-row-border: #d97706;
+  --hl-mark-bg: #fde68a;
+  --hl-mark-fg: #451a03;
   --scrollbar-thumb: #c8c8ce;
 
   /* Semantic tint bgs */
@@ -237,6 +247,10 @@
     --code-num-bg: rgba(0, 0, 0, 0.04);
     --mark-bg: rgba(79, 70, 229, 0.22);
     --mark-fg: #1e1b4b;
+    --hl-row-bg: rgba(217, 119, 6, 0.1);
+    --hl-row-border: #d97706;
+    --hl-mark-bg: #fde68a;
+    --hl-mark-fg: #451a03;
     --scrollbar-thumb: #c8c8ce;
 
     --success-bg: rgba(5, 150, 105, 0.1);
