@@ -11,7 +11,7 @@ function setupManualControls() {
   copyBtn.addEventListener("click", async () => {
     copyBtn.disabled = true;
     const payload = await runInTab(() => {
-      const RUNCTX_PAYLOAD_TYPES = ["batch", "edit", "write", "delete", "move"];
+      const RUNCTX_PAYLOAD_TOOLS = ["shell", "read", "replace", "write"];
       function cleanCodeBlock(text) {
         return text
           .replace(/^```[\w]*\n?/, "")
@@ -21,9 +21,14 @@ function setupManualControls() {
       function looksLikeRunctxPayload(text) {
         const payload = cleanCodeBlock(text);
         if (!payload) return false;
-        return RUNCTX_PAYLOAD_TYPES.some(
-          (type) => payload.includes(`"type": "${type}"`) || payload.includes(`"type":"${type}"`)
-        );
+        try {
+          const parsed = JSON.parse(payload);
+          return (
+            !!parsed && typeof parsed === "object" && RUNCTX_PAYLOAD_TOOLS.includes(parsed.tool)
+          );
+        } catch {
+          return false;
+        }
       }
       function getLatestAssistantMessage() {
         const selectors = ['[data-message-author-role="assistant"]', ".font-claude-response"];
