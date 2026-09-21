@@ -11,6 +11,7 @@ import globals from "globals";
 const runctxGlobals = {
   // popup/prompts.js (auto-gen)
   AGENTCTX_CONTENT: "readonly",
+  TODO_TASK_CONTENT: "readonly",
   DEV_CONTENT: "readonly",
   REVIEWER_CONTENT: "readonly",
   PAYLOAD_SKILL_CONTENT: "readonly",

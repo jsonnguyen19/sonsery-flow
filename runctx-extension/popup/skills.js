@@ -12,6 +12,15 @@ async function renderSkills() {
   // Skills from prompts/*.txt files
   const skills = [
     {
+      id: "todo-task",
+      label: "Todo Task",
+      description: "Prompt nhanh: 'Hãy cho tôi payload để làm task sau: ...'",
+      content:
+        typeof TODO_TASK_CONTENT !== "undefined"
+          ? TODO_TASK_CONTENT
+          : "Hãy cho tôi payload để làm task sau: <mô tả task ở đây>\n\nYêu cầu: investigate trước → thực thi → kiểm tra → báo cáo. Chỉ xuất 1 block JSON duy nhất, đúng cú pháp, có id (Unix timestamp ms) và tool.",
+    },
+    {
       id: "dev-skill",
       label: "Dev Agent",
       description: "Switch to Dev mode - code implementation",

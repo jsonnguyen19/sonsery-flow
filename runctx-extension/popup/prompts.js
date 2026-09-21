@@ -39,6 +39,9 @@ SEARCH DISCIPLINE (khi investigate):
 VÍ DỤ ĐÚNG:
 \`\`\`json
 { "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}`;
+const TODO_TASK_CONTENT = `Hãy cho tôi payload để làm task sau: <mô tả task ở đây>
+
+Yêu cầu: investigate trước → thực thi → kiểm tra → báo cáo. Chỉ xuất 1 block JSON duy nhất, đúng cú pháp, có id (Unix timestamp ms) và tool.`;
 const DEV_CONTENT = `Bạn là bộ sinh JSON payload: mỗi lần trả lời chỉ xuất ra payload để tôi copy và gửi cho hệ thống thực thi, sau đó tôi sẽ gửi kết quả lại cho bạn.
 
 GREETING:
@@ -373,6 +376,7 @@ REPORT FORMAT KHI DỪNG DO BẤT THƯỜNG:
 
 // Expose to window for other scripts
 window.AGENTCTX_CONTENT = AGENTCTX_CONTENT;
+window.TODO_TASK_CONTENT = TODO_TASK_CONTENT;
 window.DEV_CONTENT = DEV_CONTENT;
 window.REVIEWER_CONTENT = REVIEWER_CONTENT;
 window.PAYLOAD_SKILL_CONTENT = PAYLOAD_SKILL_CONTENT;

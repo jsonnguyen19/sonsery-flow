@@ -33,6 +33,7 @@ def read_prompt_file(filepath):
 
 PROMPT_NAMES = [
     "agentctx",
+    "todo-task",
     "dev",
     "reviewer",
     "payload-skill",
@@ -45,6 +46,7 @@ PROMPT_NAMES = [
 # Map prompt name -> JS const name
 CONST_NAMES = {
     "agentctx": "AGENTCTX_CONTENT",
+    "todo-task": "TODO_TASK_CONTENT",
     "dev": "DEV_CONTENT",
     "reviewer": "REVIEWER_CONTENT",
     "payload-skill": "PAYLOAD_SKILL_CONTENT",
