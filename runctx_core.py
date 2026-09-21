@@ -12,7 +12,7 @@ entry point khi goi truc tiep nhu CLI.
 
 from runctx.constants import MAX_COMMAND_OUTPUT_CHARS, MAX_FILE_CHARS
 from runctx.core_main import main
-from runctx.dispatcher import process_batch, process_payload
+from runctx.dispatcher import process_payload
 from runctx.handlers import (
     handle_read,
     handle_replace,
@@ -40,7 +40,6 @@ __all__ = [
     "load_payload",
     "main",
     "normalize_output",
-    "process_batch",
     "process_payload",
     "read_file_range",
     "read_text",

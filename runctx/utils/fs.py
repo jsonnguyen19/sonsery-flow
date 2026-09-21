@@ -37,6 +37,15 @@ def _is_excluded_path(path: Path) -> bool:
     return any(part in EXCLUDED_DIRS for part in path.parts)
 
 
+class PathValidationError(ValueError):
+    """Raised khi path vi pham policy (absolute, '..', excluded dir, empty).
+
+    Truoc day ham safe_path() goi sys.exit(1) -> kill ca process, caller
+    khong nhan duoc JSON error. Gio raise exception de dispatcher catch
+    va tra {success: false, error: ...} cho client.
+    """
+
+
 def safe_path(value: str) -> Path:
     """Validate path to prevent directory traversal and excluded dirs.
 
@@ -45,7 +54,18 @@ def safe_path(value: str) -> Path:
 
     Khi Global Access duoc bat (Settings tab): bo qua moi gioi han tren —
     cho phep absolute path, '..', va truy cap bat ky file nao tren may.
+
+    Raises:
+        PathValidationError: khi path vi pham policy.
+
+    Luu y: input duoc strip() truoc khi validate de tranh loi do
+    leading/trailing whitespace (vd ' tests/e2e/x.js ').
     """
+    # Trim whitespace som nhat de tranh path co space o dau/cuoi.
+    value = value.strip() if isinstance(value, str) else value
+    if not value:
+        raise PathValidationError("path must be a non-empty string")
+
     # Import lazy de tranh circular import (runctx.utils.fs -> runctx.root).
     # Chi bat ImportError: neu root import duoc thi moi loi khac phai bubble
     # len de lo bug that su (khong silently fallback ve restricted mode).
@@ -63,18 +83,21 @@ def safe_path(value: str) -> Path:
 
     path = Path(value)
     if path.is_absolute():
-        print(f"ERROR: absolute paths are not allowed: {value}")
-        print("HINT: Enable 'Global Access' in Settings tab to allow absolute paths")
-        sys.exit(1)
+        raise PathValidationError(
+            f"absolute paths are not allowed: {value} "
+            "(enable 'Global Access' in Settings tab to allow absolute paths)"
+        )
     if ".." in path.parts:
-        print(f"ERROR: parent traversal is not allowed: {value}")
-        print("HINT: Enable 'Global Access' in Settings tab to allow parent traversal")
-        sys.exit(1)
+        raise PathValidationError(
+            f"parent traversal is not allowed: {value} "
+            "(enable 'Global Access' in Settings tab to allow parent traversal)"
+        )
     if _is_excluded_path(path):
         excluded_part = next(part for part in path.parts if part in EXCLUDED_DIRS)
-        print(f"ERROR: path contains excluded directory '{excluded_part}': {value}")
-        print("HINT: To access vendor/library code, use explicit shell command instead")
-        sys.exit(1)
+        raise PathValidationError(
+            f"path contains excluded directory '{excluded_part}': {value} "
+            "(use explicit shell command to access vendor/library code)"
+        )
     return path
 
 

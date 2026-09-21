@@ -144,8 +144,7 @@ Vòng lặp chính (`main()`):
 - `runctx_core.main()`:
   - `load_payload()` (YAML/JSON, `sys.exit` khi lỗi).
   - `process_payload(data)` từ `runctx/dispatcher.py`:
-    - Nếu `tool` trong `_TOOL_HANDLERS`: validate `id` (trừ `_internal`) → gọi handler tương ứng.
-    - Nếu `type` legacy (`batch` / `edit` / `write`): convert rồi dispatch.
+    - Validate `tool` phải thuộc `_TOOL_HANDLERS` → validate `id` (integer) → validate payload structure → gọi handler tương ứng.
     - Trả `(success, data, error)`.
   - Ghi JSON `{success, data, error}` (indent 2) ra output file.
 
@@ -217,7 +216,7 @@ Khi OFF: hiện 3 nút Copy / Paste / Send cho user thao tác tay.
 
 **File:** `runctx-extension/popup/actions-manual.js`.
 
-- **Copy**: `runInTab()` scan payload (legacy `type: batch|edit|write|delete|move`) trong latest assistant message → `navigator.clipboard.writeText`.
+- **Copy**: `runInTab()` scan payload (`tool: shell|read|replace|write`) trong latest assistant message → `navigator.clipboard.writeText`.
 - **Paste**: đọc clipboard → `DomTransport.inject` → fallback `AdapterRegistry.pasteTextToChat`.
 - **Send**: `AdapterRegistry.clickSendButtonWhenReady()`.
 - **Clear** (`#clearToolsBtn`): xoá clipboard (browser + page), POST `/result/consume`, xoá counters trong storage, re-render.

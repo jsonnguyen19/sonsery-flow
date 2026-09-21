@@ -2,7 +2,7 @@
 
 Tài liệu mô tả format response trả về từ `runctx_core` / `watchctx` cho mọi tool.
 
-> **Lưu ý:** Tool-based format (`tool: shell|read|replace|write`) yêu cầu payload **phải có `id` (integer)**. Format cũ (`type: edit|write|batch`) không bắt buộc `id` (backward compat).
+> **Lưu ý:** Mọi payload **phải có `id` (integer, Unix timestamp ms)** và `tool`. Chỉ hỗ trợ tool-based format (`tool: shell|read|replace|write`). Format cũ (`type: edit|write|batch`) đã bị xoá.
 
 ---
 
