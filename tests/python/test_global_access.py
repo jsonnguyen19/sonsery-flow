@@ -164,17 +164,17 @@ def test_resolve_tool_path_off_does_not_expanduser(workspace, isolated_state):
 
 
 def test_safe_path_rejects_absolute_by_default(workspace):
-    with pytest.raises(SystemExit):
+    with pytest.raises(fs_module.PathValidationError):
         fs_module.safe_path("/etc/passwd")
 
 
 def test_safe_path_rejects_parent_by_default(workspace):
-    with pytest.raises(SystemExit):
+    with pytest.raises(fs_module.PathValidationError):
         fs_module.safe_path("../x")
 
 
 def test_safe_path_rejects_excluded_by_default(workspace):
-    with pytest.raises(SystemExit):
+    with pytest.raises(fs_module.PathValidationError):
         fs_module.safe_path("node_modules/pkg/index.js")
 
 
