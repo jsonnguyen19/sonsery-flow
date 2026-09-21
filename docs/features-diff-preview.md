@@ -14,7 +14,7 @@ Trong luồng automation, khi AI sinh payload `replace` / `write`, extension s�
    - Hiển thị modal preview diff.
    - User chọn **Approve** hoặc **Reject** (kèm lý do tuỳ chọn).
 4. Nếu Approve → ghi clipboard → watchctx chạy như cũ.
-5. Nếu Reject → KHÔNG ghi clipboard. Payload vẫn được track (`lastCodeHash` update) để không lặp lại.
+5. Nếu Reject → KHÔNG ghi clipboard. Payload vẫn được mark vào queue `processedPayloadKeys` (per-tab, FIFO 100) để không lặp lại.
 
 Các tool khác (`shell`, `read`, `switch`) **không** bị ảnh hưởng.
 
@@ -176,7 +176,7 @@ PayloadWatcher.copyPayloadIfNeeded()
   │   │
   │   ├─ Approve → ghi clipboard → watchctx chạy
   │   │
-  │   └─ Reject → setState({ lastCodeHash, payloadCount })
+  │   └─ Reject → markProcessed(stableKey) + setState({ payloadCount })
   │              + toast + track log + resetPendingPayload
   │              KHÔNG ghi clipboard
   │
@@ -190,7 +190,7 @@ PayloadWatcher.copyPayloadIfNeeded()
 - `shell`, `read`, `switch` **không** đi qua diff preview (giữ hành vi cũ).
 - `replace` / `write` khi mode = `never` → hành vi 100% như cũ.
 - Reject **không** ghi clipboard. Không có payload nào tới watchctx.
-- Reject **vẫn** track `lastCodeHash` → payload không lặp lại khi AI stream lại cùng nội dung.
+- Reject **vẫn** mark key vào queue `processedPayloadKeys` → payload không lặp lại khi AI stream lại cùng nội dung.
 - Modal block tick (`payloadTickRunning` trong content.js) → không chạy chồng 2 modal.
 - Setting realtime sync qua `chrome.storage.onChanged` → toggle có hiệu lực ngay không cần reload.
 

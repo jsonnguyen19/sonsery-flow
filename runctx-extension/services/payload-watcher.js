@@ -95,7 +95,14 @@ async function sendRejectionFeedback({ tool, reason, files }) {
 }
 
 window.__RUNCTX__.PayloadWatcher = {
-  async copyPayloadIfNeeded({ getState, setState, onSwitch }) {
+  async copyPayloadIfNeeded({
+    getState,
+    setState,
+    onSwitch,
+    hasProcessed,
+    markProcessed,
+    computeKey,
+  }) {
     const state = getState();
     if (!state.enabled) return;
 
@@ -105,16 +112,13 @@ window.__RUNCTX__.PayloadWatcher = {
       return;
     }
 
-    // Ưu tiên hash theo id nếu có
-    let payloadHash;
+    // Dedup key: ưu tiên id (unique), fallback hash content.
+    // Queue per-tab nhớ 100 key gần nhất -> không bị lừa khi user đổi chat
+    // hoặc switch qua lại giữa các tab (payload cũ trong DOM đã được mark).
     const payloadId = window.__RUNCTX__.PayloadDetector.getPayloadId(payload);
-    if (payloadId) {
-      payloadHash = window.__RUNCTX__.HashUtils.hashText(payloadId);
-    } else {
-      payloadHash = window.__RUNCTX__.HashUtils.hashText(payload);
-    }
+    const payloadKey = computeKey(payload, payloadId);
 
-    if (payloadHash === state.lastCodeHash) {
+    if (hasProcessed(payloadKey)) {
       return;
     }
 
@@ -124,15 +128,10 @@ window.__RUNCTX__.PayloadWatcher = {
     }
 
     // Kiểm tra lại với stable payload
-    let stableHash;
     const stableId = window.__RUNCTX__.PayloadDetector.getPayloadId(stablePayload.payload);
-    if (stableId) {
-      stableHash = window.__RUNCTX__.HashUtils.hashText(stableId);
-    } else {
-      stableHash = window.__RUNCTX__.HashUtils.hashText(stablePayload.payload);
-    }
+    const stableKey = computeKey(stablePayload.payload, stableId);
 
-    if (stableHash === state.lastCodeHash) {
+    if (hasProcessed(stableKey)) {
       return;
     }
 
@@ -171,18 +170,18 @@ window.__RUNCTX__.PayloadWatcher = {
           });
 
           if (decision && decision.kind === "reject") {
-            // Track hash như đã xử lý -> không lặp lại payload này.
+            // Mark key đã xử lý -> không lặp lại payload này.
             const rejectedCount = state.payloadCount + 1;
-            setState({ lastCodeHash: stableHash, payloadCount: rejectedCount });
+            markProcessed(stableKey);
+            setState({ payloadCount: rejectedCount });
             await chrome.storage.local.set({
               payloadCount: rejectedCount,
-              lastCodeHash: stableHash,
               lastPayloadAt: new Date().toLocaleTimeString(),
             });
             window.__RUNCTX__.PayloadStability.resetPendingPayload();
 
             window.__RUNCTX__.Logger?.info("Payload rejected by user", {
-              hash: stableHash,
+              key: stableKey,
               tool: previewTool,
               reason: decision.reason || null,
             });
@@ -192,7 +191,7 @@ window.__RUNCTX__.PayloadWatcher = {
               chrome.runtime.sendMessage({
                 type: "RUNCTX_TRACK_PAYLOAD",
                 payload: stablePayload.payload,
-                label: `Rejected (${String(stableHash).slice(0, 8)})`,
+                label: `Rejected (${String(stableKey).slice(0, 8)})`,
               });
             } catch {}
 
@@ -251,7 +250,7 @@ window.__RUNCTX__.PayloadWatcher = {
     const payloadCount = state.payloadCount + 1;
     const hasId = !!window.__RUNCTX__.PayloadDetector.getPayloadId(stablePayload.payload);
 
-    const shortHash = String(stableHash).slice(0, 8);
+    const shortHash = String(stableKey).slice(0, 8);
 
     // Only show toast if automation is enabled and not recently shown
     const showToastsState2 = await chrome.storage.local.get(["showToasts", "enabled"]);
@@ -282,7 +281,7 @@ window.__RUNCTX__.PayloadWatcher = {
       window.__RUNCTX__.showStickyToast("runctx-progress", "Processing...", "info");
     }
     window.__RUNCTX__.Logger?.info("Payload copied after stable wait", {
-      hash: stableHash,
+      key: stableKey,
       hasId,
       length: stablePayload.payload.length,
       baseStableMs: window.__RUNCTX__.PayloadStability.PAYLOAD_STABLE_MS,
@@ -307,11 +306,11 @@ window.__RUNCTX__.PayloadWatcher = {
       console.warn("Track payload failed:", e);
     }
 
-    setState({ lastCodeHash: stableHash, payloadCount });
+    markProcessed(stableKey);
+    setState({ payloadCount });
 
     await chrome.storage.local.set({
       payloadCount,
-      lastCodeHash: stableHash,
       lastPayloadAt: new Date().toLocaleTimeString(),
     });
   },

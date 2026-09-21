@@ -180,6 +180,16 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   const roles = state.tabRoles || {};
   const urls = state.tabUrls || {};
 
+  // Cleanup persisted processed-payload queue cho tab vừa đóng.
+  // Queue này do content script ghi (`processedPayloadKeys_<tabId>`).
+  // Xóa ở đây để tránh leak storage + tránh va chạm nếu Chrome tái sử dụng
+  // tabId cho tab mới (khi đó queue cũ sẽ khiến tab mới skip nhầm payload).
+  try {
+    await chrome.storage.local.remove(`processedPayloadKeys_${tabId}`);
+  } catch {
+    // storage fail — bỏ qua, không nghiêm trọng.
+  }
+
   // Nếu tab vừa đóng là tab đang được extension ghim (pinnedTabId dùng cho
   // mobile bridge) -> xoá để mobile không còn target tới tab đã chết.
   // mobile-bridge.js của tab pinned sẽ tự đóng WS khi storage thay đổi.

@@ -65,7 +65,7 @@ Shape:
 2. `handleSwitchPayload()` (content.js):
    - Toast `🔄 Switching to <target>...`.
    - `chrome.runtime.sendMessage({ type: "RUNCTX_SWITCH_TAB", target, message })` → background.
-   - Update `lastCodeHash` = hash của **id** (khớp payload-watcher) → dedup.
+   - Mark key `id:<id>` (hoặc `h:<hash content>` nếu thiếu id) vào queue `processedPayloadKeys` (per-tab, FIFO 100) → dedup, không bắt lại payload này.
 3. `background.js::handleSwitchTab(target, message)`:
    - Đọc `tabUrls[target]` từ storage (URL pattern đã lưu khi set role).
    - Tìm tab khớp URL → `chrome.tabs.update({ active: true })`.
@@ -142,7 +142,8 @@ Sau switch:
   2. `PayloadDetector.getLastPayloadBlock()` lấy payload **cuối cùng** trong chat.
   3. Parse JSON; kiểm tra `parsed.type === "switch" || parsed.tool === "switch"`. Nếu không phải → trả lỗi `"Last payload is not a switch"`.
   4. `handleSwitchPayload(payload)` → chạy lại pipeline switch (§4).
-- **Dùng khi**: switch payload bị mất do side panel reload / service worker restart; content script không tự bắt được vì `lastCodeHash` đã update nhưng tab chưa đổi.
+- **Dùng khi**: switch payload bị mất do side panel reload / service worker restart; content script không tự bắt được vì key đã nằm trong queue `processedPayloadKeys` nhưng tab chưa đổi.
+- **Lưu ý**: `handleSwitchPayload` KHÔNG check queue trước khi chạy → manual retry coi như force, luôn switch lại được bất kể key đã có trong queue hay chưa. Sau khi switch thành công vẫn `markPayloadProcessed(key)` (refresh vị trí trong queue).
 
 ### 6.4 Inject context thủ công
 

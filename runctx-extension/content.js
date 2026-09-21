@@ -3,22 +3,41 @@ const __RUNCTX__ = window.__RUNCTX__;
 let enabled = false;
 let payloadCount = 0;
 let resultCount = 0;
-let lastCodeHash = "";
 let lastResultHash = "";
+
+// ============================================================
+// PROCESSED PAYLOAD QUEUE (per-tab, PERSISTED, FIFO)
+// ============================================================
+// Dedup theo id của payload (fallback hash content nếu không có id).
+// Lý do tồn tại: trước đây chỉ nhớ 1 hash cuối -> khi user đổi chat
+// (SPA route change) hoặc switch qua lại giữa các tab, payload CŨ trong DOM
+// sẽ không còn trùng hash cuối nữa và bị xử lý lại (switch loop).
+//
+// Queue lưu 100 key gần nhất, độc lập với thứ tự xem / tab khác.
+//
+// PERSIST: queue được đồng bộ xuống `chrome.storage.local` theo key
+// `processedPayloadKeys_<tabId>` để sống qua:
+//   - F5 / reload tab
+//   - Đóng browser rồi mở lại
+//   - Extension reload (content script re-inject)
+// `background.js` xóa key này khi tab đóng (chrome.tabs.onRemoved) để tránh
+// leak storage + tránh va chạm nếu Chrome tái sử dụng tabId.
+const PROCESSED_QUEUE_MAX = 100;
+const PROCESSED_QUEUE_KEY_PREFIX = "processedPayloadKeys_";
+let processedPayloadKeys = new Set();
+let processedPayloadKeysLoaded = false;
 
 async function loadState() {
   const state = await chrome.storage.local.get([
     "enabled",
     "payloadCount",
     "resultCount",
-    "lastCodeHash",
     "lastResultHash",
   ]);
 
   enabled = Boolean(state.enabled);
   payloadCount = Number(state.payloadCount || 0);
   resultCount = Number(state.resultCount || 0);
-  lastCodeHash = String(state.lastCodeHash || "");
   lastResultHash = String(state.lastResultHash || "");
 }
 
@@ -27,7 +46,6 @@ function getRuntimeState() {
     enabled,
     payloadCount,
     resultCount,
-    lastCodeHash,
     lastResultHash,
   };
 }
@@ -38,10 +56,70 @@ function setRuntimeState(patch) {
     payloadCount = Number(patch.payloadCount || 0);
   if (Object.prototype.hasOwnProperty.call(patch, "resultCount"))
     resultCount = Number(patch.resultCount || 0);
-  if (Object.prototype.hasOwnProperty.call(patch, "lastCodeHash"))
-    lastCodeHash = String(patch.lastCodeHash || "");
   if (Object.prototype.hasOwnProperty.call(patch, "lastResultHash"))
     lastResultHash = String(patch.lastResultHash || "");
+}
+
+// Dedup key cho payload: ưu tiên id (unique, timestamp ms).
+// Fallback: hash nội dung payload nếu id thiếu / không hợp lệ.
+function computePayloadKey(payload, id) {
+  if (id !== null && id !== undefined && /^\d+$/.test(String(id))) {
+    return "id:" + String(id);
+  }
+  return "h:" + __RUNCTX__.HashUtils.hashText(payload);
+}
+
+function hasProcessedPayload(key) {
+  return processedPayloadKeys.has(key);
+}
+
+function markPayloadProcessed(key) {
+  if (!key) return;
+  if (processedPayloadKeys.has(key)) {
+    // Refresh vị trí: xóa rồi add lại để nó thành "mới nhất" trong Set
+    // (Set giữ insertion order -> đảm bảo eviction FIFO đúng nghĩa "ít dùng gần đây").
+    processedPayloadKeys.delete(key);
+  }
+  processedPayloadKeys.add(key);
+  while (processedPayloadKeys.size > PROCESSED_QUEUE_MAX) {
+    const oldest = processedPayloadKeys.values().next().value;
+    processedPayloadKeys.delete(oldest);
+  }
+  persistProcessedQueue();
+}
+
+// Persist queue xuống storage.local. Fire-and-forget: KHÔNG await trong đường
+// tick để tránh nghẽn interval. Lỗi (context invalidated, quota, ...) chỉ log
+// — lần mark sau sẽ ghi đè trạng thái mới nhất.
+function persistProcessedQueue() {
+  if (ownTabId === null || !processedPayloadKeysLoaded) return;
+  const key = PROCESSED_QUEUE_KEY_PREFIX + String(ownTabId);
+  try {
+    chrome.storage.local.set({ [key]: Array.from(processedPayloadKeys) }).catch(() => {
+      // context invalidated / quota — bỏ qua, RAM vẫn giữ state đúng.
+    });
+  } catch {
+    // chrome.storage undefined (context gone)
+  }
+}
+
+// Load queue từ storage vào RAM. Gọi 1 lần khi content script init (sau khi
+// có ownTabId). Nếu chưa có ownTabId (background chưa trả lời), retry ngắn.
+async function loadProcessedQueue() {
+  if (processedPayloadKeysLoaded) return;
+  if (ownTabId === null) return;
+  const key = PROCESSED_QUEUE_KEY_PREFIX + String(ownTabId);
+  try {
+    const state = await chrome.storage.local.get([key]);
+    const arr = state?.[key];
+    if (Array.isArray(arr)) {
+      // Chỉ nhận string; bỏ entry rác nếu có.
+      processedPayloadKeys = new Set(arr.filter((x) => typeof x === "string"));
+    }
+  } catch {
+    // storage fail — coi như queue rỗng (an toàn hơn là crash).
+  }
+  processedPayloadKeysLoaded = true;
 }
 
 // Guard for the manual switch-retry (RUNCTX_REFRESH_SWITCH):
@@ -509,12 +587,17 @@ let resultTickRunning = false;
 // Cache own tabId once via background
 let ownTabId = null;
 try {
-  chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, (res) => {
+  chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, async (res) => {
     // When the extension has just been reloaded this callback can fire with
     // chrome.runtime.lastError set and res === undefined. Swallow it silently:
     // the orphaned script will be torn down by handleContextInvalidated().
     void chrome.runtime.lastError;
     ownTabId = res?.tabId ?? null;
+    // Sau khi có tabId -> load queue đã persist (nếu có) từ storage.
+    // Queue phải sẵn sàng TRƯỚC tick đầu tiên để tránh re-fire payload cũ.
+    if (ownTabId !== null) {
+      await loadProcessedQueue();
+    }
   });
 } catch {
   // chrome.runtime already gone — nothing to do here.
@@ -590,6 +673,15 @@ function startPayloadInterval() {
       return;
     }
     if (payloadTickRunning) return;
+    // Chờ queue load xong trước tick đầu tiên. Nếu ownTabId chưa có (background
+    // chậm trả lời), tick này bị skip — tick sau sẽ chạy khi queue sẵn sàng.
+    // Tránh race: tick chạy trước khi hydrate -> tưởng payload mới -> re-fire.
+    if (!processedPayloadKeysLoaded) {
+      if (ownTabId !== null) {
+        await loadProcessedQueue();
+      }
+      if (!processedPayloadKeysLoaded) return;
+    }
     payloadTickRunning = true;
     try {
       const pinned = await isPinnedToThisTab();
@@ -598,6 +690,9 @@ function startPayloadInterval() {
           getState: getRuntimeState,
           setState: setRuntimeState,
           onSwitch: handleSwitchPayload,
+          hasProcessed: hasProcessedPayload,
+          markProcessed: markPayloadProcessed,
+          computeKey: computePayloadKey,
         });
       }
     } catch (err) {
@@ -693,19 +788,15 @@ async function handleSwitchPayload(payload) {
       if (showToasts) {
         window.__RUNCTX__.showToast(`✅ Switched to ${target}`, "success");
       }
-      // Hash phải dùng id giống payload-watcher để dedup đúng
-      let hash;
+      // Đánh dấu key đã xử lý (theo id, fallback hash content) để lần tick sau
+      // không bắt lại payload này — kể cả khi user đổi chat / switch qua lại.
+      let key;
       try {
-        if (parsed.id) {
-          hash = window.__RUNCTX__.HashUtils.hashText(String(parsed.id));
-        } else {
-          hash = window.__RUNCTX__.HashUtils.hashText(payload);
-        }
+        key = computePayloadKey(payload, parsed.id);
       } catch {
-        hash = window.__RUNCTX__.HashUtils.hashText(payload);
+        key = "h:" + window.__RUNCTX__.HashUtils.hashText(payload);
       }
-      setRuntimeState({ lastCodeHash: hash });
-      await chrome.storage.local.set({ lastCodeHash: hash });
+      markPayloadProcessed(key);
       return true;
     } else {
       if (showToasts) {

@@ -94,10 +94,13 @@ Quy tắc (xem `prompts/agentctx.txt`):
 **File:** `runctx-extension/services/payload-watcher.js`.
 
 - `copyPayloadIfNeeded()` chạy mỗi `PAYLOAD_INTERVAL_MS` (base 700ms, scale theo speed).
-- Skip nếu `payloadHash === state.lastCodeHash` (dedup theo id nếu có, else hash nội dung).
+- Skip nếu key đã có trong queue `processedPayloadKeys` (per-tab, RAM, FIFO 100).
+  - Key = `"id:<id>"` nếu payload có id (unique, timestamp ms).
+  - Fallback `"h:<hash content>"` nếu payload thiếu id / id không hợp lệ.
+  - **Lý do dùng queue thay vì 1 hash cuối**: khi user đổi chat (SPA route) hoặc switch qua lại giữa các tab, payload CŨ trong DOM sẽ không còn trùng "hash cuối" nữa → bị xử lý lại (switch loop). Queue nhớ 100 key gần nhất, độc lập với thứ tự xem / tab khác.
 - Nếu là `switch` payload → gọi `onSwitch` (xem doc multi-agent).
 - Nếu không phải switch → `ClipboardTransport.write(payload)` để ghi clipboard.
-- Update storage: `payloadCount`, `lastCodeHash`, `lastPayloadAt`.
+- Update storage: `payloadCount`, `lastPayloadAt`.
 - Toast: automation → gộp `📤 Payload sent` (debounce 3s); manual → `📋 Payload copied (id: xxx)`.
 - Sticky toast `Processing...` hiển thị cho tới khi result đến.
 

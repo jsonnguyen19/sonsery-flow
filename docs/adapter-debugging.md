@@ -220,13 +220,17 @@ Chạy `npm run lint:js` trước khi commit để chắc không sót log.
 
 ```js
 // Xem state hiện tại
-chrome.storage.local.get(["enabled", "payloadCount", "resultCount", "lastCodeHash"])
+chrome.storage.local.get(["enabled", "payloadCount", "resultCount"])
 
 // Force bật automation
 chrome.storage.local.set({ enabled: true })
 
-// Reset hash để test lại payload cũ
-chrome.storage.local.set({ lastCodeHash: "" })
+// Reset queue dedup payload để test lại payload cũ.
+// Queue là per-tab, RAM-only (Set trong content script).
+// Cách nhanh nhất: F5 (reload tab) hoặc chạy trong console của tab đó:
+//   (chỉ chạy được trong context content script — nếu không thấy biến thì reload tab)
+//   window.__RUNCTX__?.PayloadWatcher // chỉ để check còn sống
+// KHÔNG còn storage key `lastCodeHash` để reset — dedup giờ nằm hoàn toàn trong RAM.
 
 // Xem toàn bộ code block detector thấy
 window.__RUNCTX__.PayloadDetector.getCodeBlocks()

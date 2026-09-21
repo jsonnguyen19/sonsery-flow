@@ -3,6 +3,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["runctx-extension/mention/__tests__/**/*.test.js"],
+    include: [
+      "runctx-extension/mention/__tests__/**/*.test.js",
+      "runctx-extension/services/__tests__/**/*.test.js",
+    ],
   },
 });
