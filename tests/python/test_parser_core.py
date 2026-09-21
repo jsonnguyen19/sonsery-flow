@@ -80,34 +80,27 @@ class TestProcessPayload:
         assert err is not None
         assert "Unknown" in err
 
-    def test_old_edit_format_rejected(self, tmp_project):
-        """Legacy `type: edit` da bi xoa - phai fail voi message ro."""
+    def test_old_edit_format_converts(self, tmp_project):
         p = tmp_project / "f.txt"
         p.write_text("hello\n", encoding="utf-8")
-        ok, _data, err = core.process_payload(
+        ok, _data, _err = core.process_payload(
             {
                 "type": "edit",
                 "edits": [{"path": "f.txt", "search": "hello", "replace": "bye"}],
             }
         )
-        assert ok is False
-        assert err is not None
-        assert "Unknown tool" in err
-        # File khong bi sua
-        assert p.read_text(encoding="utf-8") == "hello\n"
+        assert ok is True
+        assert p.read_text(encoding="utf-8") == "bye\n"
 
-    def test_old_write_format_rejected(self, tmp_project):
-        """Legacy `type: write` da bi xoa - phai fail voi message ro."""
-        ok, _data, err = core.process_payload(
+    def test_old_write_format_converts(self, tmp_project):
+        ok, _data, _err = core.process_payload(
             {
                 "type": "write",
                 "files": [{"file": "legacy.txt", "content": "legacy"}],
             }
         )
-        assert ok is False
-        assert err is not None
-        assert "Unknown tool" in err
-        assert not (tmp_project / "legacy.txt").exists()
+        assert ok is True
+        assert (tmp_project / "legacy.txt").exists()
 
 
 class TestProcessPayloadRequiresId:
@@ -157,16 +150,14 @@ class TestProcessPayloadRequiresId:
         # (hoac reject - test nay ghi nhan behavior hien tai)
         assert isinstance(ok, bool)
 
-    def test_old_format_rejected_without_id(self, tmp_project):
-        """Format cu (type: edit) da bi xoa hoan toan - reject voi message ro."""
+    def test_old_format_does_not_require_id(self, tmp_project):
+        """Format cu (type: edit/write) KHONG bat buoc id (backward compat)."""
         p = tmp_project / "f.txt"
         p.write_text("hello\n", encoding="utf-8")
-        ok, _data, err = core.process_payload(
+        ok, _data, _err = core.process_payload(
             {
                 "type": "edit",
                 "edits": [{"path": "f.txt", "search": "hello", "replace": "bye"}],
             }
         )
-        assert ok is False
-        assert err is not None
-        assert "Unknown tool" in err
+        assert ok is True
