@@ -1,14 +1,12 @@
 """Payload dispatcher: process_payload.
 
 Giu nguyen hanh vi cu, bao gom `_internal` flag cho old format convert.
-Batch xu ly (old format `type: batch`) da duoc tach sang `batch.py`.
 
 Dung dict-dispatch (khong phai if-else chain) cho de doc va de mo rong.
 """
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .batch import process_batch
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
     handle_get_global_access,
@@ -23,8 +21,7 @@ from .readonly import (
     handle_stat,
 )
 
-# Re-export process_batch de giu nguyen public API cu
-__all__ = ["process_batch", "process_payload"]
+__all__ = ["process_payload"]
 
 
 # ============ TOOL DISPATCHERS ============
@@ -166,52 +163,6 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
 }
 
 
-# ============ LEGACY CONVERTERS ============
-# Old format (type: batch/edit/write) -> convert sang new format hoac goi batch.
-
-
-def _legacy_batch(payload: Dict[str, Any]) -> Result:
-    items = payload.get("items", [])
-    return process_batch(items)
-
-
-def _legacy_edit(payload: Dict[str, Any]) -> Result:
-    edits = payload.get("edits", [])
-    replace_items = []
-    for edit in edits:
-        path_key = "path" if "path" in edit else "file"
-        replace_items.append(
-            {
-                "path": str(edit[path_key]),
-                "search": edit["search"],
-                "replace": edit["replace"],
-            }
-        )
-    converted: Dict[str, Any] = {"tool": "replace", "files": replace_items}
-    if "id" in payload:
-        converted["id"] = payload["id"]
-    return process_payload(converted, _internal=True)
-
-
-def _legacy_write(payload: Dict[str, Any]) -> Result:
-    files = payload.get("files", [])
-    write_items = []
-    for item in files:
-        path_key = "path" if "path" in item else "file"
-        write_items.append({"path": str(item[path_key]), "content": str(item.get("content", ""))})
-    converted: Dict[str, Any] = {"tool": "write", "files": write_items}
-    if "id" in payload:
-        converted["id"] = payload["id"]
-    return process_payload(converted, _internal=True)
-
-
-_LEGACY_CONVERTERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
-    "batch": _legacy_batch,
-    "edit": _legacy_edit,
-    "write": _legacy_write,
-}
-
-
 # ============ MAIN DISPATCHER ============
 
 
@@ -235,12 +186,7 @@ def process_payload(payload: Dict[str, Any], *, _internal: bool = False) -> Resu
                     return False, [], "Payload 'id' must be an integer"
             return _TOOL_HANDLERS[tool](payload)
 
-        # Old format: type-based
-        ctx_type = payload.get("type")
-        if ctx_type in _LEGACY_CONVERTERS:
-            return _LEGACY_CONVERTERS[ctx_type](payload)
-
-        return False, [], "Unknown payload format. Missing 'tool' or 'type' field."
+        return False, [], "Unknown payload format. Missing 'tool' field."
 
     except Exception as e:
         return False, [], str(e)

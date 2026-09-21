@@ -80,28 +80,6 @@ class TestProcessPayload:
         assert err is not None
         assert "Unknown" in err
 
-    def test_old_edit_format_converts(self, tmp_project):
-        p = tmp_project / "f.txt"
-        p.write_text("hello\n", encoding="utf-8")
-        ok, _data, _err = core.process_payload(
-            {
-                "type": "edit",
-                "edits": [{"path": "f.txt", "search": "hello", "replace": "bye"}],
-            }
-        )
-        assert ok is True
-        assert p.read_text(encoding="utf-8") == "bye\n"
-
-    def test_old_write_format_converts(self, tmp_project):
-        ok, _data, _err = core.process_payload(
-            {
-                "type": "write",
-                "files": [{"file": "legacy.txt", "content": "legacy"}],
-            }
-        )
-        assert ok is True
-        assert (tmp_project / "legacy.txt").exists()
-
 
 class TestProcessPayloadRequiresId:
     """Tool-based format PHAI co 'id' (dong bo voi watchctx.parse_runctx_payload)."""
@@ -149,15 +127,3 @@ class TestProcessPayloadRequiresId:
         # bool duoc coi la int hop le trong nhieu context, nhung ta chap nhan no
         # (hoac reject - test nay ghi nhan behavior hien tai)
         assert isinstance(ok, bool)
-
-    def test_old_format_does_not_require_id(self, tmp_project):
-        """Format cu (type: edit/write) KHONG bat buoc id (backward compat)."""
-        p = tmp_project / "f.txt"
-        p.write_text("hello\n", encoding="utf-8")
-        ok, _data, _err = core.process_payload(
-            {
-                "type": "edit",
-                "edits": [{"path": "f.txt", "search": "hello", "replace": "bye"}],
-            }
-        )
-        assert ok is True
