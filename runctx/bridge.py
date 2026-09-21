@@ -70,6 +70,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.send_json(get_log_since(since, limit), bypass_truncate=True)
             return
 
+        if path == "/subruns":
+            from . import subruns as _subruns
+
+            # Convention giong /rpc: {success, data, error}.
+            self.send_json(
+                {"success": True, "data": _subruns.list_all(), "error": None},
+                bypass_truncate=True,
+            )
+            return
+
         if path.startswith("/result"):
             self.send_json(get_latest_result_payload())
             return
@@ -82,6 +92,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_empty(204)
             return
 
+        if self.path.startswith("/subruns/kill"):
+            self._handle_subruns_kill()
+            return
+
         if self.path.startswith("/rpc"):
             self._handle_rpc()
             return
@@ -91,6 +105,74 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         self._send_empty(404)
+
+    def _handle_subruns_kill(self) -> None:
+        """POST /subruns/kill: kill 1 sub-run (sub_id) hoac tat ca (all=true).
+
+        Body: {"sub_id": "..."} hoac {"all": true}.
+        Response 200: {success: true, data: {killed, failed}}
+        Response 400: {success: false, data: null, error: ...}
+        Response 404: {success: false, data: null, error: ...}
+        Response 500: {success: false, data: null, error: ...} (kill stuck)
+        """
+        try:
+            body = self._read_body()
+        except ValueError as exc:
+            self.send_json({"success": False, "data": None, "error": str(exc)}, status=400)
+            return
+
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self.send_json(
+                {"success": False, "data": None, "error": f"invalid JSON: {exc}"},
+                status=400,
+            )
+            return
+
+        if not isinstance(payload, dict):
+            self.send_json(
+                {"success": False, "data": None, "error": "body must be an object"},
+                status=400,
+            )
+            return
+
+        from . import subruns as _subruns
+
+        if payload.get("all") is True:
+            result = _subruns.kill_all()
+            self.send_json({"success": True, "data": result, "error": None}, status=200)
+            return
+
+        sub_id = payload.get("sub_id")
+        if not isinstance(sub_id, str) or not sub_id:
+            self.send_json(
+                {
+                    "success": False,
+                    "data": None,
+                    "error": "body must include 'sub_id' (string) or 'all': true",
+                },
+                status=400,
+            )
+            return
+
+        if _subruns.get_one(sub_id) is None:
+            self.send_json(
+                {"success": False, "data": None, "error": f"sub_id not found: {sub_id}"},
+                status=404,
+            )
+            return
+
+        result = _subruns.kill_one(sub_id)
+        ok = bool(result.get("ok"))
+        self.send_json(
+            {
+                "success": ok,
+                "data": result,
+                "error": None if ok else result.get("reason", "kill failed"),
+            },
+            status=200 if ok else 500,
+        )
 
     def _handle_shutdown(self) -> None:
         """POST /shutdown: tra 204 truoc, roi gui SIGTERM cho chinh process.

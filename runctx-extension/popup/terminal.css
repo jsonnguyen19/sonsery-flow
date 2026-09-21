@@ -159,3 +159,406 @@
 .term-action-btn:hover:not(:disabled) svg {
   opacity: 1;
 }
+
+/* ============================================================ */
+/* SUB-RUN PANEL — quan ly cac shell command dang chay            */
+/* ============================================================ */
+
+.subrun-panel {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  padding: var(--sp-2);
+  /* Height co dinh do user keo (default 120px), JS set inline style.
+     Khong dung flex-shrink: 0 nen no se ep Terminal phia duoi co lai. */
+  overflow: hidden;
+  position: relative;
+}
+
+/* Drag handle o day panel — user keo de thay doi chieu cao. */
+.subrun-resize-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 6px;
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  user-select: none;
+}
+
+.subrun-resize-handle::before {
+  /* Vung hit lon hon cho de keo, khong anh huong visual */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
+}
+
+.subrun-resize-grip {
+  display: block;
+  width: 32px;
+  height: 3px;
+  border-radius: var(--r-full);
+  background: var(--border);
+  transition:
+    background 150ms ease,
+    width 150ms ease;
+}
+
+.subrun-resize-handle:hover .subrun-resize-grip,
+body.subrun-resizing .subrun-resize-grip {
+  background: var(--accent);
+  width: 48px;
+}
+
+body.subrun-resizing {
+  cursor: ns-resize !important;
+  user-select: none;
+}
+
+body.subrun-resizing * {
+  cursor: ns-resize !important;
+}
+
+/* Trang thai collapsed: panel chi con header (~28px), list + handle an. */
+.subrun-panel.collapsed {
+  height: auto !important;
+  padding: 6px var(--sp-2);
+}
+
+.subrun-panel.collapsed .subrun-list,
+.subrun-panel.collapsed .subrun-resize-handle {
+  display: none;
+}
+
+/* Nut collapse: icon chevron xoay 180deg khi collapsed (up -> down). */
+.subrun-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.subrun-collapse svg {
+  transition: transform 180ms ease;
+  display: block;
+}
+
+.subrun-panel.collapsed .subrun-collapse svg {
+  transform: rotate(180deg);
+}
+
+.subrun-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.subrun-title {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.subrun-count {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.subrun-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.subrun-kill-all {
+  font-size: var(--fs-xs);
+  padding: 3px 8px;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.subrun-kill-all:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--bg-0);
+}
+
+.subrun-kill-all:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.subrun-collapse {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 6px;
+}
+
+.subrun-collapse:hover {
+  color: var(--text);
+}
+
+.subrun-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* List tu chiem het chieu cao con lai cua panel (tru header + gap).
+     Panel co height co dinh do JS set -> list flex:1, overflow-y auto. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.subrun-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.subrun-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.subrun-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: var(--r-full);
+}
+
+.subrun-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-mute);
+}
+
+/* Empty state dep: icon + text can giua, mau mo. */
+.subrun-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--sp-3) var(--sp-2);
+  color: var(--text-mute);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.subrun-empty-icon {
+  opacity: 0.5;
+  margin-bottom: 2px;
+}
+
+.subrun-empty-text {
+  font-style: italic;
+}
+
+.subrun-empty-hint {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.subrun-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  background: var(--bg-0);
+}
+
+.subrun-row:hover {
+  background: var(--bg-2);
+}
+
+.subrun-row .subrun-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  flex-shrink: 0;
+  background: var(--text-mute);
+}
+
+.subrun-row.status-running .subrun-dot {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
+}
+
+.subrun-row.status-killing .subrun-dot {
+  background: var(--warning);
+  animation: subrun-pulse 0.8s ease-in-out infinite;
+}
+
+.subrun-row.status-done .subrun-dot {
+  background: var(--text-mute);
+}
+
+.subrun-row.status-error .subrun-dot,
+.subrun-row.status-stuck .subrun-dot {
+  background: var(--danger);
+}
+
+@keyframes subrun-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.subrun-row .subrun-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.subrun-row.status-done .subrun-label,
+.subrun-row.status-error .subrun-label {
+  opacity: 0.55;
+}
+
+.subrun-row .subrun-elapsed {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  min-width: 42px;
+  text-align: right;
+}
+
+.subrun-row .subrun-kill {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  padding: 1px 6px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.subrun-row .subrun-kill:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.subrun-row .subrun-kill:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ---- Cac bo sung cho layout moi: status label, transition, cleanup ---- */
+
+/* Panel tu an khi rong -> khong can padding khi hidden. */
+.subrun-panel[hidden] {
+  display: none !important;
+}
+
+/* Row transition khi chuyen trang thai (running -> done). */
+.subrun-row {
+  transition:
+    background 200ms ease,
+    opacity 300ms ease;
+}
+
+/* Row moi xuat hien -> fade in. */
+@keyframes subrun-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.subrun-row.status-running,
+.subrun-row.status-killing,
+.subrun-row.status-queued {
+  animation: subrun-fade-in 200ms ease;
+}
+
+/* Cot status label (running / done / exit 1 / ...). */
+.subrun-row .subrun-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text-mute);
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+  min-width: 42px;
+  text-align: right;
+}
+
+.subrun-row.status-running .subrun-status {
+  color: var(--success);
+}
+
+.subrun-row.status-killing .subrun-status {
+  color: var(--warning);
+}
+
+.subrun-row.status-error .subrun-status {
+  color: var(--danger);
+}
+
+.subrun-row.status-stuck .subrun-status {
+  color: var(--warning);
+}
+
+.subrun-row.status-done .subrun-status {
+  color: var(--text-mute);
+}
+
+/* Row done/error mo di, khong coi la "active". */
+.subrun-row.status-done {
+  opacity: 0.55;
+}
+
+.subrun-row.status-error,
+.subrun-row.status-stuck {
+  opacity: 0.85;
+}
+
+/* Kill button gon hon (icon only). */
+.subrun-row .subrun-kill {
+  min-width: 22px;
+  padding: 1px 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* Elapsed chi chiem ~48px (vd: 12s, 1m04, 2h03). */
+.subrun-row .subrun-elapsed {
+  min-width: 48px;
+}
+
+/* Header count hien thi so active (khong tinh done cu). */
+.subrun-count {
+  color: var(--text-mute);
+  font-weight: 400;
+}

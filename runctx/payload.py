@@ -43,6 +43,10 @@ def _validate_shell(data: Dict[str, Any]) -> Optional[str]:
     commands = data.get("commands")
     if not isinstance(commands, list) or not commands:
         return "Shell tool must include a non-empty commands array"
+    # Field `mode` la optional. Chi accept 'sequential' (default) hoac 'parallel'.
+    mode = data.get("mode")
+    if mode is not None and mode not in ("sequential", "parallel"):
+        return f"Shell 'mode' must be 'sequential' or 'parallel' (got {mode!r})"
     for index, cmd in enumerate(commands):
         if not isinstance(cmd, str) or not cmd.strip():
             return f"Shell command #{index + 1} must be a non-empty string"

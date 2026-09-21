@@ -291,6 +291,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_BRIDGE_SUBRUNS") {
+    proxyBridgeRequest(`/subruns?t=${Date.now()}`)
+      .then(async (res) => {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        sendResponse({ ok: res.ok, status: res.status, data });
+      })
+      .catch((err) => {
+        sendResponse({ error: err.message });
+      });
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_BRIDGE_SUBRUNS_KILL") {
+    const body = message.all ? { all: true } : { sub_id: message.sub_id };
+    proxyBridgeRequest("/subruns/kill", {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+      .then(async (res) => {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        sendResponse({ ok: res.ok, status: res.status, data });
+      })
+      .catch((err) => {
+        sendResponse({ error: err.message });
+      });
+    return true;
+  }
+
   if (message?.type === "RUNCTX_BRIDGE_RPC") {
     const tool = message.tool;
     const params = message.params || {};

@@ -1,7 +1,9 @@
 """Tool handlers: shell, read, replace, write."""
 
-from typing import Any, Dict, List
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict, List, Optional
 
+from . import subruns
 from .constants import MAX_FILE_CHARS
 from .shell_runner import run_shell
 from .utils.fs import read_file_range, read_text, safe_path, write_text
@@ -28,13 +30,40 @@ def _fail(path, error: str, **extra: Any) -> Dict[str, Any]:
     return {"path": str(path), "success": False, "error": error, **extra}
 
 
-def handle_shell(commands: List[str]) -> List[Dict[str, Any]]:
-    """Execute shell commands."""
+def _run_one_shell(cmd: str, index: int, payload_id: Optional[int], mode: str) -> Dict[str, Any]:
+    """Chay 1 shell command, dang ky sub-run neu co payload_id."""
+    _print_section(f"SHELL: {cmd}")
+    sub_id = subruns.make_sub_id(payload_id, index) if payload_id is not None else None
+    code, output = run_shell(cmd, sub_id=sub_id, payload_id=payload_id, mode=mode)
+    return {"command": cmd, "exit_code": code, "output": output}
+
+
+def handle_shell(
+    commands: List[str],
+    *,
+    payload_id: Optional[int] = None,
+    mode: str = "sequential",
+) -> List[Dict[str, Any]]:
+    """Execute shell commands.
+
+    mode='sequential' (default): chay tuan tu nhu cu.
+    mode='parallel': spawn tat ca cung luc, cho tat ca xong.
+
+    payload_id: neu co, moi command duoc dang ky vao subrun registry voi
+    sub_id = '<payload_id>:<index>' -> co the kill tu ben ngoai.
+    """
+    if mode == "parallel":
+        with ThreadPoolExecutor(max_workers=len(commands)) as executor:
+            futures = [
+                executor.submit(_run_one_shell, cmd, i, payload_id, mode)
+                for i, cmd in enumerate(commands)
+            ]
+            return [f.result() for f in futures]
+
+    # Default: sequential
     results = []
-    for cmd in commands:
-        _print_section(f"SHELL: {cmd}")
-        code, output = run_shell(cmd)
-        results.append({"command": cmd, "exit_code": code, "output": output})
+    for i, cmd in enumerate(commands):
+        results.append(_run_one_shell(cmd, i, payload_id, mode))
     return results
 
 

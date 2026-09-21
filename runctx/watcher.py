@@ -132,6 +132,17 @@ def main() -> int:
     # Shutdown any previous watchctx process
     shutdown_old_watchctx(PID_FILE)
 
+    # Kill orphan sub-runs tu phien truoc (neu watcher crash / bi kill -9,
+    # finally khong chay duoc -> con process con song). Best-effort, khong raise.
+    try:
+        from . import subruns as _subruns
+
+        _pruned = _subruns.prune_stale()
+        if _pruned.get("killed"):
+            print(f"Pruned {len(_pruned['killed'])} stale sub-run(s) from previous session")
+    except Exception as _exc:
+        print(f"WARN: subrun prune_stale failed: {_exc}")
+
     # Write current PID
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
@@ -247,6 +258,15 @@ def main() -> int:
                 print(f"WARN: watchctx loop error: {exc}")
                 time.sleep(_IDLE_SLEEP)
     finally:
+        # Kill sub-runs TRUOC khi shutdown bridge — dam bao khong de orphan.
+        # Best-effort: cleanup_all khong raise du co loi.
+        try:
+            from . import subruns as _subruns
+
+            _subruns.cleanup_all()
+        except Exception as _exc:
+            print(f"WARN: subrun cleanup_all failed: {_exc}")
+
         # Remove PID file on exit
         try:
             PID_FILE.unlink(missing_ok=True)

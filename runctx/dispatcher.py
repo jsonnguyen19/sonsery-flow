@@ -37,7 +37,9 @@ def _dispatch_shell(payload: Dict[str, Any]) -> Result:
     commands = payload.get("commands", [])
     if not commands:
         return False, [], "Shell tool requires 'commands' array"
-    results = handle_shell(commands)
+    mode = payload.get("mode", "sequential")
+    payload_id = payload.get("id")
+    results = handle_shell(commands, payload_id=payload_id, mode=mode)
     return True, results, None
 
 
