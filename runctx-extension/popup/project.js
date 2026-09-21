@@ -1999,6 +1999,20 @@
   // 4. SEARCH (GREP / CONTENT ONLY)
   // ------------------------------------------------------------
 
+  // Friendly empty state shown when the Search panel is opened without a
+  // query yet, instead of leaving the previous view's content on screen.
+  function renderSearchPrompt() {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    vis.innerHTML = `
+      <div class="proj-state-empty">
+        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg></span>
+        <div>Type a keyword to search across the project.</div>
+        <div class="proj-state-hint">Use the search box above, then press Enter or Search.</div>
+      </div>
+    `;
+  }
+
   function renderSearchResults(query, data) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
@@ -2101,7 +2115,16 @@
     const qInput = document.getElementById("projSearchInput");
     const query = (qInput?.value || "").trim();
     if (!query) {
-      showError("Please enter a search query.");
+      // Empty query: clear any cached result so returning to the Search
+      // sub-tab later shows the prompt again, not a stale result.
+      cache.searchResult = null;
+      pushState({
+        panel: "search",
+        navLabel: "Search",
+        title: "<strong>Search</strong>",
+        viewType: "search",
+        render: () => renderSearchPrompt(),
+      });
       return;
     }
 
@@ -2668,7 +2691,15 @@
               render: () => renderSearchResults(cache.searchResult.query, cache.searchResult.data),
             });
           } else {
-            switchPanel("search");
+            // No previous search yet: show the prompt instead of leaving the
+            // previous view's content on screen.
+            pushState({
+              panel: "search",
+              navLabel: "Search",
+              title: "<strong>Search</strong>",
+              viewType: "search",
+              render: () => renderSearchPrompt(),
+            });
           }
         }
       });
@@ -2754,6 +2785,15 @@
     document.getElementById("projSearchBtn")?.addEventListener("click", runSearch);
     document.getElementById("projSearchInput")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") runSearch();
+    });
+    // Clearing the query resets the Search view back to its prompt so a stale
+    // result is never shown again after leaving and returning to the tab.
+    document.getElementById("projSearchInput")?.addEventListener("input", (e) => {
+      if (e.target.value.trim()) return;
+      cache.searchResult = null;
+      if (state.activePanel === "search") {
+        renderSearchPrompt();
+      }
     });
     // Search is grep-only (content mode). Mode toggle removed by design.
 
