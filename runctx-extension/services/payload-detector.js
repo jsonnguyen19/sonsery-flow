@@ -221,6 +221,7 @@ function getLastPayloadBlock() {
   let best = null;
   let bestId = -Infinity;
   let fallback = null;
+  let matchCount = 0;
 
   for (const block of blocks) {
     if (!looksLikeRunctxPayload(block)) continue;
@@ -231,6 +232,7 @@ function getLastPayloadBlock() {
     // text, not a fresh runctx payload.
     if (trimmed.startsWith("{") && !isParseableJson(trimmed)) continue;
 
+    matchCount++;
     if (!fallback) fallback = block;
 
     const id = getPayloadId(block);
@@ -242,6 +244,12 @@ function getLastPayloadBlock() {
         best = block;
       }
     }
+  }
+
+  // Fallback guard (6.2): nếu có ≥2 block match và không block nào có id numeric
+  // → trả null để tránh ambiguity. Nếu đúng 1 block → vẫn fallback (an toàn cho YAML).
+  if (!best && matchCount >= 2) {
+    return null;
   }
 
   return best || fallback;

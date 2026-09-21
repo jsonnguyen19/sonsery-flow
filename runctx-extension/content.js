@@ -3,31 +3,85 @@ const __RUNCTX__ = window.__RUNCTX__;
 let enabled = false;
 let payloadCount = 0;
 let resultCount = 0;
-let lastCodeHash = "";
 let lastResultHash = "";
+
+// Map dedup theo session: sessionId -> { hash, updatedAt, tabId }
+let dedupMap = {};
+
+// Expose dedupMap để payload-watcher.js có thể truy cập (cùng context)
+if (typeof window !== "undefined" && window.__RUNCTX__) {
+  Object.defineProperty(window.__RUNCTX__, "dedupMap", {
+    get: () => dedupMap,
+    enumerable: false,
+    configurable: true,
+  });
+}
+
+// Timestamp khi content script init cho fallback key chat chưa có UUID
+const sessionCreatedAt = Date.now();
 
 async function loadState() {
   const state = await chrome.storage.local.get([
     "enabled",
     "payloadCount",
     "resultCount",
-    "lastCodeHash",
+    "dedupMap",
     "lastResultHash",
   ]);
 
   enabled = Boolean(state.enabled);
   payloadCount = Number(state.payloadCount || 0);
   resultCount = Number(state.resultCount || 0);
-  lastCodeHash = String(state.lastCodeHash || "");
+  dedupMap = state.dedupMap || {};
   lastResultHash = String(state.lastResultHash || "");
 }
 
+// Track session đã migrate để tránh chạy migrate lặp mỗi tick.
+let lastMigratedSessionId = null;
+
+// Migrate entry dedup từ fallback key `__new__:<tabId>:*` sang sessionId thật
+// khi URL chuyển sang /s/<uuid> (chat mới đã có UUID sau khi user gửi message).
+// Chạy idempotent: chỉ migrate 1 lần cho mỗi sessionId. Nếu entry cũ không
+// tồn tại thì bỏ qua. Nếu entry mới đã tồn tại thì giữ cái mới hơn (updatedAt).
+function migrateFallbackEntry(sessionId) {
+  if (!sessionId || lastMigratedSessionId === sessionId) return;
+  lastMigratedSessionId = sessionId;
+  if (!ownTabId) return;
+
+  const prefix = `__new__:${ownTabId}:`;
+  let migratedAny = false;
+  for (const [key, entry] of Object.entries(dedupMap)) {
+    if (!key.startsWith(prefix)) continue;
+    const existing = dedupMap[sessionId];
+    if (!existing || (entry.updatedAt || 0) > (existing.updatedAt || 0)) {
+      dedupMap[sessionId] = entry;
+    }
+    delete dedupMap[key];
+    migratedAny = true;
+  }
+  if (migratedAny) {
+    chrome.storage.local.set({ dedupMap });
+  }
+}
+
+function getDedupKey() {
+  const sessionId = getCurrentSessionId();
+  if (sessionId) {
+    migrateFallbackEntry(sessionId);
+    return sessionId;
+  }
+  // Fallback cho chat chưa có UUID
+  return ownTabId ? `__new__:${ownTabId}:${sessionCreatedAt}` : null;
+}
+
 function getRuntimeState() {
+  const key = getDedupKey();
+  const entry = key ? dedupMap[key] : null;
   return {
     enabled,
     payloadCount,
     resultCount,
-    lastCodeHash,
+    lastCodeHash: entry?.hash || "",
     lastResultHash,
   };
 }
@@ -38,10 +92,29 @@ function setRuntimeState(patch) {
     payloadCount = Number(patch.payloadCount || 0);
   if (Object.prototype.hasOwnProperty.call(patch, "resultCount"))
     resultCount = Number(patch.resultCount || 0);
-  if (Object.prototype.hasOwnProperty.call(patch, "lastCodeHash"))
-    lastCodeHash = String(patch.lastCodeHash || "");
   if (Object.prototype.hasOwnProperty.call(patch, "lastResultHash"))
     lastResultHash = String(patch.lastResultHash || "");
+
+  // Xử lý lastCodeHash trong map dedup
+  if (Object.prototype.hasOwnProperty.call(patch, "lastCodeHash")) {
+    const key = getDedupKey();
+    if (key) {
+      if (!dedupMap[key]) {
+        dedupMap[key] = {};
+      }
+      dedupMap[key].hash = String(patch.lastCodeHash || "");
+      dedupMap[key].updatedAt = Date.now();
+      dedupMap[key].tabId = ownTabId;
+
+      // Cleanup: giữ tối đa 50 entry gần nhất
+      const entries = Object.entries(dedupMap);
+      if (entries.length > 50) {
+        entries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+        const toKeep = entries.slice(0, 50);
+        dedupMap = Object.fromEntries(toKeep);
+      }
+    }
+  }
 }
 
 // Guard for the manual switch-retry (RUNCTX_REFRESH_SWITCH):
@@ -58,6 +131,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message?.type === "RUNCTX_GET_STATE") {
     sendResponse({ ok: true, enabled, payloadCount, resultCount });
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_RESET_DEDUP") {
+    const key = getDedupKey();
+    if (key && dedupMap[key]) {
+      delete dedupMap[key];
+      // Persist map update
+      chrome.storage.local.set({ dedupMap });
+    }
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_PAUSE") {
+    // Chỉ dừng tạm thời — việc resume do listener storage.onChanged
+    // trên pinnedTabId đảm nhiệm (xem bên dưới). Tránh trường hợp tab
+    // nguồn bị kẹt pause vĩnh viễn khi user quay lại tab đó thủ công.
+    stopAllIntervals();
+    sendResponse({ ok: true });
     return true;
   }
 
@@ -658,6 +751,10 @@ async function isPinnedToThisTab() {
   }
 }
 
+// Guard chống switch lặp (6.6)
+let lastSwitchAt = 0;
+let lastSwitchTarget = "";
+
 async function handleSwitchPayload(payload) {
   try {
     const parsed = JSON.parse(payload);
@@ -665,6 +762,13 @@ async function handleSwitchPayload(payload) {
 
     const target = parsed.target;
     const message = parsed.message || "";
+
+    // Guard: skip nếu target trùng trong < 3s
+    const now = Date.now();
+    if (target === lastSwitchTarget && now - lastSwitchAt < 3000) {
+      window.__RUNCTX__.Logger?.debug("Switch skipped (duplicate within 3s)", { target });
+      return true; // Coi như đã xử lý để không lặp lại
+    }
 
     const showToastsState = await chrome.storage.local.get(["showToasts"]);
     const showToasts = showToastsState.showToasts !== false;
@@ -693,11 +797,16 @@ async function handleSwitchPayload(payload) {
       if (showToasts) {
         window.__RUNCTX__.showToast(`✅ Switched to ${target}`, "success");
       }
+
+      // Update guard state
+      lastSwitchAt = Date.now();
+      lastSwitchTarget = target;
+
       // Hash phải dùng id giống payload-watcher để dedup đúng
       let hash;
       try {
         if (parsed.id) {
-          hash = window.__RUNCTX__.HashUtils.hashText(String(parsed.id));
+          hash = window.__RUNCTX__.HashUtils.hashText(String(parsed.id) + ":" + target);
         } else {
           hash = window.__RUNCTX__.HashUtils.hashText(payload);
         }
@@ -705,7 +814,7 @@ async function handleSwitchPayload(payload) {
         hash = window.__RUNCTX__.HashUtils.hashText(payload);
       }
       setRuntimeState({ lastCodeHash: hash });
-      await chrome.storage.local.set({ lastCodeHash: hash });
+      await chrome.storage.local.set({ dedupMap });
       return true;
     } else {
       if (showToasts) {
@@ -733,6 +842,25 @@ if (chrome?.storage?.onChanged) {
     if (area !== "local") return;
     if (changes.speedMode) {
       startIntervals();
+    }
+    // 6.4 fix: resume intervals khi tab này được pin lại.
+    // Background gửi RUNCTX_PAUSE trước khi set pinnedTabId mới -> stop
+    // intervals trên tab nguồn. Listener này bắt sự kiện pinnedTabId đổi,
+    // và nếu tab hiện tại chính là tab vừa được pin -> tự động resume.
+    // Điều này tránh bug "kẹt pause" khi user quay lại tab cũ.
+    //
+    // Lưu ý: ownTabId có thể null nếu background chưa trả lời RUNCTX_GET_TAB_ID.
+    // Trong trường hợp đó, bỏ qua tick này — tick kế tiếp sau khi ownTabId
+    // sẵn sàng sẽ xử lý.
+    if (changes.pinnedTabId) {
+      const newPinnedId = changes.pinnedTabId.newValue;
+      if (ownTabId !== null && newPinnedId === ownTabId) {
+        // Tab này vừa được pin lại -> resume.
+        startIntervals();
+      } else if (ownTabId !== null && changes.pinnedTabId.oldValue === ownTabId) {
+        // Tab này vừa bị unpin -> stop (không cần chờ RUNCTX_PAUSE).
+        stopAllIntervals();
+      }
     }
   });
 }

@@ -427,6 +427,20 @@ async function handleSwitchTab(target, message) {
 
   const targetTabId = targetTab.id;
 
+  // Get current pinned tab (source) before switching
+  const preSwitchState = await chrome.storage.local.get(["pinnedTabId"]);
+  const sourceTabId = preSwitchState.pinnedTabId;
+
+  // 6.4: Pause tab nguồn trước khi set pinnedTabId mới
+  // Gửi RUNCTX_PAUSE để dừng intervals trên tab nguồn, tránh race window
+  if (sourceTabId && sourceTabId !== targetTabId) {
+    try {
+      await chrome.tabs.sendMessage(sourceTabId, { type: "RUNCTX_PAUSE" });
+    } catch {
+      // Tab nguồn có thể đã đóng hoặc context invalid — ignore
+    }
+  }
+
   // Switch to the tab
   await chrome.tabs.update(targetTabId, { active: true });
 
@@ -435,6 +449,13 @@ async function handleSwitchTab(target, message) {
   // - Chrome's native pin shrinks the tab, user doesn't want that
   // - Extension's pin is just a marker in storage for automation targeting
   await chrome.storage.local.set({ pinnedTabId: targetTabId });
+
+  // Broadcast RUNCTX_RESET_DEDUP tới tab đích để xoá entry dedup cũ
+  try {
+    await chrome.tabs.sendMessage(targetTabId, { type: "RUNCTX_RESET_DEDUP" });
+  } catch {
+    // Tab đích có thể chưa ready — ignore
+  }
 
   // Refresh the target tab's URL *right before persisting*.
   // Rationale: between chrome.tabs.query() at the top and this point we have

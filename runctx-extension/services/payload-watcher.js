@@ -176,7 +176,7 @@ window.__RUNCTX__.PayloadWatcher = {
             setState({ lastCodeHash: stableHash, payloadCount: rejectedCount });
             await chrome.storage.local.set({
               payloadCount: rejectedCount,
-              lastCodeHash: stableHash,
+              dedupMap: window.__RUNCTX__?.dedupMap || {},
               lastPayloadAt: new Date().toLocaleTimeString(),
             });
             window.__RUNCTX__.PayloadStability.resetPendingPayload();
@@ -311,7 +311,7 @@ window.__RUNCTX__.PayloadWatcher = {
 
     await chrome.storage.local.set({
       payloadCount,
-      lastCodeHash: stableHash,
+      dedupMap: window.__RUNCTX__?.dedupMap || {},
       lastPayloadAt: new Date().toLocaleTimeString(),
     });
   },
