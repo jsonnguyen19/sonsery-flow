@@ -324,6 +324,33 @@
     renderViewerTitle();
   }
 
+  // Truncate a path-style string from the FRONT so the tail stays visible:
+  // "runctx-extension/popup/project.js" -> "…popup/project.js".
+  // Called on any <strong> inside the viewer title that overflows, once the
+  // DOM is laid out (width is dynamic and not known before render).
+  function truncateTitleStrongs(el) {
+    el.querySelectorAll(":scope > strong").forEach((strong) => {
+      if (!strong.dataset.fullText) strong.dataset.fullText = strong.textContent;
+      const full = strong.dataset.fullText;
+      // Reset to full text before measuring, so repeated calls are idempotent.
+      strong.textContent = full;
+      if (strong.scrollWidth <= strong.clientWidth + 1) return;
+      // Binary-search the shortest prefix to drop while still fitting.
+      let lo = 0;
+      let hi = full.length;
+      const fit = (n) => {
+        strong.textContent = n >= full.length ? full : `…${full.slice(n)}`;
+        return strong.scrollWidth <= strong.clientWidth + 1;
+      };
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (fit(mid)) hi = mid;
+        else lo = mid + 1;
+      }
+      strong.textContent = lo >= full.length ? full : `…${full.slice(lo)}`;
+    });
+  }
+
   function renderViewerTitle() {
     const el = document.getElementById("projViewerTitle");
     if (!el) return;
@@ -353,6 +380,14 @@
       scope.className = "proj-scope";
       scope.textContent = ` · ${root}`;
       el.appendChild(scope);
+    }
+    // Tail-keep path truncation for any overflowing <strong> in the title.
+    truncateTitleStrongs(el);
+    // Re-run truncation when the popup is resized (width changes => different
+    // cut point). Observer is attached once; harmless to re-add on re-render.
+    if (window.ResizeObserver && !el._titleRO) {
+      el._titleRO = new ResizeObserver(() => truncateTitleStrongs(el));
+      el._titleRO.observe(el);
     }
   }
 
@@ -1951,13 +1986,15 @@
           state.treeEntries = snapEntries;
           state.treeCollapsedDirs = new Set(snapCollapsed);
           state.activeDepth = snapDepth;
-          // Sync depth seg-btn UI with restored depth.
+          // Sync depth UIs (segmented + <select>) with restored depth.
           document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((b) => {
             b.classList.toggle(
               "active",
               parseInt(b.getAttribute("data-depth") || "1", 10) === snapDepth
             );
           });
+          const depthSel = document.getElementById("projDepthSelect");
+          if (depthSel) depthSel.value = String(snapDepth);
           const pathInput = document.getElementById("projPathInput");
           if (pathInput) pathInput.value = snapRoot;
           renderFileTree(snapEntries, snapRoot);
@@ -2753,25 +2790,36 @@
         loadFileTree(true);
       }
     });
+    // Depth filter: single source of truth = state.activeDepth.
+    // Two UIs (segmented buttons on wide, <select> on narrow) both drive it.
+    function applyDepth(depth) {
+      state.activeDepth = depth;
+      document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((b) => {
+        const d = parseInt(b.getAttribute("data-depth") || "1", 10);
+        b.classList.toggle("active", d === depth);
+      });
+      const sel = document.getElementById("projDepthSelect");
+      if (sel) sel.value = String(depth);
+      const depthLabel = depth === 0 ? "All" : `Level ${depth}`;
+      const curRoot = state.activeTreePath || ".";
+      setViewerTitle(`<strong>${escapeHtml(curRoot)}</strong> (${depthLabel})`);
+      if (state.treeEntries && state.treeEntries.length) {
+        renderFileTree();
+        // Keep current history entry's snapshot in sync with new depth.
+        syncCurrentTreeSnapshot();
+      } else {
+        loadFileTree(true);
+      }
+    }
+
     document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document
-          .querySelectorAll("#projDepthControls .proj-seg-btn")
-          .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.activeDepth = parseInt(btn.getAttribute("data-depth") || "1", 10);
-        const maxDepth = state.activeDepth;
-        const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
-        const curRoot = state.activeTreePath || ".";
-        setViewerTitle(`<strong>${escapeHtml(curRoot)}</strong> (${depthLabel})`);
-        if (state.treeEntries && state.treeEntries.length) {
-          renderFileTree();
-          // Keep current history entry's snapshot in sync with new depth.
-          syncCurrentTreeSnapshot();
-        } else {
-          loadFileTree(true);
-        }
+        applyDepth(parseInt(btn.getAttribute("data-depth") || "1", 10));
       });
+    });
+
+    document.getElementById("projDepthSelect")?.addEventListener("change", (e) => {
+      applyDepth(parseInt(e.target.value || "1", 10));
     });
 
     // Tree: single toggle — expands all when anything is collapsed,

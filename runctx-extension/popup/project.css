@@ -224,6 +224,42 @@
   line-height: 1;
 }
 
+/* Depth filter rendered as a <select> on narrow viewports (< 450px).
+   Mirrors .proj-seg-control visually so it blends into the same row. */
+.proj-depth-select {
+  display: none;
+  flex: 0 0 auto;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-family: inherit;
+  padding: 3px 6px;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.proj-depth-select:hover {
+  border-color: var(--border-strong);
+}
+
+.proj-depth-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Narrow layout: swap segmented depth control for the <select>. */
+@media (max-width: 449px) {
+  #projDepthControls {
+    display: none;
+  }
+
+  .proj-depth-select {
+    display: inline-block;
+  }
+}
+
 .proj-icon-seg-btn svg {
   width: 13px;
   height: 13px;
@@ -263,10 +299,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  gap: 6px;
   padding: 6px 10px;
   background: var(--bg-2);
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-xs);
+  min-width: 0;
 }
 
 .proj-viewer-title {
@@ -276,9 +316,27 @@
   align-items: center;
   gap: 6px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* The <strong>/<span> inside the title must be allowed to shrink so the
+   ellipsis actually kicks in instead of pushing the tools off-row. */
+.proj-viewer-title > * {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
+
+.proj-viewer-title > strong {
+  text-overflow: ellipsis;
+}
+
+/* Path-style truncation (keep the tail, e.g. "...popup/project.js") is done
+   in JS at render time via truncateTitleStrongs(), because pure CSS ellipsis
+   always cuts from the end and the RTL trick does not work for LTR paths
+   in Chromium (the bidi algorithm treats the whole LTR run as one unit and
+   keeps the ellipsis on the right). */
 
 .proj-scope {
   font-family: var(--font-mono);
@@ -318,6 +376,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex: 0 0 auto;
 }
 
 .proj-viewer-tool-btn {
@@ -358,6 +417,14 @@
   background: var(--success-bg);
   color: var(--success);
   border-color: var(--success);
+}
+
+/* The viewer header wraps naturally when there is not enough room: the
+   title shrinks (with ellipsis) and, once it can no longer fit alongside
+   the tool cluster, the tools drop onto a second line. No breakpoint
+   needed — flex-wrap + min-width:0 on the title is enough. */
+.proj-viewer-header > .proj-viewer-title {
+  flex: 1 1 auto;
 }
 
 .proj-viewer-tool-btn svg {

@@ -25,6 +25,15 @@
 
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* ===== Responsive breakpoint =====
+     Single source of truth for the popup's "narrow" layout.
+     Must stay in sync with:
+       - COLLAPSE_WIDTH in popup/tabs.js
+       - the @media (max-width: 449px) rule in popup/tabs.css
+     The JS/CSS rules use hard-coded 450 because @media / JS cannot read
+     CSS custom properties. Update all three together. */
+  --bp-narrow: 450px;
 }
 
 /* ============================================================
@@ -418,6 +427,33 @@ body {
   flex: 0 0 auto;
   white-space: nowrap;
   padding: 6px 10px;
+}
+
+/* Narrow layout: stack the Automation Speed row so the controls drop onto
+   a new line beneath the label instead of squeezing into the same row. */
+@media (max-width: 449px) {
+  .row:has(> .speed-row-controls) {
+    flex-wrap: wrap;
+  }
+
+  .row:has(> .speed-row-controls) > .label {
+    flex: 1 1 100%;
+  }
+
+  .speed-row-controls {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .speed-row-controls #speedDetailsBtn.action-btn {
+    flex: 0 0 auto;
+  }
+
+  .speed-row-controls #speedModeSelect {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 
 .speed-modal-overlay {

@@ -34,12 +34,6 @@
   box-shadow: var(--shadow-1);
 }
 
-/* During overflow measurement, let buttons take their natural (content)
-   width so we can detect when the row no longer fits. */
-.tabs.tabs--measuring .tab-btn {
-  flex: 0 0 auto;
-}
-
 .tabs-overflow {
   position: relative;
   display: none;
@@ -77,7 +71,7 @@
   padding: 6px 10px;
 }
 
-/* Collapsed mode (auto-detected when the tab bar overflows): show only
+/* Collapsed mode (viewport < --bp-narrow, toggled in JS): show only
    Flow / Project / Terminal, collapse the rest into the ⋯ menu. */
 /* Only collapse the direct tab-bar buttons; menu items (deeper descendants)
    must stay visible. */
@@ -90,6 +84,22 @@
 
 .tabs.tabs--collapsed .tabs-overflow {
   display: block;
+}
+
+/* CSS-only fallback: same collapse rule via media query, so the layout is
+   correct even before tabs.js runs (or if it fails to load). The threshold
+   must match COLLAPSE_WIDTH in tabs.js and --bp-narrow in base.css. */
+@media (max-width: 449px) {
+  .tabs
+    > .tab-btn:not([data-tab="flow"]):not([data-tab="project"]):not([data-tab="terminal"]):not(
+      .tabs-overflow-btn
+    ) {
+    display: none;
+  }
+
+  .tabs .tabs-overflow {
+    display: block;
+  }
 }
 
 .tab-content {

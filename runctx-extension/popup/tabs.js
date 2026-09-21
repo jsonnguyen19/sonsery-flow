@@ -43,19 +43,14 @@ function _setupTabsOverflow() {
       (b) => !PRIMARY_TABS.includes(b.dataset.tab)
     );
 
-  // Auto-detect overflow: measure the tab bar in its expanded state; if the
-  // buttons no longer fit, collapse the non-primary tabs into the ⋯ menu.
-  const updateCollapsed = () => {
-    // Measure with all tabs expanded AND sized to their natural content width
-    // (buttons are flex:1 by default, which would shrink them to fit and hide
-    // the overflow we're trying to detect).
-    bar.classList.remove("tabs--collapsed");
-    bar.classList.add("tabs--measuring");
-    const needed = bar.scrollWidth;
-    const available = bar.clientWidth;
-    bar.classList.remove("tabs--measuring");
+  // Fixed breakpoint: when the popup is narrower than this, collapse the
+  // non-primary tabs into the ⋯ menu. Keep this number in sync with the
+  // `--bp-narrow` token in base.css so the whole popup shares one threshold.
+  const COLLAPSE_WIDTH = 450;
 
-    const overflows = needed > available + 1;
+  // Collapse the tab bar once the viewport is narrower than the breakpoint.
+  const updateCollapsed = () => {
+    const overflows = window.innerWidth < COLLAPSE_WIDTH;
     bar.classList.toggle("tabs--collapsed", overflows);
     if (!overflows) {
       closeMenu();
