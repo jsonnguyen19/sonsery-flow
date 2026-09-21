@@ -17,7 +17,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" (Unix timestamp ms, số nguyên) và "tool".
+- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
@@ -54,7 +54,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" (Unix timestamp ms, số nguyên) và "tool".
+- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
@@ -104,7 +104,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" (Unix timestamp ms, số nguyên) và "tool".
+- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
