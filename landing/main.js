@@ -148,6 +148,76 @@ window.addEventListener("resize", setScrollbarVar);
   syncAria();
 })();
 
+// ============ SCROLL-SPY + BACK-TO-TOP ============
+(function () {
+  const navLinks = Array.from(document.querySelectorAll('.nav-menu a[href^="#"]'));
+  const sectionLinks = navLinks.filter((a) => a.getAttribute("href").length > 1);
+  const sections = sectionLinks
+    .map((a) => document.querySelector(a.getAttribute("href")))
+    .filter(Boolean);
+
+  if (sections.length && "IntersectionObserver" in window) {
+    const visible = new Map();
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) visible.set(e.target.id, e.intersectionRatio);
+          else visible.delete(e.target.id);
+        });
+        let bestId = null;
+        let bestRatio = 0;
+        visible.forEach((ratio, id) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = id;
+          }
+        });
+        sectionLinks.forEach((a) => {
+          a.classList.toggle("is-active", a.getAttribute("href") === "#" + bestId);
+        });
+      },
+      { rootMargin: "-72px 0px -55% 0px", threshold: [0.1, 0.25, 0.5, 0.75] }
+    );
+    sections.forEach((s) => io.observe(s));
+  }
+
+  const toTop = document.getElementById("toTop");
+  if (toTop) {
+    const onScroll = () => {
+      if (window.scrollY > 400) toTop.removeAttribute("hidden");
+      else toTop.setAttribute("hidden", "");
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    toTop.addEventListener("click", () => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+    });
+  }
+
+  // Logo: về đầu trang, URL sạch "/" (không ghi #hero)
+  const homeLink = document.querySelector("a.nav-brand[data-home]");
+  if (homeLink) {
+    homeLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+    });
+  }
+
+  // Fallback: chặn mọi href="#" còn sót → về top, URL sạch
+  document.querySelectorAll('a[href="#"]').forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+    });
+  });
+})();
+
 // ============ PRICING MODAL ============
 (function () {
   const modal = document.getElementById("pricingModal");
