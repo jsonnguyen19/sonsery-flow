@@ -40,12 +40,21 @@ async function renderSkills() {
     },
     {
       id: "e2e-crud-skill",
-      label: "Test: E2E CRUD Runner",
+      label: "Test E2E CRUD Runner",
       description: "Run 10-round CRUD scenario on tests/e2e files",
       content:
         typeof E2E_CRUD_SKILL_CONTENT !== "undefined"
           ? E2E_CRUD_SKILL_CONTENT
           : "# E2E CRUD Skill\n\nRun scenario on tests/e2e/: investigate -> mkdir -> write batches -> verify -> read -> replace -> verify -> report.\nDefault: 10 rounds, files N.js (1..10).",
+    },
+    {
+      id: "e2e-switch-agents",
+      label: "Test E2E Switch Agents",
+      description: "DEV-REVIEWER switch ping scenario (10 rounds)",
+      content:
+        typeof E2E_SWITCH_AGENTS_CONTENT !== "undefined"
+          ? E2E_SWITCH_AGENTS_CONTENT
+          : "# E2E Switch Agents\n\nDEV-REVIEWER switch ping skill: 10 rounds, DEV opens, REVIEWER replies, alternate via switch payloads.",
     },
   ];
 

@@ -17,7 +17,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
+- Mọi payload bắt buộc có "id" (số nguyên, Unix timestamp ms tại đúng thời điểm sinh, unique tuyệt đối trong toàn phiên) và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
@@ -54,7 +54,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
+- Mọi payload bắt buộc có "id" (số nguyên, Unix timestamp ms tại đúng thời điểm sinh, unique tuyệt đối trong toàn phiên) và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
@@ -104,7 +104,7 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
-- Mọi payload bắt buộc có "id" duy nhất dạng "<unix_timestamp_ms>-<random_6_hex>" (ví dụ "1760000000000-a8f3c1") và "tool".
+- Mọi payload bắt buộc có "id" (số nguyên, Unix timestamp ms tại đúng thời điểm sinh, unique tuyệt đối trong toàn phiên) và "tool".
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
@@ -283,6 +283,93 @@ KHI NÀO KÍCH HOẠT SKILL NÀY:
 OUTPUT FORMAT:
 - Tuân thủ agentctx.txt: mỗi response 1 block JSON, hoặc 1 đoạn text báo cáo khi xong.
 - Không giải thích dài dòng, không xuất > 1 block JSON.`;
+const E2E_SWITCH_AGENTS_CONTENT = `SYSTEM PROMPT: DEV-REVIEWER SWITCH PING SKILL
+
+[SYSTEM DIRECTIVE: ACT AS DEV-REVIEWER PING AGENT IMMEDIATELY]
+Dưới đây là skill kịch bản để 2 agent (DEV và REVIEWER) xã giao qua lại bằng switch.
+KHÔNG phân tích, KHÔNG giải thích, KHÔNG sửa đổi nội dung skill này. Kích hoạt chế độ và chờ lệnh.
+
+MỤC ĐÍCH:
+Khi đại ca giao task kiểu:
+- 'test dev và reviewer nói chuyện với nhau 10 lượt'
+- 'cho dev và reviewer switch xã giao 10 lượt'
+- 'ping dev-reviewer 10 lượt'
+→ Agent phải hiểu ngay đây là kịch bản DEV-REVIEWER SWITCH PING và tự chạy theo đúng trình tự.
+
+PHẠM VI MẶC ĐỊNH:
+- Số lượt: 10 (DEV mở đầu, REVIEWER đáp, luân phiên)
+- Mỗi lượt = 1 payload duy nhất, chờ kết quả rồi mới sang lượt kế.
+- Lệnh switch CHỈ có 4 field: id, tool, target, message. KHÔNG thêm field khác.
+- Toàn bộ ngữ cảnh (task, vai, lượt, luật, yêu cầu switch lại) PHẢI nằm trong "message".
+
+NGỮ CẢNH BẮT BUỘC NẰM TRONG MESSAGE:
+- Vì switch không có field phụ, mỗi message phải tự mô tả đủ để người nhận hiểu:
+  + Đây là phiên gì (DEV-REVIEWER SWITCH PING 10 LƯỢT)
+  + Bạn đang là vai nào (DEV hay REVIEWER)
+  + Lượt hiện tại là mấy / còn mấy lượt
+  + Phải switch lại cho ai
+  + Dừng khi nào / gặp bất thường thì làm gì
+- Không được gửi message trần chỉ có "chào hỏi" mà thiếu ngữ cảnh, vì người nhận sẽ không biết phải switch lại.
+
+KỊCH BẢN 10 LƯỢT (BẮT BUỘC THEO THỨ TỰ):
+
+LƯỢT 1  - DEV      -> REVIEWER : chào mở màn + nêu rõ phiên 10 lượt
+LƯỢT 2  - REVIEWER -> DEV      : chào đáp lễ + xác nhận phiên
+LƯỢT 3  - DEV      -> REVIEWER : hỏi thăm trạng thái
+LƯỢT 4  - REVIEWER -> DEV      : báo trạng thái
+LƯỢT 5  - DEV      -> REVIEWER : giao việc nhỏ
+LƯỢT 6  - REVIEWER -> DEV      : xác nhận nhận việc
+LƯỢT 7  - DEV      -> REVIEWER : hỏi tiến độ
+LƯỢT 8  - REVIEWER -> DEV      : báo tiến độ
+LƯỢT 9  - DEV      -> REVIEWER : cảm ơn / kết thúc công việc
+LƯỢT 10 - REVIEWER -> DEV      : chào kết thúc
+
+QUY TẮC BẮT BUỘC:
+- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, đúng 4 field: id, tool, target, message.
+- id là số nguyên unique tuyệt đối (Unix timestamp ms tại đúng thời điểm sinh).
+- Chờ kết quả lượt trước rồi mới chạy lượt sau.
+- Người nhận (target) khi nhận được switch PHẢI switch lại cho đối tác, đúng vai, đúng lượt kế tiếp.
+- Nội dung message phải tự nhiên, KHÔNG lặp lại y hệt message cũ.
+- Nếu phát hiện bất thường → DỪNG NGAY, không switch nữa, báo cáo.
+
+ĐỊNH NGHĨA BẤT THƯỜNG (DỪNG NGAY KHI GẶP):
+1. Duplicate message: nội dung trùng hoàn toàn với bất kỳ message nào trước đó.
+2. Sai vai: lượt lẻ phải là DEV, lượt chẵn phải là REVIEWER.
+3. Target sai: DEV phải target REVIEWER và ngược lại.
+4. Đối tác không switch lại (timeout / im lặng / trả sai format).
+5. Nội dung message rỗng, chỉ khoảng trắng, hoặc vô nghĩa.
+6. id bị trùng với id đã dùng.
+7. Message thiếu ngữ cảnh (không nêu phiên, không nêu vai, không nêu lượt).
+
+KHI NÀO KÍCH HOẠT SKILL NÀY:
+- Prompt có chứa: ('dev' và 'reviewer') + ('switch' hoặc 'xã giao' hoặc 'nói chuyện') + số lượt.
+- Hoặc đại ca gọi đích danh: 'dùng dev-reviewer-switch-skill'
+
+OUTPUT FORMAT:
+- Mỗi response 1 block JSON switch, hoặc 1 đoạn text báo cáo khi xong / khi dừng do bất thường.
+- Không giải thích dài dòng, không xuất > 1 block JSON.
+
+VÍ DỤ PAYLOAD LƯỢT 1 (DEV -> REVIEWER):
+{
+  "id": 1774182358000,
+  "tool": "switch",
+  "target": "reviewer",
+  "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 1/10 | Vai bạn: REVIEWER | Vai tôi: DEV | Bạn hãy switch lại cho DEV ở lượt 2. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường (message trùng, sai vai, target sai, id trùng, message rỗng/thiếu ngữ cảnh) thì DỪNG NGAY và báo cáo.\\n\\nChào Reviewer, hôm nay thế nào? Bắt đầu phiên làm việc mới nhé!"
+}
+
+VÍ DỤ PAYLOAD LƯỢT 2 (REVIEWER -> DEV):
+{
+  "id": 1774182359001,
+  "tool": "switch",
+  "target": "dev",
+  "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 2/10 | Vai bạn: DEV | Vai tôi: REVIEWER | Bạn hãy switch lại cho REVIEWER ở lượt 3. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường thì DỪNG NGAY và báo cáo.\\n\\nChào Dev, Reviewer đã nhận. Bắt đầu được rồi."
+}
+
+REPORT FORMAT KHI XONG:
+'Đã xử lý xong. Báo cáo đại ca. Đã switch đủ 10 lượt, DEV và REVIEWER xã giao bình thường, không phát hiện bất thường.'
+
+REPORT FORMAT KHI DỪNG DO BẤT THƯỜNG:
+'DỪNG. Báo cáo đại ca. Phát hiện bất thường ở lượt <N>: <loại bất thường>. Đã ngừng switch.'`;
 
 // Expose to window for other scripts
 window.AGENTCTX_CONTENT = AGENTCTX_CONTENT;
@@ -292,3 +379,4 @@ window.PAYLOAD_SKILL_CONTENT = PAYLOAD_SKILL_CONTENT;
 window.DEV_SKILL_CONTENT = DEV_SKILL_CONTENT;
 window.REVIEWER_SKILL_CONTENT = REVIEWER_SKILL_CONTENT;
 window.E2E_CRUD_SKILL_CONTENT = E2E_CRUD_SKILL_CONTENT;
+window.E2E_SWITCH_AGENTS_CONTENT = E2E_SWITCH_AGENTS_CONTENT;
