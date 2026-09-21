@@ -1064,14 +1064,17 @@ button {
 }
 .price-badge {
   position: absolute;
-  top: -12px;
+  top: -16px;
   left: var(--sp-8);
   background: var(--accent);
   color: #fff;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 6px 16px;
   border-radius: var(--r-full, 999px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
 }
 .price-name {
   font-family: var(--font-mono);
