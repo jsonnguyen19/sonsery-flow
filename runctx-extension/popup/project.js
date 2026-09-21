@@ -328,6 +328,24 @@
     const el = document.getElementById("projViewerTitle");
     if (!el) return;
     el.innerHTML = viewerTitleHtml;
+    // Wire inline copy-path button (present only for file views).
+    el.querySelectorAll(".proj-title-copy-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const p = btn.getAttribute("data-copy-path") || "";
+        if (!p) return;
+        navigator.clipboard.writeText(p).then(() => {
+          const orig = btn.innerHTML;
+          btn.classList.add("copied");
+          btn.innerHTML =
+            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          setTimeout(() => {
+            btn.innerHTML = orig;
+            btn.classList.remove("copied");
+          }, 1200);
+        });
+      });
+    });
     // Scope (root đang thao tác) — append sau title, ẩn khi root = base root.
     const root = state.activeRoot || ".";
     if (root !== ".") {
@@ -2353,7 +2371,7 @@
         pushState({
           panel: "viewer",
           navLabel: `File: ${filePath}`,
-          title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>${hq ? ` <span class="proj-viewer-hl-badge"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg> ${escapeHtml(hq)}</span>` : ""}`,
+          title: `${getFileIcon(filePath)} <strong>${escapeHtml(filePath)}</strong>${hq ? ` <span class="proj-viewer-hl-badge"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg> ${escapeHtml(hq)}</span>` : ""}<button class="proj-title-copy-btn" data-copy-path="${escapeHtml(filePath)}" title="Copy path"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>`,
           fileLabel: `Viewing: ${filePath}`,
           viewType: "code",
           filePath: filePath,

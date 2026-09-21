@@ -287,6 +287,33 @@
   color: var(--text-mute);
 }
 
+/* Copy-path button shown inline in the viewer title, next to the file name. */
+.proj-title-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-mute);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  vertical-align: middle;
+  transition:
+    background 100ms ease,
+    color 100ms ease;
+}
+.proj-title-copy-btn:hover {
+  background: var(--bg-3);
+  color: var(--text);
+}
+.proj-title-copy-btn.copied {
+  color: var(--success-fg, #34d399);
+}
+
 .proj-viewer-tools {
   display: flex;
   align-items: center;
