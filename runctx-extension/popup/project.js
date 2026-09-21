@@ -13,7 +13,7 @@
   // State
   const state = {
     activePanel: "git", // 'git' | 'files' | 'search' | 'viewer'
-    activeDepth: 2, // 1, 2, 3, 0=all
+    activeDepth: 1, // 1, 2, 3, 0=all
     isRawMode: false,
     mdPreview: false, // markdown preview mode (only for .md files)
     lastRawText: "No output yet.",
@@ -1937,7 +1937,7 @@
           document.querySelectorAll("#projDepthControls .proj-seg-btn").forEach((b) => {
             b.classList.toggle(
               "active",
-              parseInt(b.getAttribute("data-depth") || "2", 10) === snapDepth
+              parseInt(b.getAttribute("data-depth") || "1", 10) === snapDepth
             );
           });
           const pathInput = document.getElementById("projPathInput");
@@ -2710,7 +2710,7 @@
           .querySelectorAll("#projDepthControls .proj-seg-btn")
           .forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        state.activeDepth = parseInt(btn.getAttribute("data-depth") || "2", 10);
+        state.activeDepth = parseInt(btn.getAttribute("data-depth") || "1", 10);
         const maxDepth = state.activeDepth;
         const depthLabel = maxDepth === 0 ? "All" : `Level ${maxDepth}`;
         const curRoot = state.activeTreePath || ".";
