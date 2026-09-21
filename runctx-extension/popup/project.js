@@ -420,6 +420,21 @@
     }
   }
 
+  // Push an error state so the correct sub-tab is activated and the viewer
+  // shows the error consistently (used when an RPC fails before we have any
+  // structured result). Keeps the panel active instead of leaving the UI on a
+  // stale view.
+  function pushErrorState(panel, title, message) {
+    pushState({
+      panel,
+      navLabel: title,
+      title: `<strong>${escapeHtml(title)}</strong>`,
+      viewType: "error",
+      render: () => showError(message),
+      copiedText: String(message || ""),
+    });
+  }
+
   function goBack() {
     if (historyStack.length === 0) return;
     forwardStack.push(currentState);
@@ -1887,7 +1902,6 @@
     if (!Rpc) return;
     const pathInput = document.getElementById("projPathInput");
     const rootPath = (pathInput?.value || "").trim() || ".";
-    state.activeTreePath = rootPath;
 
     // Helper: push a tree view state with full snapshot (entries + root + collapsed dirs)
     // so Back/Forward restores the EXACT view the user saw.
@@ -1930,6 +1944,27 @@
 
     showLoading(`Loading tree for '${rootPath}'...`);
     try {
+      // Smart dispatch: the input may be a directory (load tree) or a file
+      // (open its content directly). Stat first to decide, then fall back to
+      // tree if stat is unavailable so behaviour never regresses.
+      const statRes = await Rpc.stat(rootPath);
+      const su = unwrapRpc(statRes);
+      if (su.ok && su.item?.type === "file") {
+        setRawOutput(statRes);
+        await loadFileContent(rootPath);
+        return;
+      }
+      // If stat failed because the path does not exist / is not accessible,
+      // surface a clear error and keep the Files panel active so the UI does
+      // not silently fall back to a stale view.
+      if (!su.ok && su.error) {
+        setRawOutput(statRes);
+        pushErrorState("files", "File Tree", su.error);
+        return;
+      }
+
+      // Only update activeTreePath once we know we are showing a directory.
+      state.activeTreePath = rootPath;
       const res = await Rpc.tree(rootPath);
       setRawOutput(res);
       const u = unwrapRpc(res);
@@ -1939,10 +1974,10 @@
         state.treeCollapsedDirs.clear();
         pushTreeState(state.treeEntries.slice(), rootPath, JSON.stringify(res, null, 2));
       } else {
-        showError(u.error);
+        pushErrorState("files", "File Tree", u.error);
       }
     } catch (e) {
-      showError(e.message);
+      pushErrorState("files", "File Tree", e.message);
     }
   }
 
@@ -2331,6 +2366,14 @@
         if (panel === "git") {
           loadGitStatus(false);
         } else if (panel === "files") {
+          // Clicking the Files sub-tab always returns to the last tree root,
+          // even if the path input currently holds a file path from a
+          // previous "open file" action.
+          const pathInput = document.getElementById("projPathInput");
+          const lastRoot = state.activeTreePath || ".";
+          if (pathInput && pathInput.value.trim() !== lastRoot) {
+            pathInput.value = lastRoot;
+          }
           loadFileTree(false);
         } else if (panel === "search") {
           if (cache.searchResult) {
