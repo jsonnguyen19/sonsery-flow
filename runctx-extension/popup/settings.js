@@ -400,6 +400,86 @@ function setupSpeedDetails() {
   });
 }
 
+// ============================================================
+// PAYLOAD ID QUEUE — View & Reset
+// ============================================================
+
+async function getTrackedPayloadIds() {
+  const tabs = await chrome.tabs.query({});
+  const keys = tabs.map((t) => `processedPayloadKeys_${t.id}`);
+  if (!keys.length) return [];
+  const data = await chrome.storage.local.get(keys);
+  const all = [];
+  for (const k of keys) {
+    if (Array.isArray(data[k])) all.push(...data[k]);
+  }
+  // dedup
+  return [...new Set(all)];
+}
+
+async function resetTrackedPayloadIds() {
+  const tabs = await chrome.tabs.query({});
+  const keys = tabs.map((t) => `processedPayloadKeys_${t.id}`);
+  if (keys.length) await chrome.storage.local.remove(keys);
+}
+
+function setupPayloadQueueControls() {
+  const viewBtn = document.getElementById("viewPayloadIdsBtn");
+  const resetBtn = document.getElementById("resetPayloadQueueBtn");
+  const listEl = document.getElementById("payloadIdsList");
+  if (!viewBtn || !resetBtn || !listEl) return;
+
+  let isOpen = false;
+
+  viewBtn.addEventListener("click", async () => {
+    if (isOpen) {
+      listEl.style.display = "none";
+      viewBtn.textContent = "View";
+      isOpen = false;
+      return;
+    }
+    const ids = await getTrackedPayloadIds();
+    if (!ids.length) {
+      listEl.innerHTML =
+        '<span style="color:var(--text-muted);font-size:11px">Queue is empty.</span>';
+    } else {
+      listEl.innerHTML =
+        '<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">' +
+        ids.length +
+        " / 100 entries tracked (oldest → newest):</div>" +
+        '<pre style="font-size:10px;line-height:1.5;max-height:160px;overflow-y:auto;' +
+        'background:var(--bg-secondary,#1e1e1e);padding:6px 8px;border-radius:4px;margin:0">' +
+        ids
+          .map((id, i) => {
+            const isIdKey = id.startsWith("id:");
+            const val = id.replace(/^(id:|h:)/, "");
+            const prefix = isIdKey
+              ? '<span style="color:#7ec8a0">id</span>'
+              : '<span style="color:#888"> h</span>';
+            const num = String(i + 1).padStart(3, " ");
+            return (
+              '<span style="color:var(--text-muted)">' + num + ".</span> " + prefix + ":" + val
+            );
+          })
+          .join("\n") +
+        "</pre>";
+    }
+    listEl.style.display = "block";
+    viewBtn.textContent = "Hide";
+    isOpen = true;
+  });
+
+  resetBtn.addEventListener("click", async () => {
+    if (!confirm("Reset all tracked payload IDs? Previously seen payloads may be re-executed."))
+      return;
+    await resetTrackedPayloadIds();
+    listEl.innerHTML = '<span style="color:#7ec8a0;font-size:11px">✓ Queue cleared.</span>';
+    listEl.style.display = "block";
+    viewBtn.textContent = "View";
+    isOpen = false;
+  });
+}
+
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.SETTINGS_KEY = SETTINGS_KEY;
@@ -425,3 +505,6 @@ window.__RUNCTX_POPUP__.setupSettingsAutoSave = setupSettingsAutoSave;
 window.__RUNCTX_POPUP__.setupSpeedDetails = setupSpeedDetails;
 window.__RUNCTX_POPUP__.openSpeedDetailsModal = openSpeedDetailsModal;
 window.__RUNCTX_POPUP__.closeSpeedDetailsModal = closeSpeedDetailsModal;
+window.__RUNCTX_POPUP__.setupPayloadQueueControls = setupPayloadQueueControls;
+window.__RUNCTX_POPUP__.getTrackedPayloadIds = getTrackedPayloadIds;
+window.__RUNCTX_POPUP__.resetTrackedPayloadIds = resetTrackedPayloadIds;

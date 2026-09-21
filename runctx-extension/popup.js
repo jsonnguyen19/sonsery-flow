@@ -28,6 +28,8 @@ if (window.__RUNCTX_POPUP__?.initTheme) {
 
 // Setup settings auto-save
 setupSettingsAutoSave();
+if (window.__RUNCTX_POPUP__?.setupPayloadQueueControls)
+  window.__RUNCTX_POPUP__.setupPayloadQueueControls();
 
 // Setup Automation Speed details modal
 if (window.__RUNCTX_POPUP__?.setupSpeedDetails) {
