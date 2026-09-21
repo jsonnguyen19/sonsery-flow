@@ -2761,6 +2761,19 @@
     document.getElementById("projHistoryBackBtn")?.addEventListener("click", goBack);
     document.getElementById("projHistoryForwardBtn")?.addEventListener("click", goForward);
 
+    // Physical mouse side buttons (Back = 3, Forward = 4) trigger the same
+    // history navigation as the on-screen prev/next buttons. Only active while
+    // the Project tab is shown. Best-effort: some browsers swallow these
+    // events inside an extension popup.
+    document.addEventListener("auxclick", (e) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      if (!document.getElementById("tab-project")?.classList.contains("active")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.button === 3) goBack();
+      else goForward();
+    });
+
     // Refresh button — context-aware
     document.getElementById("projRefreshBtn")?.addEventListener("click", () => {
       const vt = currentState?.viewType;
