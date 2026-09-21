@@ -1,15 +1,15 @@
 """Payload dispatcher: process_payload.
 
-Dung dict-dispatch (khong phai if-else chain) cho de doc va de mo rong.
+Giu nguyen hanh vi cu, bao gom `_internal` flag cho old format convert.
+Batch xu ly (old format `type: batch`) da duoc tach sang `batch.py`.
 
-Chi ho tro tool-based format (`{tool: ..., ...}`). Old-format convert
-(`{type: edit|write|batch}`) da bi xoa vi khong con ai dung.
+Dung dict-dispatch (khong phai if-else chain) cho de doc va de mo rong.
 """
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from .batch import process_batch
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
-from .payload import _TOOL_VALIDATORS
 from .readonly import (
     handle_get_global_access,
     handle_git,
@@ -23,7 +23,8 @@ from .readonly import (
     handle_stat,
 )
 
-__all__ = ["process_payload"]
+# Re-export process_batch de giu nguyen public API cu
+__all__ = ["process_batch", "process_payload"]
 
 
 # ============ TOOL DISPATCHERS ============
@@ -165,41 +166,81 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
 }
 
 
+# ============ LEGACY CONVERTERS ============
+# Old format (type: batch/edit/write) -> convert sang new format hoac goi batch.
+
+
+def _legacy_batch(payload: Dict[str, Any]) -> Result:
+    items = payload.get("items", [])
+    return process_batch(items)
+
+
+def _legacy_edit(payload: Dict[str, Any]) -> Result:
+    edits = payload.get("edits", [])
+    replace_items = []
+    for edit in edits:
+        path_key = "path" if "path" in edit else "file"
+        replace_items.append(
+            {
+                "path": str(edit[path_key]),
+                "search": edit["search"],
+                "replace": edit["replace"],
+            }
+        )
+    converted: Dict[str, Any] = {"tool": "replace", "files": replace_items}
+    if "id" in payload:
+        converted["id"] = payload["id"]
+    return process_payload(converted, _internal=True)
+
+
+def _legacy_write(payload: Dict[str, Any]) -> Result:
+    files = payload.get("files", [])
+    write_items = []
+    for item in files:
+        path_key = "path" if "path" in item else "file"
+        write_items.append({"path": str(item[path_key]), "content": str(item.get("content", ""))})
+    converted: Dict[str, Any] = {"tool": "write", "files": write_items}
+    if "id" in payload:
+        converted["id"] = payload["id"]
+    return process_payload(converted, _internal=True)
+
+
+_LEGACY_CONVERTERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
+    "batch": _legacy_batch,
+    "edit": _legacy_edit,
+    "write": _legacy_write,
+}
+
+
 # ============ MAIN DISPATCHER ============
 
 
-def process_payload(payload: Dict[str, Any]) -> Result:
+def process_payload(payload: Dict[str, Any], *, _internal: bool = False) -> Result:
     """
     Process a runctx payload and return structured result.
     Returns: (success, data_items, error_message)
 
-    Chi ho tro tool-based format (`{tool: ..., id: ..., ...}`).
+    _internal=True khi duoc goi tu convert format cu -> bo qua check id.
     """
     try:
         tool = payload.get("tool")
 
-        if tool not in _TOOL_HANDLERS:
-            return (
-                False,
-                [],
-                f"Unknown tool: {tool!r} (expected one of: {', '.join(sorted(_TOOL_HANDLERS))})",
-            )
+        # New format: tool-based
+        if tool in _TOOL_HANDLERS:
+            # Validate 'id' (skip khi convert noi bo)
+            if not _internal:
+                if "id" not in payload:
+                    return False, [], "Payload must include an 'id' field"
+                if not isinstance(payload["id"], int):
+                    return False, [], "Payload 'id' must be an integer"
+            return _TOOL_HANDLERS[tool](payload)
 
-        if "id" not in payload:
-            return False, [], "Payload must include an 'id' field"
-        if not isinstance(payload["id"], int):
-            return False, [], "Payload 'id' must be an integer"
+        # Old format: type-based
+        ctx_type = payload.get("type")
+        if ctx_type in _LEGACY_CONVERTERS:
+            return _LEGACY_CONVERTERS[ctx_type](payload)
 
-        # Validate payload structure TRUOC khi execute.
-        # Dong bo voi parse_runctx_payload (watchctx) de tranh bypass
-        # qua load_payload (runctx_core): path='   ' hay content=null
-        # se bi chan ngay tai day.
-        validator = _TOOL_VALIDATORS.get(tool)
-        if validator is not None:
-            error = validator(payload)
-            if error:
-                return False, [], error
-        return _TOOL_HANDLERS[tool](payload)
+        return False, [], "Unknown payload format. Missing 'tool' or 'type' field."
 
     except Exception as e:
         return False, [], str(e)
