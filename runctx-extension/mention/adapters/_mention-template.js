@@ -9,7 +9,10 @@
 // 3. Test default caret rect — neu sai, override getCaretRect().
 // 4. Test default insert — neu sai/lech, override insertText().
 // 5. Set supportsMention: true trong adapter that.
-// 6. Test manual: @, filter, arrow/enter, Esc, click ngoai, email khong trigger.
+// 6. Test manual: @, @@, filter, arrow/enter, Esc, click ngoai, email khong trigger.
+//
+// Luu y: `@` = file source, `@@` = prompt template source (prompts/*.txt).
+// Ca 2 trigger deu do core.js xu ly — adapter KHONG can biet gi them.
 //
 // Tra ve object de merge vao adapter cua site:
 //

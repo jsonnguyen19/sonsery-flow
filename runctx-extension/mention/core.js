@@ -107,6 +107,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     return "`".repeat(len);
   }
 
+  /**
+   * Format prompt de chen vao composer.
+   * Prompt = raw content (khong boc fence, khong @path header).
+   * @param {string} name - ten prompt (vd "dev.txt")
+   * @param {string} content
+   * @returns {string}
+   */
+  function formatPromptForInsert(name, content) {
+    const body = String(content == null ? "" : content);
+    return body.trimEnd();
+  }
+
   function byteLength(str) {
     // TextEncoder co trong browser + Node >= 11
     try {
@@ -117,10 +129,58 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
+   * Tim position (node, offset) lui `count` ky tu tu (node, offset).
+   * Dung cho contenteditable khi trigger `@@query` co the trai qua nhieu
+   * text node (DOM bi chia boi <span>/<br>/...).
+   *
+   * Tra null neu khong du ky tu (khong lui duoc).
+   * @param {Node} node
+   * @param {number} offset
+   * @param {number} count
+   * @returns {{node: Node, offset: number}|null}
+   */
+  function findPositionBefore(node, offset, count) {
+    const TEXT_NODE = 3; // Node.TEXT_NODE — hang so de testable trong Node env.
+    let remaining = count;
+    let cur = node;
+    let curOff = offset;
+
+    while (remaining > 0) {
+      if (cur.nodeType === TEXT_NODE) {
+        if (curOff >= remaining) {
+          return { node: cur, offset: curOff - remaining };
+        }
+        remaining -= curOff;
+      }
+      // Lui sang node truoc trong document order.
+      let prev = cur.previousSibling;
+      if (!prev) {
+        // Di len parent, tim sibling truoc cua to tien.
+        let up = cur.parentNode;
+        while (up && !up.previousSibling) {
+          up = up.parentNode;
+        }
+        if (!up) return null; // het node
+        prev = up.previousSibling;
+        cur = prev;
+      } else {
+        cur = prev;
+      }
+      // Xuong node cuoi cung (deepest last child) de lay text dai nhat.
+      while (cur.lastChild) cur = cur.lastChild;
+      curOff = cur.nodeType === TEXT_NODE ? cur.length : 0;
+    }
+
+    return { node: cur, offset: curOff };
+  }
+
+  /**
    * Parse @ trigger tu text TRUOC caret.
    * @param {string} beforeText - text tu dau node den caret
-   * @returns {{active: boolean, query: string, atIndex: number}}
-   *   atIndex = index cua '@' trong beforeText (de tinh range xoa sau nay)
+   * @returns {{active: boolean, query: string, atIndex: number, kind: "file"|"prompt", atLen: number}}
+   *   atIndex = index cua '@' dau tien (de tinh range xoa sau nay)
+   *   kind    = "prompt" khi go `@@`, "file" khi go `@`
+   *   atLen   = so ky tu trigger (1 cho `@`, 2 cho `@@`)
    */
   function parseMentionTrigger(beforeText) {
     const text = String(beforeText || "");
@@ -131,21 +191,36 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         // Skip email: ky tu ngay TRUOC '@' la word char.
         const prev = i > 0 ? text[i - 1] : "";
         if (prev && /[A-Za-z0-9._%+-]/.test(prev)) {
-          return { active: false, query: "", atIndex: -1 };
+          return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
+        }
+        // Phat hien `@@` -> prompt source. `atIndex` tro ve '@' DAU TIEN.
+        // Chi coi la `@@` khi ky tu NGAY TRUOC cap `@@` khong phai word char
+        // (tranh nham `a@@b` — giong rule email cho `@`).
+        let kind = "file";
+        let atIndex = i;
+        let atLen = 1;
+        if (i > 0 && text[i - 1] === "@") {
+          const beforePair = i > 1 ? text[i - 2] : "";
+          if (beforePair && /[A-Za-z0-9._%+-]/.test(beforePair)) {
+            return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
+          }
+          kind = "prompt";
+          atIndex = i - 1;
+          atLen = 2;
         }
         const query = text.slice(i + 1);
         // Dong dropdown khi query chua whitespace.
         if (/\s/.test(query)) {
-          return { active: false, query: "", atIndex: -1 };
+          return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
         }
-        return { active: true, query, atIndex: i };
+        return { active: true, query, atIndex, kind, atLen };
       }
       // Dung khi gap whitespace/newline truoc khi gap '@'.
       if (/\s/.test(ch)) {
-        return { active: false, query: "", atIndex: -1 };
+        return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
       }
     }
-    return { active: false, query: "", atIndex: -1 };
+    return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
   }
 
   /**
@@ -322,16 +397,21 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.listEl = list;
     }
 
-    render(items, { loading = false } = {}) {
+    render(items, { loading = false, kind = "file" } = {}) {
       this._ensureHost();
       this.items = items || [];
       this.activeIndex = 0;
       this.listEl.textContent = "";
+      this.listEl.dataset.kind = kind;
 
       if (this.items.length === 0) {
         const empty = document.createElement("div");
         empty.className = "runctx-mention-empty";
-        empty.textContent = loading ? "Loading…" : "No matching files";
+        empty.textContent = loading
+          ? "Loading…"
+          : kind === "prompt"
+            ? "No matching prompts"
+            : "No matching files";
         this.listEl.appendChild(empty);
         return;
       }
@@ -339,7 +419,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.items.forEach((path, idx) => {
         const row = document.createElement("div");
         row.className = "runctx-mention-item";
-        row.textContent = path;
+        if (kind === "prompt") {
+          row.classList.add("runctx-mention-item--prompt");
+          // Hien thi ten prompt voi tien to de phan biet.
+          row.textContent = `@${path}`;
+        } else {
+          row.textContent = path;
+        }
         if (idx === this.activeIndex) row.classList.add("active");
         // mousedown + preventDefault la BAT BUOC de giu focus composer.
         row.addEventListener("mousedown", (e) => {
@@ -522,6 +608,70 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
   }
 
+  /**
+   * Index cac prompt template trong thu muc `prompts/` cua project.
+   * Dung lai RPC `tree` (path="prompts") — khong can them endpoint moi.
+   * Item hien thi = ten file (vd "dev.txt"); khi chon -> read raw content.
+   */
+  class MentionPromptIndex {
+    constructor({ rpcFn, onReady, promptDir = "prompts" }) {
+      this.rpcFn = rpcFn;
+      this.onReady = onReady;
+      this.promptDir = promptDir;
+      this.paths = [];
+      this.loading = false;
+      this.loaded = false;
+      this.failed = false;
+    }
+
+    async load({ force = false } = {}) {
+      if (this.loading) return;
+      if (this.loaded && !force) return;
+      this.loading = true;
+      try {
+        const res = await this.rpcFn("tree", { path: this.promptDir });
+        const entry = unwrapRpcEntry(res);
+        const entries = entry?.entries;
+        if (Array.isArray(entries)) {
+          // Chi lay file .txt trong prompts/, hien thi dang <name>.txt
+          this.paths = entries
+            .filter(
+              (e) =>
+                typeof e === "string" && !e.endsWith("/") && /\.txt$/i.test(e) && !e.includes("/")
+            )
+            .slice(0, MAX_INDEX_ENTRIES);
+        } else {
+          this.failed = true;
+        }
+      } catch (e) {
+        this.failed = true;
+        window.__RUNCTX__.Logger?.warn?.("[mention] prompts tree RPC failed:", e?.message || e);
+      } finally {
+        this.loaded = true;
+        this.loading = false;
+        this.onReady?.();
+      }
+    }
+
+    filter(query) {
+      return filterIndex(this.paths, query, 20);
+    }
+
+    reload() {
+      this.loaded = false;
+      this.failed = false;
+      return this.load({ force: true });
+    }
+
+    /**
+     * Duong dan tuyet doi (relative project root) cua 1 prompt item.
+     * @param {string} name - vd "dev.txt"
+     */
+    pathOf(name) {
+      return `${this.promptDir}/${name}`;
+    }
+  }
+
   // ===== Controller =====
 
   class MentionController {
@@ -530,6 +680,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.composer = null;
       this.dropdown = null;
       this.index = null;
+      this.promptIndex = null;
       this.rpcFn = null;
       this.cssText = "";
       this.sessionWarned = false;
@@ -538,6 +689,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.totalChars = 0;
       this._savedRange = null;
       this._savedQuery = null;
+      this._savedKind = "file";
+      this._savedAtLen = 1;
       this._onInput = this._onInput.bind(this);
       this._onKeydown = this._onKeydown.bind(this);
       this._onDocMouseDown = this._onDocMouseDown.bind(this);
@@ -567,7 +720,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.composer = composer;
 
       this.dropdown = new MentionDropdown({
-        onSelect: (path) => this._insertFile(path),
+        onSelect: (item) => this._onDropdownSelect(item),
         cssText: this.cssText,
       });
 
@@ -575,8 +728,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         rpcFn: this.rpcFn,
         onReady: () => this._refreshDropdownIfActive(),
       });
+      this.promptIndex = new MentionPromptIndex({
+        rpcFn: this.rpcFn,
+        onReady: () => this._refreshDropdownIfActive(),
+      });
       // Load index song song, khong chan go.
       this.index.load();
+      this.promptIndex.load();
 
       this.composer.addEventListener("input", this._onInput);
       // Keydown gan o DOCUMENT capture phase: DeepSeek (React) co the chan
@@ -601,6 +759,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.dropdown = null;
       this.composer = null;
       this.index = null;
+      this.promptIndex = null;
+    }
+
+    /**
+     * Route select cua dropdown theo `kind` hien tai.
+     * @param {string} item - path file HOAC ten prompt file (vd "dev.txt")
+     */
+    _onDropdownSelect(item) {
+      if (this._savedKind === "prompt") {
+        return this._insertPrompt(item);
+      }
+      return this._insertFile(item);
     }
 
     _onDocMouseDown(e) {
@@ -623,36 +793,45 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         this._closeDropdown();
         return;
       }
-      this._openDropdown(parsed.query);
+      this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
     }
 
-    _openDropdown(query) {
+    /**
+     * @param {string} query
+     * @param {"file"|"prompt"} kind
+     * @param {number} atLen - so ky tu trigger (1 cho '@', 2 cho '@@')
+     */
+    _openDropdown(query, kind = "file", atLen = 1) {
       const wasVisible = this.dropdown?.isVisible();
+      const isPrompt = kind === "prompt";
 
       // Cwd co the da doi (watchctx) tu lan mo truoc -> force reload index.
       // Chi lam khi transition closed->open de tranh spam RPC moi keystroke.
       if (!wasVisible) {
-        this.index?.reload?.();
+        if (isPrompt) this.promptIndex?.reload?.();
+        else this.index?.reload?.();
       }
 
-      // Luu query de xoa trigger (@query) khi chon file.
+      // Luu query + kind + atLen de xoa trigger (@query hoac @@query) khi chon.
       this._savedQuery = query;
+      this._savedKind = kind;
+      this._savedAtLen = atLen;
 
       // Luu caret range NGAY khi dropdown mo (selection con valid).
-      // Can thiet vi _insertFile() await RPC truoc khi insert, trong thoi gian
-      // do selection co the bi clear boi React re-render / DOM mutation.
+      // Can thiet vi _insertFile/_insertPrompt() await RPC truoc khi insert,
+      // trong thoi gian do selection co the bi clear boi React re-render.
       this._savedRange = this._captureRange();
 
-      const loaded = Boolean(this.index?.loaded);
-      const isLoading = Boolean(this.index?.loading);
+      const activeIndex = isPrompt ? this.promptIndex : this.index;
+      const loaded = Boolean(activeIndex?.loaded);
+      const isLoading = Boolean(activeIndex?.loading);
       // Trong luc reload (loaded=false, loading=true): van filter tren paths cu
-      // de dropdown khong nhay sang "Loading…" moi lan mo. paths cu chi bi thay
-      // khi RPC xong (xem MentionFileIndex.load).
-      const hasCachedPaths = Array.isArray(this.index?.paths) && this.index.paths.length > 0;
-      const items = hasCachedPaths || loaded ? this.index.filter(query) : [];
+      // de dropdown khong nhay sang "Loading…" moi lan mo.
+      const hasCachedPaths = Array.isArray(activeIndex?.paths) && activeIndex.paths.length > 0;
+      const items = hasCachedPaths || loaded ? activeIndex.filter(query) : [];
 
       // "Loading…" chi khi chua co gi de hien (lan dau load that su).
-      this.dropdown.render(items, { loading: isLoading && !hasCachedPaths });
+      this.dropdown.render(items, { loading: isLoading && !hasCachedPaths, kind });
 
       const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
       this.dropdown.setCaretRect(rect);
@@ -663,10 +842,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         this.adapter?.onDropdownOpen?.();
       }
 
-      // Fallback server search:
-      // - cache chua load -> query server ngay (khong chan go).
-      // - cache da load nhung query dai + it ket qua -> query server.
-      if (query.length >= 1 && (!loaded || (query.length > 3 && items.length < 5))) {
+      // Fallback server search (chi ap dung cho file).
+      if (!isPrompt && query.length >= 1 && (!loaded || (query.length > 3 && items.length < 5))) {
         this._remoteSearch(query, { replaceItems: !loaded });
       }
     }
@@ -733,8 +910,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     _refreshDropdownIfActive() {
       if (this.dropdown?.isVisible()) {
         const before = getTextBeforeCaret(this.composer);
-        const parsed = before != null ? parseMentionTrigger(before) : { active: false };
-        if (parsed.active) this._openDropdown(parsed.query);
+        const parsed =
+          before != null ? parseMentionTrigger(before) : { active: false, kind: "file", atLen: 1 };
+        if (parsed.active) this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
       }
     }
 
@@ -748,7 +926,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const merged = Array.from(
         new Set([...(replaceItems ? [] : this.index.filter(query) || []), ...results])
       ).slice(0, 20);
-      this.dropdown.render(merged);
+      this.dropdown.render(merged, { kind: "file" });
       this.dropdown.reposition();
     }
 
@@ -792,12 +970,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      */
     _removeTrigger() {
       const query = this._savedQuery;
+      const atLen = this._savedAtLen || 1;
       this._savedQuery = null;
+      this._savedKind = "file";
+      this._savedAtLen = 1;
       if (query == null) return;
       const composer = this.composer;
       if (!composer) return;
 
-      const removeLen = query.length + 1; // +1 cho '@'
+      const removeLen = query.length + atLen; // +atLen cho '@' hoac '@@'
 
       if (composer.tagName === "TEXTAREA") {
         try {
@@ -815,13 +996,23 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         return;
       }
 
-      // contenteditable: xoa removeLen ky tu truoc caret bang Range.
+      // contenteditable: xoa `removeLen` ky tu NGAY TRUOC caret.
+      // Phai xu ly truong hop trigger trai qua nhieu text node (vd composer
+      // boc moi doan trong <span> rieng) — lui offset trong 1 node se sai.
       try {
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0) return;
-        const range = sel.getRangeAt(0);
-        if (!composer.contains(range.startContainer)) return;
-        range.setStart(range.startContainer, Math.max(0, range.startOffset - removeLen));
+        const caret = sel.getRangeAt(0);
+        if (!composer.contains(caret.startContainer)) return;
+
+        const start = findPositionBefore(caret.startContainer, caret.startOffset, removeLen);
+        if (!start) return;
+
+        const range = document.createRange();
+        range.setStart(start.node, start.offset);
+        range.setEnd(caret.startContainer, caret.startOffset);
+        // Guard: ky tu dau range phai la '@' (tranh xoa nham).
+        if (range.toString()[0] !== "@") return;
         range.deleteContents();
         composer.dispatchEvent(
           new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" })
@@ -880,6 +1071,50 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._maybeWarn();
     }
 
+    /**
+     * Chen noi dung 1 prompt template vao composer.
+     * Khac _insertFile: KHONG boc fence, KHONG header @path — chen raw content
+     * de prompt duoc gui nguyen van cho AI.
+     * @param {string} name - ten prompt file trong prompts/ (vd "dev.txt")
+     */
+    async _insertPrompt(name) {
+      this._closeDropdown();
+      if (!name || !this.promptIndex) return;
+
+      const fullPath = this.promptIndex.pathOf(name);
+      let content = "";
+      try {
+        const res = await this.rpcFn("read", { path: fullPath });
+        const entry = unwrapRpcEntry(res);
+        if (!entry?.success) {
+          window.__RUNCTX__.showToast?.(`Cannot read prompt ${name}`, "warn");
+          this._savedRange = null;
+          return;
+        }
+        content = entry.content || "";
+      } catch {
+        window.__RUNCTX__.showToast?.(`Cannot read prompt ${name}`, "warn");
+        this._savedRange = null;
+        return;
+      }
+
+      const formatted = formatPromptForInsert(name, content);
+
+      // Restore caret ve dung vi tri truoc khi dropdown mo.
+      this.composer?.focus?.({ preventScroll: true });
+      this._restoreRange();
+      this._savedRange = null;
+
+      // Xoa trigger `@@query` user da go truoc khi chen prompt.
+      this._removeTrigger();
+
+      const insertFn = this.adapter.insertText || defaultInsertText;
+      const ok = insertFn(this.composer, formatted);
+      if (!ok) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] insert prompt failed for", name);
+      }
+    }
+
     _maybeWarn() {
       if (this.sessionWarned) return;
       const tooManyFiles = this.fileCount > WARN_FILE_COUNT;
@@ -904,14 +1139,17 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     // Pure (testable)
     parseMentionTrigger,
     formatFileForInsert,
+    formatPromptForInsert,
     mapLangFromExt,
     filterIndex,
     pickFence,
     unwrapRpcEntry,
+    findPositionBefore,
     // Classes
     MentionController,
     MentionDropdown,
     MentionFileIndex,
+    MentionPromptIndex,
     // Defaults
     defaultGetCaretRect,
     defaultInsertText,

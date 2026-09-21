@@ -407,3 +407,49 @@ Lý do: core pure logic, bug ở đây nhân bản ra MỌI site — test core r
 - Đây là **doc thiết kế**, chưa code. Khi implement xong, cập nhật trạng thái ở đầu file.
 - **Interface adapter là hợp đồng cứng** — khi thêm site mới, chỉ cần khai interface, KHÔNG sửa core.
 - Nếu sau này thấy interface thiếu method → mở rộng core với default, KHÔNG bắt buộc adapter cũ update.
+
+---
+
+## 14. `@@prompt` — chèn prompt template (IMPLEMENTED)
+
+### 14.1 Mục tiêu
+
+Cho phép chèn nhanh nội dung prompt template (các file `.txt` trong `prompts/`)
+ngay tại caret, KHÔNG cần rời chat để copy từ popup. Ví dụ gõ `@@dev` → chọn
+`dev.txt` → chèn nguyên nội dung prompt đó vào composer.
+
+### 14.2 Cú pháp
+
+| Trigger | Nguồn              | Item hiển thị    | Khi chọn                                              |
+|---------|--------------------|------------------|-------------------------------------------------------|
+| `@`     | tree toàn project  | đường dẫn file   | bọc fence + header `@path` (hành vi cũ)               |
+| `@@`    | `prompts/*.txt`    | `@<name>.txt`    | chèn RAW content, KHÔNG bọc fence, KHÔNG header       |
+
+`parseMentionTrigger` trả thêm 2 field: `kind: "file" | "prompt"` và
+`atLen` (1 cho `@`, 2 cho `@@`) để `_removeTrigger()` xoá đúng số ký tự.
+
+### 14.3 Nguồn dữ liệu
+
+Dùng lại RPC `tree` (path=`prompts`) để liệt kê file `.txt`, và RPC `read` để
+lấy nội dung khi user chọn. **Không cần thêm endpoint RPC mới.**
+
+`MentionPromptIndex` (`core.js`) đảm nhận load + filter + `pathOf(name)`.
+
+### 14.4 Ví dụ flow
+
+1. User gõ `@@dev` trong composer.
+2. `parseMentionTrigger` trả `{active: true, query: "dev", kind: "prompt", atLen: 2}`.
+3. `_openDropdown(query, "prompt", 2)` render dropdown từ `promptIndex.filter("dev")`
+   → hiện `@dev.txt`, `@dev-skill.txt`, ...
+4. User Enter → `_onDropdownSelect("dev.txt")` → `_insertPrompt("dev.txt")`:
+   - RPC `read` với path `prompts/dev.txt`.
+   - `formatPromptForInsert` trả raw content (trimEnd).
+   - `_removeTrigger()` xoá `@@dev` (2 + query.length ký tự) trước khi chèn.
+
+### 14.5 Cách test nhanh
+
+- Gõ `@@` → dropdown hiện header "Prompts", item màu accent.
+- Gõ `@@dev` → lọc còn các file khớp.
+- Chọn → nội dung prompt chèn raw, KHÔNG có ```` ``` ```` hay `@path`.
+- Gõ `@dev` (một `@`) → vẫn là file mode, tìm file `dev...` trong project.
+- Email `a@@b` hoặc `@` trước whitespace → không trigger.

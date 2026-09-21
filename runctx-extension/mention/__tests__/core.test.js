@@ -26,7 +26,13 @@ beforeAll(() => {
 
 describe("parseMentionTrigger", () => {
   it("triggers on @ at start", () => {
-    expect(M.parseMentionTrigger("@")).toEqual({ active: true, query: "", atIndex: 0 });
+    expect(M.parseMentionTrigger("@")).toEqual({
+      active: true,
+      query: "",
+      atIndex: 0,
+      kind: "file",
+      atLen: 1,
+    });
   });
 
   it("triggers on @ with query", () => {
@@ -34,7 +40,74 @@ describe("parseMentionTrigger", () => {
       active: true,
       query: "aut",
       atIndex: 6,
+      kind: "file",
+      atLen: 1,
     });
+  });
+
+  it("triggers on @@ as prompt kind", () => {
+    expect(M.parseMentionTrigger("@@")).toEqual({
+      active: true,
+      query: "",
+      atIndex: 0,
+      kind: "prompt",
+      atLen: 2,
+    });
+  });
+
+  it("triggers on @@ with query (atIndex points to first @)", () => {
+    expect(M.parseMentionTrigger("hi @@dev")).toEqual({
+      active: true,
+      query: "dev",
+      atIndex: 3,
+      kind: "prompt",
+      atLen: 2,
+    });
+  });
+
+  it("@@ mid-text after whitespace triggers prompt", () => {
+    const r = M.parseMentionTrigger("text @@x");
+    expect(r.active).toBe(true);
+    expect(r.kind).toBe("prompt");
+    expect(r.query).toBe("x");
+  });
+
+  it("does NOT trigger on a@@b (email/word token)", () => {
+    expect(M.parseMentionTrigger("a@@b").active).toBe(false);
+  });
+
+  it("does NOT trigger on user@@example (email-like)", () => {
+    expect(M.parseMentionTrigger("user@@example").active).toBe(false);
+  });
+
+  it("triggers on @@ after non-word boundary (open paren)", () => {
+    expect(M.parseMentionTrigger("foo(@@x").active).toBe(true);
+  });
+
+  it("does NOT trigger on @@ when '.' precedes ('.' is in word char class)", () => {
+    // '.' thuoc word char class (email-ish) -> chan, giong rule cua `@`.
+    expect(M.parseMentionTrigger("foo.@@x").active).toBe(false);
+  });
+
+  it("@@ at very start has atIndex 0, atLen 2", () => {
+    expect(M.parseMentionTrigger("@@dev")).toEqual({
+      active: true,
+      query: "dev",
+      atIndex: 0,
+      kind: "prompt",
+      atLen: 2,
+    });
+  });
+
+  it("@@ followed by whitespace does NOT trigger", () => {
+    expect(M.parseMentionTrigger("@@foo bar").active).toBe(false);
+  });
+
+  it("single @ still file kind (regression)", () => {
+    const r = M.parseMentionTrigger("@dev");
+    expect(r.kind).toBe("file");
+    expect(r.atLen).toBe(1);
+    expect(r.atIndex).toBe(0);
   });
 
   it("triggers on @ mid-text", () => {
@@ -125,6 +198,97 @@ describe("formatFileForInsert (Option B)", () => {
   it("handles null content as empty", () => {
     const out = M.formatFileForInsert("e.js", null);
     expect(out).toBe("@e.js\n\n```js\n```");
+  });
+});
+
+describe("findPositionBefore", () => {
+  // Mock DOM node toi thieu: nodeType/length/previousSibling/parentNode/lastChild.
+  const TEXT = 3;
+  const ELEM = 1;
+  function textNode(str) {
+    return {
+      nodeType: TEXT,
+      length: str.length,
+      _s: str,
+      previousSibling: null,
+      parentNode: null,
+      lastChild: null,
+    };
+  }
+  function elemNode(children) {
+    const el = { nodeType: ELEM, previousSibling: null, parentNode: null, lastChild: null };
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      c.parentNode = el;
+      c.previousSibling = i > 0 ? children[i - 1] : null;
+      el.lastChild = c;
+    }
+    return el;
+  }
+
+  it("walks backward within a single text node", () => {
+    const t = textNode("@dev");
+    const pos = M.findPositionBefore(t, 4, 3);
+    expect(pos).toEqual({ node: t, offset: 1 });
+  });
+
+  it("returns exact offset when count equals available", () => {
+    const t = textNode("@dev");
+    expect(M.findPositionBefore(t, 4, 4)).toEqual({ node: t, offset: 0 });
+  });
+
+  it("crosses multiple text nodes (trigger split across spans)", () => {
+    // Simulate: <span>@@de</span><span>v</span>, caret cuoi node b.
+    // Lui 4 ky tu: 1 ("v") + 3 trong a -> con lai "e" -> offset 1 trong a.
+    const a = textNode("@@de");
+    const b = textNode("v");
+    elemNode([a, b]);
+    expect(M.findPositionBefore(b, 1, 4)).toEqual({ node: a, offset: 1 });
+    // Lui 5 ky tu: 1 + 4 -> offset 0 trong a.
+    expect(M.findPositionBefore(b, 1, 5)).toEqual({ node: a, offset: 0 });
+  });
+
+  it("crosses nodes with partial remaining", () => {
+    const a = textNode("@");
+    const b = textNode("dev");
+    elemNode([a, b]);
+    // caret at b offset 3 (end), lui 3 -> offset 0 cua b.
+    expect(M.findPositionBefore(b, 3, 3)).toEqual({ node: b, offset: 0 });
+    // lui 4 -> ve offset 0 cua a.
+    expect(M.findPositionBefore(b, 3, 4)).toEqual({ node: a, offset: 0 });
+  });
+
+  it("returns null when not enough characters", () => {
+    const a = textNode("@");
+    elemNode([a]);
+    expect(M.findPositionBefore(a, 1, 5)).toBeNull();
+  });
+
+  it("handles zero count (returns same position)", () => {
+    const t = textNode("@dev");
+    expect(M.findPositionBefore(t, 4, 0)).toEqual({ node: t, offset: 4 });
+  });
+});
+
+describe("formatPromptForInsert", () => {
+  it("returns raw content without fence or header", () => {
+    const out = M.formatPromptForInsert("dev.txt", "You are Dev.\nImplement code.");
+    expect(out).toBe("You are Dev.\nImplement code.");
+    expect(out).not.toContain("```");
+    expect(out).not.toContain("@dev.txt");
+  });
+
+  it("trims trailing whitespace/newlines", () => {
+    expect(M.formatPromptForInsert("a.txt", "hi\n\n\n")).toBe("hi");
+  });
+
+  it("handles null content as empty string", () => {
+    expect(M.formatPromptForInsert("a.txt", null)).toBe("");
+  });
+
+  it("preserves leading content and internal blank lines", () => {
+    const src = "line1\n\nline3";
+    expect(M.formatPromptForInsert("x.txt", src)).toBe(src);
   });
 });
 
