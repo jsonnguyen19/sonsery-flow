@@ -509,17 +509,17 @@
   }
 
   // Loc bo entry terminal da het thoi gian hien thi.
-  // Sort: active (running/killing/queued) len dau, terminal (done/error) xuong duoi.
-  // Trong moi nhom: sort theo index trong payload -> dung thu tu command user viet.
+  // Sort kieu terminal log: item MOI NHAT (started_at lon nhat) nam CUOI cung,
+  // de khi co running moi push vao se hien o day va auto-scroll xuong.
+  // Trong cung started_at: fallback theo subrunIndex (thu tu command user viet).
   function filterVisible(items) {
     const visible = items.filter((i) => !isExpired(i));
-    const active = visible
-      .filter((i) => ACTIVE_STATUSES.has(i.status))
-      .sort((a, b) => subrunIndex(a) - subrunIndex(b));
-    const terminal = visible
-      .filter((i) => !ACTIVE_STATUSES.has(i.status))
-      .sort((a, b) => subrunIndex(a) - subrunIndex(b));
-    return [...active, ...terminal];
+    return visible.sort((a, b) => {
+      const ta = a.started_at || 0;
+      const tb = b.started_at || 0;
+      if (ta !== tb) return ta - tb;
+      return subrunIndex(a) - subrunIndex(b);
+    });
   }
 
   // Dem so active (khong tinh done/error/stuck da het han).
@@ -582,7 +582,15 @@
     subrunState.snapshot = snap;
     subrunState.items = items;
 
+    // Giu vi tri scroll: neu user dang o gan day (hoac list moi) -> auto-scroll
+    // xuong cuoi de thay running moi nhat, giong logs terminal.
+    const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+
     list.innerHTML = items.map(subrunRowHtml).join("");
+
+    if (wasNearBottom) {
+      list.scrollTop = list.scrollHeight;
+    }
   }
 
   // Cap nhat text elapsed cho tung row dang active, KHONG rebuild DOM.
