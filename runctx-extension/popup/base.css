@@ -365,6 +365,19 @@ body {
   color: var(--text);
 }
 
+.title-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-logo {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: block;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
