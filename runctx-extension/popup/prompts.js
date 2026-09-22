@@ -10,7 +10,7 @@ GREETING:
 
 DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]}
+1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
 3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
@@ -21,6 +21,7 @@ QUY TẮC:
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
+- Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
 
 SEARCH DISCIPLINE (khi investigate):
@@ -48,7 +49,7 @@ GREETING:
 
 DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]}
+1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
 3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
@@ -59,6 +60,7 @@ QUY TẮC:
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
+- Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
 
 SEARCH DISCIPLINE (khi investigate):
@@ -100,7 +102,7 @@ GREETING:
 
 DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]}
+1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
 
 QUY TẮC:
@@ -109,6 +111,7 @@ QUY TẮC:
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
+- Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
 
 SEARCH DISCIPLINE (khi investigate):
@@ -163,7 +166,7 @@ VÍ DỤ SWITCH:
 {"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\\n\\nISSUES FOUND:\\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\\n\\nPASSED CHECKS:\\n- Cấu trúc file đúng quy định\\n- Không lộ secret\\n\\nREVIEW CONCLUSION:\\n- Cần fix các issue trên rồi gửi lại review."}`;
 const PAYLOAD_SKILL_CONTENT = `DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]}
+1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
 3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối`;
