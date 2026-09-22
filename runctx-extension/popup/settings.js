@@ -423,10 +423,50 @@ async function resetTrackedPayloadIds() {
   if (keys.length) await chrome.storage.local.remove(keys);
 }
 
+function renderPayloadIdsList(ids, listEl) {
+  if (!ids.length) {
+    listEl.innerHTML =
+      '<span style="color:var(--text-muted);font-size:11px">Queue is empty.</span>';
+    return;
+  }
+  listEl.innerHTML =
+    '<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">' +
+    ids.length +
+    " / 100 entries tracked (oldest → newest):</div>" +
+    '<pre style="font-size:10px;line-height:1.5;max-height:160px;overflow-y:auto;' +
+    'background:var(--bg-secondary,#1e1e1e);padding:6px 8px;border-radius:4px;margin:0">' +
+    ids
+      .map((id, i) => {
+        const isIdKey = id.startsWith("id:");
+        const val = id.replace(/^(id:|h:)/, "");
+        const prefix = isIdKey
+          ? '<span style="color:#7ec8a0">id</span>'
+          : '<span style="color:#888"> h</span>';
+        const num = String(i + 1).padStart(3, " ");
+        return '<span style="color:var(--text-muted)">' + num + ".</span> " + prefix + ":" + val;
+      })
+      .join("\n") +
+    "</pre>";
+}
+
+// Chuan hoa input search thanh key dang "id:<n>" hoac "h:<hash>".
+// Ho tro: "123", "id:123", "h:abc", "abc" (-> h:abc).
+function normalizeSearchQuery(raw) {
+  const q = String(raw || "").trim();
+  if (!q) return { key: "", kind: "empty" };
+  const lower = q.toLowerCase();
+  if (lower.startsWith("id:")) return { key: "id:" + q.slice(3).trim(), kind: "id" };
+  if (lower.startsWith("h:")) return { key: "h:" + q.slice(2).trim(), kind: "hash" };
+  if (/^\d+$/.test(q)) return { key: "id:" + q, kind: "id" };
+  return { key: "h:" + q, kind: "hash" };
+}
+
 function setupPayloadQueueControls() {
   const viewBtn = document.getElementById("viewPayloadIdsBtn");
   const resetBtn = document.getElementById("resetPayloadQueueBtn");
   const listEl = document.getElementById("payloadIdsList");
+  const searchInput = document.getElementById("payloadIdSearchInput");
+  const searchBtn = document.getElementById("searchPayloadIdBtn");
   if (!viewBtn || !resetBtn || !listEl) return;
 
   let isOpen = false;
@@ -439,31 +479,7 @@ function setupPayloadQueueControls() {
       return;
     }
     const ids = await getTrackedPayloadIds();
-    if (!ids.length) {
-      listEl.innerHTML =
-        '<span style="color:var(--text-muted);font-size:11px">Queue is empty.</span>';
-    } else {
-      listEl.innerHTML =
-        '<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">' +
-        ids.length +
-        " / 100 entries tracked (oldest → newest):</div>" +
-        '<pre style="font-size:10px;line-height:1.5;max-height:160px;overflow-y:auto;' +
-        'background:var(--bg-secondary,#1e1e1e);padding:6px 8px;border-radius:4px;margin:0">' +
-        ids
-          .map((id, i) => {
-            const isIdKey = id.startsWith("id:");
-            const val = id.replace(/^(id:|h:)/, "");
-            const prefix = isIdKey
-              ? '<span style="color:#7ec8a0">id</span>'
-              : '<span style="color:#888"> h</span>';
-            const num = String(i + 1).padStart(3, " ");
-            return (
-              '<span style="color:var(--text-muted)">' + num + ".</span> " + prefix + ":" + val
-            );
-          })
-          .join("\n") +
-        "</pre>";
-    }
+    renderPayloadIdsList(ids, listEl);
     listEl.style.display = "block";
     viewBtn.textContent = "Hide";
     isOpen = true;
@@ -478,6 +494,60 @@ function setupPayloadQueueControls() {
     viewBtn.textContent = "View";
     isOpen = false;
   });
+
+  async function runSearch() {
+    if (!searchInput) return;
+    const { key, kind } = normalizeSearchQuery(searchInput.value);
+    if (kind === "empty") {
+      // O trong -> hien lai danh sach binh thuong nhu View IDs.
+      const ids = await getTrackedPayloadIds();
+      renderPayloadIdsList(ids, listEl);
+      listEl.style.display = "block";
+      isOpen = true;
+      viewBtn.textContent = "Hide";
+      return;
+    }
+
+    const ids = await getTrackedPayloadIds();
+    const exactIdx = ids.indexOf(key);
+    const found = exactIdx !== -1;
+
+    // Search ra dung 1 dong: key vua nhap + trang thai found/not found.
+    // Khong hien related matches / banner roi.
+    const val = key.replace(/^(id:|h:)/, "");
+    const prefix = key.startsWith("id:")
+      ? '<span style="color:#7ec8a0">id</span>'
+      : '<span style="color:#888"> h</span>';
+    const status = found
+      ? '<span style="color:#7ec8a0;margin-left:8px">✓ found #' +
+        (exactIdx + 1) +
+        " / " +
+        ids.length +
+        "</span>"
+      : '<span style="color:#e06c6c;margin-left:8px">✗ not found</span>';
+
+    listEl.innerHTML =
+      '<pre style="font-size:10px;line-height:1.5;background:var(--bg-secondary,#1e1e1e);' +
+      'padding:6px 8px;border-radius:4px;margin:0;white-space:pre-wrap;word-break:break-all">' +
+      prefix +
+      ":" +
+      val +
+      status +
+      "</pre>";
+    listEl.style.display = "block";
+    viewBtn.textContent = "Hide";
+    isOpen = true;
+  }
+
+  if (searchBtn) searchBtn.addEventListener("click", runSearch);
+  if (searchInput) {
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearch();
+      }
+    });
+  }
 }
 
 // Expose to window for other scripts
