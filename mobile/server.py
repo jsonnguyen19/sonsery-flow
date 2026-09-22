@@ -67,7 +67,10 @@ def lan_ip() -> str:
 
 
 def qr_ascii(url: str) -> str:
-    """QR ASCII nếu lib `qrcode` có sẵn, ngược lại trả chuỗi rỗng.
+    """QR ASCII gọn (nửa block) nếu lib `qrcode` có sẵn, ngược lại trả chuỗi rỗng.
+
+    Dùng ký tự nửa khối (▀ ▄ █ space) để gộp 2 hàng QR thành 1 dòng text,
+    nhờ vậy QR nhỏ bằng một nửa so với cách in 2 ký tự mỗi cell.
 
     Không bắt buộc cài — chỉ là tiện ích console.
     """
@@ -78,10 +81,21 @@ def qr_ascii(url: str) -> str:
     qr = qrcode.QRCode(border=1)
     qr.add_data(url)
     qr.make(fit=True)
-    buf: list[str] = []
     matrix = qr.get_matrix()
-    for row in matrix:
-        buf.append("".join("██" if cell else "  " for cell in row))
+
+    # Gộp 2 hàng thành 1 dòng: mỗi cặp (top, bottom) -> 1 ký tự.
+    # top/bottom là ô đen? -> block tương ứng.
+    #   █ : cả 2 đen
+    #   ▀ : chỉ top đen
+    #   ▄ : chỉ bottom đen
+    #   ' ': cả 2 trắng
+    chars = {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}
+    rows = len(matrix)
+    buf: list[str] = []
+    for y in range(0, rows, 2):
+        top = matrix[y]
+        bottom = matrix[y + 1] if y + 1 < rows else [False] * len(top)
+        buf.append("".join(chars[(bool(t), bool(b))] for t, b in zip(top, bottom)))
     return "\n".join(buf)
 
 
