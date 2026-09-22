@@ -89,7 +89,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
                     for seg in segments:
                         if not seg:
                             continue
-                        if seg.startswith("Running runctx ["):
+                        if seg.startswith("running runctx ["):
                             continue
                         append_log(seg)
                 except Exception:
@@ -122,7 +122,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
                 # Progress bar: [████████░░░░░░] 10s
                 filled = int((elapsed % 60) / 60 * bar_length)
                 bar = "█" * filled + "░" * (bar_length - filled)
-                print(f"\rRunning runctx [{bar}] {elapsed}s", end="", flush=True)
+                print(f"\rrunning runctx [{bar}] {elapsed}s", end="", flush=True)
                 last_update = now
 
             time.sleep(0.05)
@@ -142,9 +142,9 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         output_thread.join(timeout=2)
 
         elapsed = int(time.time() - started_at)
-        print(f"\rRunning runctx done ({elapsed}s, exit={process.returncode}).")
+        print(f"\rrunning runctx done ({elapsed}s, exit={process.returncode}).")
         print()
-        append_log(f"Running runctx done ({elapsed}s, exit={process.returncode}).")
+        append_log(f"running runctx done ({elapsed}s, exit={process.returncode}).")
 
         # Read output from the output file
         try:

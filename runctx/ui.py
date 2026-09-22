@@ -13,6 +13,7 @@ import os
 import sys
 
 from .state import append_log
+from .utils.output import lowercase_first
 
 # ============ COLOR DETECTION ============
 
@@ -151,7 +152,12 @@ def print_result_footer() -> None:
 
 
 def _print_with_icon(icon: str, color: str, msg: str) -> None:
-    """In 1 dong voi icon + mau (dung chung cho error/warn/info/success)."""
+    """In 1 dong voi icon + mau (dung chung cho error/warn/info/success).
+
+    Tu dong ha chu cai dau cua `msg` xuong chu thuong (tru khi msg bat dau
+    bang identifier/path/JSON/ACRONYM — xem `lowercase_first`).
+    """
+    msg = lowercase_first(msg)
     print(f"{color}   {icon} {msg}{C.RESET}")
     _log(f"{icon} {msg}")
 

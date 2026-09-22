@@ -20,7 +20,7 @@ import subprocess
 from typing import List, Optional, Tuple
 
 from . import subruns
-from .utils.output import normalize_output
+from .utils.output import lowercase_first, normalize_output
 
 # Pattern nhan dien command can Node runtime. Neu match -> phai source NVM.
 # Word-boundary de tranh match nham (vd 'nodemon' cung match 'node' neu khong \b).
@@ -103,7 +103,9 @@ def _run_popen(
     assert process.stdout is not None
     try:
         for line in process.stdout:
-            print(line, end="")
+            # Console: ha chu cai dau xuong chu thuong cho de doc.
+            # Giu nguyen `line` goc trong chunks -> khong pha du lieu tra ve.
+            print(lowercase_first(line), end="")
             chunks.append(line)
     finally:
         code = process.wait()
