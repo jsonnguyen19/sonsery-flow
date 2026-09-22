@@ -869,26 +869,21 @@ button {
 }
 .term-dim {
   color: var(--text-mute);
-  padding-left: 8px;
 }
 .term-ok {
   color: var(--accent-2);
-  padding-left: 8px;
 }
 .term-ok::first-letter {
   color: var(--accent-2);
 }
 .term-step {
   color: var(--accent-2);
-  padding-left: 8px;
 }
 .term-info {
   color: var(--text-dim);
-  padding-left: 8px;
 }
 .term-sub {
   color: var(--text-mute);
-  padding-left: 24px;
   font-size: 12px;
 }
 
