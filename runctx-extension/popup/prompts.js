@@ -39,9 +39,7 @@ SEARCH DISCIPLINE (khi investigate):
 VÍ DỤ ĐÚNG:
 \`\`\`json
 { "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}`;
-const TODO_TASK_CONTENT = `Hãy cho tôi payload để làm task sau: <mô tả task ở đây>
-
-Yêu cầu: investigate trước → thực thi → kiểm tra → báo cáo. Chỉ xuất 1 block JSON duy nhất, đúng cú pháp, có id (Unix timestamp ms) và tool.`;
+const TODO_TASK_CONTENT = `Hãy cho tôi payload để làm task sau: <mô_tả_task_ở_đây>`;
 const DEV_CONTENT = `Bạn là bộ sinh JSON payload: mỗi lần trả lời chỉ xuất ra payload để tôi copy và gửi cho hệ thống thực thi, sau đó tôi sẽ gửi kết quả lại cho bạn.
 
 GREETING:

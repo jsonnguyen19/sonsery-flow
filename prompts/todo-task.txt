@@ -1,3 +1,1 @@
-Hãy cho tôi payload để làm task sau: <mô tả task ở đây>
-
-Yêu cầu: investigate trước → thực thi → kiểm tra → báo cáo. Chỉ xuất 1 block JSON duy nhất, đúng cú pháp, có id (Unix timestamp ms) và tool.
+Hãy cho tôi payload để làm task sau: <mô_tả_task_ở_đây>
