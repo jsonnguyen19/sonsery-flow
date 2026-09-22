@@ -1,5 +1,7 @@
 """Output normalization helpers."""
 
+from __future__ import annotations
+
 from ..constants import MAX_COMMAND_OUTPUT_CHARS
 
 
