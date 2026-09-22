@@ -629,7 +629,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (this.loaded && !force) return;
       this.loading = true;
       try {
-        const res = await this.rpcFn("tree", { path: this.promptDir });
+        // root="package": prompts/ la tai nguyen cua chinh tool, phai luon
+        // lay tu tool root bat ke watchctx dang o pwd nao.
+        const res = await this.rpcFn("tree", { path: this.promptDir, root: "package" });
         const entry = unwrapRpcEntry(res);
         const entries = entry?.entries;
         if (Array.isArray(entries)) {
@@ -807,7 +809,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
       // Cwd co the da doi (watchctx) tu lan mo truoc -> force reload index.
       // Chi lam khi transition closed->open de tranh spam RPC moi keystroke.
-      if (!wasVisible) {
+      // Reload index khi:
+      // - transition closed->open (cwd co the da doi giua 2 lan mo), hoac
+      // - kind doi (@ <-> @@) khi dropdown dang mo.
+      // KHONG reload khi dropdown da mo san cung kind: tranh vong lap
+      // reload->onReady->_refreshDropdownIfActive->_openDropdown->reload
+      // (gay ket "Loading…" khi prompts/ khong ton tai o pwd moi).
+      if (!wasVisible || kind !== this._savedKind) {
         if (isPrompt) this.promptIndex?.reload?.();
         else this.index?.reload?.();
       }
@@ -1084,7 +1092,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const fullPath = this.promptIndex.pathOf(name);
       let content = "";
       try {
-        const res = await this.rpcFn("read", { path: fullPath });
+        const res = await this.rpcFn("read", { path: fullPath, root: "package" });
         const entry = unwrapRpcEntry(res);
         if (!entry?.success) {
           window.__RUNCTX__.showToast?.(`Cannot read prompt ${name}`, "warn");

@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional, Tuple
 from .constants import RPC_TOOLS
 from .dispatcher import process_payload
 from .root import get_base_root as _get_base_root
+from .root import get_package_root as _get_package_root
 from .root import get_project_root as _get_project_root
 from .root import is_global_access_enabled as _is_global_access_enabled
 from .utils.fs import EXCLUDED_DIRS
@@ -29,6 +30,7 @@ class RpcError(Exception):
 
 
 def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
+    # (base_root duoc caller truyen theo root_kind: package -> PACKAGE_ROOT)
     """Validate + resolve path trong root. Trả ABSOLUTE path đã resolve.
 
     base_root: root de resolve (mac dinh = _get_project_root(), tuc active root).
@@ -83,16 +85,25 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
 
 
 def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
-    """Validate moi truong 'path' trong params theo tool."""
+    """Validate moi truong 'path' trong params theo tool.
+
+    root="package": validate boundary theo PACKAGE_ROOT (tool root), dung cho
+    tai nguyen cua tool nhu prompts/. Cac tool doc (read/list/tree/stat/search)
+    deu ho tro param nay; git/git_write/roots/git_root thi khong (luon project).
+    """
     if tool == "git_root":
         # git_root chon sub-root TRONG base root (chua ap active-root),
         # nen validate phai resolve theo base root, khong theo active root.
         if "path" in params:
             _resolve_within_root(params["path"], base_root=_get_base_root())
         return
-    # Cac tool khac dung truong 'path' — resolve theo active root.
+    # Cac tool khac dung truong 'path' — resolve theo active root (mac dinh),
+    # tru khi params['root'] == 'package' thi resolve theo PACKAGE_ROOT.
     if "path" in params:
-        _resolve_within_root(params["path"])
+        if params.get("root") == "package":
+            _resolve_within_root(params["path"], base_root=_get_package_root())
+        else:
+            _resolve_within_root(params["path"])
 
 
 # ============ REQUEST VALIDATION ============

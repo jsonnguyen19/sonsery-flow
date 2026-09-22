@@ -128,12 +128,27 @@ def clear_global_access() -> None:
         pass
 
 
-def resolve_tool_path(value: str) -> Path:
+def get_package_root() -> Path:
+    """Root cua chinh package tool (noi chua runctx/, prompts/, ...).
+
+    Khac get_project_root(): KHONG phu thuoc watchctx.pwd hay active-root.
+    Dung cho cac tai nguyen thuoc ve ban than tool (vd: prompts/ templates),
+    phai luon lay tu tool root du watchctx dang chay o pwd nao.
+    """
+    return PACKAGE_ROOT
+
+
+def resolve_tool_path(value: str, root_kind: str = "project") -> Path:
     """Resolve path cho tool file (stat/read/list/tree/search).
 
-    - Global Access OFF: ghep vao project root → path relative trong pwd.
+    root_kind:
+    - "project" (mac dinh): resolve theo project root (pwd/active-root).
+    - "package": resolve theo PACKAGE_ROOT (tool root), KHONG phu thuoc pwd.
+      Dung cho tai nguyen cua tool (vd: prompts/).
+
+    Global Access OFF: ghep vao root tuong ung → path relative trong root.
       Absolute/'..' se bi caller (safe_path / _resolve_within_root) chan.
-    - Global Access ON: tra Path(value).expanduser().resolve() — ho tro
+    Global Access ON: tra Path(value).expanduser().resolve() — ho tro
       ca '~', absolute, '..', va file ngoai pwd.
 
     Luu y ve error handling: ham nay CO THE raise OSError tu resolve() khi
@@ -147,4 +162,5 @@ def resolve_tool_path(value: str) -> Path:
     """
     if is_global_access_enabled():
         return Path(value).expanduser().resolve()
-    return get_project_root() / value
+    base = get_package_root() if root_kind == "package" else get_project_root()
+    return base / value

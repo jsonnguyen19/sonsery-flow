@@ -21,6 +21,9 @@ from .root import (
     get_base_root as _get_base_root,
 )
 from .root import (
+    get_package_root as _get_package_root,
+)
+from .root import (
     get_project_root as _get_project_root,
 )
 from .root import (
@@ -44,6 +47,17 @@ MAX_SEARCH_MATCHES = 200
 # Ref (hash/branch/tag) cho git show — chi cho ky tu an toan, khong bat dau bang
 # '-', khong chua '..' de tranh argument injection / path traversal.
 _GIT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
+
+
+def _root_kind(params: dict[str, Any]) -> str:
+    """Doc param 'root' tu request. Tra 'package' hoac 'project' (mac dinh).
+
+    Dung cho cac tool doc co the phuc vu tai nguyen cua tool (prompts/) —
+    phai resolve theo PACKAGE_ROOT thay vi project root (pwd/active-root).
+    Gia tri la khac → coi nhu 'project' (backward-compat).
+    """
+    value = params.get("root")
+    return "package" if value == "package" else "project"
 
 
 def _is_safe_git_ref(ref: str) -> bool:
@@ -249,7 +263,7 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
     params: {path: str}
     """
     rel = str(params.get("path", "."))
-    path = _resolve_tool_path(rel)
+    path = _resolve_tool_path(rel, _root_kind(params))
 
     if not path.exists():
         return [{"path": rel, "success": False, "error": f"not found: {rel}"}]
@@ -313,10 +327,16 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     """
     rel = str(params.get("path", "."))
     recursive = bool(params.get("recursive", False))
+    root_kind = _root_kind(params)
     # Base de tinh entries relative: project root khi global off, chinh `root`
     # khi global on (vi root co the nam ngoai project root).
-    root = _resolve_tool_path(rel)
-    display_root = root if _is_global_access_enabled() else _get_project_root()
+    root = _resolve_tool_path(rel, root_kind)
+    if _is_global_access_enabled():
+        display_root = root
+    elif root_kind == "package":
+        display_root = _get_package_root()
+    else:
+        display_root = _get_project_root()
 
     if not root.exists() or not root.is_dir():
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
@@ -365,19 +385,20 @@ def handle_search(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     rel = str(params.get("path", "."))
     mode = str(params.get("mode", "content"))
-    root = _resolve_tool_path(rel)
+    root_kind = _root_kind(params)
+    root = _resolve_tool_path(rel, root_kind)
 
     if not root.exists():
         return [{"query": query, "success": False, "error": f"path not found: {rel}"}]
 
     if mode == "name":
-        return _search_by_name(query, rel)
+        return _search_by_name(query, rel, root_kind)
     if mode == "content":
         return _search_by_content(query, rel)
     return [{"query": query, "success": False, "error": f"unknown search mode: {mode}"}]
 
 
-def _search_by_name(query: str, rel: str) -> list[dict[str, Any]]:
+def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[dict[str, Any]]:
     """Glob theo ten, gioi han so match.
 
     Behavior ve format cua matches:
@@ -390,8 +411,13 @@ def _search_by_name(query: str, rel: str) -> list[dict[str, Any]]:
     """
     from .utils.fs import EXCLUDED_DIRS
 
-    root = _resolve_tool_path(rel)
-    display_root = root if _is_global_access_enabled() else _get_project_root()
+    root = _resolve_tool_path(rel, root_kind)
+    if _is_global_access_enabled():
+        display_root = root
+    elif root_kind == "package":
+        display_root = _get_package_root()
+    else:
+        display_root = _get_project_root()
     matches: list[str] = []
     truncated = False
 
@@ -685,7 +711,7 @@ def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
     from .utils.output import normalize_output
 
     rel = str(params.get("path", ""))
-    path = _resolve_tool_path(rel)
+    path = _resolve_tool_path(rel, _root_kind(params))
 
     if not path.exists():
         return [{"path": rel, "success": False, "error": f"File not found: {rel}"}]
