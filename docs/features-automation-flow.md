@@ -64,7 +64,7 @@ Người dùng không cần thao tác tay nếu automation ON; chế độ manua
 AI (đã được inject `agentctx` / `dev` / `reviewer`) sinh **đúng 1 block JSON** trong message:
 
 ```json
-{ "id": 1760000000000, "tool": "shell", "commands": ["ls"] }
+{ "id": <unix_ms_now>, "tool": "shell", "commands": ["ls"] }
 ```
 
 Quy tắc (xem `prompts/agentctx.txt`):

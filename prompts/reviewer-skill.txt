@@ -31,4 +31,4 @@ CHECKLIST ISSUES FORMAT:
 
 VÍ DỤ SWITCH:
 ```json
-{"id":1760000000000,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\n\nISSUES FOUND:\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\n\nPASSED CHECKS:\n- Cấu trúc file đúng quy định\n- Không lộ secret\n\nREVIEW CONCLUSION:\n- Cần fix các issue trên rồi gửi lại review."}
+{"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\n\nISSUES FOUND:\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\n\nPASSED CHECKS:\n- Cấu trúc file đúng quy định\n- Không lộ secret\n\nREVIEW CONCLUSION:\n- Cần fix các issue trên rồi gửi lại review."}

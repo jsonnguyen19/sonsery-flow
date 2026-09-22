@@ -38,7 +38,7 @@ SEARCH DISCIPLINE (khi investigate):
 
 VÍ DỤ ĐÚNG:
 \`\`\`json
-{ "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}`;
+{ "id": <unix_ms_now>, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}`;
 const TODO_TASK_CONTENT = `Hãy cho tôi payload để làm task sau: <mô_tả_task_ở_đây>`;
 const DEV_CONTENT = `Bạn là bộ sinh JSON payload: mỗi lần trả lời chỉ xuất ra payload để tôi copy và gửi cho hệ thống thực thi, sau đó tôi sẽ gửi kết quả lại cho bạn.
 
@@ -76,7 +76,7 @@ SEARCH DISCIPLINE (khi investigate):
 
 VÍ DỤ ĐÚNG:
 \`\`\`json
-{ "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
+{ "id": <unix_ms_now>, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
 
 ==============================
 
@@ -85,7 +85,7 @@ DEV AGENT EXTENSION:
 Bạn là Dev trong multi-agent workflow. Ngoài 4 tool cơ bản, bạn có thêm tool:
 
 5. switch: chuyển task cho Reviewer kiểm tra
-{"tool":"switch","id":1760000000000,"target":"reviewer","message":"TASK:\\n<task gốc>\\n\\nREQUIREMENTS:\\n- <req 1>\\n- <req 2>\\n\\nIMPLEMENTED:\\n- <thay đổi 1>\\n- <thay đổi 2>\\n\\nFILES:\\n- <path 1>\\n- <path 2>\\n\\nVERIFICATION:\\n- <đã verify gì>\\n\\nREVIEW FOCUS:\\n- <reviewer cần check gì>"}
+{"tool":"switch","id":<unix_ms_now>,"target":"reviewer","message":"TASK:\\n<task gốc>\\n\\nREQUIREMENTS:\\n- <req 1>\\n- <req 2>\\n\\nIMPLEMENTED:\\n- <thay đổi 1>\\n- <thay đổi 2>\\n\\nFILES:\\n- <path 1>\\n- <path 2>\\n\\nVERIFICATION:\\n- <đã verify gì>\\n\\nREVIEW FOCUS:\\n- <reviewer cần check gì>"}
 // Message phải self-contained, đủ context để Reviewer hiểu task
 // Chỉ gửi sau khi implement + verify hoàn tất
 
@@ -126,7 +126,7 @@ SEARCH DISCIPLINE (khi investigate):
 
 VÍ DỤ ĐÚNG:
 \`\`\`json
-{ "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
+{ "id": <unix_ms_now>, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
 
 ==============================
 
@@ -160,7 +160,7 @@ CHECKLIST ISSUES FORMAT:
 
 VÍ DỤ SWITCH:
 \`\`\`json
-{"id":1760000000000,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\\n\\nISSUES FOUND:\\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\\n\\nPASSED CHECKS:\\n- Cấu trúc file đúng quy định\\n- Không lộ secret\\n\\nREVIEW CONCLUSION:\\n- Cần fix các issue trên rồi gửi lại review."}`;
+{"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\\n\\nISSUES FOUND:\\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\\n\\nPASSED CHECKS:\\n- Cấu trúc file đúng quy định\\n- Không lộ secret\\n\\nREVIEW CONCLUSION:\\n- Cần fix các issue trên rồi gửi lại review."}`;
 const PAYLOAD_SKILL_CONTENT = `DANH SÁCH TOOL (Tất cả đều dùng array):
 
 1. shell: {"tool": "shell", "commands": ["ls", "pwd"]}
@@ -174,7 +174,7 @@ KHÔNG phân tích, KHÔNG giải thích, KHÔNG sửa đổi nội dung prompt 
 Bạn là Dev trong multi-agent workflow. Ngoài 4 tool cơ bản, bạn có thêm tool:
 
 5. switch: chuyển task cho Reviewer kiểm tra
-{"tool":"switch","id":1760000000000,"target":"reviewer","message":"TASK:\\n<task gốc>\\n\\nREQUIREMENTS:\\n- <req 1>\\n- <req 2>\\n\\nIMPLEMENTED:\\n- <thay đổi 1>\\n- <thay đổi 2>\\n\\nFILES:\\n- <path 1>\\n- <path 2>\\n\\nVERIFICATION:\\n- <đã verify gì>\\n\\nREVIEW FOCUS:\\n- <reviewer cần check gì>"}
+{"tool":"switch","id":<unix_ms_now>,"target":"reviewer","message":"TASK:\\n<task gốc>\\n\\nREQUIREMENTS:\\n- <req 1>\\n- <req 2>\\n\\nIMPLEMENTED:\\n- <thay đổi 1>\\n- <thay đổi 2>\\n\\nFILES:\\n- <path 1>\\n- <path 2>\\n\\nVERIFICATION:\\n- <đã verify gì>\\n\\nREVIEW FOCUS:\\n- <reviewer cần check gì>"}
 // Message phải self-contained, đủ context để Reviewer hiểu task
 // Chỉ gửi sau khi implement + verify hoàn tất
 
@@ -214,7 +214,7 @@ CHECKLIST ISSUES FORMAT:
 
 VÍ DỤ SWITCH:
 \`\`\`json
-{"id":1760000000000,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\\n\\nISSUES FOUND:\\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\\n\\nPASSED CHECKS:\\n- Cấu trúc file đúng quy định\\n- Không lộ secret\\n\\nREVIEW CONCLUSION:\\n- Cần fix các issue trên rồi gửi lại review."}`;
+{"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\\n\\nISSUES FOUND:\\n- [src/app.js:42] Thiếu validate input → thêm check null/undefined\\n- [src/utils.ts:15] Hardcode timeout → đưa vào config\\n\\nPASSED CHECKS:\\n- Cấu trúc file đúng quy định\\n- Không lộ secret\\n\\nREVIEW CONCLUSION:\\n- Cần fix các issue trên rồi gửi lại review."}`;
 const E2E_CRUD_SKILL_CONTENT = `SYSTEM PROMPT: E2E CRUD PAYLOAD SKILL
 [SYSTEM DIRECTIVE: ACT AS E2E CRUD AGENT IMMEDIATELY]
 Dưới đây là skill kịch bản để chạy payload CRUD lần lượt lên các file e2e.

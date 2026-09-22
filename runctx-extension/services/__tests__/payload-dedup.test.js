@@ -93,7 +93,7 @@ function loadDedupHarness() {
 describe("computePayloadKey", () => {
   it("uses id when present (integer as string)", () => {
     const h = loadDedupHarness();
-    expect(h.computePayloadKey("ignored", "1760000000000")).toBe("id:1760000000000");
+    expect(h.computePayloadKey("ignored", "<unix_ms_now>")).toBe("id:<unix_ms_now>");
   });
 
   it("uses id when present (number)", () => {

@@ -34,4 +34,4 @@ SEARCH DISCIPLINE (khi investigate):
 
 VÍ DỤ ĐÚNG:
 ```json
-{ "id": 1760000000000, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
+{ "id": <unix_ms_now>, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}

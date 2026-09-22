@@ -34,7 +34,7 @@ Luồng switch dùng chung pipeline với automation payload (clipboard → watc
 - Định dạng switch:
 
 ```json
-{"id":1760000000000,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\n\nISSUES FOUND:\n- [src/app.js:42] ...\n\nPASSED CHECKS:\n- ...\n\nREVIEW CONCLUSION:\n- ..."}
+{"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\n\nISSUES FOUND:\n- [src/app.js:42] ...\n\nPASSED CHECKS:\n- ...\n\nREVIEW CONCLUSION:\n- ..."}
 ```
 
 ---
@@ -44,7 +44,7 @@ Luồng switch dùng chung pipeline với automation payload (clipboard → watc
 Shape:
 
 ```json
-{ "id": 1760000000000, "tool": "switch", "target": "dev|reviewer", "message": "<self-contained>" }
+{ "id": <unix_ms_now>, "tool": "switch", "target": "dev|reviewer", "message": "<self-contained>" }
 ```
 
 - `id` bắt buộc (dùng làm hash dedup).

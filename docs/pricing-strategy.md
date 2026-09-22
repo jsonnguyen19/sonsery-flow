@@ -200,7 +200,7 @@ Danh sách này là nguồn sự thật duy nhất cho ranh giới Free/Pro; m�
     "key": "SF-PR-xxxx-xxxx",
     "plan": "pro",
     "status": "active",
-    "lastCheck": 1760000000000,
+    "lastCheck": <unix_ms_now>,
     "expiresAt": null,
     "instanceId": "abc-123"
   }
