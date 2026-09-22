@@ -104,6 +104,18 @@ def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
             _resolve_within_root(params["path"], base_root=_get_package_root())
         else:
             _resolve_within_root(params["path"])
+    # write/replace nhan mang 'files': [{path, content|search/replace}].
+    # Validate tung path trong mang theo active root.
+    if tool in ("write", "replace"):
+        files = params.get("files")
+        if not isinstance(files, list):
+            raise RpcError(400, "'files' must be an array")
+        for idx, item in enumerate(files):
+            if not isinstance(item, dict):
+                raise RpcError(400, f"files[{idx}] must be an object")
+            if "path" not in item:
+                raise RpcError(400, f"files[{idx}] missing 'path'")
+            _resolve_within_root(item["path"])
 
 
 # ============ REQUEST VALIDATION ============

@@ -66,8 +66,9 @@ def _rpc(req):
         ("params_override_id", {"id": 1, "tool": "git", "params": {"id": 2}}, 400),
         ("params_override_tool", {"id": 1, "tool": "git", "params": {"tool": "x"}}, 400),
         ("disallowed_shell", {"id": 1, "tool": "shell"}, 403),
-        ("disallowed_write", {"id": 1, "tool": "write"}, 403),
         ("disallowed_replace", {"id": 1, "tool": "replace"}, 403),
+        ("write_missing_files", {"id": 1, "tool": "write", "params": {}}, 400),
+        ("write_bad_files", {"id": 1, "tool": "write", "params": {"files": "x"}}, 400),
         ("unknown_tool", {"id": 1, "tool": "nope"}, 403),
         ("path_absolute", {"id": 1, "tool": "stat", "params": {"path": "/etc/passwd"}}, 400),
         ("path_traversal", {"id": 1, "tool": "stat", "params": {"path": "../secret"}}, 400),
@@ -89,10 +90,11 @@ def test_valid_request_echoes_id():
     assert "success" in body and "data" in body and "error" in body
 
 
-def test_rpc_tools_does_not_include_write_tools():
+def test_rpc_tools_excludes_dangerous_tools():
+    # write duoc mo cho edit-in-tree; shell/replace van bi chan qua RPC.
     assert "shell" not in watchctx.RPC_TOOLS
-    assert "write" not in watchctx.RPC_TOOLS
     assert "replace" not in watchctx.RPC_TOOLS
+    assert "write" in watchctx.RPC_TOOLS
 
 
 def test_symlink_escape_rejected(tmp_path):

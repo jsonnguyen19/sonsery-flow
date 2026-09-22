@@ -13,6 +13,7 @@ RPC_TOOLS = {
     "grep",
     "stat",
     "read",
+    "write",
     "roots",
     "git_root",
     "get_global_access",

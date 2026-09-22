@@ -65,6 +65,10 @@ window.__RUNCTX__.RpcClient = {
     return this.call("read", params);
   },
 
+  writeFile(path, content) {
+    return this.call("write", { files: [{ path, content }] });
+  },
+
   gitLog(limit = 20) {
     return this.call("git", { action: "log", limit });
   },

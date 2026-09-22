@@ -1723,3 +1723,51 @@ mark.proj-find-match.active {
   word-break: break-word;
   user-select: text;
 }
+
+/* ============================================================ */
+/* EDIT MODE                                                     */
+/* ============================================================ */
+.proj-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.proj-edit-banner {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--text-mute);
+  background: var(--code-num-bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.proj-edit-dirty {
+  color: var(--warn, #d97706);
+  font-weight: 600;
+}
+
+.proj-edit-error {
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+}
+
+.proj-edit-area {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg-0);
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}

@@ -41,6 +41,11 @@
     viewerFilePath: "",
     viewerContent: "",
     viewerHighlightQuery: null, // search highlight to restore when find closes
+    // Edit mode
+    isEditing: false,
+    editDirty: false,
+    editSaving: false,
+    editError: null, // inline save error shown in the editor banner
   };
 
   // History Navigation Stack
@@ -402,6 +407,29 @@
     btn.title = state.mdPreview ? "Show source" : "Preview Markdown";
   }
 
+  // Edit button: only for code view (not MD preview, not raw mode).
+  // Save button: only while editing.
+  function syncEditButtons() {
+    const editBtn = document.getElementById("projEditToggleBtn");
+    const saveBtn = document.getElementById("projSaveBtn");
+    const isCode = currentState && currentState.viewType === "code";
+    if (editBtn) {
+      const showEdit = isCode && !state.isEditing;
+      editBtn.style.display = showEdit ? "inline-flex" : "none";
+      editBtn.classList.toggle("active", state.isEditing);
+    }
+    if (saveBtn) {
+      saveBtn.style.display = state.isEditing ? "inline-flex" : "none";
+      saveBtn.classList.toggle("active", state.editDirty);
+      saveBtn.disabled = state.editSaving;
+      saveBtn.title = state.editSaving
+        ? "Saving..."
+        : state.editDirty
+          ? "Save changes (Ctrl+S)"
+          : "No changes";
+    }
+  }
+
   function showLoading(msg = "Loading...") {
     const vis = document.getElementById("projVisualView");
     if (vis) {
@@ -479,7 +507,12 @@
     // Hide the MD preview button for non-code views (tree, git, search...).
     if (newState.viewType !== "code") {
       syncMdToggleButton("");
+      state.isEditing = false;
+      state.editDirty = false;
+      state.editSaving = false;
+      state.editError = null;
     }
+    syncEditButtons();
   }
 
   // Push an error state so the correct sub-tab is activated and the viewer
@@ -499,6 +532,7 @@
 
   function goBack() {
     if (historyStack.length === 0) return;
+    if (!confirmLeaveEdit()) return;
     forwardStack.push(currentState);
     currentState = historyStack.pop();
     applyState(currentState);
@@ -506,6 +540,7 @@
 
   function goForward() {
     if (forwardStack.length === 0) return;
+    if (!confirmLeaveEdit()) return;
     historyStack.push(currentState);
     currentState = forwardStack.pop();
     applyState(currentState);
@@ -543,6 +578,7 @@
     } else {
       syncMdToggleButton("");
     }
+    syncEditButtons();
 
     updateNavButtons();
   }
@@ -1491,6 +1527,7 @@
   }
 
   async function loadGitCommit(ref) {
+    if (!confirmLeaveEdit()) return;
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
     if (!ref) return;
@@ -1698,6 +1735,7 @@
   }
 
   async function loadGitStashDetail(ref) {
+    if (!confirmLeaveEdit()) return;
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
     if (!ref) return;
@@ -1748,6 +1786,7 @@
 
   // Navigate into a directory: set the current root path and load that tree.
   async function navigateIntoDir(dirPath) {
+    if (!confirmLeaveEdit()) return;
     const clean = dirPath.replace(/\/$/, "");
     if (!clean) return;
     const pathInput = document.getElementById("projPathInput");
@@ -2248,6 +2287,12 @@
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
 
+    // Edit mode: render an editable textarea instead of the read-only viewer.
+    if (state.isEditing) {
+      renderEditor(filePath, content);
+      return;
+    }
+
     // Markdown preview mode — only meaningful for markdown files.
     if (state.mdPreview && isMarkdownFile(filePath)) {
       vis.innerHTML = `<div class="proj-md-preview">${renderMarkdown(content)}</div>`;
@@ -2383,9 +2428,153 @@
     return count;
   }
 
+  // ------------------------------------------------------------
+  // 5a2. EDIT MODE
+  // ------------------------------------------------------------
+
+  function renderEditBanner(filePath) {
+    const banner = document.querySelector(".proj-edit-banner");
+    if (!banner) return;
+    const dirtyBadge = state.editDirty ? ' <span class="proj-edit-dirty">● unsaved</span>' : "";
+    const errBadge = state.editError
+      ? ` <span class="proj-edit-error">⚠ ${escapeHtml(state.editError)}</span>`
+      : "";
+    banner.innerHTML = `Editing ${escapeHtml(filePath)}${dirtyBadge}${errBadge} — Ctrl+S to save, Esc to cancel`;
+  }
+
+  function renderEditor(filePath, content) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    const dirtyBadge = state.editDirty ? ' <span class="proj-edit-dirty">● unsaved</span>' : "";
+    const errBadge = state.editError
+      ? ` <span class="proj-edit-error">⚠ ${escapeHtml(state.editError)}</span>`
+      : "";
+    vis.innerHTML = `
+      <div class="proj-edit-wrap">
+        <div class="proj-edit-banner">Editing ${escapeHtml(filePath)}${dirtyBadge}${errBadge} — Ctrl+S to save, Esc to cancel</div>
+        <textarea class="proj-edit-area" id="projEditArea" spellcheck="false">${escapeHtml(content)}</textarea>
+      </div>
+    `;
+    const ta = document.getElementById("projEditArea");
+    if (ta) {
+      ta.value = content || "";
+      ta.addEventListener("input", () => {
+        const dirty = ta.value !== (state.viewerContent || "");
+        // Clear stale save error once user edits again.
+        if (state.editError) state.editError = null;
+        if (dirty !== state.editDirty) {
+          state.editDirty = dirty;
+          syncEditButtons();
+        }
+        renderEditBanner(filePath);
+      });
+      ta.focus();
+    }
+  }
+
+  function enterEditMode() {
+    if (!currentState || currentState.viewType !== "code") return;
+    // No editing inside raw mode / MD preview — switch back to source first.
+    if (state.isRawMode) return;
+    if (state.mdPreview) {
+      state.mdPreview = false;
+      syncMdToggleButton(state.viewerFilePath);
+    }
+    state.isEditing = true;
+    state.editDirty = false;
+    state.editSaving = false;
+    state.editError = null;
+    closeFindBar({ silent: true });
+    syncEditButtons();
+    renderCodeViewer(state.viewerFilePath, state.viewerContent, state.viewerHighlightQuery);
+  }
+
+  function cancelEditMode(opts = {}) {
+    if (!state.isEditing) return true;
+    if (state.editDirty && !opts.force) {
+      const ok = window.confirm("Discard unsaved changes?");
+      if (!ok) return false;
+    }
+    state.isEditing = false;
+    state.editDirty = false;
+    state.editError = null;
+    syncEditButtons();
+    if (currentState && typeof currentState.render === "function") {
+      currentState.render();
+    }
+    return true;
+  }
+
+  async function saveEdit() {
+    if (!state.isEditing) return;
+    // Guard against double-save (e.g. holding Ctrl+S) while RPC is in flight.
+    if (state.editSaving) return;
+    const ta = document.getElementById("projEditArea");
+    if (!ta) return;
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc || typeof Rpc.writeFile !== "function") return;
+    const filePath = state.viewerFilePath;
+    const newContent = ta.value;
+    state.editSaving = true;
+    state.editError = null;
+    renderEditBanner(filePath);
+    syncEditButtons();
+    try {
+      const res = await Rpc.writeFile(filePath, newContent);
+      const u = unwrapRpc(res);
+      if (u.ok) {
+        // Keep viewer state in sync with saved content.
+        state.viewerContent = newContent;
+        state.editDirty = false;
+        state.isEditing = false;
+        state.editError = null;
+      } else {
+        // Keep the editor DOM intact so the user can retry; show inline error.
+        state.editError = u.error || "Save failed";
+      }
+    } catch (e) {
+      state.editError = e.message || "Save failed";
+    } finally {
+      state.editSaving = false;
+      syncEditButtons();
+      if (!state.isEditing && currentState && typeof currentState.render === "function") {
+        // Saved: re-render read-only view with the new content.
+        currentState.render();
+      } else {
+        // Still editing (save failed): just refresh the inline banner.
+        renderEditBanner(filePath);
+      }
+    }
+  }
+
+  // Guard navigation khi đang có edit chưa lưu. Trả true nếu được phép đi tiếp.
+  function confirmLeaveEdit() {
+    if (!state.isEditing) return true;
+    // Block navigation while a save is in flight.
+    if (state.editSaving) return false;
+    if (!state.editDirty) {
+      state.isEditing = false;
+      state.editDirty = false;
+      state.editError = null;
+      syncEditButtons();
+      return true;
+    }
+    const ok = window.confirm("You have unsaved changes. Discard and leave?");
+    if (!ok) return false;
+    state.isEditing = false;
+    state.editDirty = false;
+    state.editError = null;
+    syncEditButtons();
+    return true;
+  }
+
   async function loadFileContent(filePath, highlightQuery) {
+    if (!confirmLeaveEdit()) return;
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
+    state.isEditing = false;
+    state.editDirty = false;
+    state.editError = null;
     state.activeFilePath = filePath;
 
     showLoading(`Opening ${filePath}...`);
@@ -2413,7 +2602,7 @@
           viewType: "code",
           filePath: filePath,
           highlightQuery: hq,
-          render: () => renderCodeViewer(filePath, content, hq),
+          render: () => renderCodeViewer(filePath, state.viewerContent, hq),
           rawText: JSON.stringify(res, null, 2),
           copiedText: content,
         });
@@ -2724,6 +2913,8 @@
     document.querySelectorAll(".proj-subtab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const panel = btn.getAttribute("data-panel");
+        // If editing with unsaved changes, ask before leaving the viewer.
+        if (panel !== "viewer" && !confirmLeaveEdit()) return;
         if (panel === "git") {
           loadGitStatus(false);
         } else if (panel === "files") {
@@ -2760,33 +2951,42 @@
       });
     });
 
-    // Git action buttons — track active
+    // Git action buttons — track active. Guard unsaved edits before leaving viewer.
     document.getElementById("projGitStatusBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       setGitActiveBtn("projGitStatusBtn");
       loadGitStatus(true);
     });
     document.getElementById("projGitDiffBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       setGitActiveBtn("projGitDiffBtn");
       loadGitDiff("", { all: true });
     });
     document.getElementById("projGitLogBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       setGitActiveBtn("projGitLogBtn");
       loadGitLog(true);
     });
     document.getElementById("projGitBranchBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       setGitActiveBtn("projGitBranchBtn");
       loadGitBranch();
     });
     document.getElementById("projGitStashBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       setGitActiveBtn("projGitStashBtn");
       loadGitStash(true);
     });
 
     // Tree action & depth buttons
-    document.getElementById("projTreeBtn")?.addEventListener("click", () => loadFileTree(true));
+    document.getElementById("projTreeBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
+      loadFileTree(true);
+    });
     document.getElementById("projPathInput")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
+        if (!confirmLeaveEdit()) return;
         loadFileTree(true);
       }
     });
@@ -2848,9 +3048,15 @@
     });
 
     // Search controls
-    document.getElementById("projSearchBtn")?.addEventListener("click", runSearch);
+    document.getElementById("projSearchBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
+      runSearch();
+    });
     document.getElementById("projSearchInput")?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") runSearch();
+      if (e.key === "Enter") {
+        if (!confirmLeaveEdit()) return;
+        runSearch();
+      }
     });
     // Clearing the query resets the Search view back to its prompt so a stale
     // result is never shown again after leaving and returning to the tab.
@@ -2880,8 +3086,9 @@
       else goForward();
     });
 
-    // Refresh button — context-aware
+    // Refresh button — context-aware. Guard unsaved edits first (reload would drop them).
     document.getElementById("projRefreshBtn")?.addEventListener("click", () => {
+      if (!confirmLeaveEdit()) return;
       const vt = currentState?.viewType;
       if (vt === "git-status") {
         loadGitStatus(true);
@@ -2926,9 +3133,10 @@
       copyToClipboard(textToCopy, copyBtn);
     });
 
-    // Raw toggle button
+    // Raw toggle button — raw mode would hide the editor, so guard unsaved edits.
     const rawBtn = document.getElementById("projRawToggleBtn");
     rawBtn?.addEventListener("click", () => {
+      if (state.isEditing && !confirmLeaveEdit()) return;
       state.isRawMode = !state.isRawMode;
       rawBtn.classList.toggle("active", state.isRawMode);
       const vis = document.getElementById("projVisualView");
@@ -2945,6 +3153,8 @@
       if (currentState?.viewType !== "code") return;
       const filePath = currentState.filePath || state.activeFilePath;
       if (!isMarkdownFile(filePath)) return;
+      // Preview replaces the editor — guard unsaved edits before switching.
+      if (state.isEditing && !confirmLeaveEdit()) return;
       state.mdPreview = !state.mdPreview;
       // Raw JSON mode and MD preview are mutually exclusive.
       if (state.mdPreview && state.isRawMode) {
@@ -2961,6 +3171,34 @@
       if (typeof currentState?.render === "function") currentState.render();
     });
 
+    // Edit / Save buttons — edit raw text, save via Ctrl+S.
+    document.getElementById("projEditToggleBtn")?.addEventListener("click", () => {
+      if (state.editSaving) return;
+      if (state.isEditing) cancelEditMode();
+      else enterEditMode();
+    });
+    document.getElementById("projSaveBtn")?.addEventListener("click", () => {
+      saveEdit();
+    });
+
+    // Ctrl+S saves while editing; Esc cancels edit (before maximize handling).
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+        if (state.isEditing) {
+          e.preventDefault();
+          saveEdit();
+        }
+        return;
+      }
+      if (e.key === "Escape" && state.isEditing) {
+        // Don't cancel mid-save; let the in-flight RPC finish.
+        if (state.editSaving) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancelEditMode();
+      }
+    });
+
     // Maximize toggle — viewer chiếm trọn khung, ẩn subtabs + panel.
     const maxBtn = document.getElementById("projMaximizeBtn");
     const tabProject = document.getElementById("tab-project");
@@ -2975,6 +3213,8 @@
       applyMaximize(!tabProject?.classList.contains("is-maximized"));
     });
     document.addEventListener("keydown", (e) => {
+      // While editing (or saving), Esc belongs to the editor — don't exit maximize.
+      if (state.isEditing) return;
       if (e.key === "Escape" && tabProject?.classList.contains("is-maximized")) {
         applyMaximize(false);
       }
