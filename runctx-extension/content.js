@@ -763,9 +763,12 @@ async function handleSwitchPayload(payload) {
 
     const showToastsState = await chrome.storage.local.get(["showToasts"]);
     const showToasts = showToastsState.showToasts !== false;
-    if (showToasts) {
-      window.__RUNCTX__.showToast(`🔄 Switching to ${target}...`, "info");
-    }
+
+    // Delay nhẹ trước khi switch tab để toast "📦 Payload detected" (do
+    // payload-watcher phát ngay trước đó) kịp render ở tab hiện tại.
+    // Không có delay này, chrome.tabs.update(active) đổi tab quá nhanh
+    // khiến user không kịp thấy toast detect payload.
+    await new Promise((r) => setTimeout(r, 500));
 
     const result = await new Promise((resolve, reject) => {
       chrome.runtime.sendMessage(

@@ -9,9 +9,6 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // Detection  -> PayloadDetector (services/payload-detector.js)
 // Stability  -> PayloadStability (services/payload-stability.js)
 
-// Toast debounce tracker
-window.__RUNCTX__.lastPayloadToast = 0;
-
 // ============================================================
 // REJECTION FEEDBACK
 // ============================================================
@@ -135,6 +132,23 @@ window.__RUNCTX__.PayloadWatcher = {
       return;
     }
 
+    // Toast detect NGAY khi bắt được payload mới (sau dedup để không spam).
+    // In kèm tool + id để debug biết ext có bắt được payload hay không.
+    try {
+      if (await window.__RUNCTX__.shouldShowToasts()) {
+        let detectedTool = "unknown";
+        try {
+          const parsedDetect = JSON.parse(stablePayload.payload);
+          detectedTool = parsedDetect.tool || parsedDetect.type || "unknown";
+        } catch {}
+        const idLabel = stableId ? String(stableId) : "no id";
+        window.__RUNCTX__.showToast(
+          `📦 Payload detected: ${detectedTool} (id: ${idLabel})`,
+          "info"
+        );
+      }
+    } catch {}
+
     // Check for switch payload
     try {
       const parsed = JSON.parse(stablePayload.payload);
@@ -252,34 +266,13 @@ window.__RUNCTX__.PayloadWatcher = {
 
     const shortHash = String(stableKey).slice(0, 8);
 
-    // Only show toast if automation is enabled and not recently shown
-    const showToastsState2 = await chrome.storage.local.get(["showToasts", "enabled"]);
-    const showToasts2 = showToastsState2.showToasts !== false;
-    const isAutomation = showToastsState2.enabled === true;
-
-    if (showToasts2) {
-      // For automation: only show concise "📤 Payload sent" once
-      if (isAutomation) {
-        const now = Date.now();
-        if (
-          !window.__RUNCTX__.lastPayloadToast ||
-          now - window.__RUNCTX__.lastPayloadToast > 3000
-        ) {
-          window.__RUNCTX__.showToast("📤 Payload sent", "info");
-          window.__RUNCTX__.lastPayloadToast = now;
-        }
-      } else {
-        // For manual: show detailed toast with id
-        window.__RUNCTX__.showToast(
-          hasId ? `📋 Payload copied (id: ${shortHash})` : "📋 Payload copied",
-          "success"
-        );
-      }
-
-      // Sticky in-progress indicator: stays until the matching result arrives.
-      // Applies to both manual and automation modes when toasts are enabled.
+    // Sticky in-progress indicator: stays until the matching result arrives.
+    // Applies to both manual and automation modes when toasts are enabled.
+    if (await window.__RUNCTX__.shouldShowToasts()) {
       window.__RUNCTX__.showStickyToast("runctx-progress", "Processing...", "info");
     }
+    const showToastsState2 = await chrome.storage.local.get(["enabled"]);
+    const isAutomation = showToastsState2.enabled === true;
     window.__RUNCTX__.Logger?.info("Payload copied after stable wait", {
       key: stableKey,
       hasId,
