@@ -5,9 +5,6 @@
 // re-enabled by flipping window.__RUNCTX_FLAGS__.chatTab back to true.
 const CHAT_TAB_ENABLED = window.__RUNCTX_FLAGS__?.chatTab === true;
 
-// Tabs that stay visible when the popup is narrow (<300px).
-const PRIMARY_TABS = ["flow", "project", "terminal"];
-
 // ============================================================
 // TABS + RENDER
 // ============================================================
@@ -22,7 +19,7 @@ function _applyChatFeatureFlag() {
   if (content) content.remove();
 }
 
-// Build the ⋯ overflow menu with tabs hidden by the narrow-width media query,
+// Build the ⋯ overflow menu from tabs flagged with data-overflow="true",
 // and keep the menu's active state in sync with the visible tab bar.
 function _setupTabsOverflow() {
   if (_tabsOverflowSetup) return;
@@ -38,26 +35,31 @@ function _setupTabsOverflow() {
     overflowBtn.setAttribute("aria-expanded", "false");
   };
 
+  // Tabs are flagged directly in the DOM (data-overflow="true") so the
+  // decision no longer depends on window width. Add the marker to any new
+  // tab that should live inside the ⋯ menu instead of the bar.
   const getHiddenTabs = () =>
-    Array.from(document.querySelectorAll(".tabs > .tab-btn[data-tab]")).filter(
-      (b) => !PRIMARY_TABS.includes(b.dataset.tab)
-    );
+    Array.from(document.querySelectorAll(".tabs > .tab-btn[data-tab][data-overflow='true']"));
 
-  // Fixed breakpoint: when the popup is narrower than this, collapse the
-  // non-primary tabs into the ⋯ menu. Keep this number in sync with the
-  // `--bp-narrow` token in base.css so the whole popup shares one threshold.
-  const COLLAPSE_WIDTH = 450;
-
-  // Collapse the tab bar once the viewport is narrower than the breakpoint.
+  // Overflow is always on when at least one tab is flagged; the CSS class
+  // still drives visibility so the layout stays declarative.
   const updateCollapsed = () => {
-    const overflows = window.innerWidth < COLLAPSE_WIDTH;
-    bar.classList.toggle("tabs--collapsed", overflows);
-    if (!overflows) {
+    const hasOverflow = getHiddenTabs().length > 0;
+    bar.classList.toggle("tabs--collapsed", hasOverflow);
+    if (!hasOverflow) {
       closeMenu();
     } else if (!menu.hidden) {
       // Keep an open menu anchored to the ⋯ button across resizes.
       positionMenu();
     }
+  };
+
+  // Reflect whether one of the hidden tabs is currently active by tinting the
+  // ⋯ button. Without this, an active tab inside the menu is invisible to the
+  // user whenever the menu is closed.
+  const syncOverflowIndicator = () => {
+    const hasActiveHidden = getHiddenTabs().some((src) => src.classList.contains("active"));
+    overflowBtn.classList.toggle("has-active", hasActiveHidden);
   };
 
   const renderMenu = () => {
@@ -72,11 +74,12 @@ function _setupTabsOverflow() {
         src.click();
         closeMenu();
         // Re-render so the menu reflects the new active tab (the source button
-        // is hidden in narrow layout, so it can't show feedback itself).
+        // is hidden from the bar, so it can't show feedback itself).
         renderMenu();
       });
       menu.appendChild(item);
     });
+    syncOverflowIndicator();
   };
 
   // Menu is position:fixed to escape the card's overflow clipping; place it
@@ -108,14 +111,21 @@ function _setupTabsOverflow() {
     if (e.key === "Escape") closeMenu();
   });
 
-  // Re-evaluate on any width change (popup resize / zoom).
+  // Keep the ⋯ button indicator in sync whenever the active tab changes —
+  // including changes triggered from the bar (e.g. user clicks Flow) so the
+  // indicator disappears when no overflow tab is active anymore.
+  const activeObserver = new MutationObserver(syncOverflowIndicator);
+  getHiddenTabs().forEach((src) => {
+    activeObserver.observe(src, { attributes: true, attributeFilter: ["class"] });
+  });
+
+  // Overflow state is purely data-driven now; run once and keep the menu
+  // anchored if the popup is resized while it's open.
   updateCollapsed();
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(updateCollapsed);
-    ro.observe(bar);
-  } else {
-    window.addEventListener("resize", updateCollapsed);
-  }
+  syncOverflowIndicator();
+  window.addEventListener("resize", () => {
+    if (!menu.hidden) positionMenu();
+  });
 }
 
 function setupTabs() {

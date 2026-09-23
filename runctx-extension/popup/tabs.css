@@ -45,6 +45,21 @@
   padding: 6px 10px;
   font-size: var(--fs-md);
   line-height: 1;
+  position: relative;
+}
+
+/* Small dot indicator: lights up when one of the tabs hidden inside the ⋯
+   menu is the currently active tab. Keeps the user oriented when the active
+   tab is not visible in the bar. */
+.tabs-overflow-btn.has-active::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .tabs-overflow-menu {
@@ -69,16 +84,42 @@
 .tabs-overflow-menu .tab-btn {
   text-align: left;
   padding: 6px 10px;
+  flex: 0 0 auto;
+  border-radius: var(--r-sm);
 }
 
-/* Collapsed mode (viewport < --bp-narrow, toggled in JS): show only
-   Flow / Project / Terminal, collapse the rest into the ⋯ menu. */
+/* Menu items live on --bg-1 (same as the default .tab-btn.active background),
+   so the generic active rule is invisible here. Give the active item a
+   brighter surface + a left accent bar so the current tab is obvious. */
+.tabs-overflow-menu .tab-btn:hover {
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+.tabs-overflow-menu .tab-btn.active {
+  background: var(--bg-3);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+  position: relative;
+}
+
+.tabs-overflow-menu .tab-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Collapsed mode (toggled in JS whenever any tab has data-overflow="true"):
+   hide flagged tabs from the bar and route them through the ⋯ menu. */
 /* Only collapse the direct tab-bar buttons; menu items (deeper descendants)
    must stay visible. */
-.tabs.tabs--collapsed
-  > .tab-btn:not([data-tab="flow"]):not([data-tab="project"]):not([data-tab="terminal"]):not(
-    .tabs-overflow-btn
-  ) {
+.tabs.tabs--collapsed > .tab-btn[data-overflow="true"] {
   display: none;
 }
 
@@ -86,20 +127,15 @@
   display: block;
 }
 
-/* CSS-only fallback: same collapse rule via media query, so the layout is
-   correct even before tabs.js runs (or if it fails to load). The threshold
-   must match COLLAPSE_WIDTH in tabs.js and --bp-narrow in base.css. */
-@media (max-width: 449px) {
-  .tabs
-    > .tab-btn:not([data-tab="flow"]):not([data-tab="project"]):not([data-tab="terminal"]):not(
-      .tabs-overflow-btn
-    ) {
-    display: none;
-  }
+/* CSS-only fallback: same rule, applied unconditionally so the layout is
+   correct even before tabs.js runs (or if it fails to load). Any tab marked
+   data-overflow="true" is hidden from the bar and reachable via the ⋯ menu. */
+.tabs > .tab-btn[data-overflow="true"] {
+  display: none;
+}
 
-  .tabs .tabs-overflow {
-    display: block;
-  }
+.tabs .tabs-overflow {
+  display: block;
 }
 
 .tab-content {

@@ -31,14 +31,17 @@
       </section>
 
       <!-- Tabs -->
+      <!-- Always-visible tabs keep the bar readable; secondary tabs
+           (marked data-overflow="true") live in the ⋯ menu. Add the
+           marker to any new tab that should be hidden by default. -->
       <div class="tabs" id="tabsBar">
         <button class="tab-btn active" data-tab="flow">Flow</button>
         <button class="tab-btn" data-tab="project">Project</button>
         <button class="tab-btn" data-tab="terminal">Terminal</button>
         <button class="tab-btn" data-tab="chat">Chat</button>
         <button class="tab-btn" data-tab="skills">Skills</button>
-        <button class="tab-btn" data-tab="stats">Stats</button>
-        <button class="tab-btn" data-tab="history">History</button>
+        <button class="tab-btn" data-tab="stats" data-overflow="true">Stats</button>
+        <button class="tab-btn" data-tab="history" data-overflow="true">History</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
         <div class="tabs-overflow" id="tabsOverflow">
           <button

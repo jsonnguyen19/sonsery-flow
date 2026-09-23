@@ -27,12 +27,10 @@
   --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* ===== Responsive breakpoint =====
-     Single source of truth for the popup's "narrow" layout.
-     Must stay in sync with:
-       - COLLAPSE_WIDTH in popup/tabs.js
-       - the @media (max-width: 449px) rule in popup/tabs.css
-     The JS/CSS rules use hard-coded 450 because @media / JS cannot read
-     CSS custom properties. Update all three together. */
+     Retained as a shared token for future narrow-layout work. The tab bar
+     no longer keys off this value: overflow is driven by the
+     data-overflow="true" marker on individual tabs (see popup/tabs.js and
+     popup/tabs.css). */
   --bp-narrow: 450px;
 }
 
