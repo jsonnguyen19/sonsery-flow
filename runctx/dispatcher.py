@@ -181,6 +181,8 @@ def _dispatch_clear_history(payload: Dict[str, Any]) -> Result:
 
 def _dispatch_set_history_cap(payload: Dict[str, Any]) -> Result:
     raw = payload.get("cap")
+    if raw is None or isinstance(raw, bool):
+        return False, [], "set_history_cap: 'cap' phai la so nguyen"
     try:
         value = int(raw)
     except (TypeError, ValueError):

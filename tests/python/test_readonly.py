@@ -4,6 +4,21 @@ import pytest
 
 import watchctx
 
+
+@pytest.fixture(autouse=True)
+def _force_global_access_off(tmp_path, monkeypatch):
+    """Redirect GLOBAL_ACCESS_FILE to an empty tmp file so the developer's
+    real Global Access setting cannot silently bypass path validation.
+
+    We deliberately do NOT isolate PWD_FILE / ACTIVE_ROOT_FILE here: many
+    tests in this module rely on the real project root (e.g. path="runctx",
+    path="package.json").
+    """
+    from runctx import root as root_module
+
+    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", tmp_path / "watchctx.global-access")
+
+
 # ============ Helper ============
 
 

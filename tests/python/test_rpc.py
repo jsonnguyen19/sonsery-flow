@@ -17,6 +17,17 @@ from runctx import bridge as bridge_module
 from runctx import constants as constants_module
 
 
+@pytest.fixture(autouse=True)
+def _isolate_state(isolated_state):
+    """Force every test in this module onto a private state dir.
+
+    Without this, tests that exercise path validation (absolute/traversal/
+    excluded/symlink) silently pass when the developer's Global Access is ON,
+    because safe_path bypasses all checks in that mode.
+    """
+    return isolated_state
+
+
 @pytest.fixture
 def rpc_server():
     """Start bridge server tren port ngau nhien, cleanup sau test."""

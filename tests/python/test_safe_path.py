@@ -1,10 +1,20 @@
-"""Test safe_path - chống directory traversal."""
+"""Test safe_path - chống directory traversal.
+
+Isolation: autouse fixture tro GLOBAL_ACCESS_FILE vao `tmp_path`, dam bao
+test khong phu thuoc state that cua user (neu user bat Global Access o may
+→ safe_path bypass check → test se fail).
+"""
 
 from pathlib import Path
 
 import pytest
 
 import runctx_core as core
+
+
+@pytest.fixture(autouse=True)
+def _isolate_state(isolated_state):
+    return isolated_state
 
 
 class TestSafePath:

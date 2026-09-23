@@ -28,24 +28,8 @@ from runctx import rpc as rpc_module
 from runctx.utils import fs as fs_module
 
 # ============ Fixtures ============
-
-
-@pytest.fixture
-def isolated_state(tmp_path, monkeypatch):
-    """Tro tat ca state file vao tmp_path, gom ca global-access."""
-    pwd_file = tmp_path / "watchctx.pwd"
-    active_file = tmp_path / "watchctx.active-root"
-    global_file = tmp_path / "watchctx.global-access"
-    monkeypatch.setattr(root_module, "PWD_FILE", pwd_file)
-    monkeypatch.setattr(root_module, "ACTIVE_ROOT_FILE", active_file)
-    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", global_file)
-    monkeypatch.setattr(root_module, "STATE_DIR", tmp_path)
-    return {
-        "pwd": pwd_file,
-        "active": active_file,
-        "global": global_file,
-        "dir": tmp_path,
-    }
+# `isolated_state` lives in conftest.py so other test modules (e.g.
+# test_safe_path.py) can reuse the same isolation.
 
 
 @pytest.fixture

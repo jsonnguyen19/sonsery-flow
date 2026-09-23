@@ -42,15 +42,8 @@ def _git_init(path: Path, branch: str = "main") -> None:
     )
 
 
-@pytest.fixture
-def isolated_state(tmp_path, monkeypatch):
-    """Tach biet state files: PWD_FILE, ACTIVE_ROOT_FILE tro vao tmp_path."""
-    pwd_file = tmp_path / "watchctx.pwd"
-    active_file = tmp_path / "watchctx.active-root"
-    monkeypatch.setattr(root_module, "PWD_FILE", pwd_file)
-    monkeypatch.setattr(root_module, "ACTIVE_ROOT_FILE", active_file)
-    monkeypatch.setattr(root_module, "STATE_DIR", tmp_path)
-    return {"pwd": pwd_file, "active": active_file, "dir": tmp_path}
+# `isolated_state` lives in conftest.py (includes GLOBAL_ACCESS_FILE so
+# tests stay isolated from the user's real Global Access setting).
 
 
 @pytest.fixture
