@@ -161,6 +161,20 @@ class Setup:
             sync_content = (
                 '@echo off\ncd /d "%~dp0"\n"venv\\Scripts\\python.exe" sync-prompts.py %*\n'
             )
+            mobile_script = self.project_root / "run-mobile.bat"
+            mobile_content = (
+                "@echo off\n"
+                "setlocal\n"
+                'set "ROOT=%~dp0"\n'
+                'set "PY=%ROOT%venv\\Scripts\\python.exe"\n'
+                "set PYTHONUTF8=1\n"
+                'if not exist "%PY%" (\n'
+                "  echo [watchmobile] Chua co venv. Chay 'python scripts\\setup.py' truoc.\n"
+                "  exit /b 1\n"
+                ")\n"
+                'cd /d "%ROOT%"\n'
+                '"%PY%" "%ROOT%mobile\\server.py" %*\n'
+            )
         else:
             run_script = self.project_root / "run"
             run_content = (
@@ -170,8 +184,17 @@ class Setup:
             sync_content = (
                 '#!/bin/bash\ncd "$(dirname "$0")"\n"$PWD/venv/bin/python" sync-prompts.py "$@"\n'
             )
+            mobile_script = self.project_root / "run-mobile"
+            mobile_content = (
+                '#!/bin/bash\ncd "$(dirname "$0")"\n"$PWD/venv/bin/python" mobile/server.py "$@"\n'
+            )
 
-        for path, content in ((run_script, run_content), (sync_script, sync_content)):
+        wrappers = (
+            (run_script, run_content),
+            (sync_script, sync_content),
+            (mobile_script, mobile_content),
+        )
+        for path, content in wrappers:
             if is_windows and path.name == "run.bat" and path.exists():
                 self.log(f"  Giu nguyen wrapper co san: {path}")
                 continue
@@ -242,6 +265,7 @@ class Setup:
             f"{self.MARKER}\n"
             f'alias watchctx="{self.project_root}/run"\n'
             f'alias watchctx-sync="{self.project_root}/sync"\n'
+            f'alias watchmobile="{self.project_root}/run-mobile"\n'
             f"{self.MARKER_END}\n"
         )
 
@@ -252,23 +276,25 @@ class Setup:
             f"{self.MARKER}\n"
             f'function watchctx {{ & "{run_bat}" @args }}\n'
             f'function watchctx-sync {{ & "{self.project_root}\\sync.bat" @args }}\n'
+            f'function watchmobile {{ & "{self.project_root}\\run-mobile.bat" @args }}\n'
             f"{self.MARKER_END}\n"
         )
 
-    # Regex bat cac dong alias/function watchctx do user tu them thu cong
-    # (khong co marker cua script). Bao gom:
+    # Regex bat cac dong alias/function watchctx/watchmobile do user tu them
+    # thu cong (khong co marker cua script). Bao gom:
     #   alias watchctx=...        (bash/zsh)
-    #   alias watchctx-sync=...   (bash/zsh)
-    #   function watchctx ...     (bash/zsh/PowerShell)
-    #   watchctx() { ... }        (bash/zsh)
-    #   doskey watchctx=...       (cmd)
-    #   Set-Alias ... watchctx    (PowerShell)
+    #   alias watchmobile=...     (bash/zsh)
+    #   function watchmobile ...  (bash/zsh/PowerShell)
+    #   watchmobile() { ... }     (bash/zsh)
+    #   doskey watchmobile=...    (cmd)
+    #   Set-Alias ... watchmobile (PowerShell)
+    _CMD_NAME = r"(?:watchctx|watchmobile)(?:-sync)?"
     MANUAL_ALIAS_PATTERNS = (
-        re.compile(r"^\s*alias\s+watchctx(-sync)?\s*=", re.MULTILINE),
-        re.compile(r"^\s*function\s+watchctx(-sync)?\b", re.MULTILINE),
-        re.compile(r"^\s*watchctx(-sync)?\s*\(\s*\)\s*\{", re.MULTILINE),
-        re.compile(r"^\s*doskey\s+watchctx(-sync)?\s*=", re.MULTILINE),
-        re.compile(r"^\s*Set-Alias\b.*\bwatchctx(-sync)?\b", re.MULTILINE),
+        re.compile(rf"^\s*alias\s+{_CMD_NAME}\s*=", re.MULTILINE),
+        re.compile(rf"^\s*function\s+{_CMD_NAME}\b", re.MULTILINE),
+        re.compile(rf"^\s*{_CMD_NAME}\s*\(\s*\)\s*\{{", re.MULTILINE),
+        re.compile(rf"^\s*doskey\s+{_CMD_NAME}\s*=", re.MULTILINE),
+        re.compile(rf"^\s*Set-Alias\b.*\b{_CMD_NAME}\b", re.MULTILINE),
     )
 
     def _comment_out_manual_aliases(self, content: str, label: str) -> tuple[str, int]:
@@ -366,37 +392,35 @@ class Setup:
             #     'watchctx' tu BAT KY thu muc nao khac.
             run_bat = self.project_root / "run.bat"
             sync_bat = self.project_root / "sync.bat"
+            mobile_bat = self.project_root / "run-mobile.bat"
+
+            # (name, target_bat) cho tung lenh
+            commands = (
+                ("watchctx", run_bat),
+                ("watchctx-sync", sync_bat),
+                ("watchmobile", mobile_bat),
+            )
 
             # (A) Wrapper ngay trong project root
-            local_watchctx = self.project_root / "watchctx.cmd"
-            local_watchctx.write_text(
-                f'@echo off\ncall "{run_bat}" %*\n',
-                encoding="utf-8",
-            )
-            local_sync = self.project_root / "watchctx-sync.cmd"
-            local_sync.write_text(
-                f'@echo off\ncall "{sync_bat}" %*\n',
-                encoding="utf-8",
-            )
-            self.log(f"  Tao wrapper: {local_watchctx}")
-            self.log(f"  Tao wrapper: {local_sync}")
+            for name, target in commands:
+                wrapper = self.project_root / f"{name}.cmd"
+                wrapper.write_text(
+                    f'@echo off\ncall "{target}" %*\n',
+                    encoding="utf-8",
+                )
+                self.log(f"  Tao wrapper: {wrapper}")
 
             # (B) Shim trong thu muc rieng + them vao PATH
             shim_dir = home / ".config" / "sonsery" / "bin"
             shim_dir.mkdir(parents=True, exist_ok=True)
 
-            shim_watchctx = shim_dir / "watchctx.bat"
-            shim_watchctx.write_text(
-                f'@echo off\ncall "{run_bat}" %*\n',
-                encoding="utf-8",
-            )
-            shim_sync = shim_dir / "watchctx-sync.bat"
-            shim_sync.write_text(
-                f'@echo off\ncall "{sync_bat}" %*\n',
-                encoding="utf-8",
-            )
-            self.log(f"  Tao shim: {shim_watchctx}")
-            self.log(f"  Tao shim: {shim_sync}")
+            for name, target in commands:
+                shim = shim_dir / f"{name}.bat"
+                shim.write_text(
+                    f'@echo off\ncall "{target}" %*\n',
+                    encoding="utf-8",
+                )
+                self.log(f"  Tao shim: {shim}")
 
             if self._add_to_user_path_windows(shim_dir):
                 configured.append(f"PATH: {shim_dir}")
@@ -515,14 +539,17 @@ class Setup:
         if is_windows:
             self.log(f"  - {self.project_root}\\watchctx.cmd       # Goi duoc ngay trong project")
             self.log(f"  - {self.project_root}\\watchctx-sync.cmd  # Dong bo prompts")
+            self.log(f"  - {self.project_root}\\watchmobile.cmd    # Mobile remote server")
         else:
             self.log(f"  - {self.project_root}/run        # Chay watchctx")
             self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
-        self.log("  - alias 'watchctx' + 'watchctx-sync' (tu dong cau hinh)")
+            self.log(f"  - {self.project_root}/run-mobile     # Mobile remote server")
+        self.log("  - alias 'watchctx' + 'watchctx-sync' + 'watchmobile' (tu dong cau hinh)")
         self.log("")
         self.log("Chay thu:")
-        self.log("  watchctx       # Chay tu bat ky thu muc nao")
-        self.log("  watchctx-sync  # Dong bo prompts")
+        self.log("  watchctx       # Clipboard watcher + bridge (127.0.0.1:8765)")
+        self.log("  watchctx-sync  # Dong bo prompts vao extension")
+        self.log("  watchmobile    # Mobile remote server (0.0.0.0:8899)")
         self.log("")
 
         if is_windows:

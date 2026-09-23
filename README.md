@@ -14,30 +14,34 @@ Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gem
 python3 scripts/setup.py
 ```
 
-Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync`,
-và **tự động cấu hình lệnh `watchctx` / `watchctx-sync`** cho shell đang dùng:
+Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync` / `mobile`,
+và **tự động cấu hình 3 lệnh `watchctx` / `watchctx-sync` / `watchmobile`**
+cho shell đang dùng:
 
 - **Linux/macOS/WSL** (bash/zsh/git-bash): ghi alias vào `~/.bashrc`, `~/.zshrc`,
   `~/.bash_profile`
 - **Windows**: tạo 2 lớp để gọi được từ mọi nơi:
-  1. `watchctx.cmd` + `watchctx-sync.cmd` **ngay trong project root** — nhờ
-     Windows ưu tiên `.CMD` trước `.PY`, gõ `watchctx` trong project sẽ chạy
-     đúng thay vì mở file `watchctx.py`
+  1. `watchctx.cmd` + `watchctx-sync.cmd` + `watchmobile.cmd` **ngay trong
+     project root** — nhờ Windows ưu tiên `.CMD` trước `.PY`, gõ `watchctx`
+     trong project sẽ chạy đúng thay vì mở file `watchctx.py`
   2. Shim `.bat` trong `~\.config\sonsery\bin\` + tự thêm thư mục đó vào
      User PATH (qua registry, không cần admin) — gọi được từ **bất kỳ** thư mục nào
 
 Sau khi setup xong, **mở terminal mới** (để nạp lại config/PATH) và dùng:
 
 ```bash
-watchctx          # Chạy từ bất kỳ thư mục nào
+watchctx          # Clipboard watcher + bridge (127.0.0.1:8765)
 watchctx-sync     # Đồng bộ prompts vào extension
+watchmobile       # Mobile remote server — điều khiển từ điện thoại (0.0.0.0:8899)
 ```
 
 Hoặc chạy trực tiếp trong project:
 
 ```bash
 ./run             # Chạy watchctx (Linux/macOS/WSL)
+./run-mobile      # Chạy mobile server (Linux/macOS/WSL)
 .\run.bat         # Chạy watchctx (Windows)
+.\run-mobile.bat  # Chạy mobile server (Windows)
 ```
 
 > Trên Linux/macOS/WSL, alias được đánh dấu bằng comment

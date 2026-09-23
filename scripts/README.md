@@ -8,7 +8,7 @@ Cai dat de **chay tool**:
 - Tao `venv/`
 - Cai runtime deps tu `requirements.txt` (pyyaml, requests)
 - Tao wrapper `run` / `sync` o project root
-- **Tu dong cau hinh lenh `watchctx` / `watchctx-sync`** cho shell dang dung:
+- **Tu dong cau hinh lenh `watchctx` / `watchctx-sync` / `watchmobile`** cho shell dang dung:
   - Linux/macOS/WSL (bash/zsh/git-bash): ghi alias vao `~/.bashrc`, `~/.zshrc`,
     `~/.bash_profile`
   - Windows: tao **2 lop** de goi tu moi noi:

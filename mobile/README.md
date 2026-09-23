@@ -56,17 +56,31 @@ runctx-extension/
                       # + content_scripts mobile-bridge.js (chạy trên DeepSeek)
 ```
 
-### 3.1. Alias tiện dụng (zsh)
+### 3.1. Lệnh tiện dụng
+
+`scripts/setup.py` tự cấu hình lệnh **`watchmobile`** (bash/zsh/PowerShell/cmd)
+giống như `watchctx`:
 
 ```bash
-# ~/.zshrc
-sonsery-mobile() {
-    bash "$SONSERY_CONFIG_DIR/mobile/run_with_tunnel.sh" "$@"
-}
-alias sm='sonsery-mobile'
+watchmobile          # Chạy mobile server (0.0.0.0:8899)
 ```
 
-`sm` = chạy server + tunnel + in QR trong 1 lệnh. Chạy được từ bất kỳ thư mục nào.
+Hoặc chạy trực tiếp:
+
+```bash
+./run-mobile          # Linux/macOS/WSL
+.\run-mobile.bat      # Windows
+python3 mobile/server.py
+```
+
+Để chạy kèm Cloudflare Tunnel + in QR (1 lệnh):
+
+```bash
+bash mobile/run_with_tunnel.sh
+```
+
+> Không cần alias thủ công nữa. `watchmobile` được tạo tự động khi chạy
+> `python3 scripts/setup.py`.
 
 ## 4. Giao thức WebSocket
 
