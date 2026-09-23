@@ -290,13 +290,6 @@ def main() -> int:
             clear_active_root()
         except Exception:
             pass
-        # Remove global-access state file on exit — mac dinh an toan khi restart.
-        try:
-            from .root import clear_global_access
-
-            clear_global_access()
-        except Exception:
-            pass
         if server:
             server.shutdown()
         if listener_process and listener_process.poll() is None:
