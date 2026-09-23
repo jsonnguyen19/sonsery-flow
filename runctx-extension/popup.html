@@ -1165,7 +1165,7 @@
           </div>
         </div>
 
-        <div class="section-divider">
+        <div class="section-divider payload-queue-section">
           <div class="section-header">Payload ID Queue</div>
           <div class="row">
             <div class="label">
@@ -1191,7 +1191,7 @@
               </button>
             </div>
           </div>
-          <div class="row" style="margin-top: 6px; gap: 6px">
+          <div class="row payload-queue-search" style="margin-top: 6px; gap: 6px">
             <input
               id="payloadIdSearchInput"
               type="text"
@@ -1202,12 +1202,16 @@
               id="searchPayloadIdBtn"
               class="action-btn"
               type="button"
-              style="width: auto; padding: 5px 10px"
+              style="width: auto; padding: 5px 10px; flex: 0 0 auto"
             >
               Search
             </button>
           </div>
-          <div id="payloadIdsList" style="display: none; margin-top: 4px"></div>
+          <div
+            id="payloadIdsList"
+            class="payload-ids-list"
+            style="display: none; margin-top: 4px"
+          ></div>
         </div>
 
         <div class="section-divider">
