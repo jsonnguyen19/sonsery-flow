@@ -1,3 +1,5 @@
-# Runtime deps cho end-user (watchctx, runctx_core)
+# Runtime deps cho end-user (watchctx, runctx_core, mobile)
 pyyaml>=6.0
 requests>=2.28.0
+websockets>=13.0
+qrcode>=7.4.2
