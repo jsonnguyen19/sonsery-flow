@@ -36,6 +36,8 @@ venv-test/
 /run
 /sync
 /sync.bat
+/watchctx.cmd
+/watchctx-sync.cmd
 pythonenv*
 
 # IDE

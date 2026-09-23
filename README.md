@@ -19,9 +19,12 @@ và **tự động cấu hình lệnh `watchctx` / `watchctx-sync`** cho shell �
 
 - **Linux/macOS/WSL** (bash/zsh/git-bash): ghi alias vào `~/.bashrc`, `~/.zshrc`,
   `~/.bash_profile`
-- **Windows**: tạo shim `.bat` trong `~\.config\sonsery\bin\` và thêm thư mục đó
-  vào User PATH (qua registry, không cần admin) → cả **cmd** lẫn **PowerShell**
-  đều gọi được
+- **Windows**: tạo 2 lớp để gọi được từ mọi nơi:
+  1. `watchctx.cmd` + `watchctx-sync.cmd` **ngay trong project root** — nhờ
+     Windows ưu tiên `.CMD` trước `.PY`, gõ `watchctx` trong project sẽ chạy
+     đúng thay vì mở file `watchctx.py`
+  2. Shim `.bat` trong `~\.config\sonsery\bin\` + tự thêm thư mục đó vào
+     User PATH (qua registry, không cần admin) — gọi được từ **bất kỳ** thư mục nào
 
 Sau khi setup xong, **mở terminal mới** (để nạp lại config/PATH) và dùng:
 

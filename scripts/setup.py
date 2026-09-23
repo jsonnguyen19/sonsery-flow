@@ -358,13 +358,32 @@ class Setup:
 
         if is_windows:
             # Windows khong co co che alias persistent cho cmd nhu bash/zsh.
-            # Giai phap: tao shim .bat trong 1 thu muc shim rieng, roi them
-            # thu muc do vao User PATH -> ca cmd lan PowerShell deu goi duoc.
-            shim_dir = home / ".config" / "sonsery" / "bin"
-            shim_dir.mkdir(parents=True, exist_ok=True)
-
+            # Giai phap gom 2 lop:
+            #  A) Wrapper .cmd dat NGAY trong project root (canh watchctx.py).
+            #     PATHEXT uu tien .CMD truoc .PY -> go 'watchctx' trong project
+            #     se chay wrapper thay vi mo file .py. Zero-config, khong can PATH.
+            #  B) Shim .bat trong thu muc rieng + them vao User PATH -> go
+            #     'watchctx' tu BAT KY thu muc nao khac.
             run_bat = self.project_root / "run.bat"
             sync_bat = self.project_root / "sync.bat"
+
+            # (A) Wrapper ngay trong project root
+            local_watchctx = self.project_root / "watchctx.cmd"
+            local_watchctx.write_text(
+                f'@echo off\ncall "{run_bat}" %*\n',
+                encoding="utf-8",
+            )
+            local_sync = self.project_root / "watchctx-sync.cmd"
+            local_sync.write_text(
+                f'@echo off\ncall "{sync_bat}" %*\n',
+                encoding="utf-8",
+            )
+            self.log(f"  Tao wrapper: {local_watchctx}")
+            self.log(f"  Tao wrapper: {local_sync}")
+
+            # (B) Shim trong thu muc rieng + them vao PATH
+            shim_dir = home / ".config" / "sonsery" / "bin"
+            shim_dir.mkdir(parents=True, exist_ok=True)
 
             shim_watchctx = shim_dir / "watchctx.bat"
             shim_watchctx.write_text(
@@ -379,11 +398,10 @@ class Setup:
             self.log(f"  Tao shim: {shim_watchctx}")
             self.log(f"  Tao shim: {shim_sync}")
 
-            # Them shim_dir vao User PATH (persistent qua registry)
             if self._add_to_user_path_windows(shim_dir):
                 configured.append(f"PATH: {shim_dir}")
 
-            # PowerShell: them function vao profile nhu cu (backup, phong khi PATH chua reload)
+            # PowerShell: them function vao profile (backup, phong khi PATH chua reload)
             ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
             if self._inject_alias(ps_profile, self._alias_block_powershell(), "PowerShell"):
                 configured.append(f"PowerShell: {ps_profile}")
@@ -491,30 +509,40 @@ class Setup:
         self.log("SETUP HOAN TAT!")
         self.log("=" * 60)
         self.log("")
+        is_windows = platform.system() == "Windows"
+
         self.log("Da tao:")
-        self.log(f"  - {self.project_root}/run        # Chay watchctx")
-        self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
+        if is_windows:
+            self.log(f"  - {self.project_root}\\watchctx.cmd       # Goi duoc ngay trong project")
+            self.log(f"  - {self.project_root}\\watchctx-sync.cmd  # Dong bo prompts")
+        else:
+            self.log(f"  - {self.project_root}/run        # Chay watchctx")
+            self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
         self.log("  - alias 'watchctx' + 'watchctx-sync' (tu dong cau hinh)")
         self.log("")
         self.log("Chay thu:")
         self.log("  watchctx       # Chay tu bat ky thu muc nao")
         self.log("  watchctx-sync  # Dong bo prompts")
-        self.log("  ./run          # Hoac chay truc tiep trong project")
         self.log("")
 
-        # Nhac ro ve viec phai reload shell
-        self.log("  " + "*" * 56)
-        self.log("  * QUAN TRONG: Phai MO TERMINAL MOI de alias co hieu luc!  *")
-        self.log("  * Terminal hien tai van bao 'command not found'.        *")
-        if platform.system() == "Windows":
-            self.log("  * Trong PowerShell hien tai, chay: . $PROFILE           *")
+        if is_windows:
+            # Windows co 2 lop: wrapper .cmd trong project chay ngay,
+            # con PATH shim can mo terminal moi de nap PATH.
+            self.log("  " + "*" * 60)
+            self.log("  * Windows:")
+            self.log("  *  - Trong project: go 'watchctx' chay NGAY (wrapper .cmd)")
+            self.log("  *  - Tu thu muc KHAC: can MO TERMINAL MOI de nap PATH")
+            self.log("  *    (hoac dang xuat/dang nhap lai neu van chua nhan)")
+            self.log("  " + "*" * 60)
         else:
+            self.log("  " + "*" * 56)
+            self.log("  * QUAN TRONG: Phai MO TERMINAL MOI de alias co hieu luc!  *")
             current_shell = os.environ.get("SHELL", "")
             if "zsh" in current_shell:
                 self.log("  * Hoac trong zsh hien tai: source ~/.zshrc            *")
             else:
                 self.log("  * Hoac trong bash hien tai: source ~/.bashrc          *")
-        self.log("  " + "*" * 56)
+            self.log("  " + "*" * 56)
         self.log("")
         self.log("Dev: dung `pnpm setup` de cai day du tooling (pytest, ruff, basedpyright).")
         self.log("")

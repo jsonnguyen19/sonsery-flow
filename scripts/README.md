@@ -11,8 +11,12 @@ Cai dat de **chay tool**:
 - **Tu dong cau hinh lenh `watchctx` / `watchctx-sync`** cho shell dang dung:
   - Linux/macOS/WSL (bash/zsh/git-bash): ghi alias vao `~/.bashrc`, `~/.zshrc`,
     `~/.bash_profile`
-  - Windows: tao shim `.bat` trong `~\.config\sonsery\bin\` va them thu muc
-    do vao User PATH (qua registry) -> ca cmd lan PowerShell deu goi duoc
+  - Windows: tao **2 lop** de goi tu moi noi:
+    1. `watchctx.cmd` + `watchctx-sync.cmd` ngay trong project root
+       (PATHEXT uu tien `.CMD` truoc `.PY` -> go `watchctx` trong project
+       chay ngay, khong bi mo file `watchctx.py`)
+    2. Shim `.bat` trong `~\.config\sonsery\bin\` + them thu muc do vao
+       User PATH (registry, khong can admin) -> goi duoc tu thu muc khac
   - Tu dong comment alias thu cong cu (neu co) de tranh trung lap
 - In huong dan Chrome extension
 
