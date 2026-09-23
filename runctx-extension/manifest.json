@@ -105,6 +105,7 @@
         "services/result-watcher.js",
         "services/rpc-client.js",
         "mention/rpc-bridge.js",
+        "mention/id-injector.js",
         "mention/core.js",
         "content.js",
         "mobile-bridge.js"

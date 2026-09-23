@@ -2,6 +2,26 @@
 // INJECT CONTEXT + TOASTS TOGGLE
 // ============================================================
 
+// Mirror cua mention/id-injector.js (giu dong bo). Popup khong load
+// content-script nen khong the import truc tiep.
+function applyIdProtocol(text) {
+  const body = String(text == null ? "" : text);
+  const initId = Date.now();
+  const patterns = [/<unix_ms_now>/g, /<unix_ms>/g, /<unix_timestamp_ms>/g];
+  let out = body;
+  for (const re of patterns) {
+    out = out.replace(re, String(initId));
+    re.lastIndex = 0;
+  }
+  const directive = [
+    "",
+    "========================================",
+    "INIT_ID = " + initId,
+    "",
+  ].join("\n");
+  return out + directive;
+}
+
 function setupInjectButton() {
   const injectBtn = document.getElementById("injectBtn");
   const injectSelect = document.getElementById("injectSelect");
@@ -73,6 +93,12 @@ Khi hoàn thành task:
       contextText = contextText + envContext;
       label += " + env";
     }
+
+    // Inject ID protocol: thay placeholder <unix_ms_now> bang INIT_ID co
+    // dinh (Date.now() tai thoi diem inject) + directive +N. Chay trong
+    // popup context — window.__RUNCTX__ khong co, nen dung ham inline
+    // giong id-injector.js (giu 2 noi dong bo).
+    contextText = applyIdProtocol(contextText);
 
     const tokens = estimateTokens(contextText);
     chrome.runtime.sendMessage({

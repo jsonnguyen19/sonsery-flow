@@ -115,8 +115,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    * @returns {string}
    */
   function formatPromptForInsert(name, content) {
-    const body = String(content == null ? "" : content);
-    return body.trimEnd();
+    const body = String(content == null ? "" : content).trimEnd();
+    // Tu dong sinh INIT_ID (unix ms tai thoi diem insert) va chen
+    // directive ID protocol. Neu IdInjector chua load -> tra raw body.
+    const injector = window.__RUNCTX__?.IdInjector;
+    if (injector?.injectInitId) {
+      try {
+        return injector.injectInitId(body);
+      } catch (e) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] IdInjector failed:", e);
+      }
+    }
+    return body;
   }
 
   function byteLength(str) {
