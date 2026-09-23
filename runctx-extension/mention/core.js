@@ -212,16 +212,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
         }
         // Phat hien `@@` -> prompt source. `atIndex` tro ve '@' DAU TIEN.
-        // Chi coi la `@@` khi ky tu NGAY TRUOC cap `@@` khong phai word char
-        // (tranh nham `a@@b` — giong rule email cho `@`).
+        // KHONG ap rule word-char cho `@@`: `@@` khong bao gio la email (email
+        // chi co 1 dau `@`), nen chan theo ky tu truoc chi gay false-negative
+        // (vd `prompt.@@dev`, `xem@@dev` deu phai trigger).
         let kind = "file";
         let atIndex = i;
         let atLen = 1;
         if (i > 0 && text[i - 1] === "@") {
-          const beforePair = i > 1 ? text[i - 2] : "";
-          if (beforePair && /[A-Za-z0-9._%+-]/.test(beforePair)) {
-            return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
-          }
           kind = "prompt";
           atIndex = i - 1;
           atLen = 2;

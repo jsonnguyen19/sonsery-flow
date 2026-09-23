@@ -72,21 +72,30 @@ describe("parseMentionTrigger", () => {
     expect(r.query).toBe("x");
   });
 
-  it("does NOT trigger on a@@b (email/word token)", () => {
-    expect(M.parseMentionTrigger("a@@b").active).toBe(false);
+  it("triggers on a@@b (a@@b is NOT an email — email has only one @)", () => {
+    const r = M.parseMentionTrigger("a@@b");
+    expect(r.active).toBe(true);
+    expect(r.kind).toBe("prompt");
+    expect(r.query).toBe("b");
   });
 
-  it("does NOT trigger on user@@example (email-like)", () => {
-    expect(M.parseMentionTrigger("user@@example").active).toBe(false);
+  it("triggers on user@@example (not an email — email is user@example)", () => {
+    const r = M.parseMentionTrigger("user@@example");
+    expect(r.active).toBe(true);
+    expect(r.kind).toBe("prompt");
+    expect(r.query).toBe("example");
   });
 
   it("triggers on @@ after non-word boundary (open paren)", () => {
     expect(M.parseMentionTrigger("foo(@@x").active).toBe(true);
   });
 
-  it("does NOT trigger on @@ when '.' precedes ('.' is in word char class)", () => {
-    // '.' thuoc word char class (email-ish) -> chan, giong rule cua `@`.
-    expect(M.parseMentionTrigger("foo.@@x").active).toBe(false);
+  it("triggers on @@ when '.' precedes (word-char rule removed for @@)", () => {
+    // `@@` khong bao gio la email -> khong ap rule word-char.
+    const r = M.parseMentionTrigger("foo.@@x");
+    expect(r.active).toBe(true);
+    expect(r.kind).toBe("prompt");
+    expect(r.query).toBe("x");
   });
 
   it("@@ at very start has atIndex 0, atLen 2", () => {
