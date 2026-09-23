@@ -15,10 +15,15 @@ python3 scripts/setup.py
 ```
 
 Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync`,
-và **tự động cấu hình alias `watchctx` / `watchctx-sync`** cho shell đang dùng
-(bash/zsh/git-bash trên Linux/macOS/WSL, PowerShell trên Windows).
+và **tự động cấu hình lệnh `watchctx` / `watchctx-sync`** cho shell đang dùng:
 
-Sau khi setup xong, mở terminal mới và dùng:
+- **Linux/macOS/WSL** (bash/zsh/git-bash): ghi alias vào `~/.bashrc`, `~/.zshrc`,
+  `~/.bash_profile`
+- **Windows**: tạo shim `.bat` trong `~\.config\sonsery\bin\` và thêm thư mục đó
+  vào User PATH (qua registry, không cần admin) → cả **cmd** lẫn **PowerShell**
+  đều gọi được
+
+Sau khi setup xong, **mở terminal mới** (để nạp lại config/PATH) và dùng:
 
 ```bash
 watchctx          # Chạy từ bất kỳ thư mục nào
@@ -28,12 +33,15 @@ watchctx-sync     # Đồng bộ prompts vào extension
 Hoặc chạy trực tiếp trong project:
 
 ```bash
-./run             # Chạy watchctx
-./sync            # Đồng bộ prompts vào extension
+./run             # Chạy watchctx (Linux/macOS/WSL)
+.\run.bat         # Chạy watchctx (Windows)
 ```
 
-> Alias được đánh dấu bằng comment `# >>> sonsery-flow watchctx alias >>>` trong rc file,
-> nên chạy lại setup nhiều lần không bị trùng lặp.
+> Trên Linux/macOS/WSL, alias được đánh dấu bằng comment
+> `# >>> sonsery-flow watchctx alias >>>` trong rc file.
+> Trên Windows, shim `.bat` nằm trong thư mục riêng đã thêm vào PATH.
+> Cả hai cơ chế đều **idempotent** — chạy lại setup nhiều lần không bị trùng lặp,
+> và alias thủ công cũ (nếu có) sẽ tự động được comment lại.
 
 ## Setup (dev)
 

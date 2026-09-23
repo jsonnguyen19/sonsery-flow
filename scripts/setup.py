@@ -186,6 +186,56 @@ class Setup:
     MARKER = "# >>> sonsery-flow watchctx alias >>>"
     MARKER_END = "# <<< sonsery-flow watchctx alias <<<"
 
+    def _add_to_user_path_windows(self, shim_dir: Path) -> bool:
+        r"""Them shim_dir vao User PATH tren Windows (khong can admin).
+
+        Doc User PATH tu registry HKCU\Environment, them neu chua co,
+        ghi lai qua registry (persistent, khong lam hong PATH he thong).
+        """
+        try:
+            import winreg
+        except ImportError:
+            self.log("  Khong import duoc winreg -> bo qua buoc them PATH", "WARN")
+            return False
+
+        shim_str = str(shim_dir)
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                "Environment",
+                0,
+                winreg.KEY_READ,
+            ) as key:
+                try:
+                    current_path, _ = winreg.QueryValueEx(key, "Path")
+                except FileNotFoundError:
+                    current_path = ""
+        except OSError as e:
+            self.log(f"  Khong doc duoc User PATH: {e}", "WARN")
+            return False
+
+        # Kiem tra da co chua (case-insensitive, tranh them trung)
+        parts = [p.strip() for p in current_path.split(";") if p.strip()]
+        if any(p.lower() == shim_str.lower() for p in parts):
+            self.log(f"  Thu muc shim da co trong PATH: {shim_str}")
+            return True
+
+        new_path = ";".join([*parts, shim_str])
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                "Environment",
+                0,
+                winreg.KEY_WRITE,
+            ) as key:
+                winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, new_path)
+            self.log(f"  Da them vao User PATH: {shim_str}")
+            return True
+        except OSError as e:
+            self.log(f"  Khong ghi duoc User PATH: {e}", "WARN")
+            self.log("  Them thu cong: System Properties > Environment Variables")
+            return False
+
     def _alias_block_posix(self) -> str:
         """Tra ve noi dung block alias cho bash/zsh/git-bash."""
         return (
@@ -307,19 +357,36 @@ class Setup:
         configured = []
 
         if is_windows:
-            # PowerShell profile: CurrentUserAllHosts (ap dung cho ca powershell.exe va pwsh)
-            ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
-            # Fallback neu Documents khong ton tai (OneDrive redirect, v.v.)
-            if not (home / "Documents").exists():
-                ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
+            # Windows khong co co che alias persistent cho cmd nhu bash/zsh.
+            # Giai phap: tao shim .bat trong 1 thu muc shim rieng, roi them
+            # thu muc do vao User PATH -> ca cmd lan PowerShell deu goi duoc.
+            shim_dir = home / ".config" / "sonsery" / "bin"
+            shim_dir.mkdir(parents=True, exist_ok=True)
 
+            run_bat = self.project_root / "run.bat"
+            sync_bat = self.project_root / "sync.bat"
+
+            shim_watchctx = shim_dir / "watchctx.bat"
+            shim_watchctx.write_text(
+                f'@echo off\ncall "{run_bat}" %*\n',
+                encoding="utf-8",
+            )
+            shim_sync = shim_dir / "watchctx-sync.bat"
+            shim_sync.write_text(
+                f'@echo off\ncall "{sync_bat}" %*\n',
+                encoding="utf-8",
+            )
+            self.log(f"  Tao shim: {shim_watchctx}")
+            self.log(f"  Tao shim: {shim_sync}")
+
+            # Them shim_dir vao User PATH (persistent qua registry)
+            if self._add_to_user_path_windows(shim_dir):
+                configured.append(f"PATH: {shim_dir}")
+
+            # PowerShell: them function vao profile nhu cu (backup, phong khi PATH chua reload)
+            ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
             if self._inject_alias(ps_profile, self._alias_block_powershell(), "PowerShell"):
                 configured.append(f"PowerShell: {ps_profile}")
-
-            # Cmd: khong co co che profile, chi in huong dan
-            self.log("")
-            self.log("Voi cmd.exe, them thu muc project vao PATH hoac dung:")
-            self.log(f'  doskey watchctx="{self.project_root}\\run.bat" $*')
         else:
             # POSIX: bash + zsh. Ghi ca 2 neu ton tai (hoac tao .bashrc moi).
             bashrc = home / ".bashrc"
@@ -358,10 +425,12 @@ class Setup:
             self.log("  Cach kich hoat (chon 1):")
             self.log("    1. Mo terminal MOI (de nhat, khuyen nghi)")
 
-            # Goi y source theo shell dang dung
+            # Goi y cach nap lai theo tung shell
             if is_windows:
-                self.log("    2. Trong PowerShell hien tai:")
-                self.log("         . $PROFILE")
+                self.log("    Windows: PATH chi duoc nap khi MO TERMINAL MOI.")
+                self.log("    Khong the 'source' PATH nhu bash/zsh.")
+                self.log("    -> Dong het cua so cmd/PowerShell dang mo, mo lai.")
+                self.log("    (Neu van khong duoc, dang xuat/dang nhap lai Windows.)")
             else:
                 current_shell = os.environ.get("SHELL", "")
                 if "zsh" in current_shell:

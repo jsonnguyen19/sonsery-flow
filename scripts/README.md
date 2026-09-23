@@ -8,8 +8,12 @@ Cai dat de **chay tool**:
 - Tao `venv/`
 - Cai runtime deps tu `requirements.txt` (pyyaml, requests)
 - Tao wrapper `run` / `sync` o project root
-- **Tu dong cau hinh alias `watchctx` / `watchctx-sync`** cho shell dang dung
-  (bash/zsh/git-bash tren Linux/macOS/WSL, PowerShell tren Windows)
+- **Tu dong cau hinh lenh `watchctx` / `watchctx-sync`** cho shell dang dung:
+  - Linux/macOS/WSL (bash/zsh/git-bash): ghi alias vao `~/.bashrc`, `~/.zshrc`,
+    `~/.bash_profile`
+  - Windows: tao shim `.bat` trong `~\.config\sonsery\bin\` va them thu muc
+    do vao User PATH (qua registry) -> ca cmd lan PowerShell deu goi duoc
+  - Tu dong comment alias thu cong cu (neu co) de tranh trung lap
 - In huong dan Chrome extension
 
 ```bash
