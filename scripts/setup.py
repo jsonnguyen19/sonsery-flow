@@ -6,7 +6,9 @@ Cai dat:
 - venv/ (virtual environment)
 - Runtime dependencies (tu requirements.txt)
 - Wrapper scripts `run` / `sync` o project root
-- README neu thieu
+- Tu dong cau hinh alias `watchctx` / `watchctx-sync` cho shell dang dung
+  (bash/zsh/git-bash tren Linux/macOS/WSL, PowerShell tren Windows).
+  Neu phat hien alias thu cong da co san -> comment lai de tranh trung lap.
 - Huong dan cai Chrome extension
 
 Dev nen dung `pnpm setup` (chay `scripts/setup-dev.sh`) de co day du
@@ -18,6 +20,7 @@ Chay:
 
 import os
 import platform
+import re
 import subprocess
 import sys
 import venv
@@ -179,6 +182,206 @@ class Setup:
 
         return True
 
+    # Marker comment de tranh ghi alias trung lap khi chay setup nhieu lan
+    MARKER = "# >>> sonsery-flow watchctx alias >>>"
+    MARKER_END = "# <<< sonsery-flow watchctx alias <<<"
+
+    def _alias_block_posix(self) -> str:
+        """Tra ve noi dung block alias cho bash/zsh/git-bash."""
+        return (
+            f"{self.MARKER}\n"
+            f'alias watchctx="{self.project_root}/run"\n'
+            f'alias watchctx-sync="{self.project_root}/sync"\n'
+            f"{self.MARKER_END}\n"
+        )
+
+    def _alias_block_powershell(self) -> str:
+        """Tra ve noi dung block alias cho PowerShell profile."""
+        run_bat = self.project_root / "run.bat"
+        return (
+            f"{self.MARKER}\n"
+            f'function watchctx {{ & "{run_bat}" @args }}\n'
+            f'function watchctx-sync {{ & "{self.project_root}\\sync.bat" @args }}\n'
+            f"{self.MARKER_END}\n"
+        )
+
+    # Regex bat cac dong alias/function watchctx do user tu them thu cong
+    # (khong co marker cua script). Bao gom:
+    #   alias watchctx=...        (bash/zsh)
+    #   alias watchctx-sync=...   (bash/zsh)
+    #   function watchctx ...     (bash/zsh/PowerShell)
+    #   watchctx() { ... }        (bash/zsh)
+    #   doskey watchctx=...       (cmd)
+    #   Set-Alias ... watchctx    (PowerShell)
+    MANUAL_ALIAS_PATTERNS = (
+        re.compile(r"^\s*alias\s+watchctx(-sync)?\s*=", re.MULTILINE),
+        re.compile(r"^\s*function\s+watchctx(-sync)?\b", re.MULTILINE),
+        re.compile(r"^\s*watchctx(-sync)?\s*\(\s*\)\s*\{", re.MULTILINE),
+        re.compile(r"^\s*doskey\s+watchctx(-sync)?\s*=", re.MULTILINE),
+        re.compile(r"^\s*Set-Alias\b.*\bwatchctx(-sync)?\b", re.MULTILINE),
+    )
+
+    def _comment_out_manual_aliases(self, content: str, label: str) -> tuple[str, int]:
+        """Comment cac dong alias/function watchctx thu cong (khong co marker).
+
+        Tra ve (content_moi, so_dong_da_comment).
+        """
+        lines = content.splitlines(keepends=True)
+        commented = 0
+        out = []
+        for line in lines:
+            # Bo qua dong da la comment
+            stripped = line.lstrip()
+            if stripped.startswith("#"):
+                out.append(line)
+                continue
+
+            is_manual = any(p.search(line) for p in self.MANUAL_ALIAS_PATTERNS)
+            if is_manual:
+                # Giu nguyen indent, comment dong do
+                indent = line[: len(line) - len(line.lstrip())]
+                body = line[len(indent) :]
+                newline = ""
+                if body.endswith("\n"):
+                    newline = "\n"
+                    body = body[:-1]
+                out.append(f"{indent}# [sonsery-flow] disabled manual alias: {body}{newline}")
+                commented += 1
+            else:
+                out.append(line)
+
+        if commented:
+            self.log(
+                f"  Phat hien {commented} dong alias 'watchctx' thu cong trong {label} "
+                f"-> da comment lai de tranh trung lap",
+                "WARN",
+            )
+
+        return "".join(out), commented
+
+    def _inject_alias(self, rc_path: Path, block: str, label: str) -> bool:
+        """Ghi block alias vao rc_path, idempotent.
+
+        - Neu da co block do script ghi (co marker) -> xoa roi ghi lai.
+        - Neu phat hien alias/function watchctx thu cong (khong marker)
+          -> comment lai de tranh trung lap.
+        """
+        try:
+            rc_path.parent.mkdir(parents=True, exist_ok=True)
+            existing = rc_path.read_text(encoding="utf-8") if rc_path.exists() else ""
+
+            # Xoa block cu do script ghi (neu co)
+            if self.MARKER in existing and self.MARKER_END in existing:
+                start = existing.index(self.MARKER)
+                end = existing.index(self.MARKER_END) + len(self.MARKER_END)
+                # An luon newline ngay sau marker end neu co
+                while end < len(existing) and existing[end] == "\n":
+                    end += 1
+                existing = existing[:start] + existing[end:]
+
+            # Comment alias thu cong (khong co marker) de tranh trung lap
+            existing, _ = self._comment_out_manual_aliases(existing, label)
+
+            # Dam bao ket thuc bang newline truoc khi append
+            if existing and not existing.endswith("\n"):
+                existing += "\n"
+
+            rc_path.write_text(existing + block, encoding="utf-8")
+            self.log(f"  Da cau hinh alias trong {label}: {rc_path}")
+            return True
+        except Exception as e:
+            self.log(f"  Khong the ghi alias vao {rc_path}: {e}", "WARN")
+            return False
+
+    def setup_shell_alias(self) -> bool:
+        """Tu dong cau hinh alias `watchctx` cho shell dang dung.
+
+        - Linux/macOS/WSL (bash/zsh/git-bash): ghi vao ~/.bashrc, ~/.zshrc
+          va ~/.bash_profile neu la git-bash.
+        - Windows: ghi vao PowerShell profile (CurrentUserAllHosts) va
+          goi y cach them cho cmd.
+        """
+        self.log("Cau hinh alias 'watchctx'...")
+        home = Path.home()
+        is_windows = platform.system() == "Windows"
+        configured = []
+
+        if is_windows:
+            # PowerShell profile: CurrentUserAllHosts (ap dung cho ca powershell.exe va pwsh)
+            ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
+            # Fallback neu Documents khong ton tai (OneDrive redirect, v.v.)
+            if not (home / "Documents").exists():
+                ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
+
+            if self._inject_alias(ps_profile, self._alias_block_powershell(), "PowerShell"):
+                configured.append(f"PowerShell: {ps_profile}")
+
+            # Cmd: khong co co che profile, chi in huong dan
+            self.log("")
+            self.log("Voi cmd.exe, them thu muc project vao PATH hoac dung:")
+            self.log(f'  doskey watchctx="{self.project_root}\\run.bat" $*')
+        else:
+            # POSIX: bash + zsh. Ghi ca 2 neu ton tai (hoac tao .bashrc moi).
+            bashrc = home / ".bashrc"
+            zshrc = home / ".zshrc"
+            bash_profile = home / ".bash_profile"
+
+            block = self._alias_block_posix()
+
+            # .bashrc: luon ghi (bash default tren Linux/WSL)
+            if self._inject_alias(bashrc, block, "bash"):
+                configured.append(f"bash: {bashrc}")
+
+            # .zshrc: chi ghi neu zsh da duoc dung (file ton tai) hoac shell hien tai la zsh
+            current_shell = os.environ.get("SHELL", "")
+            if (zshrc.exists() or "zsh" in current_shell) and self._inject_alias(
+                zshrc, block, "zsh"
+            ):
+                configured.append(f"zsh: {zshrc}")
+
+            # Git-bash tren Windows thuong doc .bash_profile
+            if bash_profile.exists() and self._inject_alias(bash_profile, block, "bash_profile"):
+                configured.append(f"bash_profile: {bash_profile}")
+
+        if configured:
+            self.log("  Da cau hinh alias 'watchctx' tai:")
+            for item in configured:
+                self.log(f"    - {item}")
+
+            # Goi y cach nap lai config ngay trong terminal hien tai
+            self.log("")
+            self.log("  " + "!" * 56, "WARN")
+            self.log("  LUU Y: Alias chi co hieu luc sau khi shell nap lai config.", "WARN")
+            self.log("  Terminal dang mo hien tai CHUA biet 'watchctx' la gi.", "WARN")
+            self.log("  " + "!" * 56, "WARN")
+            self.log("")
+            self.log("  Cach kich hoat (chon 1):")
+            self.log("    1. Mo terminal MOI (de nhat, khuyen nghi)")
+
+            # Goi y source theo shell dang dung
+            if is_windows:
+                self.log("    2. Trong PowerShell hien tai:")
+                self.log("         . $PROFILE")
+            else:
+                current_shell = os.environ.get("SHELL", "")
+                if "zsh" in current_shell:
+                    self.log("    2. Nap lai config trong zsh hien tai:")
+                    self.log("         source ~/.zshrc")
+                    self.log("       Hoac restart shell: exec zsh")
+                else:
+                    self.log("    2. Nap lai config trong bash hien tai:")
+                    self.log("         source ~/.bashrc")
+                    self.log("       Hoac restart shell: exec bash")
+            self.log("")
+        else:
+            self.log("  Khong detect duoc shell. Them thu cong:")
+            if is_windows:
+                self.log(f'    function watchctx {{ & "{self.project_root}\\run.bat" @args }}')
+            else:
+                self.log(f"    alias watchctx='{self.project_root}/run'")
+
+        return True
+
     def setup_chrome_extension(self) -> bool:
         """In huong dan cai Chrome extension."""
         self.log("")
@@ -211,6 +414,7 @@ class Setup:
             sys.exit(1)
 
         self.setup_hooks()
+        self.setup_shell_alias()
         self.setup_chrome_extension()
 
         self.log("")
@@ -221,21 +425,27 @@ class Setup:
         self.log("Da tao:")
         self.log(f"  - {self.project_root}/run        # Chay watchctx")
         self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
-        self.log("")
-        if platform.system() == "Windows":
-            self.log("De go 'watchctx' tu bat ky thu muc project, them vao PowerShell profile:")
-            self.log("  notepad $PROFILE    # neu chua co file: New-Item -Force $PROFILE")
-            self.log("  Them dong sau vao file do roi mo lai PowerShell:")
-            self.log(f'  function watchctx {{ & "{self.project_root}\\run.bat" @args }}')
-        else:
-            self.log("De go 'watchctx' tu bat ky dau, them alias:")
-            shell_rc = "~/.zshrc" if Path.home().joinpath(".zshrc").exists() else "~/.bashrc"
-            self.log(f"  echo 'alias watchctx=\"{self.project_root}/run\"' >> {shell_rc}")
-            self.log(f"  source {shell_rc}")
+        self.log("  - alias 'watchctx' + 'watchctx-sync' (tu dong cau hinh)")
         self.log("")
         self.log("Chay thu:")
-        self.log("  ./run          # Hoac watchctx neu da them alias")
-        self.log("  ./sync         # Dong bo prompts")
+        self.log("  watchctx       # Chay tu bat ky thu muc nao")
+        self.log("  watchctx-sync  # Dong bo prompts")
+        self.log("  ./run          # Hoac chay truc tiep trong project")
+        self.log("")
+
+        # Nhac ro ve viec phai reload shell
+        self.log("  " + "*" * 56)
+        self.log("  * QUAN TRONG: Phai MO TERMINAL MOI de alias co hieu luc!  *")
+        self.log("  * Terminal hien tai van bao 'command not found'.        *")
+        if platform.system() == "Windows":
+            self.log("  * Trong PowerShell hien tai, chay: . $PROFILE           *")
+        else:
+            current_shell = os.environ.get("SHELL", "")
+            if "zsh" in current_shell:
+                self.log("  * Hoac trong zsh hien tai: source ~/.zshrc            *")
+            else:
+                self.log("  * Hoac trong bash hien tai: source ~/.bashrc          *")
+        self.log("  " + "*" * 56)
         self.log("")
         self.log("Dev: dung `pnpm setup` de cai day du tooling (pytest, ruff, basedpyright).")
         self.log("")

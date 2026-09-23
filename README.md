@@ -14,19 +14,26 @@ Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gem
 python3 scripts/setup.py
 ```
 
-Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync`.
-Sau đó:
+Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync`,
+và **tự động cấu hình alias `watchctx` / `watchctx-sync`** cho shell đang dùng
+(bash/zsh/git-bash trên Linux/macOS/WSL, PowerShell trên Windows).
+
+Sau khi setup xong, mở terminal mới và dùng:
+
+```bash
+watchctx          # Chạy từ bất kỳ thư mục nào
+watchctx-sync     # Đồng bộ prompts vào extension
+```
+
+Hoặc chạy trực tiếp trong project:
 
 ```bash
 ./run             # Chạy watchctx
 ./sync            # Đồng bộ prompts vào extension
 ```
 
-Thêm alias để gõ `watchctx` từ bất kỳ đâu:
-
-```bash
-alias watchctx='$PWD/run'
-```
+> Alias được đánh dấu bằng comment `# >>> sonsery-flow watchctx alias >>>` trong rc file,
+> nên chạy lại setup nhiều lần không bị trùng lặp.
 
 ## Setup (dev)
 

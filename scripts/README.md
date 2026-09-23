@@ -8,7 +8,9 @@ Cai dat de **chay tool**:
 - Tao `venv/`
 - Cai runtime deps tu `requirements.txt` (pyyaml, requests)
 - Tao wrapper `run` / `sync` o project root
-- In huong dan Chrome extension + alias
+- **Tu dong cau hinh alias `watchctx` / `watchctx-sync`** cho shell dang dung
+  (bash/zsh/git-bash tren Linux/macOS/WSL, PowerShell tren Windows)
+- In huong dan Chrome extension
 
 ```bash
 python3 scripts/setup.py
