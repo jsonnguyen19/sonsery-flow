@@ -150,16 +150,26 @@ window.__RUNCTX__.PayloadWatcher = {
     } catch {}
 
     // Check for switch payload
+    //
+    // QUAN TRONG: switch payload KHONG BAO GIO duoc copy vao clipboard,
+    // bat ke onSwitch thanh cong hay that bai. Ly do:
+    //   - watchctx chi hieu tool shell|read|replace|write, khong hieu `switch`.
+    //   - Neu switch fail ma payload roi xuong clipboard -> watchctx publish
+    //     invalid_result -> extension inject "Invalid payload" vao composer ->
+    //     AI tuong loi -> sinh lai payload switch moi -> nhiem vong lap.
+    // Vi vay: LUON markProcessed + resetPendingPayload + return ngay sau khi
+    // goi onSwitch, du ket qua la gi. Neu that bai, markProcessed se chan
+    // tick sau thu lai payload nay (tranh spam); nguoi dung co the dung nut
+    // #refreshSwitchBtn de retry thu cong.
     try {
       const parsed = JSON.parse(stablePayload.payload);
       if (parsed.type === "switch" || parsed.tool === "switch") {
         if (onSwitch) {
-          const handled = await onSwitch(stablePayload.payload);
-          if (handled) {
-            window.__RUNCTX__.PayloadStability.resetPendingPayload();
-            return;
-          }
+          await onSwitch(stablePayload.payload);
         }
+        markProcessed(stableKey);
+        window.__RUNCTX__.PayloadStability.resetPendingPayload();
+        return;
       }
     } catch {
       // Not JSON or invalid, proceed with normal copy

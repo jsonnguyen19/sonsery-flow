@@ -560,6 +560,20 @@ async function handleSwitchTab(target, message) {
   // If there's a message, inject it into the chat
   if (message) {
     try {
+      // Delay SAU khi tab da duoc active + storage da set xong, TRUOC khi
+      // inject message. Ly do:
+      //   - chrome.tabs.update({active:true}) chi doi tab hien len, KHONG doi
+      //     DOM cua tab do render xong composer.
+      //   - Ngay sau khi tab duoc focus, site (DeepSeek/ChatGPT/...) co the
+      //     van dang re-render, composer chua ready -> DomTransport.inject
+      //     that bai am tham -> message khong duoc gui -> switch im lang.
+      //   - Delay nay scale theo speedMode; veryFast (factor 0) -> 0 ->
+      //     hanh vi nhanh nhu cu (tuong thich nguoc).
+      const postSwitchInjectDelayMs = await getSpeedScaledMs(800);
+      if (postSwitchInjectDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, postSwitchInjectDelayMs));
+      }
+
       await chrome.scripting.executeScript({
         target: { tabId: targetTabId },
         func: (msg) => {
