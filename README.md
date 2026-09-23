@@ -32,17 +32,21 @@ Sau khi setup xong, **mở terminal mới** (để nạp lại config/PATH) và 
 ```bash
 watchctx          # Clipboard watcher + bridge (127.0.0.1:8765)
 watchctx-sync     # Đồng bộ prompts vào extension
-watchmobile       # Mobile remote server — điều khiển từ điện thoại (0.0.0.0:8899)
+watchmobile       # Mobile remote — Cloudflare Tunnel + server + QR (mặc định)
+watchmobile --local  # Mobile remote — chỉ LAN (cùng WiFi)
 ```
 
 Hoặc chạy trực tiếp trong project:
 
 ```bash
 ./run             # Chạy watchctx (Linux/macOS/WSL)
-./run-mobile      # Chạy mobile server (Linux/macOS/WSL)
+./run-mobile      # Chạy mobile server + tunnel (Linux/macOS/WSL)
 .\run.bat         # Chạy watchctx (Windows)
-.\run-mobile.bat  # Chạy mobile server (Windows)
+.\run-mobile.bat  # Chạy mobile server + tunnel (Windows)
 ```
+
+> `watchmobile` cần `cloudflared` (tự cài: `bash mobile/install_cloudflared.sh`
+> hoặc `brew install cloudflared`). Chưa có thì dùng `watchmobile --local`.
 
 > Trên Linux/macOS/WSL, alias được đánh dấu bằng comment
 > `# >>> sonsery-flow watchctx alias >>>` trong rc file.

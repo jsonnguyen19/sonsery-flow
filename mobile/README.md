@@ -62,25 +62,45 @@ runctx-extension/
 giống như `watchctx`:
 
 ```bash
-watchmobile          # Chạy mobile server (0.0.0.0:8899)
+watchmobile           # MẶC ĐỊNH: Cloudflare Tunnel + server + QR
+watchmobile --local   # Chỉ chạy LAN (cùng WiFi), không tunnel
 ```
 
 Hoặc chạy trực tiếp:
 
 ```bash
-./run-mobile          # Linux/macOS/WSL
-.\run-mobile.bat      # Windows
-python3 mobile/server.py
+./run-mobile               # Linux/macOS/WSL (tunnel)
+./run-mobile --local       # Linux/macOS/WSL (LAN only)
+.\run-mobile.bat           # Windows (tunnel)
+.\run-mobile.bat --local   # Windows (LAN only)
+bash mobile/run_with_tunnel.sh [--local]
 ```
 
-Để chạy kèm Cloudflare Tunnel + in QR (1 lệnh):
+### 3.2. Cloudflare Tunnel
+
+`watchmobile` mặc định chạy qua **Cloudflare Quick Tunnel** để truy cập từ bất kỳ
+đâu (4G, WiFi khác), không cần cùng mạng LAN.
+
+**Cài cloudflared** (nếu chưa có):
 
 ```bash
-bash mobile/run_with_tunnel.sh
+# Tự động (Linux/macOS) — tải về ~/.config/sonsery/bin/
+bash mobile/install_cloudflared.sh
+
+# macOS qua Homebrew
+brew install cloudflared
+
+# Linux thủ công
+curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+chmod +x /tmp/cloudflared && sudo mv /tmp/cloudflared /usr/local/bin/cloudflared
 ```
 
-> Không cần alias thủ công nữa. `watchmobile` được tạo tự động khi chạy
-> `python3 scripts/setup.py`.
+**Windows:** tải `cloudflared.exe` từ
+[releases](https://github.com/cloudflare/cloudflared/releases) và đặt vào
+`%USERPROFILE%\.config\sonsery\bin\cloudflared.exe`.
+
+> Nếu chưa cài cloudflared, `watchmobile` sẽ báo lỗi và gợi ý cách cài.
+> Chạy `watchmobile --local` để dùng LAN ngay mà không cần tunnel.
 
 ## 4. Giao thức WebSocket
 

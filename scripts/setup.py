@@ -162,9 +162,10 @@ class Setup:
                 '@echo off\ncd /d "%~dp0"\n"venv\\Scripts\\python.exe" sync-prompts.py %*\n'
             )
             mobile_script = self.project_root / "run-mobile.bat"
+            # Mac dinh: Cloudflare tunnel. Dung --local de chi chay LAN.
             mobile_content = (
                 "@echo off\n"
-                "setlocal\n"
+                "setlocal enabledelayedexpansion\n"
                 'set "ROOT=%~dp0"\n'
                 'set "PY=%ROOT%venv\\Scripts\\python.exe"\n'
                 "set PYTHONUTF8=1\n"
@@ -173,7 +174,49 @@ class Setup:
                 "  exit /b 1\n"
                 ")\n"
                 'cd /d "%ROOT%"\n'
-                '"%PY%" "%ROOT%mobile\\server.py" %*\n'
+                "\n"
+                "REM --local: chay LAN-only, khong tunnel\n"
+                'if "%~1"=="--local" (\n'
+                '  "%PY%" "%ROOT%mobile\\server.py"\n'
+                "  exit /b\n"
+                ")\n"
+                "\n"
+                "REM Tim cloudflared.exe: PATH truoc, roi shim dir\n"
+                'set "CLOUDFLARED="\n'
+                'for %%I in (cloudflared.exe) do if not "%%~$PATH:I"=="" set "CLOUDFLARED=%%~$PATH:I"\n'
+                'if not defined CLOUDFLARED if exist "%USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe" set "CLOUDFLARED=%USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe"\n'
+                "if not defined CLOUDFLARED (\n"
+                "  echo [watchmobile] cloudflared chua cai. Cai bang:\n"
+                "  echo   - Tai cloudflared.exe tu https://github.com/cloudflare/cloudflared/releases\n"
+                "  echo   - Dat vao %USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe\n"
+                "  echo   Hoac chay LAN-only: run-mobile.bat --local\n"
+                "  exit /b 1\n"
+                ")\n"
+                "\n"
+                "echo [watchmobile] Dang khoi dong Cloudflare Tunnel...\n"
+                'start /b "" "%CLOUDFLARED%" tunnel --url "http://localhost:8899" --no-autoupdate > "%TEMP%\\sf_tunnel.log" 2>&1\n'
+                "\n"
+                "REM Cho URL tunnel xuat hien (toi da 30s)\n"
+                'set "TUNNEL_URL="\n'
+                "for /l %%i in (1,1,60) do (\n"
+                "  if not defined TUNNEL_URL (\n"
+                '    for /f "tokens=*" %%u in (\'findstr /r /c:"https://[a-z0-9-]*\\.trycloudflare\\.com" "%TEMP%\\sf_tunnel.log" 2^>nul\') do (\n'
+                '      if not defined TUNNEL_URL set "TUNNEL_URL=%%u"\n'
+                "    )\n"
+                "    if not defined TUNNEL_URL timeout /t 1 /nobreak >nul\n"
+                "  )\n"
+                ")\n"
+                "\n"
+                "if not defined TUNNEL_URL (\n"
+                "  echo [watchmobile] Khong lay duoc URL tunnel sau 30s.\n"
+                "  echo   Chay LAN-only: run-mobile.bat --local\n"
+                "  exit /b 1\n"
+                ")\n"
+                "\n"
+                "echo [watchmobile] Tunnel: !TUNNEL_URL!\n"
+                "set MOBILE_PUBLIC_URL=!TUNNEL_URL!\n"
+                "set MOBILE_ALLOWED_ORIGINS=!TUNNEL_URL!\n"
+                '"%PY%" "%ROOT%mobile\\server.py"\n'
             )
         else:
             run_script = self.project_root / "run"
@@ -186,7 +229,10 @@ class Setup:
             )
             mobile_script = self.project_root / "run-mobile"
             mobile_content = (
-                '#!/bin/bash\ncd "$(dirname "$0")"\n"$PWD/venv/bin/python" mobile/server.py "$@"\n'
+                "#!/bin/bash\n"
+                "# Mac dinh: Cloudflare tunnel. Dung --local de chi chay LAN.\n"
+                'cd "$(dirname "$0")"\n'
+                'exec bash mobile/run_with_tunnel.sh "$@"\n'
             )
 
         wrappers = (
