@@ -114,10 +114,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    * @param {string} content
    * @returns {string}
    */
+  // Chi 3 prompt nay moi duoc chen INIT_ID (tranh prompt skill/test bi
+  // them so rac vao cuoi).
+  const ID_PROMPT_WHITELIST = new Set(["agentctx.txt", "dev.txt", "reviewer.txt"]);
+
   function formatPromptForInsert(name, content) {
     const body = String(content == null ? "" : content).trimEnd();
+    if (!ID_PROMPT_WHITELIST.has(String(name || ""))) {
+      return body;
+    }
     // Tu dong sinh INIT_ID (unix ms tai thoi diem insert) va chen
-    // directive ID protocol. Neu IdInjector chua load -> tra raw body.
+    // dong "INIT_ID = ..." vao cuoi prompt. Neu IdInjector chua load ->
+    // tra raw body.
     const injector = window.__RUNCTX__?.IdInjector;
     if (injector?.injectInitId) {
       try {
