@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" font-family="sans-serif">
+  <defs>
+    <radialGradient id="fvCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fvLime" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#A3E635" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#A3E635" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="fvGrid" x="0" y="0" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#0a0a0b"/>
+  <rect width="1600" height="1000" fill="url(#fvGrid)"/>
+  <circle cx="280" cy="180" r="560" fill="url(#fvCyan)"/>
+  <circle cx="1340" cy="840" r="580" fill="url(#fvLime)"/>
+
+  <!-- Title -->
+  <text x="800" y="120" font-family="Space Grotesk, sans-serif" font-size="58" font-weight="700" fill="#f4f4f5" text-anchor="middle" letter-spacing="-1.4">Free vs Pro</text>
+  <text x="800" y="168" font-family="Inter, sans-serif" font-size="22" fill="#a1a1aa" text-anchor="middle">Free core forever · Pro unlocks the polish — one-time $39</text>
+
+  <!-- ===== LEFT CARD: FREE ===== -->
+  <g transform="translate(100,240)">
+    <rect width="640" height="640" rx="20" fill="#111113" stroke="#27272a"/>
+
+    <!-- head -->
+    <text x="40" y="70" font-family="Space Grotesk, sans-serif" font-size="38" font-weight="700" fill="#f4f4f5">Free</text>
+    <text x="40" y="130" font-family="JetBrains Mono, monospace" font-size="36" font-weight="500" fill="#22D3EE">$0</text>
+    <text x="130" y="130" font-family="Inter, sans-serif" font-size="20" fill="#a1a1aa">forever · MIT</text>
+
+    <line x1="40" y1="170" x2="600" y2="170" stroke="#27272a"/>
+
+    <!-- bullets -->
+    <g font-family="Inter, sans-serif" font-size="19" fill="#f4f4f5">
+      <g transform="translate(40,220)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">Open source core (MIT)</text></g>
+      <g transform="translate(40,270)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">Full automation flow</text></g>
+      <g transform="translate(40,320)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">2 adapters · ChatGPT, Claude</text></g>
+      <g transform="translate(40,370)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">Tabs Flow / Stats / Settings</text></g>
+      <g transform="translate(40,420)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">CLI + HTTP bridge · 127.0.0.1</text></g>
+      <g transform="translate(40,470)"><circle cx="0" cy="-6" r="5" fill="#06B6D4"/><text x="24">Community support</text></g>
+      <g transform="translate(40,520)"><circle cx="0" cy="-6" r="5" fill="#71717a"/><text x="24" fill="#71717a">No Project / Terminal / Skills</text></g>
+      <g transform="translate(40,570)"><circle cx="0" cy="-6" r="5" fill="#71717a"/><text x="24" fill="#71717a">No multi-agent, no extra adapters</text></g>
+    </g>
+  </g>
+
+  <!-- ===== RIGHT CARD: PRO ===== -->
+  <g transform="translate(860,240)">
+    <rect width="640" height="640" rx="20" fill="#111113" stroke="#06B6D4" stroke-width="2"/>
+
+    <!-- badge -->
+    <g transform="translate(500,20)">
+      <rect width="120" height="36" rx="18" fill="rgba(6,182,212,0.14)" stroke="#06B6D4" stroke-opacity="0.6"/>
+      <text x="60" y="24" font-family="JetBrains Mono, monospace" font-size="14" fill="#22D3EE" text-anchor="middle" letter-spacing="0.6">POPULAR</text>
+    </g>
+
+    <text x="40" y="70" font-family="Space Grotesk, sans-serif" font-size="38" font-weight="700" fill="#f4f4f5">Pro</text>
+    <text x="40" y="130" font-family="JetBrains Mono, monospace" font-size="36" font-weight="500" fill="#22D3EE">$39</text>
+    <text x="140" y="130" font-family="Inter, sans-serif" font-size="20" fill="#a1a1aa">one-time · lifetime</text>
+
+    <line x1="40" y1="170" x2="600" y2="170" stroke="#27272a"/>
+
+    <g font-family="Inter, sans-serif" font-size="19" fill="#f4f4f5">
+      <g transform="translate(40,220)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">Everything in Free</text></g>
+      <g transform="translate(40,270)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">Full UI · Project / Terminal / Skills</text></g>
+      <g transform="translate(40,320)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">7+ adapters (Gemini, DeepSeek, …)</text></g>
+      <g transform="translate(40,370)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">Multi-agent Dev ↔ Reviewer</text></g>
+      <g transform="translate(40,420)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">All prompt skills</text></g>
+      <g transform="translate(40,470)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">Diff preview (roadmap v1.x)</text></g>
+      <g transform="translate(40,520)"><circle cx="0" cy="-6" r="5" fill="#A3E635"/><text x="24">1 year of updates + email support</text></g>
+      <g transform="translate(40,570)"><circle cx="0" cy="-6" r="5" fill="#71717a"/><text x="24" fill="#a1a1aa">Optional: Maintenance $15/yr after year 1</text></g>
+    </g>
+  </g>
+
+  <!-- Footer -->
+  <text x="800" y="940" font-family="JetBrains Mono, monospace" font-size="18" fill="#71717a" text-anchor="middle">No subscription · No trial · Old version never bricked</text>
+  <text x="800" y="972" font-family="JetBrains Mono, monospace" font-size="14" fill="#71717a" text-anchor="middle">sonsery-flow.vercel.app</text>
+</svg>

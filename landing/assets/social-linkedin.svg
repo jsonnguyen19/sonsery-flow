@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627" font-family="sans-serif">
+  <defs>
+    <radialGradient id="liCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="liLime" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#A3E635" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#A3E635" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="liGrid" x="0" y="0" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="627" fill="#0a0a0b"/>
+  <rect width="1200" height="627" fill="url(#liGrid)"/>
+  <circle cx="200" cy="120" r="420" fill="url(#liCyan)"/>
+  <circle cx="1050" cy="560" r="440" fill="url(#liLime)"/>
+
+  <!-- Logo + wordmark -->
+  <g transform="translate(70,60)">
+    <g>
+      <path d="M6 0 L18 10 L6 20" stroke="#06B6D4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M18 0 L6 10 L18 20" stroke="#A3E635" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85"/>
+    </g>
+    <text x="40" y="19" font-family="Space Grotesk, sans-serif" font-size="26" font-weight="600" fill="#f4f4f5" letter-spacing="-0.4">sonsery</text>
+    <text x="156" y="19" font-family="JetBrains Mono, monospace" font-size="23" font-weight="500" fill="#06B6D4" letter-spacing="0.6">flow</text>
+  </g>
+
+  <!-- Headline -->
+  <text x="70" y="250" font-family="Space Grotesk, sans-serif" font-size="68" font-weight="700" fill="#f4f4f5" letter-spacing="-2">Use free AI web</text>
+  <text x="70" y="320" font-family="Space Grotesk, sans-serif" font-size="68" font-weight="700" fill="#f4f4f5" letter-spacing="-2">like Cursor.</text>
+  <text x="70" y="390" font-family="Space Grotesk, sans-serif" font-size="68" font-weight="700" fill="#22D3EE" letter-spacing="-2">No API key.</text>
+
+  <!-- Sub -->
+  <text x="70" y="450" font-family="Inter, sans-serif" font-size="22" fill="#a1a1aa">ChatGPT · Claude · Gemini · DeepSeek · Qwen · Z.ai · Kimi</text>
+
+  <!-- Bottom meta -->
+  <line x1="70" y1="520" x2="1130" y2="520" stroke="#27272a"/>
+  <text x="70" y="565" font-family="JetBrains Mono, monospace" font-size="16" fill="#71717a">MIT core · Pro $39 one-time · Self-host · 127.0.0.1 only</text>
+
+  <!-- Right visual: mini terminal card -->
+  <g transform="translate(760,180)">
+    <rect width="370" height="300" rx="14" fill="#121215" stroke="#27272a"/>
+    <circle cx="22" cy="22" r="5" fill="#ff5f57"/>
+    <circle cx="40" cy="22" r="5" fill="#febc2e"/>
+    <circle cx="58" cy="22" r="5" fill="#28c840"/>
+    <text x="80" y="27" font-family="JetBrains Mono, monospace" font-size="12" fill="#a1a1aa">watchctx</text>
+    <line x1="0" y1="42" x2="370" y2="42" stroke="#27272a"/>
+    <text x="24" y="88" font-family="JetBrains Mono, monospace" font-size="14" fill="#06B6D4">$ watchctx</text>
+    <text x="24" y="122" font-family="JetBrains Mono, monospace" font-size="14" fill="#a1a1aa">→ payload detected</text>
+    <text x="24" y="156" font-family="JetBrains Mono, monospace" font-size="14" fill="#A3E635">✓ shell · git status</text>
+    <text x="24" y="190" font-family="JetBrains Mono, monospace" font-size="14" fill="#A3E635">✓ output ready</text>
+    <text x="24" y="224" font-family="JetBrains Mono, monospace" font-size="14" fill="#22D3EE">✓ → clipboard</text>
+    <text x="24" y="260" font-family="JetBrains Mono, monospace" font-size="14" fill="#f4f4f5">▋</text>
+  </g>
+</svg>
