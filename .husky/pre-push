@@ -1,0 +1,7 @@
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+
+# Run the full Python check (typecheck + tests) before pushing.
+# Pre-commit stays fast (lint-staged only); the heavier gates run here so
+# CI is less likely to be the first to notice a regression.
+pnpm typecheck && pnpm test
