@@ -130,6 +130,7 @@ function setupTabs() {
     terminal: document.getElementById("tab-terminal"),
     skills: document.getElementById("tab-skills"),
     stats: document.getElementById("tab-stats"),
+    history: document.getElementById("tab-history"),
     settings: document.getElementById("tab-settings"),
   };
   if (CHAT_TAB_ENABLED) {
@@ -153,6 +154,11 @@ function setupTabs() {
       // Refresh data when switching to stats/history
       if (tabName === "stats") {
         await renderTokenStats();
+      }
+
+      // Load history when switching to history tab
+      if (tabName === "history") {
+        window.__RUNCTX_POPUP__?.loadHistory?.();
       }
 
       // Render skills when switching to skills tab

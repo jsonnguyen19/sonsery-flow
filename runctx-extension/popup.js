@@ -63,6 +63,11 @@ setupPlayResultSoundToggle();
 // Setup diff-preview toggle
 setupDiffPreviewToggle();
 
+// Setup history tab (refresh/clear/settings cap)
+if (window.__RUNCTX_POPUP__?.setupHistoryTab) {
+  window.__RUNCTX_POPUP__.setupHistoryTab();
+}
+
 // Setup reset tokens button
 setupResetTokensButton();
 

@@ -105,7 +105,7 @@ Token font (dùng qua `var(--font-sans)` / `var(--font-mono)`, **không hard-cod
 ### 3.1 Thứ tự load CSS (popup.html)
 
 ```
-base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css → chat.css
+base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css → chat.css → history.css
 ```
 
 - `project.css` và `terminal.css` load **sau** `buttons.css` để có thể override `.action-btn` khi cần (như `.proj-btn-group .action-btn`).
@@ -134,6 +134,7 @@ Toàn bộ mục 1→11 trong `ui-0-checklist.md` gốc vẫn hiệu lực:
 - Thứ tự load script: xem §3.1 (CSS) và §3.2 (JS). Ngoại lệ có kiểm soát: `popup/terminal.js` chèn **sau `popup/tabs.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.startTerminalPolling()` / `.stopTerminalPolling()` do `terminal.js` expose. CSS `popup/terminal.css` chèn sau `popup/project.css`.
 - Ngoại lệ **glow**: `.term-live-dot.on` và `.chat-live-dot.on` được phép `box-shadow: 0 0 6px var(--success)` vì là liveness indicator. Không nhân rộng. Xem `ui-8-terminal-tab.md` §3.2 và `ui-11-chat-tab.md` §3.2.
 - Ngoại lệ load order JS: `popup/chat.js` chèn **sau `popup/terminal.js`, trước `popup.js`** — vì `tabs.js` cần gọi `window.__RUNCTX_POPUP__.setChatTabActive()` do `chat.js` expose. CSS `popup/chat.css` chèn sau `popup/terminal.css`.
+- `popup/history.js` chèn **sau `popup/chat.js`, trước `popup/mobile-token.js`** — expose `loadHistory()` cho `tabs.js`. CSS `popup/history.css` chèn sau `popup/chat.css`, trước `popup/mobile-token.css`. Tab History là **secondary**, tự động rơi vào overflow menu `⋯` khi popup <450px.
 
 ---
 

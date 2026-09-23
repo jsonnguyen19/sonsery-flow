@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import yaml
 
+from . import history as _history
 from .bridge import BRIDGE_PORT_FILE, start_bridge_server
 from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
 from .clipboard.windows import clipboard_event_queue
@@ -249,11 +250,31 @@ def main() -> int:
 
                     _print_payload_preview(payload)
 
+                    _run_started_at = time.time()
                     code, output = run_runctx(payload)
+                    _run_duration_ms = int((time.time() - _run_started_at) * 1000)
                     success = code == 0
 
                     wrapped_output = _build_output_obj(success, output, parsed_payload)
                     last_output_hash = _publish_result(wrapped_output)
+
+                    # Best-effort: ghi history, khong duoc lam crash watcher loop.
+                    try:
+                        _tool_name = (
+                            parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
+                        )
+                        _history.append(
+                            payload_id=parsed_payload.get("id")
+                            if isinstance(parsed_payload, dict)
+                            else None,
+                            tool=str(_tool_name or "unknown"),
+                            payload_preview=payload,
+                            result_preview=output if success else (output or "Command failed"),
+                            status="success" if success else "error",
+                            duration_ms=_run_duration_ms,
+                        )
+                    except Exception as _hist_exc:
+                        print(f"WARN: history append failed: {_hist_exc}")
 
                     print_result_header(success)
                     print(wrapped_output)

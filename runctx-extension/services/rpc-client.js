@@ -77,6 +77,26 @@ window.__RUNCTX__.RpcClient = {
     return this.call("git", { action: "branch" });
   },
 
+  // ===== Payload history =====
+
+  getHistory(limit = 50, offset = 0) {
+    return this.call("get_history", { limit, offset });
+  },
+
+  getHistoryDetail(id, ts) {
+    const params = { payload_id: id };
+    if (typeof ts === "number") params.ts = ts;
+    return this.call("get_history_detail", params);
+  },
+
+  clearHistory() {
+    return this.call("clear_history", {});
+  },
+
+  setHistoryCap(cap) {
+    return this.call("set_history_cap", { cap });
+  },
+
   gitStashList() {
     return this.call("git", { action: "stash-list" });
   },

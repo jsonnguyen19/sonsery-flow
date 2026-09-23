@@ -23,12 +23,14 @@
 │  statusEl (mono 11px, text-mute)          │
 ├───────────────────────────────────────────┤
 │ TABS — segmented control full width       │
-│  [ Flow ][ Skills ][ Stats ][ Settings ]  │
+│  [ Flow ][ Project ][ Terminal ][ Chat ]  │
+│  [ Skills ][ Stats ][ History ][ Settings ]│
 │  (active = accent-soft + text sáng)       │
 ├───────────────────────────────────────────┤
 │ TAB CONTENT (scroll riêng)                │
-│  #tab-flow / #tab-skills /                │
-│  #tab-stats / #tab-settings               │
+│  #tab-flow / #tab-project / #tab-terminal │
+│  #tab-chat / #tab-skills / #tab-stats /   │
+│  #tab-history / #tab-settings             │
 └───────────────────────────────────────────┘
 ```
 
@@ -76,12 +78,12 @@
 
 ## 4. Thứ tự CSS load (đề xuất)
 
-`base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css`
+`base.css → common.css → tabs.css → skills.css → stats.css → roles.css → buttons.css → project.css → terminal.css → chat.css → history.css`
 
-> Thứ tự này **KHÔNG đổi**; file CSS mới của tab mới chèn **cuối** (sau `terminal.css`). Chi tiết xem `ui-0-checklist.md` §3.1.
+> Thứ tự này **KHÔNG đổi**; file CSS mới của tab mới chèn **cuối** (sau `history.css`). Chi tiết xem `ui-0-checklist.md` §3.1.
 >
-> **Tab hiện có (6):** Flow · Project · Terminal · Skills · Stats · Settings.
-> Prefix class theo tab: `.proj-*`, `.term-*`, `.skill-*`, `.stat-*` (các tab cũ dùng class global — legacy, không nhân rộng).
+> **Tab hiện có (8):** Flow · Project · Terminal · Chat · Skills · Stats · History · Settings.
+> Prefix class theo tab: `.proj-*`, `.term-*`, `.chat-*`, `.hist-*`, `.skill-*`, `.stat-*` (các tab cũ dùng class global — legacy, không nhân rộng).
 
 ---
 
@@ -98,4 +100,5 @@
 - Sub-tab pattern: `ui-10-subtab-pattern.md`.
 - Tab Terminal: `ui-8-terminal-tab.md`.
 - Tab Project: `ui-7-project.md`.
+- Tab Chat: `ui-11-chat-tab.md`.
 - Hợp đồng UI ↔ Logic: `ui-0-checklist.md`.

@@ -18,6 +18,11 @@ RPC_TOOLS = {
     "git_root",
     "get_global_access",
     "set_global_access",
+    # Payload history (MVP: list/get/clear + set cap)
+    "get_history",
+    "get_history_detail",
+    "clear_history",
+    "set_history_cap",
 }
 
 CONFIG_DIR_NAME = ".config"

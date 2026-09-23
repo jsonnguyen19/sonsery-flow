@@ -7,6 +7,7 @@ Dung dict-dispatch (khong phai if-else chain) cho de doc va de mo rong.
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from . import history as _history
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
     handle_get_global_access,
@@ -143,6 +144,51 @@ def _dispatch_set_global_access(payload: Dict[str, Any]) -> Result:
     return all_success, results, None if all_success else "set_global_access failed"
 
 
+# ============ HISTORY (RPC-only, khong di qua clipboard) ============
+
+
+def _dispatch_get_history(payload: Dict[str, Any]) -> Result:
+    limit = payload.get("limit", 50)
+    offset = payload.get("offset", 0)
+    try:
+        limit = int(limit)
+        offset = int(offset)
+    except (TypeError, ValueError):
+        return False, [], "get_history: 'limit'/'offset' phai la so nguyen"
+    result = _history.list_rows(limit=limit, offset=offset)
+    return True, [result], None
+
+
+def _dispatch_get_history_detail(payload: Dict[str, Any]) -> Result:
+    # Dung 'payload_id' thay vi 'id' vi RPC reservation: params.id bi cam
+    # (tranh override correlation id o _flatten_request).
+    raw_id = payload.get("payload_id")
+    if not isinstance(raw_id, int):
+        return False, [], "get_history_detail: 'payload_id' phai la so nguyen"
+    ts = payload.get("ts")
+    if ts is not None and not isinstance(ts, int):
+        return False, [], "get_history_detail: 'ts' phai la so nguyen neu cung cap"
+    row = _history.get_row(raw_id, ts=ts)
+    if row is None:
+        return False, [{"ok": False, "error": "history row not found"}], "history row not found"
+    return True, [{"ok": True, "row": row}], None
+
+
+def _dispatch_clear_history(payload: Dict[str, Any]) -> Result:
+    removed = _history.clear()
+    return True, [{"ok": True, "removed": removed}], None
+
+
+def _dispatch_set_history_cap(payload: Dict[str, Any]) -> Result:
+    raw = payload.get("cap")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return False, [], "set_history_cap: 'cap' phai la so nguyen"
+    clamped = _history.set_cap(value)
+    return True, [{"ok": True, "cap": clamped}], None
+
+
 _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "shell": _dispatch_shell,
     "read": _dispatch_read,
@@ -160,6 +206,11 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "git_root": _dispatch_git_root,
     "get_global_access": _dispatch_get_global_access,
     "set_global_access": _dispatch_set_global_access,
+    # History (RPC-only, khong di qua clipboard)
+    "get_history": _dispatch_get_history,
+    "get_history_detail": _dispatch_get_history_detail,
+    "clear_history": _dispatch_clear_history,
+    "set_history_cap": _dispatch_set_history_cap,
 }
 
 

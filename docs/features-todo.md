@@ -49,9 +49,11 @@
 
 ## Tầng 3 — Giữ chân người dùng
 
-### 8. Lịch sử payload / result ⬜
+### 8. Lịch sử payload / result ✅
 - **Là gì:** Log lại mọi payload đã chạy và kết quả, xem lại / chạy lại được.
-- **Trạng thái:** Chưa làm. Tab Stats đã có nền (token counts).
+- **Trạng thái:** Đã có MVP. Backend: `runctx/history.py` (ring buffer file JSON, atomic write, thread-safe, cap configurable 20–1000, default 100). Hook tại `runctx/watcher.py` sau `_publish_result`. 4 RPC tool: `get_history` (list summary, có pagination), `get_history_detail` (full row), `clear_history`, `set_history_cap`. UI: tab History (secondary — rơi vào overflow ⋯ khi popup <450px), list row + click mở detail drawer, nút Refresh/Clear all. Settings có ô History Cap.
+- **Không làm (chủ ý, MVP):** nút Re-copy payload (đại ca chốt bỏ). Filter/search theo tool/status/time.
+- **Scale path:** nếu >1000 rows hoặc cần filter mạnh → chuyển sang SQLite (schema hiện tại đủ metadata).
 
 ### 9. License key gate ⬜
 - **Là gì:** Check license key (LemonSqueezy API) khi khởi động + định kỳ 7 ngày, offline grace 14 ngày.
@@ -83,9 +85,9 @@
 |---|---|---|
 | P0 | **License key gate** | ⬜ Chặn doanh thu |
 | P1 | **@mention adapter** cho ChatGPT / Claude / Gemini / DeepSeek | 🔶 Core xong |
-| P2 | **Diff preview** trước khi apply | ⬜ Selling point tin cậy |
-| P3 | Pin file context động | ⬜ |
-| P3 | Lịch sử payload/result | ⬜ |
+| P2 | ~~**Diff preview** trước khi apply~~ | ✅ (đã xong, xem `docs/features-diff-preview.md`) |
+| P2 | Pin file context động | ⬜ |
+| P2 | ~~Lịch sử payload/result~~ | ✅ |
 
 ---
 
