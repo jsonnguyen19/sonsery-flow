@@ -1,5 +1,19 @@
 # Scripts
 
+## `about.py` — Thong tin tool
+
+In ra thong tin co ban cua tool: ten, version, mo ta, project root, va
+**duong dan tuyet doi cua extension** (copy vao `chrome://extensions/` ->
+Load unpacked), danh sach port HTTP bridge, va cac lenh co san.
+
+```bash
+python3 scripts/about.py
+pnpm about
+./run --about     # hoac ./run -a
+```
+
+## Setup scripts
+
 Hai script setup cho 2 doi tuong khac nhau:
 
 ## `setup.py` — End-user setup

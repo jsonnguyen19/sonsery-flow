@@ -6,6 +6,7 @@
   "scripts": {
     "setup": "bash scripts/setup-dev.sh",
     "setup:user": "python3 scripts/setup.py",
+    "about": "python3 scripts/about.py",
     "lint": ".venv-test/bin/ruff check .",
     "lint:fix": ".venv-test/bin/ruff check . --fix",
     "lint:js": "eslint runctx-extension",

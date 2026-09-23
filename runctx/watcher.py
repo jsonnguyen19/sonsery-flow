@@ -3,6 +3,7 @@
 import json
 import os
 import queue
+import sys
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -129,6 +130,17 @@ def _publish_result(wrapped_output: str) -> str:
 
 
 def main() -> int:
+    # `--about`: in thong tin tool roi thoat, khong khoi dong watcher.
+    if "--about" in sys.argv or "-a" in sys.argv:
+        try:
+            from scripts.about import About
+
+            About().run()
+            return 0
+        except Exception as exc:  # pragma: no cover - best effort
+            print(f"WARN: khong chay duoc about: {exc}")
+            return 1
+
     # Shutdown any previous watchctx process
     shutdown_old_watchctx(PID_FILE)
 
