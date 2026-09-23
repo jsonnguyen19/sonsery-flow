@@ -196,8 +196,18 @@ workspace cha (chứa nhiều repo con).
   → `_get_project_root()` ưu tiên active-root (nếu nằm trong base) → mọi RPC
   git/tree/search/read sau đó scope theo root mới.
 - Nút `↻` → gọi RPC `roots` → re-scan 1 cấp con trong base root.
-- Khi git command fail với `not a git repository` → UI hiển thị empty-state
-  hướng dẫn chọn repo con (`.proj-state-empty` + `.proj-state-hint`).
+- Khi git command fail, UI phân loại thành 2 empty-state thân thiện thay vì
+  hiện lỗi thô `⚠️ git command failed`:
+  - **Not a repo** (error hoặc stderr chứa `not a git repository`) →
+    "No Git repository here" + hint chọn repo con từ Root Bar.
+  - **Generic failure** (backend chỉ trả `git command failed` mà không có
+    stderr cụ thể, hoặc lỗi rỗng) → "Git is unavailable here" + hint git chưa
+    cài / thư mục không phải repo.
+  - Lỗi có message cụ thể khác → hiện error như cũ.
+  - Logic nằm trong `isNotARepoError()` (nhận cả `error` lẫn `item.output`),
+    `showNotARepoState()`, `showGitUnavailableState()` và `showGitError()`
+    trong `popup/project.js`. Mọi git view (status/diff/log/branch/stash/
+    commit/stash-show) đều đi qua `showGitError(u.error, u.item?.output)`.
 - Server là source of truth: response `roots` trả `current` (path relative của
   active root) → UI sync `state.activeRoot` theo `current`, không tự track.
 

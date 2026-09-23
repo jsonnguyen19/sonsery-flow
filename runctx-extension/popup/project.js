@@ -1081,43 +1081,93 @@
           copiedText: u.item?.output || "",
         });
       } else {
-        // Git fail: neu do root hien tai khong phai repo → empty-state than thien.
-        if (isNotARepoError(u.error)) {
-          showNotARepoState();
-        } else {
-          showError(u.error);
-        }
+        // Git fail: uu tien nhan dien "khong phai git repo" tu ca error
+        // lan stderr (item.output) → empty-state than thien, khong hien ⚠️ tho.
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
     }
   }
 
-  function isNotARepoError(msg) {
-    if (!msg) return false;
-    const s = String(msg).toLowerCase();
-    return s.includes("not a git repository") || s.includes("not a git repo");
+  // Nhan dien loi "khong phai git repo". Backend co the tra ve:
+  //  - error: "git command failed" (generic, tu _dispatch_git)
+  //  - error/output: chua "not a git repository" / "not a git repo"
+  //  - hoac "fatal: not a git repository (or any of the parent directories)"
+  // Nen gom ca 2 nguon (error + stderr/output) de phan loai cho dung.
+  function isNotARepoError(...parts) {
+    const s = parts
+      .filter((p) => p != null && p !== "")
+      .map((p) => String(p).toLowerCase())
+      .join("\n");
+    if (!s) return false;
+    return (
+      s.includes("not a git repository") ||
+      s.includes("not a git repo") ||
+      s.includes("not a git work tree") ||
+      s.includes("not a git worktree")
+    );
   }
 
+  // Empty-state than thien khi root hien tai khong phai git repo.
+  // Khong dung chu "error" / "failed" de tranh cam giac dang so.
   function showNotARepoState() {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
     vis.innerHTML = `
       <div class="proj-state-empty">
-        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg></span>
-        <div>Current root is not a Git repository.</div>
-        <div class="proj-state-hint">Select a child repository from the Root Bar above.</div>
+        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M6 9v6"></path><path d="M18 9a9 9 0 0 1-9 9"></path><circle cx="18" cy="6" r="3"></circle></svg></span>
+        <div>No Git repository here.</div>
+        <div class="proj-state-hint">Pick a child repo from the Root Bar above, then refresh.</div>
       </div>
     `;
   }
 
   /**
-   * Helper hiển thị lỗi git: nếu là 'not a git repository' thì show empty-state
-   * thân thiện, ngược lại show error thô. Dùng cho mọi git view.
+   * Empty-state than thien khi git loi nhung khong ro nguyen nhan
+   * (vd backend tra ve "git command failed" generic). Thay vi do user
+   * thay chu "⚠️ ... failed" dang so.
    */
-  function showGitError(msg) {
-    if (isNotARepoError(msg)) showNotARepoState();
-    else showError(msg);
+  function showGitUnavailableState(detail) {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    const hint = detail
+      ? `<div class="proj-state-hint">${escapeHtml(String(detail).split("\n")[0].slice(0, 160))}</div>`
+      : `<div class="proj-state-hint">Make sure Git is installed and this folder is a repository.</div>`;
+    vis.innerHTML = `
+      <div class="proj-state-empty">
+        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M6 9v6"></path><path d="M18 9a9 9 0 0 1-9 9"></path><circle cx="18" cy="6" r="3"></circle></svg></span>
+        <div>Git is unavailable here.</div>
+        ${hint}
+      </div>
+    `;
+  }
+
+  /**
+   * Helper hien thi loi git. Uu tien nhan dien "khong phai git repo" tu ca
+   * error message lan stderr/output (vi backend co the tra ve generic
+   * "git command failed" ma stderr thuc nam trong item.output).
+   *
+   * Cac truong hop:
+   *  1) not-a-repo (tu error hoac stderr) → empty-state "No Git repository here".
+   *  2) generic "git command failed" (khong co stderr cu the) → empty-state
+   *     "Git is unavailable here".
+   *  3) con lai (co message cu the) → hien error nhu cu.
+   *
+   * @param {string} msg   error message tu unwrapRpc
+   * @param {string} [raw] output/stderr tho (tuy chon)
+   */
+  function showGitError(msg, raw) {
+    if (isNotARepoError(msg, raw)) {
+      showNotARepoState();
+      return;
+    }
+    const generic = !msg || /^git (command|write) failed$/i.test(String(msg).trim());
+    if (generic) {
+      showGitUnavailableState(raw);
+      return;
+    }
+    showError(msg);
   }
 
   // ------------------------------------------------------------
@@ -1370,7 +1420,7 @@
           copiedText: diffText,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
@@ -1550,7 +1600,7 @@
           commitRef: ref,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
@@ -1593,7 +1643,7 @@
           copiedText: output,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
@@ -1643,7 +1693,7 @@
           copiedText: output,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
@@ -1727,7 +1777,7 @@
           copiedText: output,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
@@ -1758,7 +1808,7 @@
           stashRef: ref,
         });
       } else {
-        showGitError(u.error);
+        showGitError(u.error, u.item?.output);
       }
     } catch (e) {
       showError(e.message);
