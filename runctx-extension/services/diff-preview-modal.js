@@ -126,13 +126,117 @@ async function readFileViaRpc(path) {
 }
 
 // ============================================================
+// DANGEROUS SHELL DETECTION
+// ============================================================
+// Khi tool la `shell`, ta CHI hien modal preview neu lenh duoc danh gia la
+// "cang thang" (destructive / kho revert / anh huong he thong). Cac lenh
+// doc-only nhu ls, cat, grep, pwd... di thang khong can review.
+//
+// Danh sach pattern duoi day uu tien false-positive (bao dong nham con hon
+// bo sot lenh pha hoai). Neu user thay phien, co the tat Diff Preview.
+
+// Mỗi entry: { re, label }. `label` là mô tả NGẮN cho UI (hiện trên badge).
+const DANGEROUS_SHELL_RULES = [
+  { re: /(^|[\s;&|])rm\s+-[a-zA-Z]*r/i, label: "recursive delete" },
+  { re: /(^|[\s;&|])rm\s+-[a-zA-Z]*f/i, label: "force delete" },
+  { re: /(^|[\s;&|])rm\s+\S/i, label: "delete file" },
+  { re: /(^|[\s;&|])rmdir\s+/i, label: "remove directory" },
+  { re: /(^|[\s;&|])shred\s+/i, label: "shred file" },
+  {
+    re: /(^|[\s;&|])mv\s+[^|;&]*\s+\/(dev|null|etc|usr|bin|var|boot)/i,
+    label: "move into system dir",
+  },
+  { re: /(^|[\s;&|])dd\s+[^|;&]*of=\/dev\//i, label: "raw write to device" },
+  { re: /(^|[\s;&|])mkfs(\.|\s)/i, label: "format filesystem" },
+  { re: /(^|[\s;&|])fdisk\s+/i, label: "partition disk" },
+  { re: /(^|[\s;&|])parted\s+/i, label: "partition disk" },
+  { re: /(^|[\s;&|])sudo\s+/i, label: "sudo (root)" },
+  { re: /(^|[\s;&|])doas\s+/i, label: "root privilege" },
+  { re: /(^|[\s;&|])chmod\s+-R\s+/i, label: "recursive chmod" },
+  { re: /(^|[\s;&|])chown\s+-R\s+/i, label: "recursive chown" },
+  { re: /(^|[\s;&|])kill\s+-9\s+/i, label: "force kill" },
+  { re: /(^|[\s;&|])killall\s+/i, label: "kill processes" },
+  { re: /(^|[\s;&|])pkill\s+-9/i, label: "force kill" },
+  { re: /(^|[\s;&|])shutdown\b/i, label: "shutdown machine" },
+  { re: /(^|[\s;&|])reboot\b/i, label: "reboot machine" },
+  { re: /git\s+push\s+[^|;&]*(-f\b|--force)/i, label: "force push" },
+  { re: /git\s+reset\s+--hard/i, label: "hard reset" },
+  { re: /git\s+clean\s+-[a-zA-Z]*[fd]/i, label: "clean untracked" },
+  { re: /git\s+checkout\s+--\s+\./i, label: "discard local changes" },
+  { re: /git\s+branch\s+-D\s+/i, label: "force delete branch" },
+  { re: /curl\s+[^|;&]*\|\s*(ba)?sh/i, label: "pipe script to shell" },
+  { re: /wget\s+[^|;&]*\|\s*(ba)?sh/i, label: "pipe script to shell" },
+  { re: /curl\s+[^|;&]*-o\s+\/etc\//i, label: "write to /etc" },
+  { re: /drop\s+(database|table|schema)\b/i, label: "drop database object" },
+  { re: /truncate\s+table\b/i, label: "truncate table" },
+  { re: /delete\s+from\s+\w+\s*;?\s*$/i, label: "delete rows" },
+  { re: />\s*\/etc\//i, label: "overwrite /etc" },
+  { re: />\s*\/dev\/sd/i, label: "overwrite disk" },
+  { re: /:>\s*\//i, label: "truncate file" },
+  { re: /export\s+.*(API_KEY|SECRET|TOKEN|PASSWORD)/i, label: "expose secrets" },
+];
+
+// Trả về mảng label các rule match cho 1 command (rỗng = safe).
+function detectShellReasons(cmd) {
+  const reasons = [];
+  if (typeof cmd !== "string") return reasons;
+  const s = cmd.trim();
+  if (!s) return reasons;
+  for (const { re, label } of DANGEROUS_SHELL_RULES) {
+    if (re.test(s) && !reasons.includes(label)) reasons.push(label);
+  }
+  return reasons;
+}
+
+// Trả về { dangerous: boolean, reasons: string[] } cho toàn payload shell.
+function analyzeShellPayload(parsed) {
+  const empty = { dangerous: false, reasons: [] };
+  if (!parsed) return empty;
+  const tool = parsed.tool || parsed.type;
+  if (tool !== "shell") return empty;
+  const rawCommands = parsed.commands;
+  if (!Array.isArray(rawCommands) || !rawCommands.length) return empty;
+
+  const reasonsSet = new Set();
+  for (const cmd of rawCommands) {
+    for (const r of detectShellReasons(cmd)) reasonsSet.add(r);
+  }
+  const reasons = Array.from(reasonsSet);
+  return { dangerous: reasons.length > 0, reasons };
+}
+
+function isDangerousShellPayload(parsed) {
+  return analyzeShellPayload(parsed).dangerous;
+}
+
+// ============================================================
 // DIFF COMPUTATION
 // ============================================================
 
-// Trả về { files: [ { path, hunks, stats, error, isNew } ] }
+// Trả về { files: [...], shellCommands: [...] }.
+// - replace/write: dùng `files` (như cũ).
+// - shell: dùng `shellCommands` (layout riêng, không phải diff file).
 async function computeDiffForPayload(parsed) {
   const Diff = window.__RUNCTX__.DiffUtils;
   const tool = parsed.tool || parsed.type;
+
+  // ---- SHELL: layout riêng, mỗi command là 1 card terminal ----
+  if (tool === "shell") {
+    const rawCommands = Array.isArray(parsed.commands) ? parsed.commands : [];
+    const shellCommands = rawCommands.map((cmd, i) => {
+      const text = typeof cmd === "string" ? cmd : String(cmd?.command || cmd?.cmd || "");
+      const reasons = detectShellReasons(text);
+      return {
+        index: i,
+        text,
+        dangerous: reasons.length > 0,
+        reasons,
+      };
+    });
+    const mode = parsed.mode === "parallel" ? "parallel" : "sequential";
+    return { files: [], shellCommands, shellMode: mode };
+  }
+
   const files = Array.isArray(parsed.files) ? parsed.files : [];
   const out = [];
 
@@ -166,7 +270,6 @@ async function computeDiffForPayload(parsed) {
           hunks,
           stats: Diff.diffStats(hunks),
           isNew: true,
-          note: existing.error ? `Cannot read original file: ${existing.error}` : undefined,
         });
       }
       continue;
@@ -458,6 +561,47 @@ function ensureStyles() {
       text-transform: uppercase;
       letter-spacing: 0.05em;
       font-weight: 600;
+      border: 1px solid rgba(16,185,129,0.3);
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.is-new {
+      border-color: rgba(16,185,129,0.25);
+      border-left: 3px solid #10b981;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.is-new .rdfx-file-head {
+      background: rgba(16,185,129,0.06);
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.is-error {
+      border-color: rgba(244,63,94,0.3);
+      border-left: 3px solid #f43f5e;
+    }
+    #${MODAL_ROOT_ID} .rdfx-file.is-error .rdfx-file-head {
+      background: rgba(244,63,94,0.06);
+    }
+    #${MODAL_ROOT_ID} .rdfx-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 14px 14px;
+      color: #fb7185;
+      font-size: 12px;
+      background: rgba(244,63,94,0.07);
+      line-height: 1.5;
+    }
+    #${MODAL_ROOT_ID} .rdfx-error-icon {
+      flex-shrink: 0;
+      width: 14px;
+      height: 14px;
+      margin-top: 1px;
+      opacity: 0.8;
+    }
+    #${MODAL_ROOT_ID} .rdfx-empty-diff {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 24px 14px;
+      color: #52525b;
+      font-size: 12px;
     }
     #${MODAL_ROOT_ID} .rdfx-diff {
       font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -673,6 +817,124 @@ function ensureStyles() {
       text-align: center;
       color: #a1a1aa;
       font-size: 13px;
+    }
+
+    /* ===== Shell command cards ===== */
+    #${MODAL_ROOT_ID} .rdfx-shell-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      margin: 12px 0 4px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-banner.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-banner.info {
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      color: #c7d2fe;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-banner svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-card {
+      border: 1px solid #3f3f46;
+      border-left: 3px solid #22c55e;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0a0a0a;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-card.danger {
+      border-color: rgba(239, 68, 68, 0.55);
+      border-left-color: #ef4444;
+      border-left-width: 3px;
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.1);
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: #18181b;
+      border-bottom: 1px solid #27272a;
+      font-size: 12px;
+      color: #a1a1aa;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #52525b;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: flex-end;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      line-height: 1.6;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-tag.danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-tag.safe {
+      background: rgba(34, 197, 94, 0.1);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-tag.mode {
+      background: rgba(99, 102, 241, 0.15);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-code {
+      margin: 0;
+      padding: 11px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #e4e4e7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-prompt {
+      color: #22c55e;
+      font-weight: 700;
+      margin-right: 6px;
+      user-select: none;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-card.danger .rdfx-shell-prompt {
+      color: #ef4444;
+    }
+    #${MODAL_ROOT_ID} .rdfx-shell-card.danger .rdfx-shell-code {
+      background: rgba(239, 68, 68, 0.04);
     }
     #${MODAL_ROOT_ID} .rdfx-spinner {
       display: inline-block;
@@ -930,7 +1192,20 @@ function renderFileBlock(fileInfo) {
   const body = el("div", { class: "rdfx-diff" });
 
   if (fileInfo.error) {
-    body.appendChild(el("div", { class: "rdfx-error", text: fileInfo.error }));
+    const errWrap = el("div", { class: "rdfx-error" });
+    const ico = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ico.setAttribute("viewBox", "0 0 24 24");
+    ico.setAttribute("fill", "none");
+    ico.setAttribute("stroke", "currentColor");
+    ico.setAttribute("stroke-width", "2");
+    ico.setAttribute("stroke-linecap", "round");
+    ico.setAttribute("stroke-linejoin", "round");
+    ico.setAttribute("class", "rdfx-error-icon");
+    ico.innerHTML =
+      '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>';
+    errWrap.appendChild(ico);
+    errWrap.appendChild(el("span", { text: fileInfo.error }));
+    body.appendChild(errWrap);
   } else if (fileInfo.hunks && fileInfo.hunks.length) {
     // Render từng hunk: equal/add/del -> dòng, gap -> nút expand.
     //
@@ -983,10 +1258,15 @@ function renderFileBlock(fileInfo) {
       );
     }
   } else {
-    body.appendChild(el("div", { class: "rdfx-loading", text: "(no changes)" }));
+    body.appendChild(el("div", { class: "rdfx-empty-diff", text: "No changes detected" }));
   }
 
-  const wrapper = el("div", { class: "rdfx-file" }, [head, body]);
+  const wrapperClass = fileInfo.isNew
+    ? "rdfx-file is-new"
+    : fileInfo.error
+      ? "rdfx-file is-error"
+      : "rdfx-file";
+  const wrapper = el("div", { class: wrapperClass }, [head, body]);
   if (fileInfo.note) {
     wrapper.appendChild(el("div", { class: "rdfx-note", text: fileInfo.note }));
   }
@@ -1065,6 +1345,81 @@ function renderSummaryInto(summaryBar, body, files) {
   summaryBar.hidden = false;
 }
 
+// ============================================================
+// SHELL COMMANDS RENDER
+// ============================================================
+// Layout riêng cho tool shell: KHÔNG dùng khung diff file. Mỗi command là
+// 1 card terminal với prompt "$", badge cảnh báo (đỏ) nếu nguy hiểm, và
+// badge mode (sequential/parallel).
+
+const RDFX_ICO_WARN =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+
+function renderShellBody(body, result) {
+  const commands = Array.isArray(result.shellCommands) ? result.shellCommands : [];
+  const mode = result.shellMode || "sequential";
+
+  if (!commands.length) {
+    body.appendChild(el("div", { class: "rdfx-loading", text: "(no commands)" }));
+    return;
+  }
+
+  const anyDanger = commands.some((c) => c.dangerous);
+
+  // Banner chỉ hiện khi có lệnh nguy hiểm — safe payload không cần banner.
+  if (anyDanger) {
+    const dangerCount = commands.filter((c) => c.dangerous).length;
+    const banner = el("div", { class: "rdfx-shell-banner danger" });
+    banner.innerHTML = RDFX_ICO_WARN;
+    banner.appendChild(
+      el("span", {
+        text: `${dangerCount} of ${commands.length} command${commands.length > 1 ? "s" : ""} flagged as potentially destructive.`,
+      })
+    );
+    body.appendChild(banner);
+  }
+
+  const list = el("div", { class: "rdfx-shell-list" });
+
+  for (const cmd of commands) {
+    const card = el("div", {
+      class: `rdfx-shell-card${cmd.dangerous ? " danger" : ""}`,
+    });
+
+    // Head: số thứ tự bên trái, tags bên phải.
+    const tags = [];
+    for (const reason of cmd.reasons) {
+      tags.push(el("span", { class: "rdfx-shell-tag danger", text: reason }));
+    }
+    if (!cmd.dangerous) {
+      tags.push(el("span", { class: "rdfx-shell-tag safe", text: "safe" }));
+    }
+    if (mode === "parallel") {
+      tags.push(el("span", { class: "rdfx-shell-tag mode", text: "parallel" }));
+    }
+
+    const head = el("div", { class: "rdfx-shell-card-head" }, [
+      el("span", {
+        class: "rdfx-shell-index",
+        text: `#${cmd.index + 1}`,
+      }),
+      el("div", { class: "rdfx-shell-tags" }, tags),
+    ]);
+    card.appendChild(head);
+
+    // Body: code block terminal.
+    const code = el("pre", { class: "rdfx-shell-code" });
+    const prompt = el("span", { class: "rdfx-shell-prompt", text: "$" });
+    code.appendChild(prompt);
+    code.appendChild(document.createTextNode(" " + (cmd.text || "")));
+    card.appendChild(code);
+
+    list.appendChild(card);
+  }
+
+  body.appendChild(list);
+}
+
 // Render danh sách file vào body (KHÔNG kèm summary).
 function renderBodyContent(body, files) {
   body.innerHTML = "";
@@ -1096,11 +1451,17 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     const root = el("div", { id: MODAL_ROOT_ID });
     const modal = el("div", { class: "rdfx-modal" });
 
-    // Header
+    // Header — subtitle đổi theo tool để rõ đang review cái gì.
+    const isShell = tool === "shell";
+    const titleText = isShell ? "Review shell commands" : "Review changes";
+    const subText = isShell
+      ? "These commands will run in your shell after you approve"
+      : "Review the diff before applying to your project";
+
     const head = el("div", { class: "rdfx-head" }, [
       el("div", {}, [
-        el("div", { class: "rdfx-title", text: "Review changes" }),
-        el("div", { class: "rdfx-sub", text: "Review the diff before applying to your project" }),
+        el("div", { class: "rdfx-title", text: titleText }),
+        el("div", { class: "rdfx-sub", text: subText }),
       ]),
       el("span", { class: "rdfx-tool-badge", text: tool }),
     ]);
@@ -1117,7 +1478,7 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     body.appendChild(
       el("div", { class: "rdfx-loading" }, [
         el("span", { class: "rdfx-spinner" }),
-        el("span", { text: "Computing diff..." }),
+        el("span", { text: isShell ? "Analyzing commands..." : "Computing diff..." }),
       ])
     );
     modal.appendChild(body);
@@ -1286,12 +1647,18 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
       // Nếu modal đã bị remove trong lúc compute -> thoát.
       if (!document.getElementById(MODAL_ROOT_ID)) return;
 
-      // Update summary toolbar (ngoài scroll area) + render danh sách file.
-      renderBodyContent(body, result.files);
-      if (result.files.length) {
-        renderSummaryInto(summaryBar, body, result.files);
-      } else {
+      if (tool === "shell") {
+        // Shell: layout riêng (banner + command cards), không dùng summary bar.
+        renderShellBody(body, result);
         summaryBar.hidden = true;
+      } else {
+        // replace/write: diff file như cũ.
+        renderBodyContent(body, result.files);
+        if (result.files.length) {
+          renderSummaryInto(summaryBar, body, result.files);
+        } else {
+          summaryBar.hidden = true;
+        }
       }
 
       approveBtn.disabled = false;
@@ -1306,4 +1673,6 @@ window.__RUNCTX__.DiffPreviewModal = {
   refreshDiffPreviewSetting,
   showDiffPreview,
   computeDiffForPayload,
+  isDangerousShellPayload,
+  analyzeShellPayload,
 };

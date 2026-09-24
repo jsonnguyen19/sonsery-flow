@@ -22,7 +22,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // - Instruction: yêu cầu AI revise và KHÔNG gửi lại payload y nguyên.
 //
 // Trả về true nếu inject + send thành công, false nếu fail ở bước nào.
-async function sendRejectionFeedback({ tool, reason, files }) {
+async function sendRejectionFeedback({ tool, reason, files, commands }) {
   try {
     const lines = [];
     lines.push("❌ User REJECTED the diff preview for the payload.");
@@ -30,6 +30,10 @@ async function sendRejectionFeedback({ tool, reason, files }) {
     lines.push(`Tool: ${tool}`);
     if (Array.isArray(files) && files.length) {
       lines.push(`Files: ${files.join(", ")}`);
+    }
+    if (Array.isArray(commands) && commands.length) {
+      lines.push("Commands:");
+      for (const c of commands) lines.push(`  - ${c}`);
     }
     if (reason && reason.trim()) {
       lines.push("");
@@ -175,16 +179,25 @@ window.__RUNCTX__.PayloadWatcher = {
       // Not JSON or invalid, proceed with normal copy
     }
 
-    // ---- Diff preview gate (replace / write only) ----
-    // Nếu tool là replace/write VÀ setting diffPreviewMode !== "never" VÀ có
-    // DiffPreviewModal -> hiển thị modal. Chờ user Approve/Reject.
+    // ---- Diff preview gate (replace / write / dangerous shell) ----
+    // Nếu tool là replace/write, HOẶC tool là shell mà lệnh được đánh giá là
+    // "căng thẳng" (isDangerousShellPayload), VÀ setting diffPreviewMode !==
+    // "never", VÀ có DiffPreviewModal -> hiển thị modal. Chờ user Approve/Reject.
     // Reject: KHÔNG ghi clipboard, nhưng vẫn track hash như đã xử lý.
+    //
+    // Shell an toàn (ls, cat, grep...) đi thẳng qua gate để không làm phiền.
     try {
       const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
       if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
         const parsedForPreview = JSON.parse(stablePayload.payload);
         const previewTool = parsedForPreview.tool || parsedForPreview.type;
-        if (previewTool === "replace" || previewTool === "write") {
+        const needsPreview =
+          previewTool === "replace" ||
+          previewTool === "write" ||
+          (previewTool === "shell" &&
+            typeof PreviewModal.isDangerousShellPayload === "function" &&
+            PreviewModal.isDangerousShellPayload(parsedForPreview));
+        if (needsPreview) {
           const decision = await new Promise((resolve) => {
             PreviewModal.showDiffPreview({
               parsed: parsedForPreview,
@@ -228,6 +241,10 @@ window.__RUNCTX__.PayloadWatcher = {
               files: Array.isArray(parsedForPreview.files)
                 ? parsedForPreview.files.map((f) => f.path || f.file).filter(Boolean)
                 : [],
+              commands:
+                previewTool === "shell" && Array.isArray(parsedForPreview.commands)
+                  ? parsedForPreview.commands.filter((c) => typeof c === "string")
+                  : [],
             });
 
             const showToastsStateRej = await chrome.storage.local.get(["showToasts"]);
