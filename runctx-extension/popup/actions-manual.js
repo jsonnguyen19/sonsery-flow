@@ -103,11 +103,18 @@ function setupManualControls() {
     }
   });
 
+  // Update only the .btn-label span so the SVG icon survives loading states.
+  const setBtnLabel = (btn, text) => {
+    const label = btn.querySelector(".btn-label");
+    if (label) label.textContent = text;
+    else btn.textContent = text;
+  };
+
   const killWatchctxBtn = document.getElementById("killWatchctxBtn");
   if (killWatchctxBtn) {
     killWatchctxBtn.addEventListener("click", async () => {
       killWatchctxBtn.disabled = true;
-      killWatchctxBtn.textContent = "Killing...";
+      setBtnLabel(killWatchctxBtn, "Killing...");
 
       try {
         await new Promise((resolve) => {
@@ -118,14 +125,14 @@ function setupManualControls() {
         toastInTab("❌ Failed to kill watchctx: " + error.message, "error");
       } finally {
         killWatchctxBtn.disabled = false;
-        killWatchctxBtn.textContent = "Kill watchctx";
+        setBtnLabel(killWatchctxBtn, "Kill watchctx");
       }
     });
   }
 
   clearToolsBtn.addEventListener("click", async () => {
     clearToolsBtn.disabled = true;
-    clearToolsBtn.textContent = "Resetting...";
+    setBtnLabel(clearToolsBtn, "Resetting...");
 
     try {
       // 1. Clear clipboard (browser side)
@@ -176,7 +183,7 @@ function setupManualControls() {
       toastInTab("❌ Failed to clear: " + error.message, "error");
     } finally {
       clearToolsBtn.disabled = false;
-      clearToolsBtn.textContent = "Reset tools";
+      setBtnLabel(clearToolsBtn, "Reset tools");
     }
   });
 }

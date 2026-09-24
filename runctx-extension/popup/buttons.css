@@ -105,6 +105,21 @@
   flex: 0 0 auto;
 }
 
+/* Danger Zone buttons: icon + label. Label is a span so JS loading states
+   can update text without wiping the icon. */
+.action-btn.danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+}
+
+.action-btn.danger-btn .danger-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
 /* Send is destructive-ish (fires the payload); tint it with the accent so
    it stands out from Copy/Paste without being full "primary" loud. */
 .action-btn.qa-icon-btn.qa-send {
