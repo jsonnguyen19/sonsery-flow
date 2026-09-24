@@ -55,6 +55,15 @@ pnpm setup            # hoac
 bash scripts/setup-dev.sh
 ```
 
+**Mirror:** mac dinh dung Aliyun (nhanh hon PyPI goc o VN). Override bang env:
+```bash
+# Dung PyPI goc
+PIP_INDEX_URL=https://pypi.org/simple/ bash scripts/setup-dev.sh
+
+# Tat mirror (tuong duong PyPI goc)
+PIP_INDEX_URL="" bash scripts/setup-dev.sh
+```
+
 Sau do dung cac lenh trong `package.json`:
 ```bash
 pnpm lint / pnpm format / pnpm typecheck / pnpm test / pnpm check
