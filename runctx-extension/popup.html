@@ -358,7 +358,29 @@
 
         <!-- Pin Tab -->
         <div>
-          <button id="pinTabBtn" class="action-btn">Pin this tab</button>
+          <button
+            id="pinTabBtn"
+            class="action-btn pin-tab-btn"
+            title="Pin this tab"
+            aria-label="Pin this tab"
+          >
+            <svg
+              class="pin-tab-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="12" y1="17" x2="12" y2="22"></line>
+              <path d="M5 17h14l-1.5-4.5V7h1a2 2 0 0 0 0-4H5.5a2 2 0 0 0 0 4h1v5.5z"></path>
+            </svg>
+            <span class="pin-tab-label">Pin this tab</span>
+          </button>
         </div>
 
         <!-- Danger Zone -->

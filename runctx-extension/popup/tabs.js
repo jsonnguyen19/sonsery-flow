@@ -215,7 +215,17 @@ async function renderPinBtn() {
   const pinnedTabId = state.pinnedTabId || null;
   const isPinned = pinnedTabId === tab?.id;
   const pinTabBtn = document.getElementById("pinTabBtn");
-  pinTabBtn.textContent = isPinned ? "Unpin this tab" : "Pin this tab";
+  const label = isPinned ? "Unpin this tab" : "Pin this tab";
+  // Preserve the icon node; only update the text label + a11y strings.
+  const labelEl = pinTabBtn.querySelector(".pin-tab-label");
+  if (labelEl) {
+    labelEl.textContent = label;
+  } else {
+    // Fallback if markup is ever changed to a plain text button.
+    pinTabBtn.textContent = label;
+  }
+  pinTabBtn.title = label;
+  pinTabBtn.setAttribute("aria-label", label);
   pinTabBtn.classList.toggle("pinned", isPinned);
   pinTabBtn.style.background = "";
   pinTabBtn.style.borderColor = "";
