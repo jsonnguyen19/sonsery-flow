@@ -14,9 +14,26 @@ Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gem
 python3 scripts/setup.py
 ```
 
-Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync` / `mobile`,
-và **tự động cấu hình 3 lệnh `watchctx` / `watchctx-sync` / `watchmobile`**
-cho shell đang dùng:
+Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync` / `run-mobile`
+ở project root, và **tự động cấu hình 3 lệnh `watchctx` / `watchctx-sync` /
+`watchmobile`** cho shell đang dùng.
+
+### Cơ chế shim trung tâm (portable — move/clone ở đâu cũng chạy)
+
+Alias trong rc file **KHÔNG** trỏ thẳng vào project root. Thay vào đó:
+
+1. Setup tạo 3 **shim trung tâm** (path cố định, không đổi khi move project):
+   - POSIX: `~/.config/sonsery/.shims/{run,sync,run-mobile}`
+   - Windows: `~/.config/sonsery/bin/{watchctx,watchctx-sync,watchmobile}.bat`
+2. Setup ghi **pointer file** `~/.config/sonsery/.state/active-project`
+   chứa absolute path của project root hiện tại.
+3. Alias/function trong rc file trỏ về shim trung tâm. Shim đọc pointer file
+   → `exec` wrapper thực trong project root.
+
+**Hệ quả**: muốn **move/clone project sang thư mục khác**, chỉ cần chạy lại
+`python3 scripts/setup.py` **một lần** trong project mới. Setup tự update
+pointer file → alias cũ tiếp tục hoạt động. **Không cần sửa `~/.bashrc`,
+`~/.zshrc`, hay PowerShell profile.**
 
 - **Linux/macOS/WSL** (bash/zsh/git-bash): ghi alias vào `~/.bashrc`, `~/.zshrc`,
   `~/.bash_profile`
@@ -49,10 +66,18 @@ Hoặc chạy trực tiếp trong project:
 > hoặc `brew install cloudflared`). Chưa có thì dùng `watchmobile --local`.
 
 > Trên Linux/macOS/WSL, alias được đánh dấu bằng comment
-> `# >>> sonsery-flow watchctx alias >>>` trong rc file.
+> `# >>> sonsery-flow watchctx alias >>>` trong rc file, trỏ về `.shims/`.
 > Trên Windows, shim `.bat` nằm trong thư mục riêng đã thêm vào PATH.
 > Cả hai cơ chế đều **idempotent** — chạy lại setup nhiều lần không bị trùng lặp,
 > và alias thủ công cũ (nếu có) sẽ tự động được comment lại.
+>
+> **Move/clone project?** Chạy `python3 scripts/setup.py` trong project mới
+> để update pointer file. Nếu `venv/` bị move cùng và shebang gãy, setup sẽ
+> cảnh báo → xóa `venv/` và chạy lại setup để tạo mới.
+>
+> **Lưu ý về pointer file**: nếu shim báo `Project root khong ton tai`,
+> nghĩa là pointer đang trỏ tới path đã bị xóa/move. Chạy lại setup trong
+> project mới để fix.
 
 ## Setup (dev)
 

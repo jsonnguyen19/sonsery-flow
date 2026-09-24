@@ -34,6 +34,12 @@ class Setup:
         self.venv_dir = self.project_root / "venv"
         self.venv_bin = self.venv_dir / ("Scripts" if platform.system() == "Windows" else "bin")
         self.pip = self.venv_bin / ("pip.exe" if platform.system() == "Windows" else "pip")
+        # Shim trung tam (on dinh, khong doi khi move project). Alias trong rc file
+        # tro ve day, con shim nay doc pointer file de biet project root thuc te.
+        # Dat trong thu muc con rieng `.shims/` de khong bao gio trung voi project
+        # root (truong hop project root chinh la ~/.config/sonsery).
+        self.shim_dir = Path.home() / ".config" / "sonsery" / ".shims"
+        self.pointer_file = Path.home() / ".config" / "sonsery" / ".state" / "active-project"
 
     def log(self, msg, level="INFO"):
         print(f"[{level}] {msg}")
@@ -305,24 +311,153 @@ class Setup:
             self.log("  Them thu cong: System Properties > Environment Variables")
             return False
 
+    def write_pointer_file(self) -> bool:
+        """Ghi pointer file tro ve project root hien tai.
+
+        Shim trung tam (~/.config/sonsery/run, sync, run-mobile) doc file nay
+        de biet project root thuc te. Nho do alias trong rc file khong bao gio
+        bi hard-code project path -> move project di dau cung chay duoc.
+        """
+        try:
+            self.pointer_file.parent.mkdir(parents=True, exist_ok=True)
+            self.pointer_file.write_text(str(self.project_root), encoding="utf-8")
+            self.log(f"  Ghi pointer: {self.pointer_file} -> {self.project_root}")
+            return True
+        except Exception as e:
+            self.log(f"  Khong ghi duoc pointer file: {e}", "WARN")
+            return False
+
+    def ensure_central_shims(self) -> bool:
+        """Tao/cap nhat 3 shim trung tam trong ~/.config/sonsery/.
+
+        Shim nay on dinh (khong doi khi move project), doc pointer file
+        de resolve project root, roi exec wrapper cua project.
+        Phai ton tai thi alias trong rc file moi hoat dong.
+        """
+        self.shim_dir.mkdir(parents=True, exist_ok=True)
+
+        shim_template = (
+            "#!/bin/bash\n"
+            "# Shim trung tam: resolve project root tu pointer file, roi exec wrapper cua project.\n"
+            "# Muc dich: alias trong rc file chi tro ve file nay (on dinh), khong bao gio\n"
+            "# bi hard-code project path -> move project di dau cung chay duoc mien la\n"
+            "# chay lai `python3 scripts/setup.py` 1 lan de update pointer.\n"
+            "set -e\n\n"
+            "# Shim nam trong ~/.config/sonsery/.shims/ -> pointer o ../.state/active-project\n"
+            'SELF_DIR="$(cd "$(dirname "$0")" && pwd)"\n'
+            'POINTER="$SELF_DIR/../.state/active-project"\n\n'
+            'if [ ! -f "$POINTER" ]; then\n'
+            '  echo "[NAME] Chua co pointer file: $POINTER" >&2\n'
+            "  echo \"[NAME] Chay 'python3 scripts/setup.py' trong project root truoc.\" >&2\n"
+            "  exit 1\n"
+            "fi\n\n"
+            'PROJECT_ROOT="$(cat "$POINTER")"\n\n'
+            'if [ ! -d "$PROJECT_ROOT" ]; then\n'
+            '  echo "[NAME] Project root khong ton tai: $PROJECT_ROOT" >&2\n'
+            "  echo \"[NAME] Project da bi move/xoa. Chay lai 'python3 scripts/setup.py' trong project moi.\" >&2\n"
+            "  exit 1\n"
+            "fi\n\n"
+            'if [ ! -x "$PROJECT_ROOT/WRAPPER" ]; then\n'
+            "  echo \"[NAME] Khong tim thay wrapper '$PROJECT_ROOT/WRAPPER'.\" >&2\n"
+            "  echo \"[NAME] Chay lai 'python3 scripts/setup.py' trong project de tao wrapper.\" >&2\n"
+            "  exit 1\n"
+            "fi\n\n"
+            'exec "$PROJECT_ROOT/WRAPPER" "$@"\n'
+        )
+
+        shims = (
+            ("run", "run", "watchctx"),
+            ("sync", "sync", "watchctx-sync"),
+            ("run-mobile", "run-mobile", "watchmobile"),
+        )
+
+        for name, wrapper, label in shims:
+            path = self.shim_dir / name
+            content = shim_template.replace("NAME", label).replace("WRAPPER", wrapper)
+            path.write_text(content, encoding="utf-8")
+            os.chmod(path, 0o755)
+            self.log(f"  Tao shim trung tam: {path}")
+
+        # Doc lap voi project root: neu project root trung shim_dir thi khong
+        # duoc ghi de wrapper thuc cua project. Truong hop nay da duoc tranh
+        # bang cach dat shim trong `.shims/` (khac voi project root).
+        return True
+
+    def check_venv_portability(self) -> bool:
+        """Kiem tra venv hien tai co bi move (shebang mismatch) khong.
+
+        Venv Python tao bang `python -m venv` co shebang absolute tro ve path cu.
+        Neu project root da doi (vd: venv duoc tao o /old/path, gio o /new/path),
+        shebang se gay. Ham nay detect va bao user chay lai setup de recreate.
+        """
+        py = self.venv_bin / ("python.exe" if platform.system() == "Windows" else "python")
+        if not py.exists():
+            return True  # chua co venv, khong phai van de portability
+
+        # Cach chac chan nhat: kiem tra xem venv co chay duoc khong bang cach
+        # chay `python -c 'import sys; print(sys.prefix)'` va so sanh voi
+        # venv_dir hien tai. Neu mismatch -> venv da bi move.
+        try:
+            out = subprocess.check_output(
+                [str(py), "-c", "import sys; print(sys.prefix)"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except Exception:
+            self.log(
+                "  Venv hien tai KHONG chay duoc (co the da bi move tu path khac).",
+                "WARN",
+            )
+            self.log(
+                "  -> Xoa thu muc venv/ va chay lai 'python3 scripts/setup.py' de tao moi.",
+                "WARN",
+            )
+            return False
+
+        expected = str(self.venv_dir.resolve())
+        actual = str(Path(out).resolve()) if out else ""
+        if actual and actual != expected:
+            self.log(
+                f"  Venv bi move: expected={expected}, actual={actual}",
+                "WARN",
+            )
+            self.log(
+                "  -> Xoa thu muc venv/ va chay lai 'python3 scripts/setup.py' de tao moi.",
+                "WARN",
+            )
+            return False
+
+        return True
+
     def _alias_block_posix(self) -> str:
-        """Tra ve noi dung block alias cho bash/zsh/git-bash."""
+        """Tra ve noi dung block alias cho bash/zsh/git-bash.
+
+        QUAN TRONG: alias tro ve SHIM TRUNG TAM (~/.config/sonsery/run),
+        KHONG tro ve project root. Nho do move project di dau cung chay
+        duoc, mien la chay lai setup 1 lan de update pointer file.
+        """
+        shim = self.shim_dir
         return (
             f"{self.MARKER}\n"
-            f'alias watchctx="{self.project_root}/run"\n'
-            f'alias watchctx-sync="{self.project_root}/sync"\n'
-            f'alias watchmobile="{self.project_root}/run-mobile"\n'
+            f'alias watchctx="{shim}/run"\n'
+            f'alias watchctx-sync="{shim}/sync"\n'
+            f'alias watchmobile="{shim}/run-mobile"\n'
             f"{self.MARKER_END}\n"
         )
 
     def _alias_block_powershell(self) -> str:
-        """Tra ve noi dung block alias cho PowerShell profile."""
-        run_bat = self.project_root / "run.bat"
+        """Tra ve noi dung block alias cho PowerShell profile.
+
+        Cung nguyen tac: tro ve shim trung tam, khong hard-code project root.
+        """
+        # Tren Windows, shim .bat nam trong `~/.config/sonsery/bin/`
+        # (khac voi POSIX shim dir la `.shims/`).
+        bin_dir = Path.home() / ".config" / "sonsery" / "bin"
         return (
             f"{self.MARKER}\n"
-            f'function watchctx {{ & "{run_bat}" @args }}\n'
-            f'function watchctx-sync {{ & "{self.project_root}\\sync.bat" @args }}\n'
-            f'function watchmobile {{ & "{self.project_root}\\run-mobile.bat" @args }}\n'
+            f'function watchctx {{ & "{bin_dir}\\watchctx.bat" @args }}\n'
+            f'function watchctx-sync {{ & "{bin_dir}\\watchctx-sync.bat" @args }}\n'
+            f'function watchmobile {{ & "{bin_dir}\\watchmobile.bat" @args }}\n'
             f"{self.MARKER_END}\n"
         )
 
@@ -456,20 +591,36 @@ class Setup:
                 )
                 self.log(f"  Tao wrapper: {wrapper}")
 
-            # (B) Shim trong thu muc rieng + them vao PATH
-            shim_dir = home / ".config" / "sonsery" / "bin"
-            shim_dir.mkdir(parents=True, exist_ok=True)
+            # (B) Shim trong thu muc rieng + them vao PATH.
+            # Shim doc pointer file (~/.config/sonsery/.state/active-project)
+            # de biet project root -> move project di dau cung chay duoc.
+            bin_dir = home / ".config" / "sonsery" / "bin"
+            bin_dir.mkdir(parents=True, exist_ok=True)
 
-            for name, target in commands:
-                shim = shim_dir / f"{name}.bat"
+            for name, _target in commands:
+                shim = bin_dir / f"{name}.bat"
                 shim.write_text(
-                    f'@echo off\ncall "{target}" %*\n',
+                    "@echo off\n"
+                    "setlocal\n"
+                    'set "POINTER=%USERPROFILE%\\.config\\sonsery\\.state\\active-project"\n'
+                    'if not exist "%POINTER%" (\n'
+                    f"  echo [{name}] Chua co pointer file: %POINTER%\n"
+                    f"  echo [{name}] Chay 'python scripts\\setup.py' trong project root truoc.\n"
+                    "  exit /b 1\n"
+                    ")\n"
+                    'set /p PROJECT_ROOT=<"%POINTER%"\n'
+                    'if not exist "%PROJECT_ROOT%" (\n'
+                    f"  echo [{name}] Project root khong ton tai: %PROJECT_ROOT%\n"
+                    f"  echo [{name}] Chay lai 'python scripts\\setup.py' trong project moi.\n"
+                    "  exit /b 1\n"
+                    ")\n"
+                    f'call "%PROJECT_ROOT%\\{name}.bat" %*\n',
                     encoding="utf-8",
                 )
                 self.log(f"  Tao shim: {shim}")
 
-            if self._add_to_user_path_windows(shim_dir):
-                configured.append(f"PATH: {shim_dir}")
+            if self._add_to_user_path_windows(bin_dir):
+                configured.append(f"PATH: {bin_dir}")
 
             # PowerShell: them function vao profile (backup, phong khi PATH chua reload)
             ps_profile = home / "Documents" / "PowerShell" / "profile.ps1"
@@ -533,9 +684,10 @@ class Setup:
         else:
             self.log("  Khong detect duoc shell. Them thu cong:")
             if is_windows:
-                self.log(f'    function watchctx {{ & "{self.project_root}\\run.bat" @args }}')
+                bin_dir = home / ".config" / "sonsery" / "bin"
+                self.log(f'    function watchctx {{ & "{bin_dir}\\watchctx.bat" @args }}')
             else:
-                self.log(f"    alias watchctx='{self.project_root}/run'")
+                self.log(f"    alias watchctx='{self.shim_dir}/run'")
 
         return True
 
@@ -570,7 +722,12 @@ class Setup:
         if not self.install_pip_deps():
             sys.exit(1)
 
+        # Kiem tra venv co bi move khong (shebang absolute). Chi warn, khong exit.
+        self.check_venv_portability()
+
         self.setup_hooks()
+        self.ensure_central_shims()
+        self.write_pointer_file()
         self.setup_shell_alias()
         self.setup_chrome_extension()
 
@@ -590,7 +747,17 @@ class Setup:
             self.log(f"  - {self.project_root}/run        # Chay watchctx")
             self.log(f"  - {self.project_root}/sync       # Dong bo prompts")
             self.log(f"  - {self.project_root}/run-mobile     # Mobile remote server")
-        self.log("  - alias 'watchctx' + 'watchctx-sync' + 'watchmobile' (tu dong cau hinh)")
+        self.log(f"  - shim trung tam: {self.shim_dir}/{{run,sync,run-mobile}}")
+        self.log(f"  - pointer file:  {self.pointer_file} -> {self.project_root}")
+        self.log("  - alias 'watchctx' + 'watchctx-sync' + 'watchmobile' (tro ve shim trung tam)")
+        self.log("")
+        self.log("  " + "=" * 56)
+        self.log("  MOVE/CLONE PROJECT?")
+        self.log("  " + "=" * 56)
+        self.log("  Chi can chay lai 'python3 scripts/setup.py' trong project moi.")
+        self.log("  Setup se tu dong update pointer file -> alias cu van hoat dong.")
+        self.log("  Khong can sua ~/.bashrc / ~/.zshrc / PowerShell profile.")
+        self.log("  " + "=" * 56)
         self.log("")
         self.log("Chay thu:")
         self.log("  watchctx       # Clipboard watcher + bridge (127.0.0.1:8765)")
