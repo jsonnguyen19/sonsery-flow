@@ -22,6 +22,32 @@
   cursor: pointer;
   transition: all 140ms ease;
   text-align: center;
+  /* Icon-only tabs: center the SVG and keep a comfortable hit area. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+}
+
+/* Icon inside a bar tab: fixed size, inherits tab color. */
+.tab-btn .tab-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
+/* Icon inside an overflow-menu item: slightly smaller than bar icons. */
+.tab-btn .tab-icon-menu {
+  display: block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+/* In the overflow menu, show icon + label side by side. */
+.tabs-overflow-menu .tab-btn .tab-label {
+  flex: 1 1 auto;
+  text-align: left;
 }
 
 .tab-btn:hover {

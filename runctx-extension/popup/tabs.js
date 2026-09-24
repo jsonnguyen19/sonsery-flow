@@ -68,7 +68,22 @@ function _setupTabsOverflow() {
       const item = document.createElement("button");
       item.className = "tab-btn";
       item.dataset.tab = src.dataset.tab;
-      item.textContent = src.textContent;
+      // Icon-only tabs have no textContent; fall back to aria-label/title so
+      // the overflow menu still shows a readable label next to the icon.
+      const label =
+        src.getAttribute("aria-label") || src.getAttribute("title") || src.textContent.trim();
+      // Clone the source icon (if any) so the menu item matches the bar tab.
+      const icon = src.querySelector("svg.tab-icon");
+      if (icon) {
+        const iconClone = icon.cloneNode(true);
+        iconClone.classList.remove("tab-icon");
+        iconClone.classList.add("tab-icon-menu");
+        item.appendChild(iconClone);
+      }
+      const labelEl = document.createElement("span");
+      labelEl.className = "tab-label";
+      labelEl.textContent = label;
+      item.appendChild(labelEl);
       if (src.classList.contains("active")) item.classList.add("active");
       item.addEventListener("click", () => {
         src.click();
