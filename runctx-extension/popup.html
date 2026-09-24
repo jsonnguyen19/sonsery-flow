@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="popup/tabs.css" />
     <link rel="stylesheet" href="popup/skills.css" />
     <link rel="stylesheet" href="popup/stats.css" />
+    <link rel="stylesheet" href="popup/stats-analytics.css" />
     <link rel="stylesheet" href="popup/roles.css" />
     <link rel="stylesheet" href="popup/buttons.css" />
     <link rel="stylesheet" href="popup/project.css" />
@@ -889,37 +890,84 @@
 
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
-        <div class="stats-grid">
-          <div class="stat wide" style="grid-column: span 2">
-            <div class="stat-title">THIS SESSION</div>
-            <div class="stat-value" id="sessionTokens">0 <span class="sub">tokens</span></div>
-          </div>
-          <div class="stat">
-            <div class="stat-title">Input</div>
-            <div class="stat-value" id="inputTokens">0 <span class="sub">(0%)</span></div>
-            <div class="stat-bar">
-              <div class="fill input" id="inputBar" style="width: 0%"></div>
+        <div class="stats-subtabs" id="statsSubtabs">
+          <button class="stats-subtab-btn active" data-subtab="overview">Overview</button>
+          <button class="stats-subtab-btn" data-subtab="bytool">By Tool</button>
+          <button class="stats-subtab-btn" data-subtab="byai">By AI</button>
+          <button class="stats-subtab-btn" data-subtab="timeline">Timeline</button>
+        </div>
+
+        <!-- Sub-panel: Overview -->
+        <div class="stats-panel active" data-panel="overview">
+          <div class="stats-grid">
+            <div class="stat wide">
+              <div class="stat-title">THIS SESSION</div>
+              <div class="stat-value" id="sessionTokens">0 <span class="sub">tokens</span></div>
+            </div>
+            <div class="stat">
+              <div class="stat-title">Input</div>
+              <div class="stat-value" id="inputTokens">0 <span class="sub">(0%)</span></div>
+              <div class="stat-bar">
+                <div class="fill input" id="inputBar" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="stat">
+              <div class="stat-title">Output</div>
+              <div class="stat-value" id="outputTokens">0 <span class="sub">(0%)</span></div>
+              <div class="stat-bar">
+                <div class="fill output" id="outputBar" style="width: 0%"></div>
+              </div>
             </div>
           </div>
-          <div class="stat">
-            <div class="stat-title">Output</div>
-            <div class="stat-value" id="outputTokens">0 <span class="sub">(0%)</span></div>
-            <div class="stat-bar">
-              <div class="fill output" id="outputBar" style="width: 0%"></div>
+
+          <div class="operations-row">
+            <div class="label">
+              <strong>Operations</strong>
+              <span id="opCount">0 total operations</span>
             </div>
+            <div id="avgTokens">0 avg</div>
+          </div>
+
+          <div class="btn-group">
+            <button id="resetTokensBtn" class="action-btn danger">Reset session</button>
           </div>
         </div>
 
-        <div class="operations-row">
-          <div class="label">
-            <strong>Operations</strong>
-            <span id="opCount">0 total operations</span>
+        <!-- Sub-panel: By Tool -->
+        <div class="stats-panel" data-panel="bytool">
+          <div class="stats-summary-strip">
+            <span class="stats-summary-num" id="statsSummaryTotal">0</span>
+            <span class="stats-summary-label">operations</span>
+            <span class="stats-summary-sep"></span>
+            <span class="stats-summary-num" id="statsSummarySuccess">0%</span>
+            <span class="stats-summary-label">success</span>
+            <span class="stats-summary-pill" id="statsSummaryPill">healthy</span>
           </div>
-          <div id="avgTokens">0 avg</div>
+
+          <div class="stats-section-header">BY TOOL</div>
+          <div class="stats-card"><div id="statsByToolList" class="stats-bar-list"></div></div>
+
+          <div class="stats-section-header stats-section-header--mt">FAILURE BREAKDOWN</div>
+          <div class="stats-card"><div id="statsFailureList" class="stats-fail-list"></div></div>
         </div>
 
-        <div class="btn-group">
-          <button id="resetTokensBtn" class="action-btn danger">Reset session</button>
+        <!-- Sub-panel: By AI -->
+        <div class="stats-panel" data-panel="byai">
+          <div class="stats-section-header">BY AI ORIGIN</div>
+          <div class="stats-card"><div id="statsByAiList" class="stats-bar-list"></div></div>
+        </div>
+
+        <!-- Sub-panel: Timeline -->
+        <div class="stats-panel" data-panel="timeline">
+          <div class="stats-section-header">LAST 24 HOURS</div>
+          <div class="stats-card"><div id="statsTimelineChart" class="stats-timeline"></div></div>
+        </div>
+
+        <!-- Analytics actions -->
+        <div class="btn-group stats-actions">
+          <button id="statsExportCsv" class="action-btn">Export CSV</button>
+          <button id="statsExportJson" class="action-btn">Export JSON</button>
+          <button id="statsResetAnalytics" class="action-btn danger">Reset analytics</button>
         </div>
       </div>
 
@@ -1313,6 +1361,7 @@
     <script src="popup/terminal.js"></script>
     <script src="popup/chat.js"></script>
     <script src="popup/history.js"></script>
+    <script src="popup/stats.js"></script>
     <script src="popup/mobile-token.js"></script>
     <script src="popup/actions.js"></script>
     <script src="popup/actions-manual.js"></script>

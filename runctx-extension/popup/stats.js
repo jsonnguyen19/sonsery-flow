@@ -1,0 +1,348 @@
+// ============================================================
+// STATS TAB — sub-tab Analytics (By Tool / By AI / Timeline)
+// ============================================================
+// Mirror tabs.js pattern cho tab chinh, project.js pattern cho sub-tab.
+// Data lay tu bridge GET /analytics (qua background RUNCTX_BRIDGE_ANALYTICS).
+
+(function () {
+  const SUBTABS = ["overview", "bytool", "byai", "timeline"];
+
+  const _state = { activeSubtab: "overview", data: null };
+
+  // ------------------------------------------------------------
+  // Bridge helpers
+  // ------------------------------------------------------------
+
+  function bridgeAnalytics() {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ANALYTICS" }, (res) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+            return;
+          }
+          // res = {ok, status, data} tu proxyBridgeJson; res.data = body bridge
+          // {success, data: <aggregate>, error}. Lay res.data.data = aggregate.
+          resolve(res?.data?.data || null);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function bridgeExport(format) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ANALYTICS_EXPORT", format }, (res) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+            return;
+          }
+          // res.data = {success, data: {format, text}, error} -> lay .data.data
+          resolve(res?.data?.data || null);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function bridgeReset() {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ANALYTICS_RESET" }, (res) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+            return;
+          }
+          resolve(res?.data?.data || null);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------
+  // Sub-tab switching
+  // ------------------------------------------------------------
+
+  function switchSubtab(name) {
+    if (!SUBTABS.includes(name)) return;
+    _state.activeSubtab = name;
+    document.querySelectorAll(".stats-subtab-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.subtab === name);
+    });
+    document.querySelectorAll(".stats-panel").forEach((p) => {
+      p.classList.toggle("active", p.dataset.panel === name);
+    });
+  }
+
+  // ------------------------------------------------------------
+  // Render helpers
+  // ------------------------------------------------------------
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function pct(n, total) {
+    if (!total) return 0;
+    return Math.round((n / total) * 100);
+  }
+
+  const EMPTY_ICONS = {
+    chart:
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><rect x="7" y="12" width="3" height="6"></rect><rect x="12" y="8" width="3" height="10"></rect><rect x="17" y="5" width="3" height="13"></rect></svg>',
+    check:
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+    clock:
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
+  };
+
+  function emptyState(iconKey, title, sub) {
+    return `<div class="stats-empty">
+      <div class="stats-empty-icon">${EMPTY_ICONS[iconKey] || EMPTY_ICONS.chart}</div>
+      <div class="stats-empty-title">${esc(title)}</div>
+      <div class="stats-empty-sub">${esc(sub)}</div>
+    </div>`;
+  }
+
+  function fmtMs(ms) {
+    const n = Number(ms) || 0;
+    if (n < 1000) return `${n}ms`;
+    return `${(n / 1000).toFixed(1)}s`;
+  }
+
+  function renderSummary(data) {
+    const totalEl = document.getElementById("statsSummaryTotal");
+    const successEl = document.getElementById("statsSummarySuccess");
+    const pillEl = document.getElementById("statsSummaryPill");
+    const total = data?.total || 0;
+    const rate = data?.success_rate || 0;
+    if (totalEl) totalEl.textContent = total.toLocaleString();
+    if (successEl) successEl.textContent = `${rate}%`;
+    if (pillEl) {
+      let label = "healthy";
+      if (total === 0) label = "idle";
+      else if (rate < 50) label = "critical";
+      else if (rate < 80) label = "degraded";
+      pillEl.textContent = label;
+      pillEl.classList.toggle("critical", label === "critical");
+      pillEl.classList.toggle("degraded", label === "degraded");
+      pillEl.classList.toggle("idle", label === "idle");
+    }
+  }
+
+  function renderByTool(data) {
+    const rows = data?.by_tool || [];
+    const total = data?.total || 0;
+    const list = document.getElementById("statsByToolList");
+    const failures = document.getElementById("statsFailureList");
+    if (list) {
+      if (!rows.length) {
+        list.innerHTML = emptyState(
+          "chart",
+          "No tool activity yet",
+          "Run a payload to see per-tool breakdown."
+        );
+      } else {
+        list.innerHTML = rows
+          .map((r) => {
+            const p = pct(r.count, total);
+            return `
+              <div class="stats-bar-row">
+                <span class="stats-bar-label">${esc(r.tool)}</span>
+                <div class="stats-bar-track"><div class="stats-bar-fill" style="width:${p}%"></div></div>
+                <span class="stats-bar-count">${r.count} (${p}%)</span>
+                <span class="stats-bar-avg">${fmtMs(r.avg_ms)}</span>
+              </div>`;
+          })
+          .join("");
+      }
+    }
+    if (failures) {
+      const fb = data?.failure_breakdown || [];
+      if (!fb.length) {
+        failures.innerHTML = emptyState(
+          "check",
+          "No failures",
+          "Every operation succeeded. Nice work."
+        );
+      } else {
+        failures.innerHTML = fb
+          .map(
+            (f) =>
+              `<div class="stats-fail-row"><span class="stats-fail-dot"></span><span class="stats-fail-type">${esc(
+                f.error_type
+              )}</span><span class="stats-fail-count">×${f.count}</span></div>`
+          )
+          .join("");
+      }
+    }
+  }
+
+  function renderByAi(data) {
+    const rows = data?.by_ai || [];
+    const total = data?.total || 0;
+    const list = document.getElementById("statsByAiList");
+    if (!list) return;
+    if (!rows.length) {
+      list.innerHTML = emptyState(
+        "chart",
+        "No AI activity yet",
+        "Copy a payload from a chat tab to start tracking origin."
+      );
+      return;
+    }
+    list.innerHTML = rows
+      .map((r) => {
+        const p = pct(r.count, total);
+        return `
+          <div class="stats-bar-row stats-bar-row--ai">
+            <span class="stats-bar-label">${esc(r.role)}</span>
+            <div class="stats-bar-track"><div class="stats-bar-fill stats-bar-fill--ai" style="width:${p}%"></div></div>
+            <span class="stats-bar-count">${r.count} ops</span>
+            <span class="stats-bar-avg">${r.success_rate}% · ${fmtMs(r.avg_ms)}</span>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderTimeline(data) {
+    const buckets = data?.timeline || [];
+    const chart = document.getElementById("statsTimelineChart");
+    if (!chart) return;
+    const hasData = buckets.some((b) => b.count > 0);
+    if (!buckets.length || !hasData) {
+      chart.innerHTML = emptyState(
+        "clock",
+        "No activity in 24h",
+        "Payloads from the last 24 hours will appear here."
+      );
+      return;
+    }
+    const max = Math.max(1, ...buckets.map((b) => b.count));
+    const cols = buckets
+      .map((b) => {
+        const h = b.count ? Math.max(4, Math.round((b.count / max) * 100)) : 0;
+        const failedH = b.count ? Math.round((b.failed / b.count) * h) : 0;
+        const emptyClass = b.count === 0 ? " is-empty" : "";
+        return `
+          <div class="stats-tl-col" title="${b.count} payloads · ${b.failed} failed">
+            <div class="stats-tl-stack${emptyClass}" style="height:${h}%">
+              <div class="stats-tl-failed" style="height:${failedH}%"></div>
+            </div>
+          </div>`;
+      })
+      .join("");
+    chart.innerHTML = `<div class="stats-tl-bars">${cols}</div><div class="stats-tl-axis"><span>24h ago</span><span>18h</span><span>12h</span><span>6h</span><span>now</span></div>`;
+  }
+
+  function skeletonRows(n) {
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      html += `<div class="stats-skel-row"><span class="stats-skel-bar"></span></div>`;
+    }
+    return html;
+  }
+
+  function renderSkeleton() {
+    const totalEl = document.getElementById("statsSummaryTotal");
+    const successEl = document.getElementById("statsSummarySuccess");
+    const pillEl = document.getElementById("statsSummaryPill");
+    if (totalEl) totalEl.textContent = "—";
+    if (successEl) successEl.textContent = "—";
+    if (pillEl) {
+      pillEl.textContent = "loading";
+      pillEl.classList.remove("critical", "degraded", "idle");
+    }
+    const byTool = document.getElementById("statsByToolList");
+    if (byTool) byTool.innerHTML = skeletonRows(4);
+    const failures = document.getElementById("statsFailureList");
+    if (failures) failures.innerHTML = skeletonRows(2);
+    const byAi = document.getElementById("statsByAiList");
+    if (byAi) byAi.innerHTML = skeletonRows(3);
+    const tl = document.getElementById("statsTimelineChart");
+    if (tl) tl.innerHTML = `<div class="stats-skel-timeline"></div>`;
+  }
+
+  function render(data) {
+    _state.data = data;
+    renderSummary(data);
+    renderByTool(data);
+    renderByAi(data);
+    renderTimeline(data);
+  }
+
+  // ------------------------------------------------------------
+  // Actions
+  // ------------------------------------------------------------
+
+  async function refresh() {
+    // Lan dau (chua co data) -> hien skeleton de tranh "box cut ngung".
+    if (!_state.data) renderSkeleton();
+    const data = await bridgeAnalytics();
+    render(data);
+  }
+
+  async function downloadExport(format) {
+    const res = await bridgeExport(format);
+    const text = res?.text;
+    if (!text) return;
+    const mime = format === "csv" ? "text/csv" : "application/json";
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const ymd = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `sonsery-analytics-${ymd}.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function resetAnalytics() {
+    await bridgeReset();
+    await refresh();
+  }
+
+  // ------------------------------------------------------------
+  // Init
+  // ------------------------------------------------------------
+
+  function init() {
+    const subtabsEl = document.getElementById("statsSubtabs");
+    if (subtabsEl) {
+      subtabsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest(".stats-subtab-btn");
+        if (!btn) return;
+        switchSubtab(btn.dataset.subtab);
+      });
+    }
+
+    const exportCsv = document.getElementById("statsExportCsv");
+    if (exportCsv) exportCsv.addEventListener("click", () => downloadExport("csv"));
+
+    const exportJson = document.getElementById("statsExportJson");
+    if (exportJson) exportJson.addEventListener("click", () => downloadExport("json"));
+
+    const resetBtn = document.getElementById("statsResetAnalytics");
+    if (resetBtn) resetBtn.addEventListener("click", () => resetAnalytics());
+
+    switchSubtab("overview");
+
+    // Hien skeleton ngay khi popup mo — khong doi user vao tab moi thay.
+    if (!_state.data) renderSkeleton();
+  }
+
+  window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+  window.__RUNCTX_POPUP__.refreshAnalytics = refresh;
+  window.__RUNCTX_POPUP__.initStatsAnalytics = init;
+})();

@@ -114,6 +114,24 @@ async function proxyBridgeRequest(endpoint, options = {}) {
   }
 }
 
+// Wrapper: goi proxyBridgeRequest + parse JSON + tra ve shape thong nhat
+// { ok, status, data } hoac { ok: false, error }. Dung cho cac handler
+// analytics (ANALYTICS/ORIGIN/EXPORT/RESET) de tranh lap code.
+async function proxyBridgeJson(endpoint, options = {}) {
+  try {
+    const res = await proxyBridgeRequest(endpoint, options);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 // ============================================================
 // TAB ROLE - AUTO UNSET ON SESSION CHANGE
 // ============================================================
@@ -288,6 +306,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch((err) => {
         sendResponse({ error: err.message });
       });
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_BRIDGE_ANALYTICS") {
+    proxyBridgeJson(`/analytics?t=${Date.now()}`).then(sendResponse);
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_BRIDGE_ORIGIN") {
+    proxyBridgeJson("/origin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: message.role || null }),
+    }).then(sendResponse);
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_BRIDGE_ANALYTICS_EXPORT") {
+    proxyBridgeJson("/analytics/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format: message.format === "csv" ? "csv" : "json" }),
+    }).then(sendResponse);
+    return true;
+  }
+
+  if (message?.type === "RUNCTX_BRIDGE_ANALYTICS_RESET") {
+    proxyBridgeJson("/analytics/reset", { method: "POST" }).then(sendResponse);
     return true;
   }
 

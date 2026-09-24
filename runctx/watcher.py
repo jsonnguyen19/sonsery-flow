@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import yaml
 
+from . import analytics as _analytics
 from . import history as _history
 from .bridge import BRIDGE_PORT_FILE, start_bridge_server
 from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
@@ -250,6 +251,10 @@ def main() -> int:
 
                     _print_payload_preview(payload)
 
+                    # Snapshot origin NGAY khi nhan payload (truoc run_runctx),
+                    # vi run co the lau > TTL 5s -> doc sau se mat attribution.
+                    _origin_role = _analytics.get_origin()
+
                     _run_started_at = time.time()
                     code, output = run_runctx(payload)
                     _run_duration_ms = int((time.time() - _run_started_at) * 1000)
@@ -257,6 +262,30 @@ def main() -> int:
 
                     wrapped_output = _build_output_obj(success, output, parsed_payload)
                     last_output_hash = _publish_result(wrapped_output)
+
+                    # Best-effort: ghi analytics, khong duoc lam crash watcher loop.
+                    try:
+                        _tool_name_an = (
+                            parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
+                        )
+                        _payload_id_an = (
+                            parsed_payload.get("id") if isinstance(parsed_payload, dict) else None
+                        )
+                        _cpt = _analytics.CHARS_PER_TOKEN
+                        _tokens_in = max(1, len(payload) // _cpt) if payload else 0
+                        _tokens_out = max(1, len(output) // _cpt) if output else 0
+                        _analytics.append(
+                            payload_id=_payload_id_an,
+                            tool=str(_tool_name_an or "unknown"),
+                            success=success,
+                            duration_ms=_run_duration_ms,
+                            tokens_in=_tokens_in,
+                            tokens_out=_tokens_out,
+                            ai_role=_origin_role,
+                            error_type=_analytics.classify_error(output, success),
+                        )
+                    except Exception as _an_exc:
+                        print(f"WARN: analytics append failed: {_an_exc}")
 
                     # Best-effort: ghi history, khong duoc lam crash watcher loop.
                     try:

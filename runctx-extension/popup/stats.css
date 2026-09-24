@@ -20,11 +20,15 @@
 }
 
 .stat .stat-value {
-  margin-top: 4px;
+  margin-top: 6px;
   font-family: var(--font-mono);
   font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text);
+}
+
+.stat.wide {
+  grid-column: span 2;
 }
 
 .stat.wide .stat-value {
@@ -71,6 +75,20 @@
   justify-content: space-between;
   border-top: 1px solid var(--border);
   padding-top: var(--sp-3);
+}
+
+.operations-row .label strong {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+.operations-row #opCount {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
 }
 
 .operations-row #avgTokens {

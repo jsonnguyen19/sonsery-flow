@@ -104,9 +104,14 @@ setInterval(async () => {
     const tabName = activeTab.dataset.tab;
     if (tabName === "stats") {
       await renderTokenStats();
+      window.__RUNCTX_POPUP__?.refreshAnalytics?.();
     }
   }
 }, 5000);
 
 // Also refresh when popup opens
 setInterval(render, 1000);
+
+// Init Stats analytics sub-tab (event binding). Safe to call early:
+// DOM da parse xong khi popup.js chay (script cuoi body).
+window.__RUNCTX_POPUP__?.initStatsAnalytics?.();

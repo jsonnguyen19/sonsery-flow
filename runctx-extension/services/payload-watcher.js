@@ -274,6 +274,14 @@ window.__RUNCTX__.PayloadWatcher = {
       );
     }
 
+    // Analytics attribution: bao cho bridge biet payload nay copy tu AI nao.
+    // Gui TRUOC khi ghi clipboard de watcher doc origin kip thoi (TTL 5s).
+    // Best-effort: loi khong chan flow copy.
+    try {
+      const role = window.__RUNCTX__.AdapterRegistry?.getCurrentRole?.() || "unknown";
+      chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ORIGIN", role });
+    } catch {}
+
     const copied = await window.__RUNCTX__.ClipboardTransport.write(stablePayload.payload);
     if (!copied) {
       const showToastsState = await chrome.storage.local.get(["showToasts"]);

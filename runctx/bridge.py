@@ -80,6 +80,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/analytics":
+            from . import analytics as _analytics
+
+            self.send_json(
+                {"success": True, "data": _analytics.aggregate(), "error": None},
+                bypass_truncate=True,
+            )
+            return
+
         if path.startswith("/result"):
             self.send_json(get_latest_result_payload())
             return
@@ -100,11 +109,76 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._handle_rpc()
             return
 
+        if self.path.startswith("/origin"):
+            self._handle_origin()
+            return
+
+        if self.path.startswith("/analytics/export"):
+            self._handle_analytics_export()
+            return
+
+        if self.path.startswith("/analytics/reset"):
+            self._handle_analytics_reset()
+            return
+
         if self.path.startswith("/shutdown"):
             self._handle_shutdown()
             return
 
         self._send_empty(404)
+
+    def _read_json_body(self) -> tuple:
+        """Doc + parse JSON body. Tra (payload, None) hoac (None, error_msg).
+
+        Caller chiu trach nhiem gui error response khi payload is None.
+        """
+        try:
+            body = self._read_body()
+        except ValueError as exc:
+            return None, str(exc)
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return None, f"invalid JSON: {exc}"
+        if not isinstance(payload, dict):
+            return None, "body must be an object"
+        return payload, None
+
+    def _handle_origin(self) -> None:
+        """POST /origin: luu last_origin {role}. Body: {role: "chatgpt"}."""
+        payload, err = self._read_json_body()
+        if err is not None:
+            self.send_json({"success": False, "data": None, "error": err}, status=400)
+            return
+        from . import analytics as _analytics
+
+        state = _analytics.set_origin(payload.get("role"))
+        self.send_json({"success": True, "data": state, "error": None}, status=200)
+
+    def _handle_analytics_export(self) -> None:
+        """POST /analytics/export: body {format: "csv"|"json"} -> {text}."""
+        payload, err = self._read_json_body()
+        if err is not None:
+            self.send_json({"success": False, "data": None, "error": err}, status=400)
+            return
+        fmt = "json"
+        if payload.get("format") in ("csv", "json"):
+            fmt = payload["format"]
+        from . import analytics as _analytics
+
+        text = _analytics.export_csv() if fmt == "csv" else _analytics.export_json()
+        # bypass_truncate: user chủ động export, cần full data.
+        self.send_json(
+            {"success": True, "data": {"format": fmt, "text": text}, "error": None},
+            bypass_truncate=True,
+        )
+
+    def _handle_analytics_reset(self) -> None:
+        """POST /analytics/reset: xoá toàn bộ analytics."""
+        from . import analytics as _analytics
+
+        n = _analytics.reset()
+        self.send_json({"success": True, "data": {"removed": n}, "error": None}, status=200)
 
     def _handle_subruns_kill(self) -> None:
         """POST /subruns/kill: kill 1 sub-run (sub_id) hoac tat ca (all=true).

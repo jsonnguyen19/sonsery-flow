@@ -1,0 +1,461 @@
+/* ============================================================
+   STATS ANALYTICS — sub-tab + bar chart + timeline + empty state
+   Style theo tinh thần Gemini: card bo mem, spacing rong, accent tinh te.
+   Load sau stats.css. Prefix .stats-* theo tab (xem ui-10).
+   ============================================================ */
+
+/* ============ Tab Stats container ============ */
+/* Padding --sp-3 (12px) thay vi --sp-4 mac dinh cua .tab-content.
+   Gap --sp-3 giua cac section lon (subtabs ↔ panel, panel ↔ actions row). */
+#tab-stats {
+  padding: var(--sp-3);
+  gap: var(--sp-3);
+}
+
+/* ============ Sub-tabs ============ */
+/* Mirror .proj-subtabs: khong dung margin-bottom rieng. */
+.stats-subtabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.stats-subtab-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.stats-subtab-btn:hover {
+  color: var(--text);
+  background: var(--bg-3);
+}
+
+.stats-subtab-btn.active {
+  background: var(--bg-1);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+
+/* ============ Panels ============ */
+/* gap --sp-2 mirror .proj-panel — nhip spacing noi bo panel. */
+.stats-panel {
+  display: none;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.stats-panel.active {
+  display: flex;
+}
+
+/* Day nhe noi dung panel xuong, tranh dinh sat sub-tab bar (nhat la
+   panel By Tool mo dau bang summary strip gradient — trong sat hon
+   so voi panel mo dau bang section header text manh). */
+.stats-panel.active > :first-child {
+  margin-top: var(--sp-1);
+}
+
+/* ============ Section header ============ */
+.stats-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+/* Khoang cach giua 2 section trong cung panel = --sp-2 (bang gap panel). */
+.stats-section-header--mt {
+  margin-top: var(--sp-2);
+}
+
+/* ============ Card (bao ngoai bar list / fail list / timeline) ============ */
+.stats-card {
+  padding: var(--sp-3) var(--sp-3);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+/* ============ Bar list (By Tool / By AI) ============ */
+.stats-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.stats-bar-row {
+  display: grid;
+  grid-template-columns: minmax(56px, max-content) 1fr max-content max-content;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+.stats-bar-row--ai {
+  grid-template-columns: minmax(64px, max-content) 1fr max-content max-content;
+}
+
+.stats-bar-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-bar-track {
+  height: 8px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--bg-3) 70%, transparent);
+  overflow: hidden;
+}
+
+.stats-bar-fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 60%, var(--info))
+  );
+  transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stats-bar-fill--ai {
+  background: linear-gradient(
+    90deg,
+    var(--success),
+    color-mix(in srgb, var(--success) 60%, var(--info))
+  );
+}
+
+.stats-bar-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.stats-bar-avg {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* ============ Failure list ============ */
+.stats-fail-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.stats-fail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  font-size: var(--fs-xs);
+}
+
+.stats-fail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.stats-fail-type {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--danger-fg);
+  flex: 1;
+}
+
+.stats-fail-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--danger-fg);
+  font-weight: 600;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+/* ============ Skeleton loading ============ */
+@keyframes stats-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.stats-skel-row {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  margin-bottom: var(--sp-2);
+}
+
+.stats-skel-bar,
+.stats-skel-timeline {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-sm);
+  background: linear-gradient(
+    90deg,
+    var(--bg-3) 25%,
+    color-mix(in srgb, var(--bg-3) 55%, var(--border-strong)) 50%,
+    var(--bg-3) 75%
+  );
+  background-size: 200% 100%;
+  animation: stats-shimmer 1.4s ease-in-out infinite;
+}
+
+.stats-skel-bar {
+  width: 70%;
+}
+
+.stats-skel-row:nth-child(2) .stats-skel-bar {
+  width: 85%;
+}
+
+.stats-skel-row:nth-child(3) .stats-skel-bar {
+  width: 55%;
+}
+
+.stats-skel-row:nth-child(4) .stats-skel-bar {
+  width: 75%;
+}
+
+.stats-skel-timeline {
+  height: 128px;
+  border-radius: var(--r-md);
+}
+
+/* ============ Empty state (dept, co icon) ============ */
+.stats-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Timeline container la flex row align-end — khi chua empty state thi
+   cho no full width + center de khong bi don ve trai. */
+.stats-timeline:has(.stats-empty) {
+  display: block;
+  height: auto;
+}
+
+.stats-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
+  background: var(--bg-3);
+  color: var(--text-mute);
+  margin-bottom: 2px;
+}
+
+.stats-empty-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.stats-empty-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+  line-height: 1.45;
+  max-width: 220px;
+}
+
+/* ============ Timeline (24 cot) ============ */
+/* Container: column (bars row + axis row). Khong de axis chen vao flex row
+   cua bars — gay lech layout. */
+.stats-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.stats-tl-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 128px;
+}
+
+.stats-tl-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  transition: background 140ms ease;
+}
+
+.stats-tl-col:hover {
+  background: var(--row-hover);
+}
+
+.stats-tl-stack {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 85%, var(--info)),
+    var(--accent)
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  transition: height 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stats-tl-stack.is-empty {
+  background: var(--bg-3);
+  min-height: 3px;
+}
+
+.stats-tl-failed {
+  width: 100%;
+  background: var(--danger);
+}
+
+.stats-tl-axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--border);
+}
+
+.stats-tl-axis span {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+}
+
+/* ============ Summary strip (dung o Overview neu can) ============ */
+.stats-summary-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 12%, var(--bg-2)),
+    var(--bg-2)
+  );
+  border: 1px solid var(--border);
+}
+
+.stats-summary-num {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stats-summary-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+}
+
+.stats-summary-label {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+/* Pill trang thai: mac dinh healthy (success). JS toggle class
+   .critical / .degraded / .idle thay vi set inline style. */
+.stats-summary-pill {
+  margin-left: auto;
+  padding: 3px var(--sp-2);
+  border-radius: var(--r-full);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--success-bg);
+  color: var(--success-fg);
+  border: 1px solid var(--success-border);
+}
+
+.stats-summary-pill.critical {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.stats-summary-pill.degraded {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+
+.stats-summary-pill.idle {
+  background: var(--bg-3);
+  color: var(--text-mute);
+  border-color: var(--border);
+}
+
+/* ============ Actions row ============ */
+/* Khong margin-top: tab-content gap --sp-4 da lo khoang cach. */
+.stats-actions {
+  gap: var(--sp-2);
+}
+
+.stats-actions .action-btn {
+  font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-md);
+}

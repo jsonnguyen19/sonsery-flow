@@ -6,6 +6,21 @@ window.__RUNCTX__.AdapterRegistry = {
     return Object.values(adapters).find((adapter) => adapter.matches()) || adapters.fallback;
   },
 
+  // Tra ve key adapter dang match (vd "chatgpt", "claude"). Fallback -> "unknown".
+  // Dung cho analytics attribution: payload copy tu tab AI nao.
+  getCurrentRole() {
+    const adapters = window.__RUNCTX__.AppAdapters || {};
+    for (const [key, adapter] of Object.entries(adapters)) {
+      if (key === "fallback") continue;
+      try {
+        if (adapter.matches?.()) return key;
+      } catch {
+        // ignore adapter error, thu tiep
+      }
+    }
+    return "unknown";
+  },
+
   getChatInput() {
     const adapter = this.getCurrentAdapter();
     const adapterInput = adapter.getChatInput?.();
