@@ -489,7 +489,13 @@
 
         <!-- Sub Navigation -->
         <div class="proj-subtabs">
-          <button id="projNavGit" class="proj-subtab-btn active" data-panel="git">
+          <button
+            id="projNavGit"
+            class="proj-subtab-btn active"
+            data-panel="git"
+            title="Git"
+            aria-label="Git"
+          >
             <svg
               class="proj-subtab-icon"
               width="13"
@@ -506,9 +512,14 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span>Git</span>
           </button>
-          <button id="projNavFiles" class="proj-subtab-btn" data-panel="files">
+          <button
+            id="projNavFiles"
+            class="proj-subtab-btn"
+            data-panel="files"
+            title="Tree"
+            aria-label="Tree"
+          >
             <svg
               class="proj-subtab-icon"
               width="13"
@@ -520,13 +531,24 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
+              <path d="M5 3v16a1 1 0 0 0 1 1h1"></path>
+              <path d="M5 7h3"></path>
+              <path d="M5 13h3"></path>
               <path
-                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                d="M11 5a1 1 0 0 1 1-1h3l1 1.5h4a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1z"
+              ></path>
+              <path
+                d="M11 14a1 1 0 0 1 1-1h3l1 1.5h4a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1z"
               ></path>
             </svg>
-            <span>Tree</span>
           </button>
-          <button id="projNavSearch" class="proj-subtab-btn" data-panel="search">
+          <button
+            id="projNavSearch"
+            class="proj-subtab-btn"
+            data-panel="search"
+            title="Search"
+            aria-label="Search"
+          >
             <svg
               class="proj-subtab-icon"
               width="13"
@@ -541,7 +563,6 @@
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <span>Search</span>
           </button>
         </div>
 

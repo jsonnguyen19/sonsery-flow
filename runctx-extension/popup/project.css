@@ -32,8 +32,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
@@ -57,8 +56,8 @@
 }
 
 .proj-subtab-icon {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
   opacity: 0.85;
 }
