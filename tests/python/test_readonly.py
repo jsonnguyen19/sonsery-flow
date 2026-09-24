@@ -7,16 +7,25 @@ import watchctx
 
 @pytest.fixture(autouse=True)
 def _force_global_access_off(tmp_path, monkeypatch):
-    """Redirect GLOBAL_ACCESS_FILE to an empty tmp file so the developer's
-    real Global Access setting cannot silently bypass path validation.
+    """Co lap moi state file cua runctx.root ve tmp_path.
 
-    We deliberately do NOT isolate PWD_FILE / ACTIVE_ROOT_FILE here: many
-    tests in this module rely on the real project root (e.g. path="runctx",
-    path="package.json").
+    Ly do: neu chi patch GLOBAL_ACCESS_FILE ma khong patch PWD_FILE /
+    ACTIVE_ROOT_FILE, developer co the co ~/.config/sonsery/.state/watchctx.pwd
+    (hoac .active-root) tro sai cho -> get_project_root() tra ve root sai ->
+    7 test trong module nay fail oan (not found: runctx).
+
+    PWD_FILE duoc ghi = PACKAGE_ROOT (repo root that su) de cac test van
+    kiem tra duoc path that nhu "runctx", "runctx/utils", "package.json".
     """
     from runctx import root as root_module
 
-    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", tmp_path / "watchctx.global-access")
+    pwd_file = tmp_path / "watchctx.pwd"
+    active_file = tmp_path / "watchctx.active-root"
+    global_file = tmp_path / "watchctx.global-access"
+    pwd_file.write_text(str(root_module.PACKAGE_ROOT), encoding="utf-8")
+    monkeypatch.setattr(root_module, "PWD_FILE", pwd_file)
+    monkeypatch.setattr(root_module, "ACTIVE_ROOT_FILE", active_file)
+    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", global_file)
 
 
 # ============ Helper ============

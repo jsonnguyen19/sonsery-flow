@@ -77,17 +77,19 @@ Ring buffer cap: 5000 record, xoá cũ nhất khi vượt.
 `runctx/watcher.py::_publish_result` (chỗ đã hook history):
 
 ```python
-analytics.append({
-    "ts": now_ms(),
-    "payload_id": payload.get("id"),
-    "tool": payload.get("tool"),
-    "success": result["success"],
-    "duration_ms": now_ms() - started_at,
-    "tokens_in": estimate_tokens(raw_payload_text),
-    "tokens_out": estimate_tokens(result_text),
-    "ai_role": payload.get("_origin_ai"),  # xem 5.2
-    "error_type": classify_error(result),
-})
+analytics.append(
+    {
+        "ts": now_ms(),
+        "payload_id": payload.get("id"),
+        "tool": payload.get("tool"),
+        "success": result["success"],
+        "duration_ms": now_ms() - started_at,
+        "tokens_in": estimate_tokens(raw_payload_text),
+        "tokens_out": estimate_tokens(result_text),
+        "ai_role": payload.get("_origin_ai"),  # xem 5.2
+        "error_type": classify_error(result),
+    }
+)
 ```
 
 ### 5.2 Attribution AI origin

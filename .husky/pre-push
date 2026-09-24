@@ -1,7 +1,9 @@
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
-# Run the full Python check (typecheck + tests) before pushing.
-# Pre-commit stays fast (lint-staged only); the heavier gates run here so
-# CI is less likely to be the first to notice a regression.
-pnpm typecheck && pnpm test
+# Run the FULL check gate locally so CI never sees a regression first.
+# `pnpm check` mirrors the CI pipeline exactly:
+#   lint (ruff check) -> lint:js (eslint) -> format:check (ruff format)
+#   -> format:js:check (prettier) -> typecheck (basedpyright) -> test (pytest)
+# Pre-commit stays fast (lint-staged only); the heavy gates run here.
+pnpm check

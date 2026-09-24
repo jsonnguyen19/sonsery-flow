@@ -48,31 +48,28 @@ Regex đơn giản, case-insensitive, không parse shell AST:
 ```python
 DANGEROUS_PATTERNS = [
     # Destructive filesystem
-    (r"\brm\s+(-[a-z]*[rf][a-z]*\s+)+(/|~|/\*|\.\./|\./\*)", "rm targeting root/home/current recursively"),
+    (
+        r"\brm\s+(-[a-z]*[rf][a-z]*\s+)+(/|~|/\*|\.\./|\./\*)",
+        "rm targeting root/home/current recursively",
+    ),
     (r"\bmkfs(\.\w+)?\s+/dev/", "mkfs on block device"),
     (r"\bdd\s+.*if=.*of=/dev/(sd|nvme|hd)", "dd writing to raw disk"),
     (r">\s*/dev/(sd|nvme|hd)", "redirect to raw disk"),
-
     # Git destructive
     (r"\bgit\s+push\s+.*(--force\b|-f\b)", "git push --force"),
     (r"\bgit\s+reset\s+--hard\b", "git reset --hard"),
     (r"\bgit\s+clean\s+.*-[a-z]*[fdx]", "git clean -fdx"),
     (r"\bgit\s+branch\s+-D\s+", "git branch -D"),
-
     # Privilege
     (r"(^|[\s;&|])sudo\s+", "sudo escalation"),
     (r"(^|[\s;&|])su\s+", "su escalation"),
-
     # Permission
     (r"\bchmod\s+-R\s+777\s+/", "chmod -R 777 /"),
     (r"\bchown\s+-R\s+.*\s+/", "chown -R to /"),
-
     # Remote code exec
     (r"\b(curl|wget)\b.*\|\s*(sh|bash|zsh)\b", "pipe remote script to shell"),
-
     # Fork bomb variants
     (r":\(\)\s*\{\s*:\|:&\s*\}\s*;\s*:", "fork bomb"),
-
     # Windows destructive
     (r"\bformat\s+[a-z]:", "format drive"),
     (r"\brd\s+/s\s+/q\s+[a-z]:\\\\", "rd /s /q on drive root"),
@@ -99,6 +96,7 @@ Trong `runctx/handlers.py::_run_one_shell` (hoặc wrapper trước `handle_shel
 
 ```python
 from . import safety, state
+
 
 def _run_one_shell(cmd, index, payload_id, mode, confirm_token=None):
     reason = safety.check_command(cmd)
