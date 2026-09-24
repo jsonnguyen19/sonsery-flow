@@ -341,7 +341,7 @@ describe("MentionFileIndex.reload (cwd change bug)", () => {
   function makeRpc(responses) {
     // responses: mang cac `entries` tra ve theo tung lan goi (FIFO).
     let i = 0;
-    return async (tool, params) => {
+    return async (tool, _params) => {
       if (tool !== "tree") throw new Error("unexpected tool: " + tool);
       const entries = responses[Math.min(i, responses.length - 1)];
       i++;

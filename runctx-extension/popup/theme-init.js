@@ -12,7 +12,7 @@
     }
 
     document.documentElement.setAttribute("data-theme", effective);
-  } catch (_) {
+  } catch {
     document.documentElement.setAttribute("data-theme", "dark");
   }
 })();
