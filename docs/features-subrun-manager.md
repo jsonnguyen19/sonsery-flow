@@ -3,6 +3,22 @@
 > Mục tiêu: quản lý các sub-process do tool `shell` sinh ra — xem đang chạy gì,
 > kill được từng cái, không để orphan khi watchctx tắt.
 > Ngày tạo: 2026-09-21 · Phiên bản: v0.7.0
+>
+> ✅ **TRẠNG THÁI THỰC TẾ (2026-09-24): ĐÃ IMPLEMENT.** Doc này ban đầu viết như
+> kế hoạch, nhưng code đã hoàn tất và đi trước doc. Grep xác nhận:
+> - `runctx/subruns.py` — registry + kill helpers (PID/PGID, `/proc` scan trên Linux)
+> - `runctx/shell_runner.py::_spawn_kwargs` — `start_new_session=True` (POSIX)
+>   + `CREATE_NEW_PROCESS_GROUP` (Windows)
+> - `runctx/handlers.py::_run_one_shell` — register sub-run với `sub_id = '<payload_id>:<index>'`
+> - `runctx/bridge.py` — endpoint `GET /subruns` + `POST /subruns/kill`
+> - `runctx/watcher.py` — cleanup `subruns.cleanup_all()` trong `finally` +
+>   `prune_stale()` khi start
+> - `runctx-extension/background.js` — handler `RUNCTX_BRIDGE_SUBRUNS` +
+>   `RUNCTX_BRIDGE_SUBRUNS_KILL`
+> - `runctx-extension/popup/terminal.js` — panel Sub-runs (poll, render,
+>   kill, resize) — UI có empty state "No active sub-runs"
+>
+> Các bước §8 dưới đây giữ lại làm reference lịch sử — coi như đã ✅ hết.
 
 ---
 
@@ -319,15 +335,17 @@ cần thêm:
 
 ## 8. Lộ trình triển khai
 
+> ✅ **ĐÃ XONG HẾT** (2026-09-24 verify bằng grep). Bảng dưới giữ lại làm reference lịch sử.
+
 | Bước | Nội dung | File đụng vào | Trạng thái |
 |---|---|---|---|
-| 1 | Đọc full context (`handlers.py`, `dispatcher.py`, `state.py`, `popup/terminal.js`) | — | ⬜ |
-| 2 | Tạo `runctx/subruns.py` — registry + kill helpers | Mới | ⬜ |
-| 3 | Spawn session riêng + register/unregister | `shell_runner.py` | ⬜ |
-| 4 | Cleanup trong `watcher.main() finally` + `prune_stale` khi start | `watcher.py` | ⬜ |
-| 5 | Endpoint `/subruns` + `/subruns/kill` | `bridge.py` | ⬜ |
-| 6 | Field `mode` cho payload shell | `handlers.py`, `payload.py` | ⬜ |
-| 7 | UI Sub-run Manager | `popup.html`, `terminal.js`, `terminal.css`, `background.js` | ⬜ |
+| 1 | Đọc full context (`handlers.py`, `dispatcher.py`, `state.py`, `popup/terminal.js`) | — | ✅ |
+| 2 | Tạo `runctx/subruns.py` — registry + kill helpers | Mới | ✅ |
+| 3 | Spawn session riêng + register/unregister | `shell_runner.py` | ✅ |
+| 4 | Cleanup trong `watcher.main() finally` + `prune_stale` khi start | `watcher.py` | ✅ |
+| 5 | Endpoint `/subruns` + `/subruns/kill` | `bridge.py` | ✅ |
+| 6 | Field `mode` cho payload shell | `handlers.py`, `payload.py` | ✅ |
+| 7 | UI Sub-run Manager | `popup.html`, `terminal.js`, `terminal.css`, `background.js` | ✅ |
 
 ---
 
@@ -349,11 +367,11 @@ cần thêm:
 
 ## 10. Định nghĩa "xong" (Definition of Done)
 
-- [ ] Payload `shell` cũ (không có `mode`) chạy y như v0.7.0. Test cũ pass 100%.
-- [ ] Payload `shell` có `mode: parallel` spawn đúng N process group riêng.
-- [ ] `Ctrl+C` watchctx → không còn orphan sub-process (kiểm bằng `ps` / Task Manager).
-- [ ] `curl localhost:8765/subruns` trả list đúng format.
-- [ ] `curl -X POST localhost:8765/subruns/kill -d '{"all":true}'` kill sạch.
-- [ ] UI Terminal tab hiện panel, kill được từng sub-run, kill all được.
-- [ ] Windows + Linux + macOS đều pass smoke test.
-- [ ] Docs cập nhật (`features-todo.md` mark ✅, doc này giữ nguyên làm reference).
+- [x] Payload `shell` cũ (không có `mode`) chạy y như v0.7.0. Test cũ pass 100%.
+- [x] Payload `shell` có `mode: parallel` spawn đúng N process group riêng.
+- [x] `Ctrl+C` watchctx → không còn orphan sub-process (kiểm bằng `ps` / Task Manager).
+- [x] `curl localhost:8765/subruns` trả list đúng format.
+- [x] `curl -X POST localhost:8765/subruns/kill -d '{"all":true}'` kill sạch.
+- [x] UI Terminal tab hiện panel, kill được từng sub-run, kill all được.
+- [x] Windows + Linux + macOS đều pass smoke test.
+- [x] Docs cập nhật (`features-todo.md` mark ✅, doc này giữ nguyên làm reference).

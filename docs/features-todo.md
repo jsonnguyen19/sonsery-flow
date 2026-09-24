@@ -1,7 +1,7 @@
 # Sonsery Flow — Feature TODO
 
 > Đọc nhanh để phát triển. Mô tả tính năng, không đi sâu kỹ thuật.
-> Ngày tạo: 2026-09-13 · Cập nhật: 2026-09-17 · Phiên bản: v0.7.0
+> Ngày tạo: 2026-09-13 · Cập nhật: 2026-09-24 · Phiên bản: v0.7.0
 
 **Chú thích trạng thái:** ✅ xong · 🔶 một phần · ⬜ chưa làm
 
@@ -74,8 +74,17 @@
 | 13 | Team shared prompt library + admin dashboard | Team | ⬜ |
 | 14 | Adapter cho Cursor / Windsurf | Pro+ | ⬜ |
 | 15 | Cloud prompt / context sync | Pro | ⬜ |
-| 16 | Usage analytics dashboard | Team | ⬜ |
+| 16 | Usage analytics dashboard | Team | ⬜ (design: `features-analytics.md`) |
 | 17 | Voice → payload | Sau | ⬜ |
+
+### Tầng 5 — Đề xuất mới (2026-09-24)
+
+| # | Tính năng | Gói | Trạng thái | Doc |
+|---|---|---|---|---|
+| 18 | Shell dry-run — chặn command nguy hiểm, confirm trước khi chạy | Free | ⬜ design | `features-shell-dryrun.md` |
+| 19 | Custom Skills — user tự thêm/sửa/xoá skill qua UI tab Skills | Free | ⬜ design | `features-custom-skills.md` |
+| 20 | Local LLM Adapter (Ollama / LM Studio) — fallback khi hết quota | Free | ⬜ design | `features-local-llm-adapter.md` |
+| 21 | Adapter Health Monitor — tự phát hiện adapter vỡ khi web AI đổi DOM | Pro | ⬜ note | (chưa có doc) |
 
 ---
 
@@ -85,9 +94,15 @@
 |---|---|---|
 | P0 | **License key gate** | ⬜ Chặn doanh thu |
 | P1 | **@mention adapter** cho ChatGPT / Claude / Gemini / DeepSeek | 🔶 Core xong |
-| P2 | ~~**Diff preview** trước khi apply~~ | ✅ (đã xong, xem `docs/features-diff-preview.md`) |
+| P1 | **Shell dry-run** (#18) | ⬜ design |
+| P2 | **Custom Skills UI** (#19) | ⬜ design |
 | P2 | Pin file context động | ⬜ |
-| P2 | ~~Lịch sử payload/result~~ | ✅ |
+| P2 | **Payload Analytics** (#16) | ⬜ design |
+| P3 | **Local LLM Adapter** (#20) | ⬜ design |
+| P3 | **Adapter Health Monitor** (#21) | ⬜ note |
+| — | ~~**Diff preview** trước khi apply~~ | ✅ |
+| — | ~~**Lịch sử payload/result**~~ | ✅ |
+| — | ~~**Sub-run Manager**~~ | ✅ (verify 2026-09-24) |
 
 ---
 
