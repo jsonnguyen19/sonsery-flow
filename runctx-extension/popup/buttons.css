@@ -120,6 +120,20 @@
   flex: 0 0 auto;
 }
 
+/* Inject button: icon + label, sits next to the context dropdown. */
+.action-btn.inject-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+}
+
+.action-btn.inject-btn .inject-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
 /* Send is destructive-ish (fires the payload); tint it with the accent so
    it stands out from Copy/Paste without being full "primary" loud. */
 .action-btn.qa-icon-btn.qa-send {
