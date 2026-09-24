@@ -16,6 +16,7 @@ Hoac qua wrapper:
 """
 
 import json
+import os
 import platform
 import sys
 from pathlib import Path
@@ -55,6 +56,21 @@ class About:
         }
 
     @staticmethod
+    def _to_windows_path(path: Path) -> str | None:
+        """Convert Linux path sang WSL UNC path de paste vao Explorer.
+
+        Tra ve None neu khong chay trong WSL.
+        Vi du: /home/sonnguyen/projects -> \\\\wsl.localhost\\Ubuntu\\home\\sonnguyen\\projects
+        """
+        distro = os.environ.get("WSL_DISTRO_NAME")
+        if not distro:
+            return None
+        linux_path = str(path).replace("/", "\\")
+        if not linux_path.startswith("\\"):
+            linux_path = "\\" + linux_path
+        return f"\\\\wsl.localhost\\{distro}{linux_path}"
+
+    @staticmethod
     def _extract_ports(manifest: dict) -> list:
         ports = set()
         for perm in manifest.get("host_permissions", []):
@@ -83,13 +99,21 @@ class About:
         out.append("  CHROME EXTENSION")
         out.append(line)
         if info["extension_exists"]:
-            out.append("  Duong dan (copy vao Load unpacked):")
-            out.append(f"    {info['extension_dir']}")
+            windows_path = self._to_windows_path(Path(info["extension_dir"]))
+            if windows_path:
+                out.append("  Duong dan (copy vao Explorer / Load unpacked):")
+                out.append(f"    {windows_path}")
+                out.append("")
+                out.append("  Duong dan Linux (tham khao):")
+                out.append(f"    {info['extension_dir']}")
+            else:
+                out.append("  Duong dan (copy vao Load unpacked):")
+                out.append(f"    {info['extension_dir']}")
             out.append("")
             out.append("  Cach cai:")
             out.append("    1. Mo chrome://extensions/")
             out.append("    2. Bat 'Developer mode'")
-            out.append("    3. Bam 'Load unpacked' -> chon duong dan tren")
+            out.append("    3. Bam 'Load unpacked' -> paste duong dan tren vao Explorer")
         else:
             out.append("  [CANH BAO] Khong tim thay thu muc runctx-extension/")
             out.append(f"  Mong doi tai: {info['extension_dir']}")
