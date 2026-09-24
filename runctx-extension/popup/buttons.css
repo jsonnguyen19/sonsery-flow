@@ -70,3 +70,28 @@
 .btn-group .action-btn {
   flex: 1;
 }
+
+/* Quick Actions: icon-only buttons. Square-ish hit area, no text. */
+.action-btn.qa-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  line-height: 1;
+}
+
+.action-btn.qa-icon-btn .qa-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
+/* Send is destructive-ish (fires the payload); tint it with the accent so
+   it stands out from Copy/Paste without being full "primary" loud. */
+.action-btn.qa-icon-btn.qa-send {
+  color: var(--accent);
+}
+
+.action-btn.qa-icon-btn.qa-send:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}

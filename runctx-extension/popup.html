@@ -223,9 +223,64 @@
         <div id="manualControls" style="display: block">
           <div class="section-header">Quick Actions</div>
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--sp-2)">
-            <button id="copyBtn" class="action-btn">Copy</button>
-            <button id="pasteBtn" class="action-btn">Paste</button>
-            <button id="sendBtn" class="action-btn">Send</button>
+            <button id="copyBtn" class="action-btn qa-icon-btn" title="Copy" aria-label="Copy">
+              <svg
+                class="qa-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="9" y="9" width="11" height="11" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+            <button id="pasteBtn" class="action-btn qa-icon-btn" title="Paste" aria-label="Paste">
+              <svg
+                class="qa-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
+                ></path>
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+              </svg>
+            </button>
+            <button
+              id="sendBtn"
+              class="action-btn qa-icon-btn qa-send"
+              title="Send"
+              aria-label="Send"
+            >
+              <svg
+                class="qa-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
           </div>
         </div>
 
