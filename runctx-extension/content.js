@@ -903,6 +903,19 @@ if (chrome?.storage?.onChanged) {
     });
   }
 
+  // Cho mention/core.js doc user custom skill tu chrome.storage.local.
+  // Content script co permission "storage" -> goi truc tiep duoc.
+  window.__RUNCTX__.getCustomSkills = async function () {
+    try {
+      const data = await chrome.storage.local.get(["customSkills"]);
+      const arr = data?.customSkills;
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      window.__RUNCTX__.Logger?.warn?.("[mention] getCustomSkills failed:", e?.message || e);
+      return [];
+    }
+  };
+
   function scheduleSetup() {
     if (mentionDebounceId) clearTimeout(mentionDebounceId);
     mentionDebounceId = setTimeout(() => {

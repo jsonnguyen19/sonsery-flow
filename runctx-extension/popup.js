@@ -97,6 +97,9 @@ setTimeout(() => {
 // Render initial state
 render();
 
+// Initial skills render (neu tab skills la default - hiem khi, nhung an toan)
+window.__RUNCTX_POPUP__?.renderSkills?.();
+
 // Refresh stats/history periodically
 setInterval(async () => {
   const activeTab = document.querySelector(".tab-btn.active");

@@ -1,13 +1,51 @@
 #skillsList {
   display: flex;
   flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* ===== Section ===== */
+
+.skill-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-2);
+}
+
+.skill-section-title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+.skill-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-header-btn {
+  width: auto;
+  padding: 3px 10px;
+  font-size: var(--fs-xs);
+}
+
+.skill-section-list {
+  display: flex;
+  flex-direction: column;
   background: var(--bg-2);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   overflow: hidden;
 }
 
+/* ===== Item ===== */
+
 .skill-item {
+  position: relative;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   background: transparent;
@@ -46,8 +84,277 @@
   transition: color 120ms ease;
 }
 
-.skill-item .skill-desc {
+.skill-tag-user {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  opacity: 0.75;
+}
+
+/* ===== Trailing zone (row 1, goc phai): badge + actions overlay ===== */
+
+.skill-label-trailing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 44px;
+  height: 20px;
+  margin-left: 8px;
+}
+
+/* Badge INJECT: truot sang trai khi hover de nhuong cho actions (van hien). */
+.skill-label-trailing .skill-badge {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%) translateX(0);
+  transition:
+    transform 180ms ease,
+    color 120ms ease;
+  white-space: nowrap;
+}
+
+.skill-item--user:hover .skill-badge {
+  transform: translateY(-50%) translateX(-46px);
+}
+
+/* Actions: truot vao tu phai khi hover. */
+.skill-item-actions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transform: translateY(-50%) translateX(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease;
+}
+
+.skill-item--user:hover .skill-item-actions {
+  transform: translateY(-50%) translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.skill-icon-btn {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm, 4px);
+  background: transparent;
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.skill-icon-btn:hover {
+  background: var(--bg-3);
+  color: var(--text);
+}
+
+.skill-icon-btn.danger:hover {
+  background: var(--bg-3);
+  color: var(--danger, #e5484d);
+}
+
+/* ===== Empty ===== */
+
+.skill-empty {
+  padding: 16px 12px;
+  text-align: center;
   font-size: var(--fs-xs);
   color: var(--text-mute);
-  line-height: 1.4;
+}
+
+/* ===== IO bar ===== */
+
+.skill-io-bar {
+  display: flex;
+  gap: var(--sp-2);
+  padding-top: 2px;
+}
+
+.skill-io-bar .action-btn {
+  flex: 1;
+}
+
+/* ===== Editor modal ===== */
+
+.skill-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100000;
+  padding: 16px;
+}
+
+.skill-modal-overlay[hidden] {
+  display: none;
+}
+
+.skill-modal {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.skill-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-modal-header strong {
+  font-size: var(--fs-sm);
+}
+
+.skill-modal-close {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm, 4px);
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.skill-modal-close:hover {
+  background: var(--bg-3);
+  color: var(--text);
+}
+
+.skill-modal-body {
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skill-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skill-field > label {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-mute);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skill-field-hint {
+  font-weight: 400;
+  opacity: 0.8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.skill-field-hint.over {
+  color: var(--danger, #e5484d);
+}
+
+.skill-field input,
+.skill-field textarea {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg-1, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 4px);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  box-sizing: border-box;
+}
+
+.skill-field textarea {
+  resize: vertical;
+  min-height: 140px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.skill-field input:focus,
+.skill-field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.skill-preview {
+  background: var(--bg-1, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 4px);
+  padding: 8px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.skill-preview code {
+  background: var(--bg-3);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.skill-error {
+  padding: 6px 8px;
+  border-radius: var(--r-sm, 4px);
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--danger, #e5484d);
+  font-size: var(--fs-xs);
+}
+
+.skill-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
 }

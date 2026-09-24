@@ -61,8 +61,18 @@
   color: #ffffff;
 }
 
+/* User custom skill items (prefix "skill:<label>") — mau khac de phan biet. */
+.runctx-mention-item--user-skill {
+  color: #f0abfc;
+}
+
+.runctx-mention-item--user-skill.active {
+  background: rgba(217, 70, 239, 0.28);
+  color: #ffffff;
+}
+
 .runctx-mention-list[data-kind="prompt"]::before {
-  content: "Prompts";
+  content: "Prompts / My Skills";
   display: block;
   padding: 4px 9px 6px;
   color: #818cf8;

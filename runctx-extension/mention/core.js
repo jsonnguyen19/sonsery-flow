@@ -435,9 +435,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         const row = document.createElement("div");
         row.className = "runctx-mention-item";
         if (kind === "prompt") {
-          row.classList.add("runctx-mention-item--prompt");
-          // Hien thi ten prompt voi tien to de phan biet.
-          row.textContent = `@${path}`;
+          // User skill co prefix "skill:" -> mau rieng + hien label sach.
+          if (typeof path === "string" && path.startsWith("skill:")) {
+            row.classList.add("runctx-mention-item--prompt", "runctx-mention-item--user-skill");
+            row.textContent = `@${path.slice("skill:".length)}  (user)`;
+          } else {
+            row.classList.add("runctx-mention-item--prompt");
+            // Hien thi ten prompt voi tien to de phan biet.
+            row.textContent = `@${path}`;
+          }
         } else {
           row.textContent = path;
         }
@@ -628,12 +634,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    * Dung lai RPC `tree` (path="prompts") — khong can them endpoint moi.
    * Item hien thi = ten file (vd "dev.txt"); khi chon -> read raw content.
    */
+  const USER_SKILL_PREFIX = "skill:";
+
   class MentionPromptIndex {
-    constructor({ rpcFn, onReady, promptDir = "prompts" }) {
+    constructor({ rpcFn, onReady, promptDir = "prompts", getCustomSkills }) {
       this.rpcFn = rpcFn;
       this.onReady = onReady;
       this.promptDir = promptDir;
-      this.paths = [];
+      // Callback tra ve Promise<Array<{id,label,content}>> tu chrome.storage.
+      // Neu khong co (content script khong co quyen chrome.storage) -> bo qua.
+      this.getCustomSkills = getCustomSkills || null;
+      this.paths = []; // built-in prompt file names (vd "dev.txt")
+      this.userSkills = []; // [{id,label,content}] user skill
       this.loading = false;
       this.loaded = false;
       this.failed = false;
@@ -663,15 +675,48 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       } catch (e) {
         this.failed = true;
         window.__RUNCTX__.Logger?.warn?.("[mention] prompts tree RPC failed:", e?.message || e);
-      } finally {
-        this.loaded = true;
-        this.loading = false;
-        this.onReady?.();
       }
+
+      // Load user custom skills tu chrome.storage (neu co quyen).
+      if (this.getCustomSkills) {
+        try {
+          const arr = await this.getCustomSkills();
+          this.userSkills = Array.isArray(arr)
+            ? arr
+                .filter((s) => s && typeof s.id === "string" && typeof s.label === "string")
+                .map((s) => ({ id: s.id, label: s.label, content: s.content || "" }))
+            : [];
+        } catch (e) {
+          window.__RUNCTX__.Logger?.warn?.("[mention] load custom skills failed:", e?.message || e);
+          this.userSkills = [];
+        }
+      }
+
+      this.loaded = true;
+      this.loading = false;
+      this.onReady?.();
     }
 
+    /**
+     * Tra ve mang string de hien thi trong dropdown:
+     * - Built-in: ten file (vd "dev.txt")
+     * - User skill: "skill:<label>" (khong dung id de de doc cho user)
+     * Duoc sort: user skill truoc, roi built-in; moi nhom giu thu tu alphabet.
+     */
     filter(query) {
-      return filterIndex(this.paths, query, 20);
+      const q = String(query || "").toLowerCase();
+      const limit = 20;
+      const userItems = this.userSkills
+        .map((s) => ({ item: USER_SKILL_PREFIX + s.label, label: s.label }))
+        .filter((x) => !q || String(x.label).toLowerCase().includes(q))
+        .sort((a, b) => a.label.localeCompare(b.label));
+      const builtinItems = filterIndex(this.paths, query, limit).map((p) => ({
+        item: p,
+        label: p,
+      }));
+
+      const combined = [...userItems, ...builtinItems].slice(0, limit);
+      return combined.map((x) => x.item);
     }
 
     reload() {
@@ -686,6 +731,24 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      */
     pathOf(name) {
       return `${this.promptDir}/${name}`;
+    }
+
+    /**
+     * Tra user skill theo label (dung khi item co prefix USER_SKILL_PREFIX).
+     * @param {string} label
+     * @returns {{id:string,label:string,content:string}|null}
+     */
+    findUserSkillByLabel(label) {
+      const l = String(label || "").toLowerCase();
+      return this.userSkills.find((s) => String(s.label).toLowerCase() === l) || null;
+    }
+
+    isUserSkillItem(item) {
+      return typeof item === "string" && item.startsWith(USER_SKILL_PREFIX);
+    }
+
+    userSkillLabelOf(item) {
+      return String(item).slice(USER_SKILL_PREFIX.length);
     }
   }
 
@@ -748,6 +811,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.promptIndex = new MentionPromptIndex({
         rpcFn: this.rpcFn,
         onReady: () => this._refreshDropdownIfActive(),
+        // Content script KHONG co chrome.storage -> getCustomSkills co the null.
+        // Popup/tab khac co the cung cap qua window.__RUNCTX__.getCustomSkills
+        // (khong bat buoc) — mention se degrade gracefully.
+        getCustomSkills:
+          typeof window.__RUNCTX__?.getCustomSkills === "function"
+            ? window.__RUNCTX__.getCustomSkills
+            : null,
       });
       // Load index song song, khong chan go.
       this.index.load();
@@ -1100,10 +1170,36 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      * de prompt duoc gui nguyen van cho AI.
      * @param {string} name - ten prompt file trong prompts/ (vd "dev.txt")
      */
-    async _insertPrompt(name) {
+    async _insertPrompt(item) {
       this._closeDropdown();
-      if (!name || !this.promptIndex) return;
+      if (!item || !this.promptIndex) return;
 
+      // User skill: item co prefix "skill:<label>" -> doc content tu index,
+      // KHONG goi RPC read prompts/. Inject raw content (khong boc fence).
+      if (this.promptIndex.isUserSkillItem?.(item)) {
+        const label = this.promptIndex.userSkillLabelOf(item);
+        const skill = this.promptIndex.findUserSkillByLabel?.(label);
+        if (!skill) {
+          window.__RUNCTX__.showToast?.(`Skill not found: ${label}`, "warn");
+          this._savedRange = null;
+          return;
+        }
+
+        const rawUser = String(skill.content || "").trimEnd();
+        this.composer?.focus?.({ preventScroll: true });
+        this._restoreRange();
+        this._savedRange = null;
+        this._removeTrigger();
+
+        const insertFnUser = this.adapter.insertText || defaultInsertText;
+        const okUser = insertFnUser(this.composer, rawUser);
+        if (!okUser) {
+          window.__RUNCTX__.Logger?.warn?.("[mention] insert user skill failed for", label);
+        }
+        return;
+      }
+
+      const name = item;
       const fullPath = this.promptIndex.pathOf(name);
       let content = "";
       try {

@@ -173,7 +173,7 @@ function setupTabs() {
 
       // Render skills when switching to skills tab
       if (tabName === "skills") {
-        await renderSkills();
+        await window.__RUNCTX_POPUP__?.renderSkills?.();
       }
 
       // Auto-load project status when opening project tab
