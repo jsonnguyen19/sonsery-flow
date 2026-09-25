@@ -92,18 +92,29 @@
 | 9 | Code at the speed of chat. | Poetic | ⭐⭐⭐ | Twitter bio |
 | 10 | AI web in, commits out. | Technical, minimal | ⭐⭐⭐⭐ | GitHub description |
 
-### 4.2 Quyết định
+### 4.2 Quyết định (cập nhật 2026-09-25 theo `competitive-positioning.md`)
 
-- **Product Hunt:** dùng **#1** — punchy, gây tò mò.
-- **Landing page hero:** dùng **#2** — benefit rõ ràng nhất.
-- **Landing page sub-hero:** dùng **#4** — call-to-action.
-- **GitHub repo description:** dùng **#10** — ngắn gọn, technical.
-- **Twitter bio:** dùng **#7** — brand ownership.
+> ⚠️ **Đọc `competitive-positioning.md` trước khi dùng slogan.**
+> Doc đó là nguồn sự thật cho positioning. Slogan dưới đây phải khớp.
+
+- **Product Hunt tagline:** **`Cursor runs out. DeepSeek doesn't.`** (mới — capture điểm kinh tế chí mạng).
+- **Landing page hero:** **`Use DeepSeek like Cursor. Unlimited. $39 once.`** (mới).
+  - Variant B để A/B test: `Cursor without API keys.` (#2 cũ).
+- **Landing page sub-hero:** `Bridge any web AI to your terminal. Quality depends on which AI you pick — use Claude 3.7 for max, DeepSeek for unlimited. Not an IDE. Works alongside Cursor.`
+- **GitHub repo description:** #10 `AI web in, commits out.` (giữ nguyên — ngắn gọn, technical).
+- **Twitter bio:** #7 `Your AI. Your machine. Your rules.` (giữ nguyên — brand ownership).
+
+**Slogan phụ (dùng cho Reddit, Ads, blog):**
+- #4 `Stop copy-pasting. Start automating.` (sub-hero cũ, giữ làm variant).
+- #6 `Use ChatGPT like Cursor. Free.` (dùng cho Ads — cụ thể, benefit + price).
+- #8 `No API. No subscription. No BS.` (Reddit/HN — blunt).
 
 ### 4.3 Rủi ro
 
-- **#2 nhắc tên Cursor** → có thể bị coi là copycat. **Giảm thiểu:** dùng ở landing page (context rõ), không dùng trên Product Hunt.
+- **Headline nhắc "Cursor" và "DeepSeek"** → có thể bị coi là copycat hoặc bám đuôi. **Giảm thiểu:** dùng ở landing (context rõ), không dùng trên Product Hunt.
+- **Hứa "unlimited"** → rủi ro nếu DeepSeek đổi policy. **Giảm thiểu:** nói "hiện tại" thay vì "mãi mãi", plan B Credits (xem `competitive-positioning.md` §7).
 - **#8 hơi aggressive** → có thể gây phản ứng từ fan Cursor. **Giảm thiểu:** chỉ dùng trên Reddit/HN, không dùng chính thức.
+- **Không hứa "chất lượng ngang Cursor"** → vì phụ thuộc model user chọn. Xem `competitive-positioning.md` §4.
 
 ---
 
@@ -155,5 +166,7 @@
 
 ## 8. Link chéo
 
-- `pricing-strategy.md` §4 (bảng gói), §8 (license key), §13 (quyết định), §14 (slogan), §15 (cam kết).
+- `free-edition.md` — nguồn sự thật duy nhất cho bản Free (ranh giới, funnel, roadmap).
+- `pricing-strategy.md` §4 (bảng gói), §5 (ranh giới Free/Pro), §8 (license key), §13 (quyết định), §14 (slogan), §15 (cam kết).
 - `faq.md` B1–B6 (giá), E2 (license), G4 (multi-machine).
+- `features-todo.md` — trạng thái feature + gói tương ứng.

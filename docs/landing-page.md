@@ -174,15 +174,23 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 │  Simple pricing. No subscription.           │  ← h2 mono
 │                                             │
 │  ┌────────────┐      ┌────────────┐        │
-│  │ FREE       │      │ PRO ★      │        │
+│  │ FREE       │      │ PRO        │        │
 │  │ $0         │      │ $39 once   │        │
 │  │ forever    │      │ lifetime   │        │
 │  ├────────────┤      ├────────────┤        │
-│  │ ✓ core     │      │ ✓ full UI  │        │
-│  │ ✓ 2 adapt  │      │ ✓ 7+ adapt │        │
-│  │ ✓ Flow/    │      │ ✓ Multi-   │        │
+│  │ ✓ full     │      │ ✓ 12       │        │
+│  │   automation│     │   adapters │        │
+│  │ ✓ 2 adapt  │      │ ✓ Project/ │        │
+│  │   (GPT/    │      │   Terminal/│        │
+│  │    Claude) │      │   Chat/    │        │
+│  │ ✓ 4 tabs:  │      │   Skills   │        │
+│  │   Flow/    │      │ ✓ Multi-   │        │
 │  │   Stats/   │      │   agent    │        │
-│  │   Settings │      │ ✓ Skills   │        │
+│  │   Settings/│      │ ✓ Diff     │        │
+│  │   History  │      │   preview  │        │
+│  │ ✓ MIT core │      │ ✓ Shell    │        │
+│  │            │      │   dry-run  │        │
+│  │            │      │ ✓ @mention │        │
 │  ├────────────┤      ├────────────┤        │
 │  │[Get Free]  │      │[Get Pro $39]│        │
 │  └────────────┘      └────────────┘        │
@@ -192,7 +200,23 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 ```
 
 - 2 card, Pro card có border `--accent` + badge `[★] Most popular` (icon SVG, không emoji).
-- Nút "Compare →" mở **modal** chứa bảng so sánh đầy đủ (từ pricing-strategy.md §12).
+- Nút "Compare →" mở **modal** chứa bảng so sánh đầy đủ.
+
+> **Nguồn dữ liệu cho card Free + modal Compare:** [`free-edition.md`](free-edition.md) — nguồn sự thật duy nhất. Không tự bịa nội dung; copy từ đó (bảng §0 + bảng Pro §4).
+>
+> **Copy card Free (chốt):**
+> - Headline: `Free forever`
+> - Sub: `No key. No trial. Full automation.`
+> - Bullets: `Full automation flow`, `2 adapters (ChatGPT, Claude)`, `4 tabs (Flow/Stats/Settings/History)`, `MIT core`
+> - CTA: `Get Free` → GitHub repo
+>
+> **Copy card Pro (chốt):**
+> - Headline: `Pro`
+> - Sub: `$39 one-time. Lifetime.`
+> - Bullets: `12 adapters`, `Project/Terminal/Chat/Skills`, `Multi-agent Dev↔Reviewer`, `Diff preview + Shell dry-run`, `@mention file`, `Custom Skills + Local LLM`
+> - CTA: `Get Pro — $39` → Gumroad
+>
+> **Modal Compare:** dùng bảng §0 của `free-edition.md`. Khi update ranh giới → update doc đó trước, sync sang đây.
 
 **Modal interaction (chốt):**
 - Mở: click "Compare →" → thêm class `.is-open` vào `#pricingModal`.
@@ -392,6 +416,7 @@ landing/
 
 ## 10. Link chéo
 
+- `free-edition.md` — copy cho card Free + modal Compare (nguồn sự thật).
 - `pricing-strategy.md` §4 (bảng gói), §12 (so sánh đối thủ), §15 (slogan).
 - `business-decisions.md` §4 (slogan), §6 (quyết định).
 - `faq.md` §A-F (nội dung cho section FAQ nếu thêm).

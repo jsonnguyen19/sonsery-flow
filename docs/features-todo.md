@@ -81,10 +81,14 @@
 
 | # | Tính năng | Gói | Trạng thái | Doc |
 |---|---|---|---|---|
-| 18 | Shell dry-run — chặn command nguy hiểm, confirm trước khi chạy | Free | ⬜ design | `features-shell-dryrun.md` |
-| 19 | Custom Skills — user tự thêm/sửa/xoá skill qua UI tab Skills | Free | ⬜ design | `features-custom-skills.md` |
-| 20 | Local LLM Adapter (Ollama / LM Studio) — fallback khi hết quota | Free | ⬜ design | `features-local-llm-adapter.md` |
+| 18 | Shell dry-run — chặn command nguy hiểm, confirm trước khi chạy | **Pro** | ⬜ design | `features-shell-dryrun.md` |
+| 19 | Custom Skills — user tự thêm/sửa/xoá skill qua UI tab Skills | **Pro** | ⬜ design | `features-custom-skills.md` |
+| 20 | Local LLM Adapter (Ollama / LM Studio) — fallback khi hết quota | **Pro** | ⬜ design | `features-local-llm-adapter.md` |
 | 21 | Adapter Health Monitor — tự phát hiện adapter vỡ khi web AI đổi DOM | Pro | ⬜ note | (chưa có doc) |
+
+> **Ghi chú phân gói (2026-09-25):** Ranh giới Free/Pro chốt cứng tại
+> [`free-edition.md`](free-edition.md). Ba mục #18–20 đã chuyển từ Free → **Pro**
+> để giữ Free tối giản, funnel rõ. Lý do chi tiết xem `free-edition.md` §4.
 
 ---
 

@@ -96,26 +96,38 @@ Sản phẩm là **self-host** — user tự cài trên máy họ, **không có 
 
 ### 5.1 Thuộc FREE (open source)
 
+> Nguồn sự thật duy nhất cho bản Free: [`free-edition.md`](free-edition.md).
+> Mọi thay đổi ranh giới phải cập nhật ở đó trước, rồi sync về đây.
+
 | Thành phần | Ghi chú |
 |---|---|
 | `watchctx.py`, `runctx/` (watcher, bridge, handlers) | Mã nguồn mở, ai cũng đọc/sửa được |
 | `runctx_core.py` + `runctx/dispatcher.py` + 4 tool cơ bản | shell / read / replace / write |
 | Extension: automation toggle, payload watcher, result watcher | Luồng automation cốt lõi |
+| Bridge RPC (10 tool đọc) | git, git_write, list, tree, search, grep, stat, read, roots, git_root |
 | Adapter: ChatGPT, Claude | 2 site phổ biến nhất |
 | Prompt: `agentctx.txt` | Prompt nền tảng để AI sinh payload |
-| Tab Flow / Stats / Settings | Bật/tắt automation, pin tab, inject context, xem token, cấu hình |
+| Tab Flow / Stats / Settings / **History** | Bật/tắt automation, pin tab, inject context, xem token, cấu hình, xem lịch sử payload/result |
+| Sub-run manager (CLI) | Xem/kill sub-process từ CLI (UI Terminal là Pro) |
+| Analytics backend | Thu thập metadata local (UI đầy đủ là Pro) |
 
 ### 5.2 Thuộc PRO ($39)
 
 | Thành phần | Ghi chú |
 |---|---|
 | Tab **Project** | Git panel, file tree, search, viewer |
-| Tab **Terminal** | Log viewer, semantic line, liveness indicator |
+| Tab **Terminal** | Log viewer, semantic line, liveness indicator, sub-run panel |
+| Tab **Chat** | Mirror DOM chat DeepSeek (view-only) |
 | Tab **Skills** | 7 skill: Dev / Reviewer / Payload / Test / Refactor / Debug / Project Check |
 | **Multi-agent** (Dev ↔ Reviewer) | Switch tab tự động, role binding |
-| Adapter còn lại | Gemini, DeepSeek, Qwen, Z.ai, Kimi, Duck.ai, Arena.ai |
+| Adapter còn lại | Gemini, DeepSeek, Qwen, Z.ai, Kimi, Duck.ai, Arena.ai, HuggingFace, Ptero, AI Studio, **Local LLM (Ollama/LM Studio)** |
 | Prompt skills | `dev.txt`, `reviewer.txt`, `*-skill.txt` |
-| Diff preview trước khi apply | Roadmap — dự kiến có trong Pro v1.x (xem §5.3). FAQ B2 ghi rõ "roadmap". |
+| **Diff preview** trước khi apply | Roadmap — dự kiến có trong Pro v1.x |
+| **Shell dry-run** (safety net) | Chặn command nguy hiểm + confirm modal |
+| **@mention** file trong chat input | Signature UX của coding agent |
+| **Custom Skills** (user tự định nghĩa) | Power-user feature |
+| **Payload Analytics UI** | Sub-tab By Tool / By AI / Timeline / Failure breakdown |
+| **Adapter Health Monitor** | Tự phát hiện adapter vỡ khi web AI đổi DOM |
 
 ### 5.3 Quyết định đã chốt (v1.0)
 

@@ -46,10 +46,12 @@ Có. Plus/Pro chỉ là **bản AI mạnh hơn**, vẫn không chạy được l
 
 ### B2. Free thiếu gì so với Pro?
 
-- **Free:** automation flow cơ bản + 2 adapter (ChatGPT, Claude) + prompt nền + **tab Flow, Stats, Settings**.
-- **Pro ($39):** **tab Project, Terminal, Skills** + multi-agent Dev↔Reviewer + tất cả adapter (7+) + tất cả prompt skills + diff preview (**roadmap**, dự kiến Pro v1.x).
+- **Free:** luồng automation đầy đủ (shell/read/replace/write) + Bridge RPC 10 tool đọc + 2 adapter (ChatGPT, Claude) + prompt `agentctx` + **tab Flow, Stats, Settings, History**.
+- **Pro ($39):** **tab Project, Terminal, Chat, Skills** + multi-agent Dev↔Reviewer + tất cả adapter (12, gồm cả Local LLM Ollama/LM Studio) + tất cả prompt skills + **diff preview** + **shell dry-run (safety net)** + **@mention file** + **Custom Skills** + **Payload Analytics UI** + **Adapter Health Monitor**.
 
-Chi tiết xem `pricing-strategy.md` §5.3 — danh sách chốt cứng Free vs Pro.
+> **Nguyên tắc:** Free là **edition**, không phải trial. Luồng cốt lõi chạy vĩnh viễn, không gate, không quota.
+
+Chi tiết đầy đủ xem [`free-edition.md`](free-edition.md) — nguồn sự thật duy nhất cho bản Free. Bảng gói bán xem `pricing-strategy.md` §4–5.
 
 ### B3. Vì sao $39 one-time mà không phải subscription?
 
@@ -265,4 +267,4 @@ Deactivate máy cũ (trong Settings), activate máy mới. Nếu không deactiva
 - FAQ này sẽ được rút gọn thành 10–15 câu cho landing page.
 - Các câu F1–F5 là **objection handling** — dùng trong sales copy + demo video.
 - Câu hỏi mới phát sinh sau khi bán → append vào mục G.
-- Link chéo: `pricing-strategy.md` §5 cho ranh giới Free/Pro; `features-multi-agent.md` cho câu C8.
+- Link chéo: `free-edition.md` (nguồn sự thật cho Free) + `pricing-strategy.md` §5 cho ranh giới Free/Pro; `features-multi-agent.md` cho câu C8.
