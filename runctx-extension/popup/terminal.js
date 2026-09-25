@@ -30,6 +30,8 @@
     tabActive: false, // tab terminal co dang hien khong
     pending: [], // lines cho render khi tab terminal an
     pendingDropped: false,
+    inFlight: false, // guard chong chay trung pollLog (tranh 2 RPC cung luc)
+    rerunRequested: false, // co 1 lan poll bi skip trong khi in-flight -> chay lai sau
   };
 
   function $(id) {
@@ -142,6 +144,15 @@
 
   async function pollLog() {
     if (!termState.running) return;
+    // Neu 1 poll khac dang bay (vd user vua doi tab -> setTerminalTabActive goi
+    // pollLog ngay, trong khi scheduleNext cung vua fire) -> skip va danh dau
+    // de chay lai sau khi poll hien tai xong. Tranh 2 RPC bridge chong nhau
+    // lam nghen main thread + co the render trung lines.
+    if (termState.inFlight) {
+      termState.rerunRequested = true;
+      return;
+    }
+    termState.inFlight = true;
     try {
       const res = await bridgeGetLog(termState.since, LIMIT);
       // Guard race: pollLog() co the da bi huy (running=false) trong luc await.
@@ -210,6 +221,14 @@
       setLive("on", "LIVE");
     } catch {
       setLive("off", "OFFLINE");
+    } finally {
+      termState.inFlight = false;
+      // Neu co yeu cau poll bi skip trong khi dang bay -> chay lai 1 lan.
+      // Dat trong finally de dam bao luon chay sau khi inFlight=false.
+      if (termState.rerunRequested) {
+        termState.rerunRequested = false;
+        if (termState.running) pollLog();
+      }
     }
   }
 
@@ -264,15 +283,31 @@
   }
 
   // Duoc tabs.js goi khi doi tab. Khong dung polling — chi doi che do + flush.
+  //
+  // PERF: truoc day ham nay flush pending + pollLog() NGAY trong click handler.
+  // Voi pending lon (toi 2000 dong) hoac poll dang bay, main thread bi block
+  // -> tab terminal hien ra bi "khung". Fix: doi phan nang sang requestAnimationFrame
+  // de browser kip paint tab moi truoc, va chong chay trung poll bang co `inFlight`.
   function setTerminalTabActive(active) {
     const wasActive = termState.tabActive;
     termState.tabActive = !!active;
     if (active && !wasActive) {
-      // Quay lai tab terminal: render ngay pending (logs moi) + nhay xuong day.
+      // Bat autoScroll ngay (re re cho UI), nhung defer phan nang.
       termState.autoScroll = true;
-      flushPending();
-      // Doi interval ve nhanh + poll ngay 1 lan de bat kip log moi nhat.
-      pollLog();
+      // Doi interval ve nhanh NGAY (khong doi rAF) de lan poll ke tiep dung nhip.
+      scheduleNext();
+      // Defer flush + poll sang frame ke tiep: browser paint tab truoc, tranh khung.
+      const run = () => {
+        if (!termState.tabActive) return; // user da doi di tab khac
+        flushPending();
+        pollLog();
+      };
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(run);
+      } else {
+        setTimeout(run, 0);
+      }
+      return;
     }
     scheduleNext();
   }
@@ -757,7 +792,17 @@
     window.__RUNCTX_POPUP__.setTerminalTabActive = function (active) {
       orig(active);
       if (active) {
-        startSubrunPolling();
+        // PERF: defer sub-run poll sang frame ke tiep de tranh RPC chong voi
+        // pollLog() vua duoc orig() schedule. Truoc day startSubrunPolling()
+        // goi pollSubruns() NGAY -> 2 RPC bridge cung luc -> tab khung.
+        const start = () => {
+          if (window.__RUNCTX_POPUP__ && termState.tabActive) startSubrunPolling();
+        };
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(start);
+        } else {
+          setTimeout(start, 0);
+        }
       } else {
         stopSubrunPolling();
       }
