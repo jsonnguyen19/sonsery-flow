@@ -49,7 +49,7 @@ window.addEventListener("resize", setScrollbarVar);
     {
       icon: "multiAi",
       title: "Multi-AI",
-      desc: "ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi — 7+ sites.",
+      desc: "Claude, DeepSeek, Qwen, Z.ai, Kimi, ChatGPT, Gemini — 7+ sites.",
     },
     {
       icon: "multiAgent",
@@ -372,113 +372,29 @@ window.addEventListener("resize", setScrollbarVar);
 
 // ============ INTERACTIVE DEMO (Section 3) ============
 (function () {
-  const picker = document.getElementById("promptPicker");
   const chatStream = document.getElementById("chatStream");
   const termStream = document.getElementById("termStream");
-  const skipBtn = document.getElementById("pickerSkip");
   const stage = document.querySelector(".flow-stage");
-  if (!picker || !chatStream || !termStream || !stage) return;
+  if (!chatStream || !termStream || !stage) return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let isScriptRunning = false;
 
-  const SCRIPTS = {
-    refactor: [
-      { side: "browser", type: "user", text: "refactor src/auth.ts, add JWT verify" },
-      { side: "browser", type: "ai-thinking", delay: 500 },
-      {
-        side: "browser",
-        type: "ai-replace",
-        delay: 700,
-        text: "On it — reading the file, then patching.",
-        code: '{\n  "tools": [\n    {"tool":"read","files":[{"path":"src/auth.ts"}]},\n    {"tool":"replace","files":[{"path":"src/auth.ts","search":"app.use(authHandler)","replace":"app.use(verifyJwt, authHandler)"}]}\n  ]\n}',
-      },
-      { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received (2 tools)", delay: 300 },
-      { side: "term", type: "step", text: "✓ [1/2] read src/auth.ts (142 lines)", delay: 400 },
-      {
-        side: "term",
-        type: "step",
-        text: "✓ [2/2] replace src/auth.ts: 1 hunk applied",
-        delay: 400,
-      },
-      { side: "term", type: "info", text: "→ verifyJwt middleware attached", delay: 300 },
-      { side: "term", type: "ok", text: "✓ result copied to clipboard", delay: 300 },
-      {
-        side: "browser",
-        type: "ai-final",
-        delay: 400,
-        text: "Done. JWT verify added — paste back to commit?",
-      },
-    ],
-    bugfix: [
-      { side: "browser", type: "user", text: "fix memory leak in stream handler" },
-      { side: "browser", type: "ai-thinking", delay: 500 },
-      {
-        side: "browser",
-        type: "ai-replace",
-        delay: 700,
-        text: "Scanning for unremoved listeners, then patching.",
-        code: '{\n  "tools": [\n    {"tool":"shell","commands":["grep -rn \'addEventListener\' src/stream/"]},\n    {"tool":"replace","files":[{"path":"src/stream/socket.ts","search":"socket.on(\'data\', handler)","replace":"socket.on(\'data\', handler); cleanup.push(() => socket.off(\'data\', handler))"}]}\n  ]\n}',
-      },
-      { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received (2 tools)", delay: 300 },
-      {
-        side: "term",
-        type: "step",
-        text: "⚡ [1/2] grep -rn 'addEventListener' src/stream/",
-        delay: 400,
-      },
-      {
-        side: "term",
-        type: "sub",
-        text: "→ src/stream/socket.ts:42 (uncleaned listener)",
-        delay: 300,
-      },
-      {
-        side: "term",
-        type: "step",
-        text: "✓ [2/2] replace src/stream/socket.ts: 1 hunk applied",
-        delay: 400,
-      },
-      { side: "term", type: "ok", text: "✓ socket leak patched & cleanup registered", delay: 300 },
-      {
-        side: "browser",
-        type: "ai-final",
-        delay: 400,
-        text: "Fixed. Listener cleanup now runs on close.",
-      },
-    ],
-    tests: [
-      { side: "browser", type: "user", text: "generate Vitest for src/utils.ts" },
-      { side: "browser", type: "ai-thinking", delay: 500 },
-      {
-        side: "browser",
-        type: "ai-replace",
-        delay: 700,
-        text: "Reading utils, writing the suite, then running it.",
-        code: '{\n  "tools": [\n    {"tool":"read","files":[{"path":"src/utils.ts"}]},\n    {"tool":"write","files":[{"path":"src/utils.test.ts","content":"..."}]},\n    {"tool":"shell","commands":["pnpm test src/utils.test.ts"]}\n  ]\n}',
-      },
-      { side: "term", type: "cmd", text: "watchctx", delay: 700 },
-      { side: "term", type: "dim", text: "→ payload received (3 tools)", delay: 300 },
-      {
-        side: "term",
-        type: "step",
-        text: "✓ [1/3] read src/utils.ts (exports: clamp, slugify)",
-        delay: 400,
-      },
-      {
-        side: "term",
-        type: "step",
-        text: "✓ [2/3] write src/utils.test.ts (32 lines)",
-        delay: 400,
-      },
-      { side: "term", type: "step", text: "⚡ [3/3] pnpm test src/utils.test.ts", delay: 400 },
-      { side: "term", type: "sub", text: "✓ utils.test.ts (3/3 passed in 0.38s)", delay: 400 },
-      { side: "term", type: "ok", text: "✓ result copied to clipboard", delay: 300 },
-      { side: "browser", type: "ai-final", delay: 400, text: "All 3 tests pass. Ship it." },
-    ],
-  };
+  const SCRIPT = [
+    { side: "browser", type: "user", text: "Add JWT verify to src/auth.ts" },
+    { side: "browser", type: "ai-thinking", delay: 400 },
+    {
+      side: "browser",
+      type: "ai-replace",
+      delay: 550,
+      text: "On it — patching auth.ts.",
+      code: '{\n  "tools": [\n    {"tool":"replace","files":[{"path":"src/auth.ts","search":"app.use(authHandler)","replace":"app.use(verifyJwt, authHandler)"}]}\n  ]\n}',
+    },
+    { side: "term", type: "cmd", text: "watchctx", delay: 500 },
+    { side: "term", type: "dim", text: "→ payload received (1 tool)", delay: 250 },
+    { side: "term", type: "step", text: "✓ [1/1] replace src/auth.ts: 1 hunk applied", delay: 350 },
+    { side: "term", type: "ok", text: "✓ result copied to clipboard", delay: 250 },
+    { side: "browser", type: "ai-final", delay: 350, text: "Done. Anything else?" },
+  ];
 
   function wait(ms) {
     return new Promise((r) => setTimeout(r, reducedMotion ? 10 : ms));
@@ -518,6 +434,13 @@ window.addEventListener("resize", setScrollbarVar);
       (code ? '<pre class="chat-code">' + code + "</pre>" : "");
     scrollChat();
   }
+  function appendFinalAi(text) {
+    const el = document.createElement("div");
+    el.className = "chat-bubble chat-ai";
+    el.innerHTML = '<span class="chat-role ai">AI</span>' + text;
+    chatStream.appendChild(el);
+    scrollChat();
+  }
   function appendTerm(cls, text) {
     const el = document.createElement("div");
     el.className = "term-line" + (cls ? " " + cls : "");
@@ -533,15 +456,10 @@ window.addEventListener("resize", setScrollbarVar);
     scrollTerm();
   }
 
-  async function runScript(key) {
-    if (isScriptRunning) return;
-    isScriptRunning = true;
-    document.querySelectorAll(".picker-chip").forEach((b) => (b.disabled = true));
+  async function runScript() {
     clearPanels();
-
-    const steps = SCRIPTS[key] || SCRIPTS.refactor;
     let lastAi = null;
-    for (const step of steps) {
+    for (const step of SCRIPT) {
       if (step.delay) await wait(step.delay);
       if (step.side === "browser") {
         if (step.type === "user") appendUser(step.text);
@@ -557,46 +475,23 @@ window.addEventListener("resize", setScrollbarVar);
         else if (step.type === "sub") appendTerm("term-sub", step.text);
       }
     }
-    isScriptRunning = false;
-    document.querySelectorAll(".picker-chip").forEach((b) => (b.disabled = false));
   }
 
-  function appendFinalAi(text) {
-    const el = document.createElement("div");
-    el.className = "chat-bubble chat-ai";
-    el.innerHTML = '<span class="chat-role ai">AI</span>' + text;
-    chatStream.appendChild(el);
-    scrollChat();
-  }
-
-  picker.addEventListener("click", (e) => {
-    const chip = e.target.closest(".picker-chip");
-    if (!chip) return;
-    if (isScriptRunning) return;
-    runScript(chip.dataset.option);
-  });
-  if (skipBtn)
-    skipBtn.addEventListener("click", () => {
-      if (isScriptRunning) return;
-      runScript("refactor");
-    });
-
-  function showPicker() {
-    picker.hidden = false;
-    requestAnimationFrame(() => picker.classList.add("is-visible"));
-  }
-
-  // On first entry: run the default script to completion, then reveal the
-  // picker 1s later so the user can replay or try other tasks.
   let booted = false;
   async function boot() {
     if (booted) return;
     booted = true;
-    await runScript("refactor");
-    setTimeout(showPicker, 1000);
+    await runScript();
   }
 
-  if ("IntersectionObserver" in window) {
+  // Safety net: if the stage is already in view on load, or the observer
+  // never fires, boot anyway so the panels are never stuck empty.
+  const rect = stage.getBoundingClientRect();
+  const alreadyInView =
+    rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25;
+  if (alreadyInView) {
+    boot();
+  } else if ("IntersectionObserver" in window) {
     let dwellTimer = null;
     const io = new IntersectionObserver(
       (entries) => {
@@ -609,9 +504,11 @@ window.addEventListener("resize", setScrollbarVar);
           }
         });
       },
-      { threshold: [0, 0.5, 0.75] }
+      { threshold: [0, 0.25, 0.5, 0.75] }
     );
     io.observe(stage);
+    // Fallback: never leave the demo empty for more than 3s after load.
+    setTimeout(boot, 3000);
   } else {
     boot();
   }
