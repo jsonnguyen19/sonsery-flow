@@ -28,6 +28,9 @@
     statusDiffOpen: new Set(), // `${group}:${path}` rows with inline diff expanded
     statusDiffCache: new Map(), // `${group}:${path}` -> diff text
     gitDiffMode: null, // last git-diff options: { all?:bool, staged?:bool, path?:string }
+    // Monotonic epoch cho loadGitStatus — tang moi khi user doi subtab
+    // khac, de ket qua RPC cu khong keo user nguoc lai git tab (race guard).
+    _gitStatusEpoch: 0,
     // Root Bar
     activeRoot: ".", // path relative to base root; "." = base root
     rootList: [], // [{path, name, kind, is_git, branch}]
@@ -1059,8 +1062,12 @@
     }
 
     showLoading("Fetching git status...");
+    // Race guard: neu user doi sang subtab khac trong luc RPC dang chay,
+    // ket qua cu khong duoc phep keo user nguoc lai git tab.
+    const statusEpoch = ++state._gitStatusEpoch;
     try {
       const res = await Rpc.gitStatus();
+      if (statusEpoch !== state._gitStatusEpoch) return;
       // Diff có thể đã đổi sau stage/unstage/discard → invalidate inline cache
       // và đóng các row đang mở (tránh trạng thái "Loading…" treo).
       state.statusDiffCache.clear();
@@ -1083,11 +1090,33 @@
       } else {
         // Git fail: uu tien nhan dien "khong phai git repo" tu ca error
         // lan stderr (item.output) → empty-state than thien, khong hien ⚠️ tho.
-        showGitError(u.error, u.item?.output);
+        // QUAN TRONG: phai pushState de subtab "git" duoc active + panel
+        // state dong bo, neu khong se bi ket o "Git is unavailable here"
+        // nhung tab git khong co class active (bug khi watchctx o thu muc
+        // cha khong co git).
+        pushGitErrorState(u.error, u.item?.output);
       }
     } catch (e) {
-      showError(e.message);
+      if (statusEpoch !== state._gitStatusEpoch) return;
+      pushGitErrorState(e.message, null);
     }
+  }
+
+  // Push an error state for Git that still activates the "git" subtab and
+  // renders the friendly empty-state. Without this, calling showGitError
+  // directly leaves state.activePanel on the previous panel while
+  // projVisualView shows git content → tab css not active.
+  function pushGitErrorState(error, raw) {
+    pushState({
+      panel: "git",
+      gitAction: "projGitStatusBtn",
+      navLabel: "Git Status",
+      title: "Git Status",
+      viewType: "git-status",
+      render: () => showGitError(error, raw),
+      rawText: String(raw || error || ""),
+      copiedText: String(error || ""),
+    });
   }
 
   // Nhan dien loi "khong phai git repo". Backend co the tra ve:
@@ -2965,6 +2994,9 @@
         const panel = btn.getAttribute("data-panel");
         // If editing with unsaved changes, ask before leaving the viewer.
         if (panel !== "viewer" && !confirmLeaveEdit()) return;
+        // Bat ky lan doi subtab nao cung vo hieu hoa loadGitStatus dang chay,
+        // tranh ket qua cu pushState(panel:"git") keo nguoc user ve git.
+        state._gitStatusEpoch++;
         if (panel === "git") {
           loadGitStatus(false);
         } else if (panel === "files") {
