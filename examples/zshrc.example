@@ -2,21 +2,16 @@
 # SONSERY FLOW - zsh config example
 # =========================
 # Copy cac dong duoi day vao ~/.zshrc (hoac noi dung tuong tu).
-# Sau khi setup (`python3 scripts/setup.py`), project root co wrapper `run`.
+# Thay /duong/dan/toi/sonsery-flow bang path thuc te cua project.
 
-# Cach 1: Alias tro den wrapper `run` (khuyen dung)
-# alias watchctx="$HOME/.config/sonsery/run"
-# alias syncctx="$HOME/.config/sonsery/sync"
+# Cach 1: Alias tro den wrapper `run` trong project (khuyen dung)
+alias watchctx='/duong/dan/toi/sonsery-flow/run'
+alias watchctx-sync='/duong/dan/toi/sonsery-flow/sync'
+alias watchmobile='/duong/dan/toi/sonsery-flow/run-mobile'
 
-# Cach 2: Function goi truc tiep python (linh hoat hon)
-SONSERY_CONFIG_DIR="$HOME/.config/sonsery"
+# Cach 2: Function goi truc tiep python (linh hoat hon, khong hard-code wrapper)
+# watchctx()      { python3 '/duong/dan/toi/sonsery-flow/watchctx.py' "$@"; }
+# watchctx-sync() { python3 '/duong/dan/toi/sonsery-flow/sync-prompts.py' "$@"; }
 
-export SONSERY_CONFIG_DIR
-
-watchctx() {
-    python3 "$SONSERY_CONFIG_DIR/watchctx.py" "$@"
-}
-
-syncctx() {
-    python3 "$SONSERY_CONFIG_DIR/sync-prompts.py" "$@"
-}
+# Cach 3: Chay truc tiep trong project (khong can alias)
+#   ./run / ./sync / ./run-mobile

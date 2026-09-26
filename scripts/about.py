@@ -8,12 +8,15 @@ In ra cac thong tin co ban cua tool de nguoi dung nam nhanh:
 - Duong dan extension (de copy vao chrome://extensions/ -> Load unpacked)
 - Cac port HTTP bridge dang dung
 - Danh sach lenh co san (setup / run / sync / dev)
+- Goi y cau hinh alias (user tu them)
 
 Chay:
     python3 scripts/about.py
 Hoac qua wrapper:
     ./run --about
 """
+
+from __future__ import annotations
 
 import json
 import os
@@ -81,10 +84,39 @@ class About:
                     continue
         return sorted(ports)
 
+    def _alias_hint(self) -> list:
+        """Goi y cau hinh alias (user tu them vao rc file)."""
+        root = self.project_root
+        is_windows = platform.system() == "Windows"
+        if is_windows:
+            return [
+                "  # PowerShell ($PROFILE):",
+                f'  function watchctx      {{ & "{root}\\run.bat" @args }}',
+                f'  function watchctx-sync {{ & "{root}\\sync.bat" @args }}',
+                f'  function watchmobile   {{ & "{root}\\run-mobile.bat" @args }}',
+                "",
+                "  # Hoac chay truc tiep trong project:",
+                "  .\\run.bat / .\\sync.bat / .\\run-mobile.bat",
+            ]
+        return [
+            "  # bash/zsh (~/.bashrc hoac ~/.zshrc):",
+            f"  alias watchctx='{root}/run'",
+            f"  alias watchctx-sync='{root}/sync'",
+            f"  alias watchmobile='{root}/run-mobile'",
+            "",
+            "  # Hoac function (linh hoat hon):",
+            f"  watchctx()      {{ python3 '{root}/watchctx.py' \"$@\"; }}",
+            f"  watchctx-sync() {{ python3 '{root}/sync-prompts.py' \"$@\"; }}",
+            "",
+            "  # Hoac chay truc tiep trong project:",
+            "  ./run / ./sync / ./run-mobile",
+        ]
+
     def render(self, info: dict) -> str:
         line = "=" * 60
         ports = info["ports"]
         ports_str = f"{ports[0]}-{ports[-1]} ({len(ports)} ports)" if ports else "khong ro"
+        root = info["project_root"]
 
         out = []
         out.append(line)
@@ -130,7 +162,22 @@ class About:
         out.append("  pnpm setup                 # Setup cho dev (test/lint tooling)")
         out.append("  ./run                       # Chay watchctx (clipboard + HTTP bridge)")
         out.append("  ./sync                      # Dong bo prompts vao extension")
+        out.append("  ./run-mobile                # Mobile remote server")
         out.append("  pnpm check                  # Chay full lint + format + typecheck + test")
+        out.append("")
+        out.append("  Cach khac (khong can alias):")
+        out.append(f"    python3 '{root}/watchctx.py'       # Chay watchctx truc tiep")
+        out.append(f"    python3 '{root}/sync-prompts.py'   # Dong bo prompts")
+        out.append("")
+        out.append(line)
+        out.append("  ALIAS (TU CAU HINH)")
+        out.append(line)
+        out.append("  Setup KHONG tu ghi alias. Muon go 'watchctx' tu bat ky thu muc nao,")
+        out.append("  them cac dong sau vao shell config:")
+        out.append("")
+        out.extend(self._alias_hint())
+        out.append("")
+        out.append(">> Xem them: examples/ (zshrc, bashrc, profile.ps1, config.fish, cmdrc)")
         out.append(line)
         return "\n".join(out)
 

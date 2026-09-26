@@ -1,16 +1,14 @@
 @echo off
 REM =========================
-REM SONSERY FLOW - CMD config example
+REM SONSERY FLOW - cmd config example
 REM =========================
-REM CMD khong ho tro alias/function truc tiep nhu bash/zsh.
-REM Cach dung: tao file .bat nhu duoi, dat vao thu muc trong %PATH%
-REM (vi du C:\Users\<ban>\bin), roi goi `watchctx` tu bat ky dau.
-REM
-REM Sau khi setup (`python scripts\setup.py`), project root co wrapper `run.bat`.
+REM Copy cac dong duoi day vao file .bat roi tro AutoRun cua cmd (qua registry)
+REM hoac chay truc tiep trong project.
+REM Thay C:\duong\dan\sonsery-flow bang path thuc te cua project.
 
-REM Cach 1: Goi truc tiep wrapper `run.bat`
-REM @"%USERPROFILE%\.config\sonsery\run.bat" %*
+doskey watchctx=C:\duong\dan\sonsery-flow\run.bat $*
+doskey watchctx-sync=C:\duong\dan\sonsery-flow\sync.bat $*
+doskey watchmobile=C:\duong\dan\sonsery-flow\run-mobile.bat $*
 
-REM Cach 2: Goi truc tiep python
-set SONSERY_CONFIG_DIR=%USERPROFILE%\.config\sonsery
-python "%SONSERY_CONFIG_DIR%\watchctx.py" %*
+REM Cach khac: chay truc tiep trong project (khong can alias)
+REM   run.bat / sync.bat / run-mobile.bat

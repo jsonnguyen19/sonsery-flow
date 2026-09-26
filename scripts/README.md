@@ -21,17 +21,10 @@ Hai script setup cho 2 doi tuong khac nhau:
 Cai dat de **chay tool**:
 - Tao `venv/`
 - Cai runtime deps tu `requirements.txt` (pyyaml, requests)
-- Tao wrapper `run` / `sync` o project root
-- **Tu dong cau hinh lenh `watchctx` / `watchctx-sync` / `watchmobile`** cho shell dang dung:
-  - Linux/macOS/WSL (bash/zsh/git-bash): ghi alias vao `~/.bashrc`, `~/.zshrc`,
-    `~/.bash_profile`
-  - Windows: tao **2 lop** de goi tu moi noi:
-    1. `watchctx.cmd` + `watchctx-sync.cmd` ngay trong project root
-       (PATHEXT uu tien `.CMD` truoc `.PY` -> go `watchctx` trong project
-       chay ngay, khong bi mo file `watchctx.py`)
-    2. Shim `.bat` trong `~\.config\sonsery\bin\` + them thu muc do vao
-       User PATH (registry, khong can admin) -> goi duoc tu thu muc khac
-  - Tu dong comment alias thu cong cu (neu co) de tranh trung lap
+- Tao wrapper `run` / `sync` / `run-mobile` o project root
+- In **huong dan tu cau hinh alias** `watchctx` / `watchctx-sync` / `watchmobile`
+  (setup KHONG tu ghi vao rc file hay tao shim/pointer — user tu chon cach
+  cau hinh phu hop)
 - In huong dan Chrome extension
 
 ```bash
@@ -42,7 +35,11 @@ Sau do:
 ```bash
 ./run          # Chay watchctx (clipboard watcher + HTTP bridge)
 ./sync         # Dong bo prompts vao extension
+./run-mobile   # Mobile remote server
 ```
+
+Xem huong dan alias chi tiet trong `README.md` (section "Alias (tuỳ chọn)")
+va cac file mau trong `examples/`.
 
 ## `setup-dev.sh` — Dev setup
 

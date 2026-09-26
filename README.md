@@ -15,69 +15,59 @@ python3 scripts/setup.py
 ```
 
 Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync` / `run-mobile`
-ở project root, và **tự động cấu hình 3 lệnh `watchctx` / `watchctx-sync` /
-`watchmobile`** cho shell đang dùng.
-
-### Cơ chế shim trung tâm (portable — move/clone ở đâu cũng chạy)
-
-Alias trong rc file **KHÔNG** trỏ thẳng vào project root. Thay vào đó:
-
-1. Setup tạo 3 **shim trung tâm** (path cố định, không đổi khi move project):
-   - POSIX: `~/.config/sonsery/.shims/{run,sync,run-mobile}`
-   - Windows: `~/.config/sonsery/bin/{watchctx,watchctx-sync,watchmobile}.bat`
-2. Setup ghi **pointer file** `~/.config/sonsery/.state/active-project`
-   chứa absolute path của project root hiện tại.
-3. Alias/function trong rc file trỏ về shim trung tâm. Shim đọc pointer file
-   → `exec` wrapper thực trong project root.
-
-**Hệ quả**: muốn **move/clone project sang thư mục khác**, chỉ cần chạy lại
-`python3 scripts/setup.py` **một lần** trong project mới. Setup tự update
-pointer file → alias cũ tiếp tục hoạt động. **Không cần sửa `~/.bashrc`,
-`~/.zshrc`, hay PowerShell profile.**
-
-- **Linux/macOS/WSL** (bash/zsh/git-bash): ghi alias vào `~/.bashrc`, `~/.zshrc`,
-  `~/.bash_profile`
-- **Windows**: tạo 2 lớp để gọi được từ mọi nơi:
-  1. `watchctx.cmd` + `watchctx-sync.cmd` + `watchmobile.cmd` **ngay trong
-     project root** — nhờ Windows ưu tiên `.CMD` trước `.PY`, gõ `watchctx`
-     trong project sẽ chạy đúng thay vì mở file `watchctx.py`
-  2. Shim `.bat` trong `~\.config\sonsery\bin\` + tự thêm thư mục đó vào
-     User PATH (qua registry, không cần admin) — gọi được từ **bất kỳ** thư mục nào
-
-Sau khi setup xong, **mở terminal mới** (để nạp lại config/PATH) và dùng:
+ở project root. Sau đó:
 
 ```bash
-watchctx          # Clipboard watcher + bridge (127.0.0.1:8765)
-watchctx-sync     # Đồng bộ prompts vào extension
-watchmobile       # Mobile remote — Cloudflare Tunnel + server + QR (mặc định)
-watchmobile --local  # Mobile remote — chỉ LAN (cùng WiFi)
+./run             # Chạy watchctx (clipboard watcher + HTTP bridge)
+./sync            # Đồng bộ prompts vào extension
+./run-mobile      # Mobile remote server
 ```
 
-Hoặc chạy trực tiếp trong project:
+### Alias (tuỳ chọn — user tự cấu hình)
+
+Setup **KHÔNG** tự ghi alias vào rc file. Bạn tự thêm alias/function vào
+shell config nếu muốn gõ `watchctx` từ bất kỳ thư mục nào.
+
+**Linux/macOS/WSL (bash/zsh)** — thêm vào `~/.bashrc` hoặc `~/.zshrc`:
 
 ```bash
-./run             # Chạy watchctx (Linux/macOS/WSL)
-./run-mobile      # Chạy mobile server + tunnel (Linux/macOS/WSL)
-.\run.bat         # Chạy watchctx (Windows)
-.\run-mobile.bat  # Chạy mobile server + tunnel (Windows)
+alias watchctx='/duong/dan/toi/sonsery-flow/run'
+alias watchctx-sync='/duong/dan/toi/sonsery-flow/sync'
+alias watchmobile='/duong/dan/toi/sonsery-flow/run-mobile'
 ```
+
+Hoặc dạng function (linh hoạt hơn, không hard-code wrapper):
+
+```bash
+watchctx()      { python3 '/duong/dan/toi/sonsery-flow/watchctx.py' "$@"; }
+watchctx-sync() { python3 '/duong/dan/toi/sonsery-flow/sync-prompts.py' "$@"; }
+```
+
+**Windows (PowerShell)** — thêm vào `$PROFILE`:
+
+```powershell
+function watchctx      { & "C:\duong\dan\sonsery-flow\run.bat" @args }
+function watchctx-sync { & "C:\duong\dan\sonsery-flow\sync.bat" @args }
+function watchmobile   { & "C:\duong\dan\sonsery-flow\run-mobile.bat" @args }
+```
+
+Xem thêm ví dụ trong [`examples/`](examples/) (`zshrc.example`, `bashrc.example`,
+`profile.ps1.example`, `config.fish.example`, `cmdrc.example.bat`).
 
 > `watchmobile` cần `cloudflared` (tự cài: `bash mobile/install_cloudflared.sh`
 > hoặc `brew install cloudflared`). Chưa có thì dùng `watchmobile --local`.
 
-> Trên Linux/macOS/WSL, alias được đánh dấu bằng comment
-> `# >>> sonsery-flow watchctx alias >>>` trong rc file, trỏ về `.shims/`.
-> Trên Windows, shim `.bat` nằm trong thư mục riêng đã thêm vào PATH.
-> Cả hai cơ chế đều **idempotent** — chạy lại setup nhiều lần không bị trùng lặp,
-> và alias thủ công cũ (nếu có) sẽ tự động được comment lại.
->
-> **Move/clone project?** Chạy `python3 scripts/setup.py` trong project mới
-> để update pointer file. Nếu `venv/` bị move cùng và shebang gãy, setup sẽ
-> cảnh báo → xóa `venv/` và chạy lại setup để tạo mới.
->
-> **Lưu ý về pointer file**: nếu shim báo `Project root khong ton tai`,
-> nghĩa là pointer đang trỏ tới path đã bị xóa/move. Chạy lại setup trong
-> project mới để fix.
+> Sau khi thêm alias, **mở terminal mới** (hoặc `source ~/.zshrc` /
+> `. ~/.bashrc`) để nạp lại config.
+
+## Thông tin tool
+
+```bash
+pnpm about                     # hoặc: python3 scripts/about.py
+```
+
+In ra version, project root, đường dẫn extension để Load unpacked, ports HTTP
+bridge, và danh sách lệnh có sẵn.
 
 ## Setup (dev)
 

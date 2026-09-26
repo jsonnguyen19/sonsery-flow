@@ -2,19 +2,17 @@
 # SONSERY FLOW - fish config example
 # =========================
 # Copy cac dong duoi day vao ~/.config/fish/config.fish
-# Sau khi setup (`python3 scripts/setup.py`), project root co wrapper `run`.
+# Thay /duong/dan/toi/sonsery-flow bang path thuc te cua project.
 
-# Cach 1: Alias tro den wrapper `run` (khuyen dung)
-# alias watchctx "$HOME/.config/sonsery/run"
-# alias syncctx  "$HOME/.config/sonsery/sync"
+# Cach 1: Alias tro den wrapper `run` trong project (khuyen dung)
+alias watchctx '/duong/dan/toi/sonsery-flow/run'
+alias watchctx-sync '/duong/dan/toi/sonsery-flow/sync'
+alias watchmobile '/duong/dan/toi/sonsery-flow/run-mobile'
 
 # Cach 2: Function goi truc tiep python (linh hoat hon)
-set -gx SONSERY_CONFIG_DIR "$HOME/.config/sonsery"
+# function watchctx
+#     python3 '/duong/dan/toi/sonsery-flow/watchctx.py' $argv
+# end
 
-function watchctx
-    python3 "$SONSERY_CONFIG_DIR/watchctx.py" $argv
-end
-
-function syncctx
-    python3 "$SONSERY_CONFIG_DIR/sync-prompts.py" $argv
-end
+# Cach 3: Chay truc tiep trong project (khong can alias)
+#   ./run / ./sync / ./run-mobile
