@@ -658,7 +658,126 @@ code trong `background.js` service worker (copy/import trực tiếp vào file �
 
 ---
 
-## 9. Checklist implement (theo thứ tự)
+## 9. Sync code Pro → Free repo
+
+Vấn đề: fix nhiều commits ở Pro repo, không nhớ file nào thuộc Free, copy tay mệt.
+
+### Cách sync — dùng `git diff` để tìm đúng file đã thay đổi
+
+**Bước 1 — Xem file nào thay đổi kể từ lần sync gần nhất:**
+
+```bash
+# Ở Pro repo — xem tất cả file thay đổi giữa 2 tag/commit
+git diff v1.2.0..HEAD --name-only
+
+# Hoặc nếu nhớ ngày sync gần nhất
+git log --since="2026-09-26" --name-only --pretty=format: | sort -u | grep -v '^$'
+```
+
+**Bước 2 — Lọc chỉ file thuộc Free (loại bỏ file Pro):**
+
+```bash
+# File Pro cần loại: project.js, terminal.js, chat.js, skills*.js, prompts.js
+# adapter gemini/deepseek/qwen/zai/kimi/huggingface/ptero/duck/arena/aistudio
+# mention/, diff-preview-modal.js, license.js, license-check.js
+# prompts/ (trừ agentctx.txt)
+
+git diff v1.2.0..HEAD --name-only | grep -v \
+  -e 'popup/project' \
+  -e 'popup/terminal' \
+  -e 'popup/chat' \
+  -e 'popup/skill' \
+  -e 'popup/prompts' \
+  -e 'adapters/gemini' \
+  -e 'adapters/deepseek' \
+  -e 'adapters/qwen' \
+  -e 'adapters/zai' \
+  -e 'adapters/kimi' \
+  -e 'adapters/huggingface' \
+  -e 'adapters/ptero' \
+  -e 'adapters/duck' \
+  -e 'adapters/arena' \
+  -e 'adapters/aistudio' \
+  -e 'mention/' \
+  -e 'diff-preview-modal' \
+  -e 'services/license' \
+  -e 'prompts/dev' \
+  -e 'prompts/reviewer' \
+  -e 'prompts/.*-skill' \
+  -e 'prompts/e2e' \
+  -e 'prompts/todo' \
+  -e 'prompts/payload'
+```
+
+**Bước 3 — Copy file đó sang Free repo:**
+
+```bash
+# Ví dụ kết quả bước 2 ra: runctx/handlers.py, adapters/chatgpt.js
+# Copy từng file (hoặc dùng vòng lặp)
+
+FREE_REPO="../sonsery-flow"   # đường dẫn tới Free repo
+
+git diff v1.2.0..HEAD --name-only | grep -v \
+  -e 'popup/project' -e 'popup/terminal' -e 'popup/chat' \
+  -e 'popup/skill' -e 'popup/prompts' \
+  -e 'adapters/gemini' -e 'adapters/deepseek' -e 'adapters/qwen' \
+  -e 'adapters/zai' -e 'adapters/kimi' -e 'adapters/huggingface' \
+  -e 'adapters/ptero' -e 'adapters/duck' -e 'adapters/arena' \
+  -e 'adapters/aistudio' -e 'mention/' -e 'diff-preview-modal' \
+  -e 'services/license' -e 'prompts/dev' -e 'prompts/reviewer' \
+  -e 'prompts/.*-skill' -e 'prompts/e2e' -e 'prompts/todo' \
+  -e 'prompts/payload' \
+| while read -r f; do
+    # Bỏ qua file bị xoá (không tồn tại trong Pro nữa)
+    [ -f "$f" ] || continue
+    # Tạo thư mục nếu chưa có
+    mkdir -p "$FREE_REPO/$(dirname $f)"
+    cp "$f" "$FREE_REPO/$f"
+    echo "synced: $f"
+done
+```
+
+**Bước 4 — Commit sang Free repo:**
+
+```bash
+cd $FREE_REPO
+git add -A
+git commit -m "sync: core fixes from Pro ($(date +%Y-%m-%d))"
+git push origin main
+```
+
+### Đặt sync tag sau mỗi lần sync
+
+Để lần sau biết sync từ đâu:
+
+```bash
+# Ở Pro repo — sau khi sync xong
+git tag sync-to-free-$(date +%Y%m%d)
+```
+
+Lần sau dùng tag này thay `v1.2.0`:
+
+```bash
+git diff sync-to-free-20260926..HEAD --name-only
+```
+
+### Trường hợp fix ảnh hưởng cả file Pro lẫn Free trong cùng 1 file
+
+Ví dụ: sửa `popup/tabs.js` (Free) nhưng file đó cũng có chỉnh liên quan
+logic Pro → **không copy nguyên file**, dùng patch:
+
+```bash
+# Xem diff của file đó
+git diff v1.2.0..HEAD -- popup/tabs.js
+
+# Tự apply phần Free vào Free repo bằng tay (hoặc copy + xoá phần Pro)
+```
+
+Trường hợp này hiếm — hầu hết file hoặc 100% Free hoặc 100% Pro.
+
+---
+
+## 10. Checklist implement (theo thứ tự)
 
 - [ ] **P0-1** Sửa `popup/features.js` — thêm `window.__RUNCTX_PLAN__`
 - [ ] **P0-2** Sửa `popup/tabs.js` — thêm `_applyPlanGate()`, thay `_applyChatFeatureFlag()`
