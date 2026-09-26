@@ -34,12 +34,10 @@ BRIDGE_PORT = 8765
 # port range do Hyper-V/WSL/Docker). Extension cung scan cung dai nay.
 BRIDGE_PORT_SCAN_RANGE = 20
 
-MAX_COMMAND_OUTPUT_CHARS = 30000
-MAX_FILE_CHARS = 50000
-
 # Gioi han cho Bridge RPC
-MAX_RPC_REQUEST_BYTES = 1_000_000  # 1 MB request body
-MAX_RPC_RESPONSE_CHARS = 100_000  # tran cung cho toan bo response RPC
+# MAX_RPC_REQUEST_BYTES: chi giu de chan request body khong lo (defense co ban
+# chong client gui payload sai lam), khong phai de tiet kiem.
+MAX_RPC_REQUEST_BYTES = 10_000_000  # 10 MB request body
 RPC_SUBPROCESS_TIMEOUT = 10  # giay, cho git/search subprocess
 
 # Timeout (giay) cho subprocess clipboard operations

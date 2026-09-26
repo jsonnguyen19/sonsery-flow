@@ -20,7 +20,7 @@ import subprocess
 from typing import List, Optional, Tuple
 
 from . import subruns
-from .utils.output import lowercase_first, normalize_output
+from .utils.output import lowercase_first
 
 # Pattern nhan dien command can Node runtime. Neu match -> phai source NVM.
 # Word-boundary de tranh match nham (vd 'nodemon' cung match 'node' neu khong \b).
@@ -116,7 +116,7 @@ def _run_popen(
             except Exception as exc:
                 print(f"WARN: subrun mark_status failed for {sub_id}: {exc}")
 
-    return code, normalize_output("".join(chunks))
+    return code, "".join(chunks)
 
 
 def run_shell(

@@ -14,7 +14,6 @@ import pytest
 
 import watchctx
 from runctx import bridge as bridge_module
-from runctx import constants as constants_module
 
 
 @pytest.fixture(autouse=True)
@@ -149,7 +148,8 @@ def test_http_rpc_unknown_tool(rpc_server):
 
 
 def test_http_rpc_oversized_body(rpc_server):
-    big = json.dumps({"id": 1, "tool": "git", "params": {"x": "A" * 1_100_000}}).encode("utf-8")
+    # Body phai vuot MAX_RPC_REQUEST_BYTES (hien tai 10 MB).
+    big = json.dumps({"id": 1, "tool": "git", "params": {"x": "A" * 11_000_000}}).encode("utf-8")
     # Server reject som (khong doc het body) -> client co the gap broken pipe.
     # Ca hai ket qua deu nghia la request bi tu choi. Client that phai handle.
     try:
@@ -174,79 +174,3 @@ def test_legacy_consume_still_works(rpc_server):
     req = urllib.request.Request(f"{rpc_server}/result/consume", method="POST")
     with urllib.request.urlopen(req, timeout=5) as r:
         assert r.status == 204
-
-
-# ============ Response truncation ============
-
-
-def test_truncate_response_list_fits_limit():
-    limit = constants_module.MAX_RPC_RESPONSE_CHARS
-    data = {
-        "id": 1,
-        "success": True,
-        "data": ["x" * 1000 for _ in range(limit)],
-        "error": None,
-    }
-    trimmed = watchctx.BridgeHandler._truncate_response(data)
-    body = json.dumps(trimmed, ensure_ascii=False)
-    assert len(body) <= limit
-    assert trimmed["id"] == 1
-    assert trimmed["success"] is True
-    assert trimmed["truncated"] is True
-
-
-def test_truncate_response_str_fits_limit():
-    limit = constants_module.MAX_RPC_RESPONSE_CHARS
-    data = {"id": 2, "success": True, "data": "y" * (limit * 2), "error": None}
-    trimmed = watchctx.BridgeHandler._truncate_response(data)
-    body = json.dumps(trimmed, ensure_ascii=False)
-    assert len(body) <= limit
-    assert trimmed["id"] == 2
-    assert trimmed["success"] is True
-    assert trimmed["truncated"] is True
-
-
-def test_truncate_response_dict_replaced():
-    limit = constants_module.MAX_RPC_RESPONSE_CHARS
-    data = {
-        "id": 3,
-        "success": True,
-        "data": {"k": "z" * (limit * 2)},
-        "error": None,
-    }
-    trimmed = watchctx.BridgeHandler._truncate_response(data)
-    body = json.dumps(trimmed, ensure_ascii=False)
-    assert len(body) <= limit
-    assert trimmed["id"] == 3
-    assert trimmed["success"] is True
-    assert trimmed["truncated"] is True
-
-
-def test_http_rpc_response_truncated(rpc_server, monkeypatch):
-    """HTTP: response vuot limit phai duoc truncate, giu id/success/truncated."""
-    limit = constants_module.MAX_RPC_RESPONSE_CHARS
-    big_data = ["A" * 1000 for _ in range(limit)]
-
-    def fake_handle(_request):
-        return 200, {
-            "id": 99,
-            "success": True,
-            "data": big_data,
-            "error": None,
-        }
-
-    monkeypatch.setattr(bridge_module, "handle_rpc_request", fake_handle)
-
-    req = urllib.request.Request(
-        f"{rpc_server}/rpc",
-        data=b'{"id":99,"tool":"git"}',
-        method="POST",
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=5) as r:
-        raw = r.read().decode("utf-8")
-    assert len(raw) <= limit, f"response {len(raw)} > limit {limit}"
-    body = json.loads(raw)
-    assert body["id"] == 99
-    assert body["success"] is True
-    assert body["truncated"] is True

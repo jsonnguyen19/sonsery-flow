@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from ..constants import MAX_COMMAND_OUTPUT_CHARS
 
+def normalize_output(text: str, limit: int | None = None) -> str:
+    """Tra nguyen output. Giu tham so `limit` chi de backward-compat voi cac
+    caller cu; neu limit=None (mac dinh) thi khong cat gi ca.
 
-def normalize_output(text: str, limit: int = MAX_COMMAND_OUTPUT_CHARS) -> str:
-    """Truncate output if too long, keeping last N chars."""
-    if len(text) <= limit:
+    Tool local: khong can cat output, cu tra het.
+    """
+    if limit is None or len(text) <= limit:
         return text
     return "\n".join(
         [

@@ -39,10 +39,10 @@ from .root import (
     set_global_access as _set_global_access,
 )
 
-# Gioi han traversal/match cho tree/search
-MAX_TREE_ENTRIES = 1000
+# Gioi han traversal cho tree: chi giu depth de tranh symlink loop / dir
+# long nhau vo han. Khong cap so entries/matches vi day la tool local, response
+# to bao nhieu cung duoc (frontend da render streaming).
 MAX_TREE_DEPTH = 8
-MAX_SEARCH_MATCHES = 200
 
 # Ref (hash/branch/tag) cho git show — chi cho ky tu an toan, khong bat dau bang
 # '-', khong chua '..' de tranh argument injection / path traversal.
@@ -287,18 +287,20 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
 # ============ LIST / TREE ============
 
 
-def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str], bool]:
-    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative to root, truncated?)."""
+def _walk_tree(root: Path, max_depth: int) -> list[str]:
+    """BFS/DFS gioi han depth. Tra danh sach path relative to root.
+
+    Khong con cap so entries: tool local, tra het. Chi giu max_depth de
+    tranh symlink loop / dir long nhau vo han.
+    """
     from .utils.fs import EXCLUDED_DIRS
 
     entries: list[str] = []
-    truncated = False
     stack: list[tuple[Path, int]] = [(root, 0)]
 
     while stack:
         current, depth = stack.pop()
         if depth > max_depth:
-            truncated = True
             continue
         try:
             children = sorted(current.iterdir(), key=lambda p: p.name)
@@ -308,14 +310,11 @@ def _walk_tree(root: Path, max_entries: int, max_depth: int) -> tuple[list[str],
             if child.name in EXCLUDED_DIRS:
                 continue
             rel = child.relative_to(root).as_posix()
-            if len(entries) >= max_entries:
-                truncated = True
-                return entries, truncated
             entries.append(rel + ("/" if child.is_dir() else ""))
             if child.is_dir():
                 stack.append((child, depth + 1))
 
-    return entries, truncated
+    return entries
 
 
 def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -342,13 +341,13 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
 
     if recursive:
-        entries, truncated = _walk_tree(root, MAX_TREE_ENTRIES, MAX_TREE_DEPTH)
+        entries = _walk_tree(root, MAX_TREE_DEPTH)
         return [
             {
                 "path": rel,
                 "success": True,
                 "entries": entries,
-                "truncated": truncated,
+                "truncated": False,
             }
         ]
 
@@ -419,7 +418,6 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
     else:
         display_root = _get_project_root()
     matches: list[str] = []
-    truncated = False
 
     for path in root.rglob(f"*{query}*"):
         try:
@@ -433,9 +431,6 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
         parts = rel_path.parts
         if any(p in EXCLUDED_DIRS for p in parts):
             continue
-        if len(matches) >= MAX_SEARCH_MATCHES:
-            truncated = True
-            break
         matches.append(rel_path_str)
 
     return [
@@ -444,13 +439,13 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
             "mode": "name",
             "success": True,
             "matches": matches,
-            "truncated": truncated,
+            "truncated": False,
         }
     ]
 
 
 def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
-    """Grep noi dung bang rg, fallback grep. Gioi han so match."""
+    """Grep noi dung bang rg, fallback grep. Tra het match (tool local)."""
     target = rel if rel != "." else "."
 
     # Thu rg truoc
@@ -461,8 +456,6 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
             "--no-heading",
             "--color",
             "never",
-            "--max-count",
-            str(MAX_SEARCH_MATCHES),
             query,
             target,
         ]
@@ -475,8 +468,6 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
                 "grep",
                 "-rn",
                 "--color=never",
-                "-m",
-                str(MAX_SEARCH_MATCHES),
                 query,
                 target,
             ]
@@ -488,8 +479,6 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
     # rg/grep exit 1 = khong co match (khong phai loi)
     code = result["code"]
     lines = [line for line in result["output"].splitlines() if line.strip()]
-    truncated = len(lines) >= MAX_SEARCH_MATCHES
-    lines = lines[:MAX_SEARCH_MATCHES]
 
     return [
         {
@@ -497,7 +486,7 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
             "mode": "content",
             "success": code in (0, 1),
             "matches": lines,
-            "truncated": truncated,
+            "truncated": False,
         }
     ]
 
@@ -706,9 +695,7 @@ def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     params: {path: str, start?: int, end?: int}
     """
-    from .constants import MAX_FILE_CHARS
     from .utils.fs import read_file_range, read_text
-    from .utils.output import normalize_output
 
     rel = str(params.get("path", ""))
     path = _resolve_tool_path(rel, _root_kind(params))
@@ -726,7 +713,6 @@ def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
             content = read_file_range(path, start, end)
         else:
             content = read_text(path)
-            content = normalize_output(content, MAX_FILE_CHARS)
         return [
             {
                 "path": rel,

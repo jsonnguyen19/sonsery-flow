@@ -4,10 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 from . import subruns
-from .constants import MAX_FILE_CHARS
 from .shell_runner import run_shell
 from .utils.fs import read_file_range, read_text, safe_path, write_text
-from .utils.output import normalize_output
 
 
 def _print_section(label: str) -> None:
@@ -86,7 +84,6 @@ def handle_read(files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             content = read_file_range(path, start, end)
         else:
             content = read_text(path)
-            content = normalize_output(content, MAX_FILE_CHARS)
 
         print(content)
         results.append(_ok(path, content=content))
