@@ -16,7 +16,6 @@ from .constants import (
     CONFIG_APP_NAME,
     CONFIG_DIR_NAME,
     MAX_RPC_REQUEST_BYTES,
-    MAX_RPC_RESPONSE_CHARS,
 )
 
 # Port thuc te ma bridge dang listen. Duoc set trong start_bridge_server().
@@ -63,30 +62,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 limit = 200
             # get_log_since se clamp lai <= 100; clamp o day chi de ro rang contract.
-            # bypass_truncate=True la defense-in-depth: get_log_since da clamp limit<=100
-            # (~50KB < 100_000) nen ve logic la du, nhung giu de tranh response /log bi
-            # _truncate_response thay bang '[truncated: non-sliceable data]' neu sau nay
-            # ai do nang _MAX_LINE_CHARS hoac limit ma quen. Xem docs/ui-terminal-logs.md §1.2.5.
-            self.send_json(get_log_since(since, limit), bypass_truncate=True)
+            self.send_json(get_log_since(since, limit))
             return
 
         if path == "/subruns":
             from . import subruns as _subruns
 
             # Convention giong /rpc: {success, data, error}.
-            self.send_json(
-                {"success": True, "data": _subruns.list_all(), "error": None},
-                bypass_truncate=True,
-            )
+            self.send_json({"success": True, "data": _subruns.list_all(), "error": None})
             return
 
         if path == "/analytics":
             from . import analytics as _analytics
 
-            self.send_json(
-                {"success": True, "data": _analytics.aggregate(), "error": None},
-                bypass_truncate=True,
-            )
+            self.send_json({"success": True, "data": _analytics.aggregate(), "error": None})
             return
 
         if path.startswith("/result"):
@@ -167,11 +156,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         from . import analytics as _analytics
 
         text = _analytics.export_csv() if fmt == "csv" else _analytics.export_json()
-        # bypass_truncate: user chủ động export, cần full data.
-        self.send_json(
-            {"success": True, "data": {"format": fmt, "text": text}, "error": None},
-            bypass_truncate=True,
-        )
+        self.send_json({"success": True, "data": {"format": fmt, "text": text}, "error": None})
 
     def _handle_analytics_reset(self) -> None:
         """POST /analytics/reset: xoá toàn bộ analytics."""
@@ -305,80 +290,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
-    @staticmethod
-    def _truncate_response(data: dict) -> dict:
-        """Tra ve ban response dam bao serialized <= MAX_RPC_RESPONSE_CHARS.
-
-        Contract:
-        - Giu nguyen id/success (nho) de khong pha correlation.
-        - data list  -> cat bot items tu cuoi.
-        - data str   -> cat bot ky tu tu cuoi.
-        - data khac  -> thay bang thong bao ngan gon (khong slice tuy tien).
-        - Luon set truncated=True.
-        - Dam bao FINAL body (sau json.dumps) <= MAX_RPC_RESPONSE_CHARS.
-        """
-        trimmed = dict(data)
-        trimmed["truncated"] = True
-
-        original = data.get("data")
-
-        if isinstance(original, list):
-            trimmed["data"] = BridgeHandler._fit_list(original, trimmed)
-        elif isinstance(original, str):
-            trimmed["data"] = BridgeHandler._fit_str(original, trimmed)
-        else:
-            trimmed["data"] = "[truncated: non-sliceable data]"
-
-        # Neu van qua lon (id/error dai bat thuong), cat bot error.
-        if len(json.dumps(trimmed, ensure_ascii=False)) > MAX_RPC_RESPONSE_CHARS:
-            fallback = {k: v for k, v in trimmed.items() if k in ("id", "success", "truncated")}
-            fallback["data"] = []
-            trimmed = fallback
-
-        return trimmed
-
-    @staticmethod
-    def _fit_list(items: list, base: dict) -> list:
-        """Cat bot items tu cuoi cho den khi response vua limit."""
-        lo, hi = 0, len(items)
-        # Binary search so items giu lai lon nhat ma van vua.
-        best = 0
-        while lo <= hi:
-            mid = (lo + hi) // 2
-            base["data"] = items[:mid]
-            if len(json.dumps(base, ensure_ascii=False)) <= MAX_RPC_RESPONSE_CHARS:
-                best = mid
-                lo = mid + 1
-            else:
-                hi = mid - 1
-        base["data"] = items[:best]
-        return base["data"]
-
-    @staticmethod
-    def _fit_str(text: str, base: dict) -> str:
-        """Cat bot ky tu tu cuoi cho den khi response vua limit."""
-        lo, hi = 0, len(text)
-        best = 0
-        while lo <= hi:
-            mid = (lo + hi) // 2
-            base["data"] = text[:mid]
-            if len(json.dumps(base, ensure_ascii=False)) <= MAX_RPC_RESPONSE_CHARS:
-                best = mid
-                lo = mid + 1
-            else:
-                hi = mid - 1
-        base["data"] = text[:best]
-        return base["data"]
-
-    def send_json(self, data: dict, status: int = 200, bypass_truncate: bool = False) -> None:
+    def send_json(self, data: dict, status: int = 200) -> None:
+        # Khong con tang truncate o day. Truoc day co logic cat response cho
+        # vua MAX_RPC_RESPONSE_CHARS, nhung no gay bug: item tree chua 1000
+        # entries dai khong the cat nho hon nguong -> bridge tra data: []
+        # (frontend thay "khong co gi"). Backend da tu cap so luong
+        # (MAX_TREE_ENTRIES, MAX_SEARCH_MATCHES) nen response luon huu han.
         body = json.dumps(data, ensure_ascii=False)
-
-        # /log: get_log_since clamp limit <= 100 x _MAX_LINE_CHARS=500 (~50KB),
-        # chac chan duoi MAX_RPC_RESPONSE_CHARS=100_000. Skip truncation de khong bi
-        # thay bang "[truncated: non-sliceable data]". Xem docs/ui-terminal-logs.md §1.2.5.
-        if not bypass_truncate and len(body) > MAX_RPC_RESPONSE_CHARS and isinstance(data, dict):
-            body = json.dumps(BridgeHandler._truncate_response(data), ensure_ascii=False)
-
         payload = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")

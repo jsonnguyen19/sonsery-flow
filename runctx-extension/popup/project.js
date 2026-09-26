@@ -2141,6 +2141,17 @@
         await loadFileContent(rootPath);
         return;
       }
+      // Neu path khong ton tai (thuong do state.activeTreePath / pathInput
+      // con giu path tu root cu sau khi user doi Root Bar), tu fallback ve
+      // "." mot lan thay vi hien loi. Chi fallback khi dang o root "."
+      // (khong phai subdir nguoi dung co tinh go sai), tranh loop vo han.
+      if (!su.ok && su.error && /not found/i.test(String(su.error)) && rootPath !== ".") {
+        const pathInputEl = document.getElementById("projPathInput");
+        if (pathInputEl) pathInputEl.value = ".";
+        state.activeTreePath = ".";
+        cache.tree = null;
+        return await loadFileTree(true);
+      }
       // If stat failed because the path does not exist / is not accessible,
       // surface a clear error and keep the Files panel active so the UI does
       // not silently fall back to a stale view.
@@ -2958,6 +2969,18 @@
         if (seq !== state.rootChangeSeq) return; // stale sau loadRoots
 
         invalidateCache();
+        // Doi root -> moi path/tree state cu khong con y nghia (path co the
+        // la subdir cua root cu, khong ton tai trong root moi). Reset ve
+        // "." de lan load ke tiep khong bi sticky path cu (bug: o root
+        // workspace cha khong hien cay vi pathInput giu path tu repo cu).
+        state.activeTreePath = ".";
+        state.activeFilePath = "";
+        state.treeEntries = [];
+        state.treeCollapsedDirs = new Set();
+        state.statusDiffCache.clear();
+        state.statusDiffOpen.clear();
+        const pathInputEl = document.getElementById("projPathInput");
+        if (pathInputEl) pathInputEl.value = ".";
         // Reload view hiện tại theo root mới (nếu đang có view).
         const vt = currentState?.viewType;
         if (vt === "git-status") loadGitStatus(true);
