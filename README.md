@@ -72,12 +72,13 @@ bridge, và danh sách lệnh có sẵn.
 ## Setup (dev)
 
 ```bash
-pnpm install      # Cài dev deps (husky pre-commit hook tự cài qua "prepare")
-pnpm setup        # Tạo .venv-test/, cài requirements-dev.txt
-pnpm check        # lint + format check + typecheck + test
+pnpm install       # Cài dev deps (husky pre-commit hook tự cài qua "prepare")
+pnpm setup:dev     # Tạo .venv-test/, cài requirements-dev.txt
+pnpm check         # lint + format check + typecheck + test
 ```
 
-Pre-commit hook (husky + lint-staged) tự chạy ESLint + Prettier cho file JS/CSS/HTML
+End-user chỉ cần `pnpm setup` (hoặc `python3 scripts/setup.py`) như ở section
+trên. Pre-commit hook (husky + lint-staged) tự chạy ESLint + Prettier cho file JS/CSS/HTML
 thuộc `runctx-extension/`, và ruff check + format cho file `.py` được staged.
 
 Chi tiết xem [`scripts/README.md`](scripts/README.md).

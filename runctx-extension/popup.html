@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="popup/history.css" />
     <link rel="stylesheet" href="popup/mobile-token.css" />
     <script src="popup/features.js"></script>
+    <script src="popup/plan-init.js"></script>
     <script src="popup/theme-init.js"></script>
   </head>
   <body>
@@ -1618,6 +1619,35 @@
                 Clear
               </button>
             </div>
+          </div>
+        </div>
+
+        <div class="section-divider">
+          <div class="section-header">License</div>
+          <div class="row">
+            <div class="label">
+              <strong id="licenseStatus">No license</strong>
+              <span id="licenseHint">Enter a Pro license key to unlock all tabs and adapters.</span>
+            </div>
+          </div>
+          <div id="licenseKeyRow" class="row mobile-token-row">
+            <input
+              id="licenseKeyInput"
+              type="text"
+              placeholder="SF-PR-xxxx-xxxx-xxxx"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button id="licenseActivateBtn" class="action-btn" type="button">Activate</button>
+          </div>
+          <div class="row" id="licenseDeactivateRow" style="display: none">
+            <div class="label">
+              <strong>Active license</strong>
+              <span>Deactivate on this machine</span>
+            </div>
+            <button id="licenseDeactivateBtn" class="action-btn danger" type="button">
+              Deactivate
+            </button>
           </div>
         </div>
       </div>

@@ -550,8 +550,89 @@ function setupPayloadQueueControls() {
   }
 }
 
+// ============================================================
+// LICENSE UI
+// ============================================================
+// Renders the License section in the Settings tab and wires the
+// Activate / Deactivate buttons to the background worker via
+// RUNCTX_LICENSE_* messages. On successful activation the popup reloads
+// so the plan gate re-evaluates with the new currentPlan value.
+
+async function renderLicenseStatus() {
+  const statusEl = document.getElementById("licenseStatus");
+  const hintEl = document.getElementById("licenseHint");
+  const keyRow = document.getElementById("licenseKeyRow");
+  const deactivateRow = document.getElementById("licenseDeactivateRow");
+  const input = document.getElementById("licenseKeyInput");
+  if (!statusEl || !keyRow || !deactivateRow) return;
+
+  let currentPlan = "community";
+  let license = null;
+  try {
+    const data = await chrome.storage.local.get(["license", "currentPlan"]);
+    // Normalize legacy 'free' value from older installs.
+    const raw = data.currentPlan;
+    currentPlan = raw === "free" ? "community" : raw || "community";
+    license = data.license || null;
+  } catch {
+    // ignore — treat as community
+  }
+
+  if (currentPlan === "pro" && license?.key) {
+    statusEl.textContent = `Pro \u00b7 ${license.key.slice(0, 10)}...`;
+    if (hintEl) hintEl.textContent = "License active on this machine.";
+    keyRow.style.display = "none";
+    deactivateRow.style.display = "";
+  } else {
+    statusEl.textContent = "No license";
+    if (hintEl) hintEl.textContent = "Enter a Pro license key to unlock all tabs and adapters.";
+    keyRow.style.display = "";
+    deactivateRow.style.display = "none";
+    if (input) input.value = "";
+  }
+}
+
+function setupLicenseUI() {
+  const activateBtn = document.getElementById("licenseActivateBtn");
+  const deactivateBtn = document.getElementById("licenseDeactivateBtn");
+  const input = document.getElementById("licenseKeyInput");
+
+  activateBtn?.addEventListener("click", async () => {
+    const key = input?.value.trim();
+    if (!key) return;
+    activateBtn.textContent = "Activating...";
+    activateBtn.disabled = true;
+    try {
+      const result = await chrome.runtime.sendMessage({ type: "RUNCTX_LICENSE_ACTIVATE", key });
+      if (result?.success) {
+        window.location.reload();
+        return;
+      }
+      alert(`Activation failed: ${result?.error || "Unknown error"}`);
+    } catch (e) {
+      alert(`Activation failed: ${e.message}`);
+    }
+    activateBtn.textContent = "Activate";
+    activateBtn.disabled = false;
+  });
+
+  deactivateBtn?.addEventListener("click", async () => {
+    if (!confirm("Deactivate license on this machine?")) return;
+    try {
+      await chrome.runtime.sendMessage({ type: "RUNCTX_LICENSE_DEACTIVATE" });
+    } catch {
+      // ignore — reload anyway
+    }
+    window.location.reload();
+  });
+
+  renderLicenseStatus();
+}
+
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
+window.__RUNCTX_POPUP__.renderLicenseStatus = renderLicenseStatus;
+window.__RUNCTX_POPUP__.setupLicenseUI = setupLicenseUI;
 window.__RUNCTX_POPUP__.SETTINGS_KEY = SETTINGS_KEY;
 window.__RUNCTX_POPUP__.THEME_KEY = THEME_KEY;
 window.__RUNCTX_POPUP__.THEME_VALUES = THEME_VALUES;

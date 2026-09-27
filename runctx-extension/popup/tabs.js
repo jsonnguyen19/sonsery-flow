@@ -3,7 +3,16 @@
 // ============================================================
 // Chat tab is currently unplugged. Code/UI kept intact so it can be
 // re-enabled by flipping window.__RUNCTX_FLAGS__.chatTab back to true.
+// Only meaningful for Pro plan.
 const CHAT_TAB_ENABLED = window.__RUNCTX_FLAGS__?.chatTab === true;
+
+// ============================================================
+// PLAN GATE (Community vs Pro)
+// ============================================================
+// Tabs that are always visible on the Community plan. Every other tab
+// (project, terminal, chat, skills) is Pro-only and is removed from the
+// DOM entirely when plan !== 'pro'.
+const COMMUNITY_TABS = new Set(["flow", "stats", "history", "settings"]);
 
 // ============================================================
 // TABS + RENDER
@@ -11,12 +20,34 @@ const CHAT_TAB_ENABLED = window.__RUNCTX_FLAGS__?.chatTab === true;
 
 let _tabsOverflowSetup = false;
 
-function _applyChatFeatureFlag() {
-  if (CHAT_TAB_ENABLED) return;
-  const btn = document.querySelector('.tab-btn[data-tab="chat"]');
-  const content = document.getElementById("tab-chat");
-  if (btn) btn.remove();
-  if (content) content.remove();
+// Pure predicate: should the tab with `name` be removed from the DOM given
+// the current plan and the chatTab feature flag? Exposed on
+// window.__RUNCTX_POPUP__ for unit tests (see popup/__tests__/plan-gate).
+function shouldRemoveTab(name, isPro, chatEnabled) {
+  if (!isPro) return !COMMUNITY_TABS.has(name); // Community: drop all Pro tabs
+  if (name === "chat") return !chatEnabled; // Pro: drop chat when flag off
+  return false;
+}
+
+// Apply the plan gate + feature flags to the tab bar.
+//
+//   Community   -> remove every Pro-only tab (project, terminal, chat,
+//                  skills) from the DOM. This mirrors the old
+//                  _applyChatFeatureFlag() but generalised to all Pro tabs.
+//   Pro plan    -> keep all Pro tabs, EXCEPT chat when the chatTab feature
+//                  flag is off (chat is currently unplugged for everyone,
+//                  including Pro — see window.__RUNCTX_FLAGS__.chatTab).
+function _applyPlanGate() {
+  const isPro = window.__RUNCTX_PLAN__ === "pro";
+  const shouldRemove = (name) => shouldRemoveTab(name, isPro, CHAT_TAB_ENABLED);
+
+  document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
+    if (shouldRemove(btn.dataset.tab)) btn.remove();
+  });
+  document.querySelectorAll(".tab-content").forEach((el) => {
+    const name = el.id?.replace(/^tab-/, "");
+    if (name && shouldRemove(name)) el.remove();
+  });
 }
 
 // Build the ⋯ overflow menu from tabs flagged with data-overflow="true",
@@ -144,22 +175,26 @@ function _setupTabsOverflow() {
 }
 
 function setupTabs() {
-  _applyChatFeatureFlag();
+  _applyPlanGate();
   _setupTabsOverflow();
 
   // Only real tab buttons (with data-tab); excludes the ⋯ overflow button.
   const tabBtns = document.querySelectorAll(".tab-btn[data-tab]");
+  // Community tabs are always present. Pro tabs are only looked up when plan
+  // is Pro so we never reference DOM nodes that _applyPlanGate() removed.
   const tabContents = {
     flow: document.getElementById("tab-flow"),
-    project: document.getElementById("tab-project"),
-    terminal: document.getElementById("tab-terminal"),
-    skills: document.getElementById("tab-skills"),
     stats: document.getElementById("tab-stats"),
     history: document.getElementById("tab-history"),
     settings: document.getElementById("tab-settings"),
   };
-  if (CHAT_TAB_ENABLED) {
-    tabContents.chat = document.getElementById("tab-chat");
+  if (window.__RUNCTX_PLAN__ === "pro") {
+    tabContents.project = document.getElementById("tab-project");
+    tabContents.terminal = document.getElementById("tab-terminal");
+    tabContents.skills = document.getElementById("tab-skills");
+    if (CHAT_TAB_ENABLED) {
+      tabContents.chat = document.getElementById("tab-chat");
+    }
   }
 
   tabBtns.forEach((btn) => {
@@ -303,4 +338,7 @@ window.__RUNCTX_POPUP__.setupTabs = setupTabs;
 window.__RUNCTX_POPUP__.renderPinBtn = renderPinBtn;
 window.__RUNCTX_POPUP__.updateManualControls = updateManualControls;
 window.__RUNCTX_POPUP__.renderBadge = renderBadge;
+// Pure helpers exposed for unit tests (see popup/__tests__/plan-gate.test.js)
+window.__RUNCTX_POPUP__.COMMUNITY_TABS = COMMUNITY_TABS;
+window.__RUNCTX_POPUP__.shouldRemoveTab = shouldRemoveTab;
 window.__RUNCTX_POPUP__.render = render;

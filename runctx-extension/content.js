@@ -1,3 +1,5 @@
+// window.__RUNCTX_IS_CONTENT_SCRIPT__ is set by content-marker.js, which
+// runs as the first entry of content_scripts[0].js in manifest.json.
 const __RUNCTX__ = window.__RUNCTX__;
 
 let enabled = false;

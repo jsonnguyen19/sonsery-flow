@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "Sonsery Flow",
   "version": "0.7.0",
+  "description": "AI workflow automation (Pro) — bridge AI chat to your terminal across 13 AI sites. Zero API keys. Project/Terminal/Chat/Skills tabs, diff preview, multi-agent switch.",
   "icons": {
     "48": "icons/48.png"
   },
@@ -73,6 +74,7 @@
         "https://aistudio.google.com/*"
       ],
       "js": [
+        "content-marker.js",
         "utils/hash.js",
         "utils/sleep.js",
         "utils/speed-config.js",
@@ -83,6 +85,7 @@
         "utils/diff.js",
         "transports/clipboard.js",
         "transports/http-bridge.js",
+        "services/license.js",
         "adapters/chatgpt.js",
         "adapters/gemini.js",
         "adapters/deepseek.js",

@@ -1,15 +1,50 @@
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
+// Community plan only exposes the core adapter set. Pro unlocks the rest.
+// Keep in sync with the Community/Pro split documented in docs/split-*.md.
+const _COMMUNITY_ADAPTERS = new Set(["chatgpt", "claude", "gemini", "deepseek", "fallback"]);
+
+// Pure filter: given the full adapter map and the current context, return
+// the adapters that should be visible. Extracted so it can be unit-tested
+// (see services/__tests__/plan-gate.test.js).
+//
+//   isContentScript = true  -> no gate (automation core, all adapters)
+//   plan = 'pro'            -> no gate (all adapters)
+//   otherwise (community)   -> only _COMMUNITY_ADAPTERS
+function _computeVisibleAdapters(all, isContentScript, plan) {
+  if (isContentScript) return all;
+  if (plan === "pro") return all;
+  return Object.fromEntries(Object.entries(all).filter(([k]) => _COMMUNITY_ADAPTERS.has(k)));
+}
+
 window.__RUNCTX__.AdapterRegistry = {
+  // Return the adapter map visible for the current plan. Community plan
+  // filters down to _COMMUNITY_ADAPTERS; Pro (or unknown) returns everything.
+  //
+  // Content scripts (window.__RUNCTX_IS_CONTENT_SCRIPT__ === true) bypass
+  // the gate entirely: the automation core must run on every supported site
+  // regardless of plan — Community/Pro only limits which adapter the user
+  // can pick in the popup UI. See docs/split-0-overview.md §3.2.
+  _getVisibleAdapters() {
+    return _computeVisibleAdapters(
+      window.__RUNCTX__.AppAdapters || {},
+      Boolean(window.__RUNCTX_IS_CONTENT_SCRIPT__),
+      window.__RUNCTX_PLAN__
+    );
+  },
+  // Exposed for unit tests.
+  _computeVisibleAdapters,
+  _COMMUNITY_ADAPTERS,
+
   getCurrentAdapter() {
-    const adapters = window.__RUNCTX__.AppAdapters || {};
+    const adapters = this._getVisibleAdapters();
     return Object.values(adapters).find((adapter) => adapter.matches()) || adapters.fallback;
   },
 
   // Tra ve key adapter dang match (vd "chatgpt", "claude"). Fallback -> "unknown".
   // Dung cho analytics attribution: payload copy tu tab AI nao.
   getCurrentRole() {
-    const adapters = window.__RUNCTX__.AppAdapters || {};
+    const adapters = this._getVisibleAdapters();
     for (const [key, adapter] of Object.entries(adapters)) {
       if (key === "fallback") continue;
       try {

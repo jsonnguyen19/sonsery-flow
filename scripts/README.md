@@ -48,7 +48,7 @@ Cai dat de **dev/test/lint**:
 - Cai day du dev deps tu `requirements-dev.txt` (pytest, ruff, basedpyright, pyyaml, requests)
 
 ```bash
-pnpm setup            # hoac
+pnpm setup:dev        # hoac
 bash scripts/setup-dev.sh
 ```
 

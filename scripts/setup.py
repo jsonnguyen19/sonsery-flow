@@ -10,7 +10,7 @@ Cai dat:
   (user TU cau hinh — setup KHONG tu ghi vao rc file)
 - Huong dan cai Chrome extension
 
-Dev nen dung `pnpm setup` (chay `scripts/setup-dev.sh`) de co day du
+Dev nen dung `pnpm setup:dev` (chay `scripts/setup-dev.sh`) de co day du
 tooling (pytest, ruff, basedpyright).
 
 Chay:
@@ -375,7 +375,7 @@ class Setup:
         self.log("")
         self.log("Xem thong tin tool + tat ca lenh: pnpm about")
         self.log("")
-        self.log("Dev: dung `pnpm setup` de cai day du tooling (pytest, ruff, basedpyright).")
+        self.log("Dev: dung `pnpm setup:dev` de cai day du tooling (pytest, ruff, basedpyright).")
         self.log("")
 
 

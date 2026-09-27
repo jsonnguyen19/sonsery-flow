@@ -2,6 +2,11 @@
 // Background là service worker (dùng self, không có window).
 importScripts("utils/speed-config.js");
 
+// Pro license subsystem lives in its own file so the free repo can drop
+// the entire feature by removing this one import + services/license-check.js.
+// See docs/split-3-workflow.md.
+importScripts("services/license-check.js");
+
 // Bridge proxy to bypass Private Network Access (PNA) restriction
 // Bridge co the listen o port khac 8765 neu port goc bi chiem/block
 // (Windows reserved port range do Hyper-V/WSL/Docker). Danh sach nay phai

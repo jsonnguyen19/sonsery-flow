@@ -7,6 +7,7 @@
   gap: var(--sp-2);
   align-items: stretch;
   width: 100%;
+  margin-top: var(--sp-2);
 }
 
 .mobile-token-row input {
