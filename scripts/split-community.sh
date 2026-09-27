@@ -60,6 +60,72 @@ for f in runctx_core.py watchctx.py sync-prompts.py \
   [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/$f"
 done
 
+# sync-prompts.py — trim the PROMPT_NAMES + CONST_NAMES lists down to the
+# prompt files that actually ship in the Community build (only agentctx.txt).
+# The Pro repo keeps the full list; we patch the copy in $DEST, never the
+# source. This is what keeps the Community repo free of Pro-only prompt
+# identifiers (dev / reviewer / todo-task / *-skill / e2e-*).
+python3 - "$DEST/sync-prompts.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Replace the PROMPT_NAMES list with a Community-only one.
+src, n1 = re.subn(
+    r'PROMPT_NAMES = \[[^\]]*\]',
+    'PROMPT_NAMES = [\n    "agentctx",\n]',
+    src,
+    count=1,
+)
+
+# Replace the CONST_NAMES dict with a Community-only one.
+src, n2 = re.subn(
+    r'CONST_NAMES = \{[^}]*\}',
+    'CONST_NAMES = {\n    "agentctx": "AGENTCTX_CONTENT",\n}',
+    src,
+    count=1,
+)
+
+if n1 == 0 or n2 == 0:
+    sys.stderr.write(
+        f"sync-prompts.py: PROMPT_NAMES/CONST_NAMES pattern miss "
+        f"(n1={n1} n2={n2})\n"
+    )
+    sys.exit(1)
+
+# Neutralize the Pro-only docstring example so the module docstring does
+# not mention dev.txt / reviewer.txt in the Community build.
+src = re.sub(
+    r'"""Sync prompts from prompts/\*\.txt to runctx-extension/popup/prompts\.js\n\n'
+    r'Cấu trúc:\n'
+    r'- agentctx\.txt: Generic context \(base\)\n'
+    r'- dev\.txt: Kế thừa từ agentctx \+ Dev role\n'
+    r'- reviewer\.txt: Kế thừa từ agentctx \+ Reviewer role\n'
+    r'"""',
+    '"""Sync prompts from prompts/*.txt to runctx-extension/popup/prompts.js\n\n'
+    'Each prompts/<name>.txt file is emitted as a JS const (<NAME>_CONTENT)\n'
+    'exposed on window. Whatever *.txt is present in prompts/ is what ships.\n'
+    'Format: const <NAME>_CONTENT = `...`;\n'
+    '"""',
+    src,
+    count=1,
+)
+
+# Neutralize the "Read prompts" comment in main() so the Community copy
+# does not mention Pro-only prompt skills / the "Free repo".
+src = re.sub(
+    r'# Read prompts\. Skip prompt files that do not exist \(e\.g\. Pro-only\n'
+    r'\s*# prompt skills in the Free repo\) instead of emitting an empty const —\n'
+    r'\s*# that would leave dead `window\.X = X;` references behind\.\n',
+    '# Read prompts. Files that do not exist are skipped instead of emitting\n'
+    '    # an empty const — that would leave dead `window.X = X;` references.\n',
+    src,
+    count=1,
+)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # Python test suite — the mobile module (mobile/) is Pro-only, so its
 # test file must not ship in the Community build. Every other test under
 # tests/python/ exercises Community code (bridge, handlers, readonly,
@@ -240,6 +306,32 @@ for name in (
 
 open(path, "w", encoding="utf-8").write(src)
 PY
+
+# Community repo does NOT need the split/sync tooling itself — those are
+# build tools of the Pro repo. Shipping them would (a) leak the full Pro
+# prompt inventory in the pro_identifiers verify array + strip rules, and
+# (b) confuse Community users with `pnpm split:community` scripts that
+# would rebuild a repo from a repo that has no Pro code. Remove both
+# scripts here; the pnpm entries in package.json are stripped later (after
+# the repo-meta copy at section 2d — package.json is not on disk yet).
+rm -f "$DEST/scripts/split-community.sh"
+rm -f "$DEST/scripts/sync-community.sh"
+
+# scripts/README.md — drop the split/sync tooling references if present.
+if [[ -f "$DEST/scripts/README.md" ]]; then
+  python3 - "$DEST/scripts/README.md" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+# Drop any table row / section that mentions split-community or sync-community.
+src = re.sub(
+    r'[^\n]*\b(split-community|sync-community|split:community|sync:community)\b[^\n]*\n',
+    '',
+    src,
+)
+open(path, "w", encoding="utf-8").write(src)
+PY
+fi
 
 # ---------- 2b. Strip Pro-only backend modules (docs: analytics = Pro UI) ---
 # analytics.py powers the Pro-only Stats sub-tabs (By Tool / By AI /
@@ -604,6 +696,61 @@ for f in package.json pnpm-workspace.yaml pnpm-lock.yaml vitest.config.js \
   [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/$f"
 done
 
+# package.json — drop the split/sync pnpm scripts. The scripts themselves
+# were removed above; leaving the pnpm entries would point at missing
+# files. This runs here (not earlier) because package.json is only on
+# disk after the repo-meta copy above.
+python3 - "$DEST/package.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+for key in ("split:community", "sync:community"):
+    data.get("scripts", {}).pop(key, None)
+json.dump(data, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+open(path, "a", encoding="utf-8").write("\n")
+PY
+
+# eslint.config.mjs — the runctxGlobals map declares every cross-file global
+# prompt constant. In the Community build only AGENTCTX_CONTENT ships, so
+# drop the Pro-only entries from the globals map (they would otherwise leak
+# the Pro prompt inventory into the public repo's lint config).
+#
+# NOTE: this MUST run after the repo-meta copy above — the file is not on
+# disk yet at the top of the script.
+python3 - "$DEST/eslint.config.mjs" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+pro_prompt_consts = (
+    "TODO_TASK_CONTENT",
+    "DEV_CONTENT",
+    "REVIEWER_CONTENT",
+    "PAYLOAD_SKILL_CONTENT",
+    "DEV_SKILL_CONTENT",
+    "REVIEWER_SKILL_CONTENT",
+    "E2E_CRUD_SKILL_CONTENT",
+    "E2E_SWITCH_AGENTS_CONTENT",
+)
+
+for name in pro_prompt_consts:
+    # Match a whole line: optional leading whitespace + NAME + ':' + value + ','
+    src, n = re.subn(
+        r'^[ \t]*' + re.escape(name) + r'\s*:\s*"readonly"\s*,\s*\n',
+        '',
+        src,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if n == 0:
+        sys.stderr.write(
+            f"eslint.config.mjs: Pro prompt const not found to strip: {name}\n"
+        )
+        sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # README — copy then rebrand for the community build below (after the
 # extension tree is pruned) so the description matches the shipped
 # feature set (chatgpt/claude/gemini/deepseek, no Pro tabs).
@@ -684,9 +831,11 @@ if [[ -f "$DEST/sync-prompts.py" ]]; then
   rm -f "$EXT/popup/prompts.js.bak"
 fi
 
-# Prune Python caches that got copied along with the tree.
-find "$DEST" -type d -name '__pycache__' -prune -exec rm -rf {} +
-find "$DEST" -type f -name '*.pyc' -delete
+# NOTE: __pycache__ / *.pyc cleanup runs at the END of the script (just
+# before the staging swap), not here. The verify block below imports
+# `runctx.constants` + `runctx.dispatcher` from the staging tree, which
+# regenerates __pycache__ — so a cleanup pass here would be undone.
+# See "Prune Python caches (final pass)" in section 5d.
 
 # ---------- 4. Strip Pro references from shared Community files ---------------
 # popup.html — drop Pro stylesheets, scripts, and tab-content blocks.
@@ -1665,11 +1814,12 @@ if n == 0:
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# popup/features.js — default plan for the public repo. NOTE: the final
-# rename 'free' -> 'community' happens once, later in section 5b-bis. Do
-# NOT flip 'pro' -> 'free' here: that would make the pipeline depend on
-# running the 5b-bis pass afterwards, which is fragile if the order ever
-# changes. Leave the value alone here; 5b-bis handles the rename directly.
+# popup/features.js — default plan for the public repo. NOTE: this pass
+# deliberately leaves the default plan value alone. The 'pro' -> 'community'
+# flip happens once, later in the "Community-facing plan value" pass
+# (search for that header below). Do NOT flip 'pro' -> 'free' here: that
+# would make the pipeline depend on the later pass running afterwards,
+# which is fragile if the order ever changes.
 
 
 # ---------- 5. Community manifest tweaks --------------------------------------
@@ -2275,15 +2425,32 @@ PY
 
 # popup/features.js — flip the build-time default plan from 'pro' to
 # 'community' for the public repo. This is the ONLY place that rewrites
-# the default; section 5 no longer flips it to 'free' first.
+# the default value; the earlier "default plan for the public repo" pass
+# (section 5) deliberately leaves it alone.
+#
+# Use a whitespace-tolerant regex (not an exact string match) so prettier
+# reformatting of the `|| "pro"` line cannot silently break the flip.
 python3 - "$EXT/popup/features.js" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
-src = src.replace(
-    'window.__RUNCTX_PLAN__ = window.__RUNCTX_PLAN__ || "pro";',
-    'window.__RUNCTX_PLAN__ = window.__RUNCTX_PLAN__ || "community";',
+# Match the plan-default assignment regardless of quote style or whitespace:
+#   window.__RUNCTX_PLAN__ = window.__RUNCTX_PLAN__ || "pro";
+pattern = re.compile(
+    r'(window\.__RUNCTX_PLAN__\s*=\s*window\.__RUNCTX_PLAN__\s*\|\|\s*)'
+    r'(["\'])(pro)(["\'])(\s*;)'
 )
+new_src, n = pattern.subn(
+    lambda m: m.group(1) + m.group(2) + 'community' + m.group(4) + m.group(5),
+    src,
+    count=1,
+)
+if n == 0:
+    sys.stderr.write(
+        "features.js: __RUNCTX_PLAN__ default assignment pattern not found\n"
+    )
+    sys.exit(1)
+src = new_src
 open(path, "w", encoding="utf-8").write(src)
 PY
 
@@ -2368,6 +2535,60 @@ if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
 fi
 
+# Community build must not ship the Pro repo's own split/sync tooling.
+# Those files contain the full strip rules + Pro inventory; they are
+# build-time-only and must never land in the public repo.
+for f in "$DEST/scripts/split-community.sh" "$DEST/scripts/sync-community.sh"; do
+  if [[ -f "$f" ]]; then
+    violations+="  - build tool shipped in Community: $f"$"\n"
+  fi
+done
+# The split/sync pnpm scripts must be gone from the Community package.json.
+if [[ -f "$DEST/package.json" ]]; then
+  for key in 'split:community' 'sync:community'; do
+    if grep -q "\"$key\"" "$DEST/package.json"; then
+      violations+="  - package.json still declares pnpm script: $key"$"\n"
+    fi
+  done
+fi
+
+# sync-prompts.py — Community build must NOT still list Pro prompt names
+# in PROMPT_NAMES / CONST_NAMES. The split pass above trims those two
+# constants; this check catches a regression where a future Pro prompt is
+# added and the trim rule misses it.
+if [[ -f "$DEST/sync-prompts.py" ]]; then
+  for pro_prompt in todo-task payload-skill dev-skill reviewer-skill e2e-crud-skill e2e-switch-agents; do
+    if grep -q "\"$pro_prompt\"" "$DEST/sync-prompts.py"; then
+      violations+="  - sync-prompts.py still references Pro prompt: $pro_prompt"$"\n"
+    fi
+  done
+  # dev / reviewer are also Pro prompt names, but they are substrings of
+  # other identifiers (dev-skill, reviewer-skill) already checked above.
+  # Match them as quoted, comma-terminated list/dict entries only.
+  for pro_prompt in dev reviewer; do
+    if grep -qE "\"$pro_prompt\"[[:space:]]*," "$DEST/sync-prompts.py"; then
+      violations+="  - sync-prompts.py still references Pro prompt: $pro_prompt"$"\n"
+    fi
+  done
+  # Pro-only JS const names must not appear anywhere in the file either.
+  for pro_const in DEV_CONTENT REVIEWER_CONTENT TODO_TASK_CONTENT PAYLOAD_SKILL_CONTENT DEV_SKILL_CONTENT REVIEWER_SKILL_CONTENT E2E_CRUD_SKILL_CONTENT E2E_SWITCH_AGENTS_CONTENT; do
+    if grep -q "$pro_const" "$DEST/sync-prompts.py"; then
+      violations+="  - sync-prompts.py still references Pro const: $pro_const"$"\n"
+    fi
+  done
+fi
+
+# eslint.config.mjs — must not declare Pro prompt globals in the
+# runctxGlobals map. Catches a regression if the Pro repo adds a new
+# prompt const that the strip rule above does not know about.
+if [[ -f "$DEST/eslint.config.mjs" ]]; then
+  for pro_const in DEV_CONTENT REVIEWER_CONTENT TODO_TASK_CONTENT PAYLOAD_SKILL_CONTENT DEV_SKILL_CONTENT REVIEWER_SKILL_CONTENT E2E_CRUD_SKILL_CONTENT E2E_SWITCH_AGENTS_CONTENT; do
+    if grep -q "^[[:space:]]*$pro_const[[:space:]]*:" "$DEST/eslint.config.mjs"; then
+      violations+="  - eslint.config.mjs still declares Pro prompt global: $pro_const"$"\n"
+    fi
+  done
+fi
+
 # Backend Python — same guard. The Community build must not contain the
 # analytics module, and the shared backend files must not reference the
 # stripped Pro handlers/imports.
@@ -2423,7 +2644,22 @@ if [[ -n "$violations" ]]; then
   printf '%s' "$violations" >&2
   exit 1
 fi
-echo "ok: no Pro references in $EXT_JS"
+# Report against the FINAL destination path so the log line is meaningful
+# (the staging path is a temp dir and would leak into build logs).
+echo "ok: no Pro references in $FINAL_DEST/runctx-extension"
+
+# ---------- 5c-bis. Prune Python caches (final pass) -------------------
+# The verify block above runs `python3 -c 'from runctx...'` from the
+# staging tree, which regenerates runctx/__pycache__ + *.pyc. The earlier
+# cleanup pass (before section 4) ran before that, so it does not catch
+# these. Do a final sweep NOW, before the staging tree is swapped into
+# $FINAL_DEST — otherwise the shipped Community repo contains compiled
+# bytecode of Community modules (and, more subtly, of the stripped Pro
+# handlers if the verify import ran before the strip was complete).
+find "$DEST" -type d -name '__pycache__' -prune -exec rm -rf {} +
+find "$DEST" -type f -name '*.pyc' -delete
+# Also sweep .pytest_cache / .ruff_cache if they leaked in.
+find "$DEST" -type d \( -name '.pytest_cache' -o -name '.ruff_cache' \) -prune -exec rm -rf {} +
 
 # ---------- 5d. Swap staging into the final destination -----------------
 # Only now, after all builds and verification passed, replace the target.

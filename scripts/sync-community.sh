@@ -13,27 +13,30 @@
 #     while preserving the Community repo's .git/ directory.
 #
 # Usage:
-#   scripts/sync-community.sh [FREE_REPO_DIR]
-#   FREE_REPO_DIR defaults to ../sonsery-flow-community
+#   scripts/sync-community.sh [COMMUNITY_REPO_DIR]
+#   COMMUNITY_REPO_DIR defaults to ../sonsery-flow-community
 #
 # After a successful sync, a tag is created in the Pro repo so the next
 # sync can diff against it:
-#   git tag sync-to-free-YYYYMMDD
+#   git tag sync-to-community-YYYYMMDD
 
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FREE="${1:-$(cd "$SRC/.." && pwd)/sonsery-flow-community}"
-STAGING="$(mktemp -d -t sonsery-free-sync.XXXXXX)"
+COMMUNITY_REPO="${1:-$(cd "$SRC/.." && pwd)/sonsery-flow-community}"
+# Legacy alias — kept so existing callers / docs that pass the old arg name
+# keep working. Internally the script only uses COMMUNITY_REPO from here on.
+FREE="$COMMUNITY_REPO"
+STAGING="$(mktemp -d -t sonsery-community-sync.XXXXXX)"
 
 trap 'rm -rf "$STAGING"' EXIT
 
-echo "src     : $SRC"
-echo "free    : $FREE"
-echo "staging : $STAGING"
+echo "src       : $SRC"
+echo "community : $COMMUNITY_REPO"
+echo "staging   : $STAGING"
 
-if [[ ! -d "$FREE/.git" ]]; then
-  echo "error: $FREE is not a git repo (no .git). Use split-community.sh for the initial split." >&2
+if [[ ! -d "$COMMUNITY_REPO/.git" ]]; then
+  echo "error: $COMMUNITY_REPO is not a git repo (no .git). Use split-community.sh for the initial split." >&2
   exit 1
 fi
 
@@ -43,11 +46,11 @@ bash "$SRC/scripts/split-community.sh" "$STAGING" >/dev/null
 # 2. Rsync the staging tree over the Community repo, preserving .git and any
 #    Community-only files that do not exist in Pro (none by design, but keep
 #    the flag for safety).
-echo "--- files changing in $FREE ---"
-# --delete removes files present in $FREE but absent from staging. By
-# design the Community repo has no Community-only files (everything Community lives in the
-# Pro repo too), so this is safe. If you ever add a Community-only file, add it
-# as an --exclude below.
+echo "--- files changing in $COMMUNITY_REPO ---"
+# --delete removes files present in $COMMUNITY_REPO but absent from staging. By
+# design the Community repo has no Community-only files (everything Community
+# lives in the Pro repo too), so this is safe. If you ever add a Community-only
+# file, add it as an --exclude below.
 # Files that live only in the Community repo and must survive a sync.
 # Add entries here if the community repo ever grows a hand-written file
 # (CONTRIBUTING.md, LICENSE-COMMUNITY, etc.) that does not exist in Pro.
@@ -56,17 +59,17 @@ COMMUNITY_ONLY_EXCLUDES=(
   --exclude='.community-synced-at'
 )
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --delete "${COMMUNITY_ONLY_EXCLUDES[@]}" --itemize-changes "$STAGING/" "$FREE/"
+  rsync -a --delete "${COMMUNITY_ONLY_EXCLUDES[@]}" --itemize-changes "$STAGING/" "$COMMUNITY_REPO/"
 else
   # Fallback: wipe non-git content and copy fresh.
-  echo "warning: rsync not found — wiping all non-.git content in $FREE" >&2
-  find "$FREE" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
-  cp -R "$STAGING/." "$FREE/"
+  echo "warning: rsync not found — wiping all non-.git content in $COMMUNITY_REPO" >&2
+  find "$COMMUNITY_REPO" -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
+  cp -R "$STAGING/." "$COMMUNITY_REPO/"
 fi
 
 # 3. Tag the Pro repo so the next sync knows where to diff from.
 cd "$SRC"
-TAG="sync-to-free-$(date +%Y%m%d)"
+TAG="sync-to-community-$(date +%Y%m%d)"
 if git rev-parse "$TAG" >/dev/null 2>&1; then
   echo "tag $TAG already exists — leaving as is"
 else
@@ -76,7 +79,7 @@ fi
 
 echo
 echo "Sync complete. Next steps:"
-echo "  cd $FREE"
+echo "  cd $COMMUNITY_REPO"
 echo "  git add -A"
 echo "  git commit -m 'sync: core fixes from Pro ($(date +%Y-%m-%d))'"
 echo "  git push origin main"
