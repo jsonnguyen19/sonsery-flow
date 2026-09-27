@@ -20,6 +20,7 @@ import subprocess
 from typing import List, Optional, Tuple
 
 from . import subruns
+from .utils import askpass
 from .utils.output import lowercase_first
 
 # Pattern nhan dien command can Node runtime. Neu match -> phai source NVM.
@@ -133,6 +134,13 @@ def run_shell(
     env["FORCE_COLOR"] = "1"
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
+
+    # Lenh can auth (git push/fetch/pull/clone, ssh, scp, sftp): ssh khong the
+    # hoi passphrase truc tiep vi stdin=DEVNULL + khong TTY. Set SSH_ASKPASS de
+    # ssh goi helper lay passphrase tu env/file/keyring. Cac lenh khac khong
+    # dung den -> giu nguyen hanh vi cu.
+    if askpass.is_auth_command(cmd):
+        askpass.setup_env(env)
 
     system = platform.system()
     # `display_command` = command goc user viet, truyen xuong de lam label dep.

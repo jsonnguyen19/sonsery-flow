@@ -54,7 +54,7 @@ def main() -> int:
         f'xlink:href="data:image/png;base64,{b64}" />\n'
         f'  <path d="{STAR_PATH}" fill="#FBBF24" '
         'stroke="#0a0a0b" stroke-width="16" stroke-linejoin="round" />\n'
-        '</svg>\n'
+        "</svg>\n"
     )
 
     TMP_SVG.write_text(svg, encoding="utf-8")
@@ -63,10 +63,13 @@ def main() -> int:
         subprocess.run(
             [
                 "rsvg-convert",
-                "-w", "1024",
-                "-h", "1024",
+                "-w",
+                "1024",
+                "-h",
+                "1024",
                 str(TMP_SVG),
-                "-o", str(OUT_PNG),
+                "-o",
+                str(OUT_PNG),
             ],
             check=True,
         )
