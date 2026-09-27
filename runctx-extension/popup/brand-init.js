@@ -23,10 +23,7 @@
     applyBrand(window.__RUNCTX_PLAN__ || "community");
   }
 
-  if (
-    window.__RUNCTX_PLAN_READY__ &&
-    typeof window.__RUNCTX_PLAN_READY__.then === "function"
-  ) {
+  if (window.__RUNCTX_PLAN_READY__ && typeof window.__RUNCTX_PLAN_READY__.then === "function") {
     window.__RUNCTX_PLAN_READY__.then(run, run);
   } else {
     run();
