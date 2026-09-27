@@ -793,6 +793,15 @@ rm -f "$EXT/services/license.js"
 # to DeepSeek, and we don't want to ship that site-specific coupling in the
 # open-source build before we generalise it to chatgpt/claude.
 rm -f "$EXT/mobile-bridge.js" "$EXT/popup/mobile-token.js" "$EXT/popup/mobile-token.css"
+# Pro-only brand marks:
+#   - logo-pro.svg      (header logo with the small amber star)
+#   - icons/48-pro.png  (toolbar icon: original 48.png + the same star)
+# Community keeps the plain logo.svg + the original icons/48.png so the
+# two builds look distinct at a glance.
+rm -f "$EXT/assets/logo-pro.svg" "$EXT/icons/48-pro.png"
+# The Pro icon generator itself is build tooling — never ship it in the
+# Community repo.
+rm -f "$DEST/scripts/make-pro-icon.py"
 # prompts.js.bak is a stale backup of the Pro-era prompts file; it leaks
 # every Pro prompt constant into the Community repo even though prompts.js is
 # regenerated. Always drop it.
@@ -1301,13 +1310,17 @@ src = src.replace(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# manifest.json — rebrand + remove Pro hosts/adapters/mention/license/diff-preview.
+# manifest.json — rebrand + swap toolbar icon + remove Pro hosts/adapters/mention/license/diff-preview.
 python3 - "$EXT/manifest.json" <<'PY'
 import json, sys
 path = sys.argv[1]
 data = json.load(open(path, encoding="utf-8"))
 
-# Rebrand the extension for the community/open-source build.
+# Rebrand the extension for the community/open-source build and swap the
+# toolbar icon to the plain (no-star) mark so Pro vs Community is obvious
+# at a glance in the Chrome toolbar.
+data["icons"] = {"48": "icons/48.png"}
+data.setdefault("action", {})["default_icon"] = "icons/48.png"
 data["name"] = "Sonsery Flow Community"
 data["description"] = (
     "AI workflow automation (community edition) — bridge AI chat to your "
@@ -2525,6 +2538,9 @@ pro_files=(
   "$EXT_JS/utils/diff.js"
   # Stats analytics (Pro sub-tabs + export/reset) must not ship.
   "$EXT_JS/popup/stats.js" "$EXT_JS/popup/stats-analytics.css"
+  # Pro-only brand assets (header logo + toolbar icon with the amber star).
+  "$EXT_JS/assets/logo-pro.svg"
+  "$EXT_JS/icons/48-pro.png"
 )
 for f in "${pro_files[@]}"; do
   if [[ -f "$f" ]]; then
@@ -2533,6 +2549,19 @@ for f in "${pro_files[@]}"; do
 done
 if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
+fi
+
+# Brand asset sanity: Community must ship the plain logo + brand-init.js
+# + the original toolbar icon, and must NOT reference the Pro logo asset
+# anywhere in the shipped tree.
+for f in "$EXT_JS/assets/logo.svg" "$EXT_JS/popup/brand-init.js" "$EXT_JS/icons/48.png"; do
+  if [[ ! -f "$f" ]]; then
+    violations+="  - missing Community brand file: $f"$"\n"
+  fi
+done
+logo_pro_refs=$(grep -rl 'logo-pro\.svg' "$EXT_JS" --include='*.js' --include='*.html' 2>/dev/null || true)
+if [[ -n "$logo_pro_refs" ]]; then
+  violations+="  - logo-pro.svg still referenced -> $logo_pro_refs"$"\n"
 fi
 
 # Community build must not ship the Pro repo's own split/sync tooling.
