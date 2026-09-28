@@ -342,3 +342,110 @@ def test_rpc_set_global_access_rejects_non_bool(isolate_watchctx_root):
     assert status == 200
     assert body["success"] is False
     assert "boolean" in body["data"][0]["error"]
+
+
+# ============ root_kind="package" (bug: @prompt rong khi CWD khac) ============
+#
+# Contract: root="package" LUON tro ve PACKAGE_ROOT (tai nguyen cua tool nhu
+# prompts/), BAT KE Global Access ON/OFF va BAT KE CWD cua process dang o dau.
+# Truoc day: global ON -> Path(value).resolve() -> resolve theo CWD -> khi
+# watchctx chay o repo khac (khong co prompts/) thi @@mention hien thi rong.
+
+
+def _package_root() -> Path:
+    return root_module.get_package_root()
+
+
+def test_resolve_tool_path_package_ignores_global_access(workspace, isolated_state):
+    """Global ON khong duoc override root_kind="package"."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    resolved = root_module.resolve_tool_path("prompts", "package")
+    assert resolved == _package_root() / "prompts"
+
+
+def test_resolve_tool_path_package_ignores_cwd(tmp_project, isolated_state):
+    """CWD khac PACKAGE_ROOT -> van tra PACKAGE_ROOT/prompts."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    resolved = root_module.resolve_tool_path("prompts", "package")
+    # tmp_project la CWD hien tai (fixture da chdir); resolve phai KHONG
+    # dinh gi den CWD nay.
+    assert resolved == _package_root() / "prompts"
+    assert not str(resolved).startswith(str(tmp_project))
+
+
+def test_resolve_tool_path_project_still_uses_cwd_when_global_on(workspace, isolated_state):
+    """Regression guard: root_kind="project" + global ON van resolve theo CWD.
+
+    Fix cho "package" khong duoc lam hong behavior cu cua "project".
+    """
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    resolved = root_module.resolve_tool_path("local.txt", "project")
+    assert resolved == Path("local.txt").resolve()
+
+
+def test_resolve_within_root_package_base_overrides_global(workspace, isolated_state):
+    """_resolve_within_root voi base_root duoc chi dinh ro phai thang global.
+
+    Truoc fix: global ON -> bo qua base_root -> resolve theo CWD -> sai.
+    Sau fix: base_root duoc ton trong, reject '..' / absolute.
+    """
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    pkg = _package_root()
+    resolved = rpc_module._resolve_within_root("prompts", base_root=pkg)
+    assert resolved == (pkg / "prompts").resolve()
+
+
+def test_resolve_within_root_package_base_rejects_escape(workspace, isolated_state):
+    """base_root la PACKAGE_ROOT -> khong cho '..' escape ra ngoai."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    pkg = _package_root()
+    with pytest.raises(rpc_module.RpcError) as exc:
+        rpc_module._resolve_within_root("../etc/passwd", base_root=pkg)
+    assert "parent traversal" in exc.value.message
+
+
+def test_resolve_within_root_package_base_rejects_absolute(workspace, isolated_state):
+    """base_root la PACKAGE_ROOT -> khong cho absolute path."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    pkg = _package_root()
+    with pytest.raises(rpc_module.RpcError) as exc:
+        rpc_module._resolve_within_root("/etc/passwd", base_root=pkg)
+    assert "absolute" in exc.value.message
+
+
+def test_handle_list_prompts_from_other_cwd_global_on(tmp_project, isolated_state):
+    """End-to-end: watchctx chay o repo khac + global ON van thay prompts.
+
+    Day chinh la bug @@mention rong: content script goi tree(path="prompts",
+    root="package") tu repo khac, global ON. Truoc fix -> resolve theo CWD
+    -> prompts/ khong ton tai -> entries rong.
+    """
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    # CWD la tmp_project (khac PACKAGE_ROOT), va khong co prompts/ trong do.
+    assert not (tmp_project / "prompts").exists()
+    result = readonly_module.handle_list({"path": "prompts", "root": "package", "recursive": True})
+    assert result[0]["success"] is True, result[0]
+    entries = result[0]["entries"]
+    # PACKAGE_ROOT/prompts/ that su co cac file .txt nay:
+    assert any(e.endswith("dev.txt") for e in entries), entries
+
+
+def test_handle_read_prompt_from_other_cwd_global_on(tmp_project, isolated_state):
+    """End-to-end: doc 1 prompt file tu repo khac + global ON."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    assert not (tmp_project / "prompts").exists()
+    result = readonly_module.handle_read_file({"path": "prompts/dev.txt", "root": "package"})
+    assert result[0]["success"] is True, result[0]
+    # dev.txt la prompt that — co noi dung > 0.
+    assert len(result[0]["content"]) > 0
+
+
+def test_rpc_tree_prompts_from_other_cwd_global_on(tmp_project, isolated_state):
+    """Full RPC path: request tree(path="prompts", root="package") tu repo
+    khac + global ON phai tra entries khong rong."""
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    status, body = _rpc("tree", {"path": "prompts", "root": "package"})
+    assert status == 200, body
+    assert body["success"] is True, body
+    entries = body["data"][0]["entries"]
+    assert any(e.endswith("dev.txt") for e in entries), entries

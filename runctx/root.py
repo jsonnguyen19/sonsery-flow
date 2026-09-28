@@ -160,7 +160,15 @@ def resolve_tool_path(value: str, root_kind: str = "project") -> Path:
     path phai la relative trong pwd (Path('~/x') khi OFF se bi coi la
     literal dirname '~', caller se chan lai).
     """
+    # root="package": LUON lay tu PACKAGE_ROOT (tai nguyen cua tool nhu
+    # prompts/), BAT KE global access ON/OFF va BAT KE CWD dang o dau.
+    # Day la contract cua root_kind="package" — khong duoc de global access
+    # override, vi "prompts" phai luon tro ve tool root, khong phai repo
+    # ma user dang watch.
+    if root_kind == "package":
+        return get_package_root() / value
+
+    # Global Access: chi ap dung cho project path.
     if is_global_access_enabled():
         return Path(value).expanduser().resolve()
-    base = get_package_root() if root_kind == "package" else get_project_root()
-    return base / value
+    return get_project_root() / value

@@ -52,6 +52,27 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     if not isinstance(value, str) or not value:
         raise RpcError(400, "'path' must be a non-empty string")
 
+    # base_root duoc caller chi dinh ro (vd: root="package" -> PACKAGE_ROOT,
+    # git_root -> base_root). Day la contract cua caller — KHONG duoc de
+    # global access override, vi neu khong se resolve theo CWD process,
+    # sai voi root_kind ma caller da chon.
+    if base_root is not None:
+        raw = Path(value)
+        if raw.is_absolute():
+            raise RpcError(400, f"absolute paths are not allowed: {value}")
+        if ".." in raw.parts:
+            raise RpcError(400, f"parent traversal is not allowed: {value}")
+        try:
+            resolved = (base_root / raw).resolve()
+        except OSError as exc:
+            raise RpcError(400, f"cannot resolve path: {exc}") from exc
+        if not resolved.is_relative_to(base_root):
+            raise RpcError(400, f"path escapes root: {value}")
+        if any(part in EXCLUDED_DIRS for part in raw.parts):
+            excluded = next(part for part in raw.parts if part in EXCLUDED_DIRS)
+            raise RpcError(400, f"path contains excluded directory '{excluded}': {value}")
+        return resolved
+
     # Global Access: cho phep absolute + '..' + '~' + excluded dirs.
     # Chi con validate kieu du lieu va resolve (khong check root boundary).
     if _is_global_access_enabled():
@@ -67,7 +88,7 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     if ".." in raw.parts:
         raise RpcError(400, f"parent traversal is not allowed: {value}")
 
-    root = base_root if base_root is not None else _get_project_root()
+    root = _get_project_root()
     try:
         resolved = (raw if raw.is_absolute() else root / raw).resolve()
     except OSError as exc:
