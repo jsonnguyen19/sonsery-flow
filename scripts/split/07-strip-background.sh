@@ -4,8 +4,9 @@
 # ============================================================
 # Step 8 of the split pipeline. Removes Pro-only subsystems from
 # background.js (analytics handlers, sub-run handlers, chat-fetch,
-# mobile-bridge, importScripts license line, roles/switch, DeepSeek chat
-# scrape) + the payload-watcher analytics/rejection/diff-preview wiring.
+# mobile-bridge, DeepSeek chat scrape) + the payload-watcher
+# analytics/rejection/diff-preview wiring. The role/switch subsystem lives
+# in services/role-manager.js and is stripped in 09-strip-tab-role.sh.
 #
 # Verbatim move from the original monolithic split-community.sh section
 # 4 (background.js + payload-watcher part). No logic change.

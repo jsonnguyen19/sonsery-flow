@@ -2,10 +2,10 @@
 // Background là service worker (dùng self, không có window).
 importScripts("utils/speed-config.js");
 
-// Pro license subsystem lives in its own file so the free repo can drop
-// the entire feature by removing this one import + services/license-check.js.
-// See docs/split-3-workflow.md.
-importScripts("services/license-check.js");
+// Role subsystem (multi-agent Dev/Reviewer) — Pro-only. The Community split
+// removes this import line AND services/role-manager.js AND the
+// RUNCTX_SWITCH_TAB message branch below.
+importScripts("services/role-manager.js");
 
 // Bridge proxy to bypass Private Network Access (PNA) restriction
 // Bridge co the listen o port khac 8765 neu port goc bi chiem/block
@@ -138,71 +138,13 @@ async function proxyBridgeJson(endpoint, options = {}) {
 }
 
 // ============================================================
-// TAB ROLE - AUTO UNSET ON SESSION CHANGE
+// TAB CLOSE CLEANUP (pinned tab + processed-payload queue)
 // ============================================================
-//
-// Role is bound to tabId. When the user clicks "New chat" on DeepSeek
-// (or any SPA that changes the URL), the tab's URL differs from the
-// sessionUrl captured at set-time. We treat that as "this is no longer
-// the same chat" and auto-unset the role, plus remove the matching
-// tabUrls[role] entry (only if it still points at the old sessionUrl).
-
-function normalizeRoleEntry(entry) {
-  if (!entry) return null;
-  if (typeof entry === "string") return { role: entry, sessionUrl: null };
-  return { role: entry.role || null, sessionUrl: entry.sessionUrl || null };
-}
-
-async function handleTabUrlChange(tabId, newUrl) {
-  if (!tabId || !newUrl) return;
-  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
-  const roles = state.tabRoles || {};
-  const urls = state.tabUrls || {};
-  const entry = normalizeRoleEntry(roles[tabId]);
-  if (!entry || !entry.role) return;
-
-  // Legacy entries (no sessionUrl) cannot be compared - leave them alone.
-  if (!entry.sessionUrl) return;
-
-  // URL unchanged -> nothing to do
-  if (entry.sessionUrl === newUrl) return;
-
-  // Session changed -> unset role for this tab
-  if (urls[entry.role] === entry.sessionUrl) {
-    delete urls[entry.role];
-  }
-  delete roles[tabId];
-  await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
-  console.log(`🔓 Auto-unset ${entry.role} role on tab ${tabId} (session changed)`);
-
-  // Notify any open popup/side panel to re-render role status.
-  // Wrap in try/catch AND await: Chrome MV3 sendMessage is Promise-based,
-  // a rejected promise when no receiver exists won't be caught by sync try/catch alone.
-  try {
-    await chrome.runtime.sendMessage({ type: "RUNCTX_ROLE_CHANGED", tabId, role: null });
-  } catch {
-    // No listener - ignore
-  }
-}
-
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, _tab) => {
-  if (!changeInfo.url) return;
-  handleTabUrlChange(tabId, changeInfo.url).catch((err) =>
-    console.error("handleTabUrlChange failed:", err)
-  );
-});
+// Role cleanup on tab close lives in services/role-manager.js. Here we only
+// handle the Community-shared cleanup: the persisted processed-payload queue
+// and the pinnedTabId marker.
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
-  // Cleanup role + matching tabUrls entry when tab closes.
-  // NOTE on legacy entries (string format, no sessionUrl):
-  //   We cannot prove tabUrls[role] belongs to *this* tab, so we do NOT
-  //   delete it blindly (could point at another tab with same role).
-  //   Trade-off: stale tabUrls[role] may remain until role is re-set or
-  //   overwritten. This is acceptable to avoid removing a live entry.
-  const state = await chrome.storage.local.get(["tabRoles", "tabUrls", "pinnedTabId"]);
-  const roles = state.tabRoles || {};
-  const urls = state.tabUrls || {};
-
   // Cleanup persisted processed-payload queue cho tab vừa đóng.
   // Queue này do content script ghi (`processedPayloadKeys_<tabId>`).
   // Xóa ở đây để tránh leak storage + tránh va chạm nếu Chrome tái sử dụng
@@ -214,29 +156,11 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   }
 
   // Nếu tab vừa đóng là tab đang được extension ghim (pinnedTabId dùng cho
-  // mobile bridge) -> xoá để mobile không còn target tới tab đã chết.
-  // mobile-bridge.js của tab pinned sẽ tự đóng WS khi storage thay đổi.
-  const clearPinned = state.pinnedTabId === tabId;
-
-  const entry = normalizeRoleEntry(roles[tabId]);
-  const hasRole = Boolean(entry && entry.role);
-  if (hasRole && entry.sessionUrl && urls[entry.role] === entry.sessionUrl) {
-    delete urls[entry.role];
-  }
-  if (hasRole) {
-    delete roles[tabId];
-  }
-
-  // Gộp 1 lần set để tránh trạng thái nửa vời nếu SW bị kill giữa chừng.
-  if (clearPinned || hasRole) {
-    const patch = {};
-    if (clearPinned) patch.pinnedTabId = null;
-    if (hasRole) {
-      patch.tabRoles = roles;
-      patch.tabUrls = urls;
-    }
-    await chrome.storage.local.set(patch);
-    if (clearPinned) console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);
+  // automation targeting) -> xoá để không còn target tới tab đã chết.
+  const state = await chrome.storage.local.get(["pinnedTabId"]);
+  if (state.pinnedTabId === tabId) {
+    await chrome.storage.local.set({ pinnedTabId: null });
+    console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);
   }
 });
 
@@ -410,7 +334,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "RUNCTX_SWITCH_TAB") {
-    handleSwitchTab(message.target, message.message)
+    // Delegated to the role subsystem (services/role-manager.js). The
+    // Community split removes both the import line and role-manager.js, and
+    // strips this branch.
+    self.__RUNCTX_ROLE__
+      .handleSwitchTab(message.target, message.message)
       .then((result) => {
         sendResponse(result);
       })
@@ -489,218 +417,6 @@ async function handleChatFetch() {
       resolve({ ok: true, data: res.data });
     });
   });
-}
-
-async function handleSwitchTab(target, message) {
-  // Get all tabs
-  const tabs = await chrome.tabs.query({});
-
-  // Get tab URLs from storage
-  const state = await chrome.storage.local.get(["tabUrls"]);
-  const urls = state.tabUrls || {};
-
-  // Get URL pattern for target role
-  const targetUrlPattern = urls[target];
-  if (!targetUrlPattern) {
-    return {
-      ok: false,
-      error: `No URL pattern found for role: ${target}. Please set up the tab role first.`,
-    };
-  }
-
-  // Find tab with matching URL pattern
-  let targetTab = null;
-  for (const tab of tabs) {
-    if (tab.url && tab.url.includes(targetUrlPattern)) {
-      targetTab = tab;
-      break;
-    }
-  }
-
-  if (!targetTab) {
-    return {
-      ok: false,
-      error: `No tab found matching URL: ${targetUrlPattern}. Please open the ${target} tab.`,
-    };
-  }
-
-  const targetTabId = targetTab.id;
-
-  // Switch to the tab
-  await chrome.tabs.update(targetTabId, { active: true });
-
-  // Save pinned tab id (extension's own pin, not Chrome's native pin)
-  // Note: We don't use chrome.tabs.update({ pinned: true/false }) because:
-  // - Chrome's native pin shrinks the tab, user doesn't want that
-  // - Extension's pin is just a marker in storage for automation targeting
-  await chrome.storage.local.set({ pinnedTabId: targetTabId });
-
-  // Refresh the target tab's URL *right before persisting*.
-  // Rationale: between chrome.tabs.query() at the top and this point we have
-  // awaited chrome.tabs.update() and chrome.storage.local.set(). If the tab
-  // navigated in the meantime (e.g. user hit "New chat"), onUpdated ->
-  // handleTabUrlChange may have already auto-unset the role. Persisting the
-  // stale snapshot would resurrect a role for a session that no longer exists.
-  let currentTab = null;
-  try {
-    currentTab = await chrome.tabs.get(targetTabId);
-  } catch {
-    // Tab closed between switch and persist -> abort silently, role stays unset.
-    return {
-      ok: false,
-      error: `Target tab ${targetTabId} no longer exists.`,
-    };
-  }
-  const currentUrl = currentTab?.url || "";
-  if (!currentUrl || !currentUrl.includes(targetUrlPattern)) {
-    // URL no longer matches the role's pattern (navigated away / new chat).
-    // Do not reassign role — leave whatever state auto-unset produced.
-    return {
-      ok: false,
-      error: `Target tab URL changed (${currentUrl}); role not re-assigned.`,
-    };
-  }
-
-  // Update tabRoles with new tabId for consistency.
-  // IMPORTANT: entries may be legacy strings or new {role, sessionUrl} objects.
-  // We must normalize before comparing, and when re-assigning we must keep
-  // the object shape with the sessionUrl captured at switch time, otherwise
-  // auto-unset on URL change would break for this tab.
-  const roleState = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
-  const roles = roleState.tabRoles || {};
-  const urls2 = roleState.tabUrls || {};
-
-  // Final race-hardening: re-check the tab URL immediately before persisting.
-  // chrome.storage.local is non-transactional; between the earlier
-  // chrome.tabs.get() and this write the tab could navigate, letting
-  // handleTabUrlChange auto-unset the role just before we resurrect it.
-  // A second tabs.get() narrows the window to a practical minimum.
-  // (A theoretical check-to-write race remains; acceptable for this project.)
-  let finalTab = null;
-  try {
-    finalTab = await chrome.tabs.get(targetTabId);
-  } catch {
-    return {
-      ok: false,
-      error: `Target tab ${targetTabId} no longer exists (pre-persist check).`,
-    };
-  }
-  const finalUrl = finalTab?.url || "";
-  if (!finalUrl || finalUrl !== currentUrl || !finalUrl.includes(targetUrlPattern)) {
-    return {
-      ok: false,
-      error: `Target tab URL changed (${finalUrl}); role not re-assigned.`,
-    };
-  }
-
-  // Remove old entries for this role (any format)
-  for (const [tabId, rawEntry] of Object.entries(roles)) {
-    const e = normalizeRoleEntry(rawEntry);
-    if (e && e.role === target) {
-      delete roles[tabId];
-    }
-  }
-  // Re-assign with object shape + sessionUrl matching the freshly validated URL
-  roles[targetTabId] = { role: target, sessionUrl: finalUrl };
-  // Keep tabUrls[target] in sync with the session URL of the tab we just switched to
-  urls2[target] = finalUrl;
-  await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls2 });
-
-  console.log(`✅ Switched to ${target} tab:`, targetTabId);
-
-  // If there's a message, inject it into the chat
-  if (message) {
-    try {
-      // Delay SAU khi tab da duoc active + storage da set xong, TRUOC khi
-      // inject message. Ly do:
-      //   - chrome.tabs.update({active:true}) chi doi tab hien len, KHONG doi
-      //     DOM cua tab do render xong composer.
-      //   - Ngay sau khi tab duoc focus, site (DeepSeek/ChatGPT/...) co the
-      //     van dang re-render, composer chua ready -> DomTransport.inject
-      //     that bai am tham -> message khong duoc gui -> switch im lang.
-      //   - Delay nay scale theo speedMode; veryFast (factor 0) -> 0 ->
-      //     hanh vi nhanh nhu cu (tuong thich nguoc).
-      const postSwitchInjectDelayMs = await getSpeedScaledMs(800);
-      if (postSwitchInjectDelayMs > 0) {
-        await new Promise((r) => setTimeout(r, postSwitchInjectDelayMs));
-      }
-
-      await chrome.scripting.executeScript({
-        target: { tabId: targetTabId },
-        func: (msg) => {
-          // Uu tien DomTransport -> di qua AdapterRegistry.getChatInput()
-          // + native setter + beforeinput/input/change/keyup.
-          // Can thiet cho React controlled composer (Qwen, ChatGPT, Claude...).
-          const transport = window.__RUNCTX__?.DomTransport;
-          if (transport?.inject) {
-            const ok = transport.inject(msg);
-            if (ok) return true;
-          }
-
-          // Fallback: selector generic (giu nguyen behavior cu).
-          const selectors = [
-            'div[contenteditable="true"]',
-            "textarea",
-            '[contenteditable="true"]',
-            "#prompt-textarea",
-            '[data-testid="prompt-textarea"]',
-          ];
-
-          let target = null;
-          for (const selector of selectors) {
-            target = document.querySelector(selector);
-            if (target) break;
-          }
-
-          if (!target) {
-            console.warn("No chat input found for message injection");
-            return false;
-          }
-
-          target.focus();
-
-          if (target.tagName === "TEXTAREA") {
-            target.value = msg;
-            target.dispatchEvent(new Event("input", { bubbles: true }));
-          } else {
-            target.textContent = msg;
-            target.dispatchEvent(
-              new InputEvent("input", {
-                bubbles: true,
-                inputType: "insertText",
-                data: msg,
-              })
-            );
-          }
-
-          return true;
-        },
-        args: [message],
-      });
-
-      // Auto-send after message injection
-      // Scale the delay with the speed setting (normal = 500ms).
-      const switchSendDelayMs = await getSpeedScaledMs(500);
-      setTimeout(async () => {
-        try {
-          await chrome.scripting.executeScript({
-            target: { tabId: targetTabId },
-            func: async () => {
-              const sent = await window.__RUNCTX__?.AdapterRegistry?.clickSendButtonWhenReady?.();
-              console.log("Auto-send after switch:", sent);
-              return sent;
-            },
-          });
-        } catch (e) {
-          console.warn("Auto-send after switch failed:", e);
-        }
-      }, switchSendDelayMs);
-    } catch (e) {
-      console.warn("Message injection failed:", e);
-    }
-  }
-
-  return { ok: true, tabId: targetTabId };
 }
 
 // ============================================================

@@ -32,7 +32,6 @@ Mọi module chạy dưới `set -euo pipefail` kế thừa từ orchestrator, v
 | 08 | `08-strip-content-and-plan.sh` | Strip `@MENTION` khỏi `content.js`, dev/reviewer branch, license importScripts, plan comments |
 | 09 | `09-strip-tab-role.sh` | Strip Tab Role (switch multi-agent) khỏi popup + background + content + services |
 | 10 | `10-rebrand-readme.sh` | Rebrand README cho Community |
-| 11 | `11-features-plan.sh` | Flip default plan `'pro'` → `'community'` |
 | 12 | `12-verify.sh` | Verify không còn Pro reference nào |
 | 13 | `13-prune-cache.sh` | Prune `__pycache__` / `.pyc` |
 | 14 | `14-swap-and-report.sh` | Swap staging vào đích + marker + report |

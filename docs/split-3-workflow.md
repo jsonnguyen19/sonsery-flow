@@ -111,10 +111,8 @@ Chạy 5 bước tối thiểu:
 1. Load unpacked Community repo vào Chrome.
 2. Mở popup → DevTools Console: **KHÔNG** có ReferenceError.
 3. Mở `chatgpt.com` → Console: `window.__RUNCTX_IS_CONTENT_SCRIPT__ === true`;
-   `window.__RUNCTX__.AdapterRegistry._getVisibleAdapters()` trả **13 adapter**
-   (content script bypass plan gate).
-4. Settings tab Community: **KHÔNG** có section 'License', 'Diff Preview' và
-   'Mobile Remote'.
+   `window.__RUNCTX__.AdapterRegistry._getVisibleAdapters()` trả **13 adapter**.
+4. Settings tab Community: **KHÔNG** có section 'Diff Preview' và 'Mobile Remote'.
 5. Automation toggle ON → gửi payload → pipeline chạy.
 
 Sau khi pass cả 5 → push Community repo.
@@ -127,8 +125,8 @@ cd ../sonsery-flow-community
 git status --short
 
 # Sanity check: Community repo không còn reference tới Pro
-grep -rn 'license-check\|services/license.js\|mention/\|diff-preview\|mobile-bridge' runctx-extension/ 2>/dev/null
-grep -n 'license\|mention\|mobile' runctx-extension/manifest.json
+grep -rn 'mention/\|diff-preview\|mobile-bridge\|services/license' runctx-extension/ 2>/dev/null
+grep -n 'mention\|mobile' runctx-extension/manifest.json
 ```
 
 Cả 2 lệnh `grep` phải KHÔNG ra kết quả nào.
@@ -148,8 +146,8 @@ git diff sync-to-community-20260926..HEAD --name-only
 Ví dụ: sửa `popup/tabs.js` (Community) nhưng file đó cũng có chỉnh liên quan
 logic Pro. **Không cần lo** — `sync-community.sh` rebuild lại `tabs.js` từ Pro
 rồi `rsync` đè vào Community repo, giữ nguyên phần logic Pro trong Pro repo.
-Miễn là trong `tabs.js` không có **code Pro** (chỉ có reference như
-`window.__RUNCTX_PLAN__`), file vẫn 100% Community.
+Miễn là trong `tabs.js` không có **code Pro** (hard dependency vào Pro module),
+file vẫn 100% Community.
 
 Chỉ cần lo nếu bạn thêm hẳn code Pro (hard dependency vào Pro module) vào
 một file được đánh dấu Community ở `split-1-file-classification.md` — lúc đó

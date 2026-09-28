@@ -18,20 +18,9 @@
 // INIT
 // ============================================================
 
-// Setup tabs AFTER the plan is hydrated from chrome.storage.local.
-// The inline script in popup.html sets window.__RUNCTX_PLAN_READY__ so that
-// _applyPlanGate() sees the real plan on first render (no flash of Pro UI
-// on a Free install, and no wrong removal on Pro).
-(async function initTabs() {
-  try {
-    if (window.__RUNCTX_PLAN_READY__) {
-      await window.__RUNCTX_PLAN_READY__;
-    }
-  } catch {
-    // fall through with default plan
-  }
-  setupTabs();
-})();
+// Setup tabs. Only dev feature flags (see popup/features.js) can hide a
+// tab — there is no runtime plan gate.
+setupTabs();
 
 // Init theme (system/dark/light) — đăng ký listener OS khi mode=system
 if (window.__RUNCTX_POPUP__?.initTheme) {
@@ -42,11 +31,6 @@ if (window.__RUNCTX_POPUP__?.initTheme) {
 setupSettingsAutoSave();
 if (window.__RUNCTX_POPUP__?.setupPayloadQueueControls)
   window.__RUNCTX_POPUP__.setupPayloadQueueControls();
-
-// Setup License UI (Activate / Deactivate license key)
-if (window.__RUNCTX_POPUP__?.setupLicenseUI) {
-  window.__RUNCTX_POPUP__.setupLicenseUI();
-}
 
 // Setup Automation Speed details modal
 if (window.__RUNCTX_POPUP__?.setupSpeedDetails) {

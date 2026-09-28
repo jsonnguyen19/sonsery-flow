@@ -43,7 +43,6 @@ pro_js = {
     "adapters/ptero.js", "adapters/duck.js", "adapters/arena.js",
     "adapters/aistudio.js",
     "services/diff-preview-modal.js",
-    "services/license.js",
     "mention/rpc-bridge.js", "mention/id-injector.js", "mention/core.js",
     "mobile-bridge.js",
 }

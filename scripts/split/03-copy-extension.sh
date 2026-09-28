@@ -104,7 +104,7 @@ rm -f "$EXT/popup/project.js" "$EXT/popup/project.css" \
       "$EXT/popup/skill-editor.js" "$EXT/popup/skill-store.js" "$EXT/popup/skills-io.js" \
       "$EXT/popup/roles.js" "$EXT/popup/roles.css" \
       "$EXT/services/diff-preview-modal.js" \
-      "$EXT/services/license-check.js" \
+      "$EXT/services/role-manager.js" \
       "$EXT/utils/diff.js"
 # Stats sub-tabs (By Tool / By AI / Timeline + Export/Reset analytics) are
 # Pro-only. The Community Stats tab is the basic Overview rendered by
@@ -117,9 +117,6 @@ rm -f "$EXT/adapters/qwen.js" \
       "$EXT/adapters/zai.js" "$EXT/adapters/kimi.js" "$EXT/adapters/huggingface.js" \
       "$EXT/adapters/ptero.js" "$EXT/adapters/duck.js" "$EXT/adapters/arena.js" \
       "$EXT/adapters/aistudio.js"
-# license.js (content API) is Pro — it talks to the Pro license-check.js in
-# background. Community has no license subsystem at all.
-rm -f "$EXT/services/license.js"
 # Mobile remote (WS bridge + token UI) is Pro-only for now. It is hardcoded
 # to DeepSeek, and we don't want to ship that site-specific coupling in the
 # open-source build before we generalise it to chatgpt/claude.
@@ -142,14 +139,10 @@ rm -f "$DEST/scripts/setup-ssh-passphrase.py"
 # every Pro prompt constant into the Community repo even though prompts.js is
 # regenerated. Always drop it.
 rm -f "$EXT/popup/prompts.js.bak"
-# services/__tests__ holds vitest unit tests. They reference Pro identifiers
-# on purpose (they check the plan gate), and some assertions use the legacy
-# 'free' string to lock the Community branch behavior. The verify block's
-# free_hits grep whitelists this directory — the tests would otherwise trip
-# a false-positive. Keeping the tests is deliberate: they ship with the
-# Community build so contributors can run `npx vitest run` locally.
-# (Plan to move this into a dedicated test/ dir at the repo root is tracked
-# in docs/split-5-checklist.md under P2.)
+# services/__tests__ holds vitest unit tests for the Community extension.
+# They ship with the Community build so contributors can run `npx vitest run`
+# locally. (Plan to move this into a dedicated test/ dir at the repo root is
+# tracked in docs/split-5-checklist.md under P2.)
 
 # Pro prompt skill files (keep prompts/agentctx.txt)
 if [[ -d "$EXT/prompts" ]]; then

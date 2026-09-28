@@ -18,7 +18,6 @@
 #   08-strip-content-and-plan.sh       content.js + plan + shared comments
 #   09-strip-tab-role.sh        strip Tab Role (switch multi-agent)
 #   10-rebrand-readme.sh        rebrand README for Community
-#   11-features-plan.sh         flip default plan to 'community'
 #   12-verify.sh                fail if any Pro reference remains
 #   13-prune-cache.sh           prune __pycache__ / .pyc
 #   14-swap-and-report.sh       swap staging into place + report
@@ -68,7 +67,6 @@ run_module 07-strip-background.sh
 run_module 08-strip-content-and-plan.sh
 run_module 09-strip-tab-role.sh
 run_module 10-rebrand-readme.sh
-run_module 11-features-plan.sh
 run_module 12-verify.sh
 run_module 13-prune-cache.sh
 run_module 14-swap-and-report.sh

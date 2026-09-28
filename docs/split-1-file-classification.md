@@ -45,24 +45,23 @@ Tất cả file trong `runctx/` là Community. Không có logic Pro nào ở bac
 
 | File | Ghi chú |
 |---|---|
-| `background.js` | Service worker — toàn bộ thuộc Community (chỉ importScripts license-check bị strip) |
+| `background.js` | Service worker — toàn bộ thuộc Community |
 | `content-marker.js` | Set `window.__RUNCTX_IS_CONTENT_SCRIPT__ = true` — entry đầu tiên |
 | `content.js` | Injection entrypoint (block initMention bị strip) |
 | `popup.js` | Popup entrypoint |
-| `popup/features.js` | Feature flags + plan (default `'community'` trong Community) |
-| `popup/plan-init.js` | Hydrate plan từ storage trước setupTabs() |
+| `popup/features.js` | Dev feature flags (`window.__RUNCTX_FLAGS__`) |
 | `popup/theme-init.js` | |
 | `popup/tokens.js` | |
 | `popup/base.css` | |
 | `popup/common.css` | |
 | `popup/tabs.css` | |
 | `popup/buttons.css` | |
-| `popup/tabs.js` | Tab bar + `_applyPlanGate()` + `shouldRemoveTab()` |
+| `popup/tabs.js` | Tab bar + `_applyChatFeatureFlag()` |
 | `popup/helpers.js` | `autoCollapseSidebar` + `runInTab` (4 host) |
 | `popup/speed.js` + `speed-config.js` | |
 | `popup/stats.js` + `stats.css` + `stats-analytics.css` | Tab Stats |
 | `popup/history.js` + `history.css` | Tab History |
-| `popup/settings.js` | Tab Settings (License UI bị strip) |
+| `popup/settings.js` | Tab Settings |
 | `popup/actions.js` + `actions-manual.js` + `actions-inject.js` | actions-inject strip branch dev/reviewer + diff-preview toggle; actions.js strip toàn bộ setupRoleButtons / setupSwitchRoleButton / setupRefreshSwitchButton |
 | `popup/prompts.js` | Auto-gen — Community build chỉ giữ `AGENTCTX_CONTENT` |
 | `adapters/chatgpt.js` | |
@@ -70,7 +69,7 @@ Tất cả file trong `runctx/` là Community. Không có logic Pro nào ở bac
 | `adapters/gemini.js` | strip @mention support |
 | `adapters/deepseek.js` | strip @mention support |
 | `adapters/fallback.js` | |
-| `adapters/index.js` | Registry + `_COMMUNITY_ADAPTERS` whitelist + `_computeVisibleAdapters()` |
+| `adapters/index.js` | Registry thuần (không filter theo plan) |
 | `services/payload-detector.js` | strip RUNCTX_SPECIAL_TYPES + `"switch"` khỏi `allTools` |
 | `services/payload-stability.js` | |
 | `services/payload-watcher.js` | strip diff-preview gate + sendRejectionFeedback + switch branch |
@@ -110,8 +109,6 @@ Tất cả file trong `runctx/` là Community. Không có logic Pro nào ở bac
 | `adapters/arena.js` | |
 | `adapters/aistudio.js` | |
 | `services/diff-preview-modal.js` | Diff preview |
-| `services/license.js` | Content script API cho license |
-| `services/license-check.js` | Service worker logic — import vào background.js |
 | `mention/core.js` | @mention |
 | `mention/id-injector.js` | |
 | `mention/rpc-bridge.js` | |
