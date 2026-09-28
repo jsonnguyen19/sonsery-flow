@@ -78,7 +78,13 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     if _is_global_access_enabled():
         raw = Path(value).expanduser()
         try:
-            return raw.resolve()
+            # Relative path van neo vao project root (ton trong active-root
+            # user da chon tu Root Bar). Chi absolute moi resolve tu do —
+            # neu resolve relative theo CWD se lech voi resolve_tool_path
+            # (security hole: validate root X nhung execute root Y).
+            if raw.is_absolute():
+                return raw.resolve()
+            return (_get_project_root() / raw).resolve()
         except OSError as exc:
             raise RpcError(400, f"cannot resolve path: {exc}") from exc
 

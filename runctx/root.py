@@ -170,5 +170,13 @@ def resolve_tool_path(value: str, root_kind: str = "project") -> Path:
 
     # Global Access: chi ap dung cho project path.
     if is_global_access_enabled():
-        return Path(value).expanduser().resolve()
+        p = Path(value).expanduser()
+        # Absolute (hoac '~' da expand thanh absolute): giu nguyen y nghia
+        # Global Access — cho phep file ngoai pwd.
+        if p.is_absolute():
+            return p.resolve()
+        # Relative path: van phai neo vao project root (active-root neu user
+        # da chon sub-root tu Root Bar). Neu resolve theo CWD se sai khi
+        # active-root != base root (vd: stat('.'), tree('.')).
+        return (get_project_root() / p).resolve()
     return get_project_root() / value

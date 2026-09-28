@@ -284,15 +284,31 @@ def test_handle_search_by_name_outside_pwd_when_global_on(tmp_path, workspace, i
     assert any("target.txt" in m for m in result[0]["matches"])
 
 
-def test_resolve_tool_path_relative_uses_cwd_when_global_on(workspace, isolated_state):
-    """Global on: relative path resolve theo cwd cua process, khong ghep
-    project root. Trong thuc te watchctx chay o pwd du an nen ket qua
-    tuong duong, nhung ve mat ky thuat day la resolve absolute.
+def test_resolve_tool_path_relative_still_uses_project_root_when_global_on(
+    workspace, isolated_state
+):
+    """Global on: relative path VAN phai neo vao project root (active-root).
+
+    Truoc day relative resolve theo CWD process → sai khi user chon
+    active-root (sub-root) tu Root Bar: stat('.'), tree('.') deu tra
+    base root thay vi active-root.
     """
     isolated_state["global"].write_text("1", encoding="utf-8")
     resolved = root_module.resolve_tool_path("local.txt")
     assert resolved.is_absolute()
-    assert resolved == Path("local.txt").resolve()
+    assert resolved == (workspace / "local.txt").resolve()
+
+
+def test_resolve_tool_path_relative_respects_active_root_when_global_on(workspace, isolated_state):
+    """Global on + relative + active-root != base → neo vao active-root.
+
+    Regression guard cho bug tree khong update khi chon folder con o Root Bar.
+    """
+    active = workspace / "sub"
+    isolated_state["active"].write_text(str(active), encoding="utf-8")
+    isolated_state["global"].write_text("1", encoding="utf-8")
+    resolved = root_module.resolve_tool_path(".")
+    assert resolved == active.resolve()
 
 
 # ============ RPC end-to-end (qua watchctx facade) ============
@@ -373,14 +389,16 @@ def test_resolve_tool_path_package_ignores_cwd(tmp_project, isolated_state):
     assert not str(resolved).startswith(str(tmp_project))
 
 
-def test_resolve_tool_path_project_still_uses_cwd_when_global_on(workspace, isolated_state):
-    """Regression guard: root_kind="project" + global ON van resolve theo CWD.
+def test_resolve_tool_path_project_uses_project_root_when_global_on(workspace, isolated_state):
+    """root_kind="project" + global ON: relative van neo vao project root.
 
-    Fix cho "package" khong duoc lam hong behavior cu cua "project".
+    Fix cho "package" khong duoc lam hong contract cua "project":
+    - absolute → resolve tu do (muc dich Global Access).
+    - relative → neo vao project root (ton trong active-root).
     """
     isolated_state["global"].write_text("1", encoding="utf-8")
     resolved = root_module.resolve_tool_path("local.txt", "project")
-    assert resolved == Path("local.txt").resolve()
+    assert resolved == (workspace / "local.txt").resolve()
 
 
 def test_resolve_within_root_package_base_overrides_global(workspace, isolated_state):
