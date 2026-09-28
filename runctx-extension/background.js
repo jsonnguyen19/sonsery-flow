@@ -77,6 +77,7 @@ chrome.sidePanel
 // ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js
 // và được importScripts() ở đầu file này. Không hardcode lại.
 
+/* exported getSpeedScaledMs */
 async function getSpeedScaledMs(baseMs) {
   try {
     const cfg = self.__RUNCTX_SPEED__;

@@ -13,7 +13,8 @@
 #   - background.js     : RUNCTX_SWITCH_TAB + handleSwitchTab + role subsystem
 #   - popup/tabs.js     : renderRoleStatus + tabRoles storage + listener
 #   - content.js        : RUNCTX_REFRESH_SWITCH + handleSwitchPayload
-#   - payload-watcher   : switch branch + registerSpecialType("switch")
+#   - payload-watcher   : switch branch
+#     (registerSpecialType("switch") is stripped by 08-strip-content-and-plan.sh)
 #
 # Verbatim move from the original monolithic split-community.sh section
 # 5b-bis. No logic change.

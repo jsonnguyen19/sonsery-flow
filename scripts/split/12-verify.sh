@@ -25,9 +25,13 @@ pro_identifiers=(
   'setupRefreshSwitchButton'
   # role subsystem now lives in services/role-manager.js (Pro-only file).
   'normalizeRoleEntry' 'handleTabUrlChange' '__RUNCTX_ROLE__'
-  # registerSpecialType is the plug-in hook used by Pro feature modules;
-  # the Community build must not call it (no special types exist there).
-  'registerSpecialType'
+  # NOTE: registerSpecialType is deliberately NOT listed here. The method
+  # itself lives in the shared services/payload-detector.js (Community ships
+  # it), but the only caller — the "switch" registration in
+  # services/payload-watcher.js — is stripped by 08-strip-content-and-plan.sh.
+  # Without a caller the detector's special-type list stays empty, which is
+  # the desired Community behaviour. Flagging the method name here would be
+  # a false positive.
   # role UI (Pro) — the whole section is stripped from popup.html.
   'setDevBtn' 'setReviewerBtn' 'switchRoleBtn' 'refreshSwitchBtn'
   # git RPC wrappers are Pro-only (project.js) — no Community file may

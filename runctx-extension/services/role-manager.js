@@ -1,3 +1,4 @@
+/* global getSpeedScaledMs */
 // ============================================================
 // ROLE MANAGER — multi-agent Dev/Reviewer role subsystem
 // ============================================================
