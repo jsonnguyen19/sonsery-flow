@@ -1,4 +1,3 @@
-/* global getSpeedScaledMs */
 // ============================================================
 // ROLE MANAGER — multi-agent Dev/Reviewer role subsystem
 // ============================================================
@@ -64,6 +63,29 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, _tab) => {
     console.error("handleTabUrlChange failed:", err)
   );
 });
+
+// ---------- Tab-close cleanup --------------------------------------------
+// handleTabUrlChange only fires on navigation (chrome.tabs.onUpdated), so
+// without this the tabRoles[tabId] entry and the matching tabUrls[role]
+// pointer would leak forever when the user closes a tab. Called by
+// background.js's chrome.tabs.onRemoved listener (shared with the pinned-tab
+// cleanup) via self.__RUNCTX_ROLE__.handleTabRemoved.
+async function handleTabRemoved(tabId) {
+  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
+  const roles = state.tabRoles || {};
+  const urls = state.tabUrls || {};
+  const entry = normalizeRoleEntry(roles[tabId]);
+  if (!entry || !entry.role) return;
+
+  // Only clear tabUrls[role] when it still points at the closed tab's session
+  // URL — otherwise another live tab may legitimately own that role.
+  if (entry.sessionUrl && urls[entry.role] === entry.sessionUrl) {
+    delete urls[entry.role];
+  }
+  delete roles[tabId];
+  await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
+  console.log(`🔓 Cleared ${entry.role} role on tab ${tabId} (tab closed)`);
+}
 
 // ---------- Switch-tab (multi-agent hand-off) ----------------------------
 // Jump to the tab that holds the OTHER role, pin it as the automation target,
@@ -198,7 +220,7 @@ async function handleSwitchTab(target, message) {
       //     that bai am tham -> message khong duoc gui -> switch im lang.
       //   - Delay nay scale theo speedMode; veryFast (factor 0) -> 0 ->
       //     hanh vi nhanh nhu cu (tuong thich nguoc).
-      const postSwitchInjectDelayMs = await getSpeedScaledMs(800);
+      const postSwitchInjectDelayMs = await self.getSpeedScaledMs(800);
       if (postSwitchInjectDelayMs > 0) {
         await new Promise((r) => setTimeout(r, postSwitchInjectDelayMs));
       }
@@ -258,7 +280,7 @@ async function handleSwitchTab(target, message) {
 
       // Auto-send after message injection
       // Scale the delay with the speed setting (normal = 500ms).
-      const switchSendDelayMs = await getSpeedScaledMs(500);
+      const switchSendDelayMs = await self.getSpeedScaledMs(500);
       setTimeout(async () => {
         try {
           await chrome.scripting.executeScript({
@@ -281,6 +303,6 @@ async function handleSwitchTab(target, message) {
   return { ok: true, tabId: targetTabId };
 }
 
-// Expose the switch handler so background.js's RUNCTX_SWITCH_TAB branch can
-// delegate to it without re-declaring the whole function.
-self.__RUNCTX_ROLE__ = { handleSwitchTab, normalizeRoleEntry };
+// Expose the switch handler + tab-removed cleanup so background.js can
+// delegate to them without re-declaring the role logic.
+self.__RUNCTX_ROLE__ = { handleSwitchTab, normalizeRoleEntry, handleTabRemoved };

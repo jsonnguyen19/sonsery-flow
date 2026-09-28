@@ -12,6 +12,29 @@
 # 4 (background.js + payload-watcher part). No logic change.
 # ============================================================
 
+# background.js — drop the Pro-only self.getSpeedScaledMs export + its
+# comment block. getSpeedScaledMs is only referenced cross-file by
+# services/role-manager.js (Pro-only, removed wholesale), so exposing it on
+# `self` is dead code in the Community build and its comment mentions the
+# Pro-only module. The plain `async function getSpeedScaledMs` declaration
+# stays (it may still be used inside background.js itself).
+python3 - "$EXT/background.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+src, n = re.subn(
+    r'\n// Expose for other importScripts modules[\s\S]*?'
+    r'self\.getSpeedScaledMs = getSpeedScaledMs;\n',
+    '\n', src, count=1,
+)
+if n == 0:
+    sys.stderr.write("background.js: self.getSpeedScaledMs export not found\n")
+    sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # background.js — drop the Pro analytics + origin message handlers. The
 # /analytics and /origin endpoints do not exist in the Community bridge
 # (stripped above), so leaving the handlers would proxy to a 404.

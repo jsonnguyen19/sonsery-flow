@@ -77,7 +77,6 @@ chrome.sidePanel
 // ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js
 // và được importScripts() ở đầu file này. Không hardcode lại.
 
-/* exported getSpeedScaledMs */
 async function getSpeedScaledMs(baseMs) {
   try {
     const cfg = self.__RUNCTX_SPEED__;
@@ -89,6 +88,15 @@ async function getSpeedScaledMs(baseMs) {
     return baseMs;
   }
 }
+
+// Expose for other importScripts modules (services/role-manager.js calls this
+// when injecting + auto-sending a message after a switch). Function
+// declarations in importScripts files share the SW global scope, but ESLint
+// analyses each file in isolation and would flag a cross-file reference as
+// `no-undef`. Exposing it on `self` documents the contract and silences the
+// lint rule. The Community split strips the caller (role-manager.js), so the
+// assignment becomes a harmless global in the Community build.
+self.getSpeedScaledMs = getSpeedScaledMs;
 
 async function proxyBridgeRequest(endpoint, options = {}) {
   const doFetch = async () => {
@@ -163,6 +171,12 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     await chrome.storage.local.set({ pinnedTabId: null });
     console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);
   }
+
+  // Role cleanup on tab close lives in services/role-manager.js (Pro-only).
+  // The Community split strips both the module and this call site.
+  self.__RUNCTX_ROLE__
+    ?.handleTabRemoved?.(tabId)
+    .catch((err) => console.error("handleTabRemoved failed:", err));
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

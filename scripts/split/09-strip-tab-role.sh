@@ -226,6 +226,36 @@ if m:
         end += 1
     src = src[:m.start()] + '\n' + src[end:]
 
+# Pass 3 — drop the role-manager reference comment + the handleTabRemoved
+# call inside chrome.tabs.onRemoved. The block is matched with a
+# whitespace-tolerant regex so prettier reformatting (splitting the
+# `self.__RUNCTX_ROLE__` chain across lines) does not break the strip.
+#
+# The call site looks like (post-prettier):
+#
+#   // Role cleanup on tab close lives in services/role-manager.js (Pro-only).
+#   // The Community split strips both the module and this call site.
+#   self.__RUNCTX_ROLE__
+#     ?.handleTabRemoved?.(tabId)
+#     .catch((err) => console.error("handleTabRemoved failed:", err));
+#
+src = re.sub(
+    r'\n\n  // Role cleanup on tab close lives in services/role-manager\.js[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*'
+    r'\s*self\.__RUNCTX_ROLE__[\s\S]*?handleTabRemoved[\s\S]*?;\n',
+    '',
+    src,
+    count=1,
+)
+# Fallback for a lingering one-line comment if the call block was already
+# consumed by an earlier strip pass.
+src = re.sub(
+    r'\n// Role cleanup on tab close lives in services/role-manager\.js[^\n]*\n',
+    '\n',
+    src,
+    count=1,
+)
+
 open(path, "w", encoding="utf-8").write(src)
 PY
 
