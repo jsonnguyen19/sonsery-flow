@@ -7,11 +7,17 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // and pick the latest runctx payload.
 
 const RUNCTX_TOOLS = ["shell", "read", "replace", "write"];
-const RUNCTX_SPECIAL_TYPES = ["switch"];
+
+// Special payload types registered by feature modules (e.g. "switch" from
+// the multi-agent workflow). Modules push their type here at load time, so
+// detection is pluggable and the core detector does not need to know about
+// specific Pro features. The Community split strips the module that
+// registers "switch", leaving this list empty.
+const RUNCTX_SPECIAL_TYPES = [];
 
 function hasRunctxToolDeclaration(payload) {
-  // Check for tool-based payload (including switch)
-  const allTools = [...RUNCTX_TOOLS, "switch"];
+  // Check for tool-based payload (plus any registered special types)
+  const allTools = [...RUNCTX_TOOLS, ...RUNCTX_SPECIAL_TYPES];
   const hasTool = allTools.some((tool) => {
     const jsonToolWithSpace = `"tool": "${tool}"`;
     const jsonToolNoSpace = `"tool":"${tool}"`;
@@ -28,7 +34,8 @@ function hasRunctxToolDeclaration(payload) {
     );
   });
 
-  // Check for special types
+  // Check for "type": "<special>" payloads (e.g. switch). Empty when no
+  // module registered a special type — the some() below then returns false.
   const hasSpecial = RUNCTX_SPECIAL_TYPES.some((type) => {
     const jsonTypeWithSpace = `"type": "${type}"`;
     const jsonTypeNoSpace = `"type":"${type}"`;
@@ -255,4 +262,13 @@ window.__RUNCTX__.PayloadDetector = {
   getCodeBlocks,
   getPayloadId,
   getLastPayloadBlock,
+
+  // Feature modules (e.g. the multi-agent switch workflow) call this at load
+  // time to register their payload type so detection picks it up. The
+  // Community split removes the caller, leaving the list empty.
+  registerSpecialType(type) {
+    if (typeof type === "string" && type && !RUNCTX_SPECIAL_TYPES.includes(type)) {
+      RUNCTX_SPECIAL_TYPES.push(type);
+    }
+  },
 };

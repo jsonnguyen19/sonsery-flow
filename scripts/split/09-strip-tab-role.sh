@@ -14,7 +14,7 @@
 #   - popup/tabs.js     : renderRoleStatus + tabRoles storage + listener
 #   - content.js        : RUNCTX_REFRESH_SWITCH + handleSwitchPayload
 #   - payload-watcher   : switch branch
-#   - payload-detector  : RUNCTX_SPECIAL_TYPES + switch tool
+#     (registerSpecialType("switch") is stripped by 08-strip-content-and-plan.sh)
 #
 # Verbatim move from the original monolithic split-community.sh section
 # 5b-bis. No logic change.
@@ -168,13 +168,16 @@ src = re.sub(r'\n\s*//\s*- popup/roles\.js\s*\([^)]*\)\n', '\n', src)
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# background.js — drop the RUNCTX_SWITCH_TAB branch + handleSwitchTab().
-# Also drop the entire tab-role auto-unset subsystem (roles are Pro-only):
-#   - normalizeRoleEntry()
-#   - handleTabUrlChange()
-#   - chrome.tabs.onUpdated listener (only served handleTabUrlChange)
-#   - the role-cleanup half of chrome.tabs.onRemoved
-# The pinned-tab cleanup half of onRemoved stays (Pin is a Community feature).
+# background.js — drop the role subsystem wiring:
+#   - importScripts("services/role-manager.js") — the whole Pro file is
+#     removed from the Community build (03-copy-extension.sh).
+#   - the RUNCTX_SWITCH_TAB branch in the onMessage listener (it delegates
+#     to self.__RUNCTX_ROLE__.handleSwitchTab, which no longer exists).
+#
+# All the actual role logic (normalizeRoleEntry / handleTabUrlChange /
+# handleSwitchTab / the chrome.tabs.onUpdated listener) lives in
+# services/role-manager.js, which is deleted wholesale — no in-place strip
+# of background.js is needed for those functions anymore.
 python3 - "$EXT/background.js" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -204,7 +207,14 @@ def walk_balanced(text, start_idx_of_open_brace):
         i += 1
     return len(text)
 
-# Pass 1 — strip the RUNCTX_SWITCH_TAB branch inside the onMessage listener.
+# Pass 1 — drop the importScripts("services/role-manager.js") line plus
+# its leading comment block.
+src = re.sub(
+    r'\n(?://[^\n]*\n)+[ \t]*importScripts\("services/role-manager\.js"\);\n',
+    '\n', src, count=1,
+)
+
+# Pass 2 — strip the RUNCTX_SWITCH_TAB branch inside the onMessage listener.
 pat = re.compile(
     r'\n\s*if \(message\?\.type === "RUNCTX_SWITCH_TAB"\) \s*\{'
 )
@@ -216,94 +226,35 @@ if m:
         end += 1
     src = src[:m.start()] + '\n' + src[end:]
 
-# Pass 2 — strip the handleSwitchTab function itself. We anchor on the
-# top-level `}` at column 0 (Prettier format) because a full brace walk can
-# be fooled by `}` inside template literals such as
-# `\`Target tab ${targetTabId} no longer exists.\``.
-pat = re.compile(r'^async function handleSwitchTab\s*\([^)]*\)\s*\{', re.MULTILINE)
-m = pat.search(src)
-if m:
-    end_m = re.search(r'\n\}\n(?=\S|\n)', src[m.start():])
-    if end_m:
-        end = m.start() + end_m.end()
-        src = src[:m.start()] + src[end:]
-
-# Pass 3 — strip the ROLE subsystem from background.js (roles are Pro-only).
+# Pass 3 — drop the role-manager reference comment + the handleTabRemoved
+# call inside chrome.tabs.onRemoved. The block is matched with a
+# whitespace-tolerant regex so prettier reformatting (splitting the
+# `self.__RUNCTX_ROLE__` chain across lines) does not break the strip.
 #
-# Removes: normalizeRoleEntry(), handleTabUrlChange(), the banner comment,
-# and the chrome.tabs.onUpdated listener (it only called handleTabUrlChange).
-# The chrome.tabs.onRemoved listener is rewritten in a second pass below to
-# keep only the pinned-tab cleanup half (Pin is a Community feature).
-
-def strip_function(text, name, is_async=False):
-    prefix = "async function " if is_async else "function "
-    pat = re.compile(
-        re.escape(prefix) + re.escape(name) + r'\s*\([^)]*\)\s*\{',
-        re.MULTILINE,
-    )
-    m = pat.search(text)
-    if not m:
-        return text, False
-    end_m = re.search(r'\n\}\n(?=\S|\n)', text[m.start():])
-    if not end_m:
-        return text, False
-    end = m.start() + end_m.end()
-    return text[:m.start()] + text[end:], True
-
-src, _ = strip_function(src, "normalizeRoleEntry")
-src, _ = strip_function(src, "handleTabUrlChange", is_async=True)
-
-# Drop the banner comment that only described the auto-unset subsystem.
+# The call site looks like (post-prettier):
+#
+#   // Role cleanup on tab close lives in services/role-manager.js (Pro-only).
+#   // The Community split strips both the module and this call site.
+#   self.__RUNCTX_ROLE__
+#     ?.handleTabRemoved?.(tabId)
+#     .catch((err) => console.error("handleTabRemoved failed:", err));
+#
 src = re.sub(
-    r'\n// =+\n// TAB ROLE - AUTO UNSET ON SESSION CHANGE\n// =+\n(?:\s*//[^\n]*\n)*',
-    '\n', src,
+    r'\n\n  // Role cleanup on tab close lives in services/role-manager\.js[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*'
+    r'\s*self\.__RUNCTX_ROLE__[\s\S]*?handleTabRemoved[\s\S]*?;\n',
+    '',
+    src,
+    count=1,
 )
-
-# Drop the chrome.tabs.onUpdated listener (it only called handleTabUrlChange).
+# Fallback for a lingering one-line comment if the call block was already
+# consumed by an earlier strip pass.
 src = re.sub(
-    r'\nchrome\.tabs\.onUpdated\.addListener\(\([^)]*\) => \{.*?\n\}\);\n',
-    '\n', src, count=1, flags=re.DOTALL,
+    r'\n// Role cleanup on tab close lives in services/role-manager\.js[^\n]*\n',
+    '\n',
+    src,
+    count=1,
 )
-
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# background.js — rewrite chrome.tabs.onRemoved so it only cleans up the
-# pinned tab + the persisted processed-payload queue. The role cleanup half
-# referenced tabRoles/tabUrls (Pro-only) and is dropped here.
-python3 - "$EXT/background.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-
-pat = re.compile(
-    r'\nchrome\.tabs\.onRemoved\.addListener\(async \(tabId\) => \{.*?\n\}\);\n',
-    re.DOTALL,
-)
-m = pat.search(src)
-if m:
-    new_body = (
-        '\nchrome.tabs.onRemoved.addListener(async (tabId) => {\n'
-        '  // Cleanup persisted processed-payload queue cho tab vừa đóng.\n'
-        '  // Queue này do content script ghi (`processedPayloadKeys_<tabId>`).\n'
-        '  // Xóa ở đây để tránh leak storage + tránh va chạm nếu Chrome tái sử dụng\n'
-        '  // tabId cho tab mới (khi đó queue cũ sẽ khiến tab mới skip nhầm payload).\n'
-        '  try {\n'
-        '    await chrome.storage.local.remove(`processedPayloadKeys_${tabId}`);\n'
-        '  } catch {\n'
-        '    // storage fail — bỏ qua, không nghiêm trọng.\n'
-        '  }\n'
-        '\n'
-        '  // Nếu tab vừa đóng là tab đang được extension ghim (pinnedTabId) -> xoá\n'
-        '  // để automation không còn target tới tab đã chết.\n'
-        '  const state = await chrome.storage.local.get(["pinnedTabId"]);\n'
-        '  if (state.pinnedTabId === tabId) {\n'
-        '    await chrome.storage.local.set({ pinnedTabId: null });\n'
-        '    console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);\n'
-        '  }\n'
-        '});\n'
-    )
-    src = src[:m.start()] + new_body + src[m.end():]
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -454,47 +405,12 @@ if n == 0:
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# services/payload-detector.js — drop RUNCTX_SPECIAL_TYPES + special check,
-# and remove "switch" from the tool list scan.
-python3 - "$EXT/services/payload-detector.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-
-src = re.sub(r'\nconst RUNCTX_SPECIAL_TYPES = \[[^\]]*\];\n', '\n', src)
-
-src = re.sub(
-    r'const allTools = \[\.\.\.RUNCTX_TOOLS, "switch"\];',
-    'const allTools = RUNCTX_TOOLS;',
-    src,
-)
-
-pattern = re.compile(
-    r'\n[ \t]*// Check for special types.*?'
-    r'\n[ \t]*const hasSpecial = RUNCTX_SPECIAL_TYPES\.some\(\(type\) => \{.*?'
-    # The closing pattern must match `});` (close arrow fn body + some call
-    # + statement semicolon), NOT `};` — a bare `};` does not exist in the
-    # upstream file and would make the regex over-shoot into the next
-    # function, eating large chunks of the file.
-    r'\n[ \t]*\}\);\n',
-    re.DOTALL,
-)
-src, n = pattern.subn('\n', src, count=1)
-if n == 0:
-    sys.stderr.write(
-        "payload-detector.js: hasSpecial block pattern not found\n"
-    )
-    sys.exit(1)
-
-src = re.sub(r'return hasTool \|\| hasSpecial;', 'return hasTool;', src)
-
-# Tidy: the tool-declaration comment no longer needs the switch caveat.
-src = src.replace(
-    "// Check for tool-based payload (including switch)",
-    "// Check for tool-based payload",
-)
-open(path, "w", encoding="utf-8").write(src)
-PY
+# services/payload-detector.js — nothing to strip.
+#
+# The detector's special-type list (`RUNCTX_SPECIAL_TYPES`) is populated at
+# runtime via `registerSpecialType()`. The Community build strips the caller
+# (services/payload-watcher.js — see 08-strip-content-and-plan.sh), so the
+# list stays empty on its own. No in-place strip of the detector is needed.
 
 # services/rpc-client.js — drop all git / git_write / setGitRoot wrappers.
 python3 - "$EXT/services/rpc-client.js" <<'PY'

@@ -156,43 +156,6 @@ if grep -q '<script>' "$EXT/popup.html"; then
   echo "warning: inline <script> found in $EXT/popup.html — MV3 CSP will block it" >&2
 fi
 
-# popup.html — strip the License UI section (Pro-only, references
-# services/license.js which is not shipped in Community).
-python3 - "$EXT/popup.html" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-# The License section is a <div class="section-divider"> containing the
-# section header 'License'. Match with a whitespace-tolerant regex so
-# prettier reformatting cannot break the strip (indent-agnostic).
-m = re.search(
-    r'[ \t]*<div class="section-divider">\s*<div class="section-header">License</div>',
-    src,
-)
-if m:
-    # Match starts at the section-divider opening <div>; walk forward to its
-    # balanced </div> using a depth counter.
-    start = m.start()
-    i = src.find(">", start) + 1
-    depth = 1
-    while i < len(src) and depth > 0:
-        nxt_open = src.find("<div", i)
-        nxt_close = src.find("</div>", i)
-        if nxt_close == -1:
-            break
-        if nxt_open != -1 and nxt_open < nxt_close:
-            depth += 1
-            i = nxt_open + 4
-        else:
-            depth -= 1
-            i = nxt_close + 6
-    end = i
-    if src[end:end+1] == "\n":
-        end += 1
-    src = src[:start] + src[end:]
-open(path, "w", encoding="utf-8").write(src)
-PY
-
 # popup.html — strip the Mobile Remote section + its script/css tags.
 python3 - "$EXT/popup.html" <<'PY'
 import re, sys

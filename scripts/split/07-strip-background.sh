@@ -4,12 +4,36 @@
 # ============================================================
 # Step 8 of the split pipeline. Removes Pro-only subsystems from
 # background.js (analytics handlers, sub-run handlers, chat-fetch,
-# mobile-bridge, importScripts license line, roles/switch, DeepSeek chat
-# scrape) + the payload-watcher analytics/rejection/diff-preview wiring.
+# mobile-bridge, DeepSeek chat scrape) + the payload-watcher
+# analytics/rejection/diff-preview wiring. The role/switch subsystem lives
+# in services/role-manager.js and is stripped in 09-strip-tab-role.sh.
 #
 # Verbatim move from the original monolithic split-community.sh section
 # 4 (background.js + payload-watcher part). No logic change.
 # ============================================================
+
+# background.js — drop the Pro-only self.getSpeedScaledMs export + its
+# comment block. getSpeedScaledMs is only referenced cross-file by
+# services/role-manager.js (Pro-only, removed wholesale), so exposing it on
+# `self` is dead code in the Community build and its comment mentions the
+# Pro-only module. The plain `async function getSpeedScaledMs` declaration
+# stays (it may still be used inside background.js itself).
+python3 - "$EXT/background.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+src, n = re.subn(
+    r'\n// Expose for other importScripts modules[\s\S]*?'
+    r'self\.getSpeedScaledMs = getSpeedScaledMs;\n',
+    '\n', src, count=1,
+)
+if n == 0:
+    sys.stderr.write("background.js: self.getSpeedScaledMs export not found\n")
+    sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
 
 # background.js — drop the Pro analytics + origin message handlers. The
 # /analytics and /origin endpoints do not exist in the Community bridge

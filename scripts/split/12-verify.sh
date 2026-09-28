@@ -15,14 +15,23 @@
 # strip. This turns silent regressions into an explicit build error.
 EXT_JS="$EXT"
 pro_identifiers=(
-  'DiffPreviewModal' 'diffPreviewModal' 'setupLicenseUI' 'renderLicenseStatus'
-  'licenseStatus' 'LemonSqueezy' 'MentionController' 'MentionRpcBridge'
+  'DiffPreviewModal' 'diffPreviewModal'
+  'MentionController' 'MentionRpcBridge'
   'DEV_CONTENT' 'REVIEWER_CONTENT' 'TODO_TASK_CONTENT' 'PAYLOAD_SKILL_CONTENT'
   'E2E_CRUD_SKILL_CONTENT' 'E2E_SWITCH_AGENTS_CONTENT'
   # switch multi-agent (Pro) — nothing in Community may reference these.
   'RUNCTX_SWITCH_TAB' 'handleSwitchTab' 'handleSwitchPayload'
   'RUNCTX_REFRESH_SWITCH' 'setupRoleButtons' 'setupSwitchRoleButton'
-  'setupRefreshSwitchButton' 'RUNCTX_SPECIAL_TYPES'
+  'setupRefreshSwitchButton'
+  # role subsystem now lives in services/role-manager.js (Pro-only file).
+  'normalizeRoleEntry' 'handleTabUrlChange' '__RUNCTX_ROLE__'
+  # NOTE: registerSpecialType is deliberately NOT listed here. The method
+  # itself lives in the shared services/payload-detector.js (Community ships
+  # it), but the only caller — the "switch" registration in
+  # services/payload-watcher.js — is stripped by 08-strip-content-and-plan.sh.
+  # Without a caller the detector's special-type list stays empty, which is
+  # the desired Community behaviour. Flagging the method name here would be
+  # a false positive.
   # role UI (Pro) — the whole section is stripped from popup.html.
   'setDevBtn' 'setReviewerBtn' 'switchRoleBtn' 'refreshSwitchBtn'
   # git RPC wrappers are Pro-only (project.js) — no Community file may
@@ -58,26 +67,14 @@ for id in "${pro_identifiers[@]}"; do
   fi
 done
 
-# Explicit check: the Community build must NOT contain a legacy 'free' string
-# in runtime files. The only allowed exception is popup/plan-init.js, which
-# deliberately keeps the 'free' literal to migrate older installs. Test files
-# under services/__tests__/ are also allowed to reference 'free' to lock the
-# legacy-value behavior.
-free_hits=$(grep -rl '"free"\|\x27free\x27' "$EXT_JS" --include='*.js' --include='*.html' 2>/dev/null \
-  | grep -v '/services/__tests__/' \
-  | grep -v '/popup/plan-init\.js$' \
-  || true)
-if [[ -n "$free_hits" ]]; then
-  violations+="  - legacy 'free' string still present -> $free_hits"$"\n"
-fi
 # Also fail if any Pro-only file slipped through.
 pro_files=(
   "$EXT_JS/popup/project.js" "$EXT_JS/popup/terminal.js" "$EXT_JS/popup/chat.js"
   "$EXT_JS/popup/skills.js" "$EXT_JS/popup/skill-editor.js" "$EXT_JS/popup/skill-store.js"
   "$EXT_JS/popup/skills-io.js" "$EXT_JS/popup/prompts.js.bak"
   "$EXT_JS/popup/roles.js" "$EXT_JS/popup/roles.css"
-  "$EXT_JS/services/license.js" "$EXT_JS/services/license-check.js"
   "$EXT_JS/services/diff-preview-modal.js"
+  "$EXT_JS/services/role-manager.js"
   "$EXT_JS/utils/diff.js"
   # Stats analytics (Pro sub-tabs + export/reset) must not ship.
   "$EXT_JS/popup/stats.js" "$EXT_JS/popup/stats-analytics.css"
@@ -94,10 +91,9 @@ if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
 fi
 
-# Brand asset sanity: Community must ship the plain logo + brand-init.js
-# + the original toolbar icon, and must NOT reference the Pro logo asset
-# anywhere in the shipped tree.
-for f in "$EXT_JS/assets/logo.svg" "$EXT_JS/popup/brand-init.js" "$EXT_JS/icons/48.png"; do
+# Brand asset sanity: Community must ship the plain logo + the original
+# toolbar icon. The Pro logo asset (logo-pro.svg) is not shipped.
+for f in "$EXT_JS/assets/logo.svg" "$EXT_JS/icons/48.png"; do
   if [[ ! -f "$f" ]]; then
     violations+="  - missing Community brand file: $f"$"\n"
   fi

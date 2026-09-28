@@ -1,81 +1,104 @@
 # 5. Checklist — implement theo thứ tự
 
 > **Cụm tài liệu:** `split-*`. File này là checklist các bước implement.
-> P0-1..P0-10 đã xong. P1/P2 còn lại.
+> P0/P0b (bản monolithic cũ) đã bị **xoá bỏ và thay bằng kiến trúc
+> build-time split** — xem "Quyết định kiến trúc" bên dưới.
 >
 > Đọc `split-0-overview.md` trước để hiểu bối cảnh.
 
 ---
 
-## 10. Checklist implement
+## 10. Quyết định kiến trúc
 
-### P0 — Đã hoàn thành
+**Pro repo là bản Pro — ship đầy đủ tính năng, không có runtime plan gate.**
+Sự tách biệt Community/Pro được xử lý **hoàn toàn ở build time** bởi
+`scripts/split-community.sh`.
 
-- [x] **P0-1** Sửa `popup/features.js` — thêm `window.__RUNCTX_PLAN__`
-- [x] **P0-2** Sửa `popup/tabs.js` — thêm `_applyPlanGate()` + `shouldRemoveTab()`,
-      thay `_applyChatFeatureFlag()`
-- [x] **P0-3** Sửa `adapters/index.js` — thêm `_COMMUNITY_ADAPTERS` whitelist
-      (ban đầu tên `_FREE_ADAPTERS`, đã rename ở P0b-4)
-- [x] **P0-4** Tạo `services/license.js` — content script API
-- [x] **P0-5** Tạo `services/license-check.js` (Pro, service-worker logic) +
-      `background.js` chỉ còn 1 dòng `importScripts("services/license-check.js")`
-      để Community repo strip dễ. Xem `split-4-rules.md` rule 1.
-- [x] **P0-6** Thêm `popup/plan-init.js` (KHÔNG inline script — MV3 CSP
-      cấm inline) load qua `<script src>` ngay sau `popup/features.js`. File
-      này đọc `chrome.storage.local.currentPlan`, fallback `'community'`
-      (ban đầu `'free'`, đã rename ở P0b-3) khi storage trống, phơi
-      `window.__RUNCTX_PLAN_READY__` (Promise) để `popup.js` await trước
-      `setupTabs()`. Xem `split-4-rules.md` rule 6, 7.
-- [x] **P0-7** Sửa `popup.html` + `popup/settings.js` — thêm License UI
-- [x] **P0-8** Sửa `manifest.json` — thêm `services/license.js` vào content scripts
-- [x] **P0-9** Tạo `scripts/split-community.sh` — build Community repo từ Pro repo
-- [x] **P0-10** Tạo `scripts/sync-community.sh` — sync fix Pro → Community repo
-- [x] **P0-11** Thêm `content-marker.js` — set `__RUNCTX_IS_CONTENT_SCRIPT__`
-      đầu tiên trong content script (fix race plan gate)
-- [x] **P0-12** Rename `split-free.sh`/`sync-free.sh` →
-      `split-community.sh`/`sync-community.sh` + thêm `pnpm` scripts
-- [x] **P0-13** Mở rộng Community: 4 adapter (chatgpt/claude/gemini/deepseek)
+Lý do bỏ runtime plan gate:
 
-### P0b — Hardening split (đã xong)
+- Đã có `split-community.sh` tách ra repo Community riêng → 2 đối tượng
+  user ở 2 repo khác nhau, không có ai "switch plan" trong 1 build.
+- Plan gate + license check là di sản monolithic (khi 1 build phục vụ cả
+  2 plan). Giờ thừa, chỉ gây rối logic (2 tầng gate: plan × feature flag).
+- Feature flag dev (`window.__RUNCTX_FLAGS__`, vd `chatTab`) vẫn giữ —
+  độc lập với Community/Pro, chỉ để unplug tạm một tính năng.
 
-- [x] **P0b-1** Chuyển `popup/roles.js` + `roles.css` từ Community sang
-      Pro. Switch multi-agent (Dev ↔ Reviewer) là tính năng Pro 100%.
-- [x] **P0b-2** Chuyển `utils/diff.js` từ Community sang Pro (chỉ phục vụ
-      Project tab diff preview).
-- [x] **P0b-3** Rename plan value `'free'` → `'community'` toàn bộ. Thêm
-      migration trong `popup/plan-init.js` đọc legacy `'free'`.
-- [x] **P0b-4** Rename `_FREE_ADAPTERS` → `_COMMUNITY_ADAPTERS`,
-      `FREE_TABS` → `COMMUNITY_TABS`.
-- [x] **P0b-5** Mở rộng `split-community.sh` strip switch-related code khỏi
-      payload-detector / payload-watcher / background / content / actions.
-- [x] **P0b-6** Strip git wrappers khỏi `services/rpc-client.js`.
-- [x] **P0b-7** Cập nhật `plan-gate.test.js` theo tên hằng mới +
-      test legacy `'free'`.
+---
 
-### P1 — Chưa làm (khi launch Pro)
+## 11. Trạng thái hiện tại
 
-- [ ] **P1** Setup LemonSqueezy product + webhook
-- [ ] **P1** Test end-to-end: Community (4 tab, 4 adapter) → nhập key → Pro
-      (8 tab, 13 adapter)
-- [ ] **P1** Test offline grace 14 ngày
-- [ ] **P1** Test key invalid → downgrade Community
-- [ ] **P1** Generalize mobile remote cho chatgpt/claude (hiện hardcode DeepSeek)
+### Đã xong — Bỏ runtime plan gate
+
+- [x] **A-1** Xoá `popup/plan-init.js` (hydrate plan từ storage).
+- [x] **A-2** Xoá `popup/brand-init.js` (swap logo theo plan).
+- [x] **A-3** Xoá `services/license.js` (content script API cho license).
+- [x] **A-4** Xoá `services/license-check.js` (service worker license logic).
+- [x] **A-5** Xoá `services/__tests__/plan-gate.test.js`.
+- [x] **A-6** `popup/features.js` — bỏ `window.__RUNCTX_PLAN__`, chỉ còn
+      `window.__RUNCTX_FLAGS__ = { chatTab: false }`.
+- [x] **A-7** `popup/tabs.js` — bỏ `COMMUNITY_TABS`, `shouldRemoveTab`,
+      `_applyPlanGate`. Thay bằng `_applyChatFeatureFlag()` chỉ lo Chat.
+- [x] **A-8** `adapters/index.js` — bỏ `_COMMUNITY_ADAPTERS`,
+      `_computeVisibleAdapters`. `_getVisibleAdapters()` trả `AppAdapters` thẳng.
+- [x] **A-9** `popup.js` — bỏ await `__RUNCTX_PLAN_READY__`, gọi `setupTabs()`
+      thẳng; bỏ `setupLicenseUI()`.
+- [x] **A-10** `popup/settings.js` — xoá License UI (`setupLicenseUI`,
+      `renderLicenseStatus`, exports).
+- [x] **A-11** `popup.html` — bỏ `<script>` plan-init/brand-init, xoá block
+      License section.
+- [x] **A-12** `background.js` — bỏ `importScripts("services/license-check.js")`.
+- [x] **A-13** `manifest.json` — bỏ `services/license.js` khỏi content_scripts.
+
+### Đã xong — Dọn split pipeline
+
+- [x] **B-1** Xoá `scripts/split/11-features-plan.sh`.
+- [x] **B-2** `split-community.sh` — bỏ `run_module 11-features-plan.sh`.
+- [x] **B-3** `03-copy-extension.sh` — bỏ `rm` file license + license-check.
+- [x] **B-4** `04-strip-popup-html.sh` — bỏ đoạn strip License section.
+- [x] **B-5** `05-strip-actions.sh` — bỏ đoạn strip License UI + brand-init.js.
+- [x] **B-6** `06-strip-manifest-and-adapters.sh` — bỏ `services/license.js`
+      khỏi `pro_js`.
+- [x] **B-7** `08-strip-content-and-plan.sh` — bỏ đoạn strip plan comment +
+      license importScripts.
+- [x] **B-8** `12-verify.sh` — bỏ identifier plan/license khỏi verify list.
+- [x] **B-9** `scripts/split/README.md` — bỏ mục module 11.
+- [x] **B-10** Pipeline chạy end-to-end OK vào staging tmp (`bash
+      scripts/split-community.sh /tmp/...` → exit 0).
+
+### Đã xong — Cập nhật docs
+
+- [x] **C-1** `split-0-overview.md` — §2, §3.2, bảng §1 (Chat tab).
+- [x] **C-2** `split-1-file-classification.md` — bỏ plan-init/brand-init/
+      license khỏi bảng.
+- [x] **C-3** `split-4-rules.md` — viết lại (bỏ rule plan-gate/license, giữ
+      rule regex-strip + content-marker).
+- [x] **C-4** `split-5-checklist.md` — file này.
+- [x] **C-5** `split-2-storage-and-pricing.md` — sửa §6 (bỏ `currentPlan`,
+      giữ `license` cho tương lai).
+- [x] **C-6** `split-3-workflow.md` — bỏ nhắc plan-gate/license nếu có.
+
+### P1 — Chưa làm (khi relaunch Pro)
+
+- [ ] **P1** License subsystem mới — verify ownership (max 3 máy) + UI
+      activate/deactivate trong Settings, **không** set plan (Pro repo là
+      Pro, key invalid → hiện warning / chặn dùng, không downgrade).
+- [ ] **P1** Setup LemonSqueezy product + webhook.
+- [ ] **P1** Test offline grace 14 ngày.
+- [ ] **P1** Generalize mobile remote cho chatgpt/claude (hiện hardcode DeepSeek).
 
 ### P2 — Chưa làm (public launch)
 
 - [ ] **P2** Tạo repo `sonsery-flow-community` public (MIT) — chạy
-      `pnpm split:community` (xem `split-3-workflow.md`)
-- [ ] **P2** Landing page + README badge
-- [ ] **P2** GitHub Action auto-sync Pro → Community (optional)
+      `pnpm split:community` (xem `split-3-workflow.md`).
+- [ ] **P2** Landing page + README badge.
+- [ ] **P2** GitHub Action auto-sync Pro → Community (optional).
 - [ ] **P2** Refactor `payload-detector.js` để tách special-types check ra
       hook riêng (thay vì strip bằng regex trong script). Hiện tại strip
       regex đủ dùng; refactor khi có thời gian.
 - [ ] **P2** Refactor `background.js` để tách role subsystem ra file riêng
-      (`services/role-manager.js`) — hiện tại script strip nguyên block. Điều
-      này sẽ làm cho split sạch hơn (không phải regex strip function).
+      (`services/role-manager.js`) — hiện tại script strip nguyên block.
+      Điều này sẽ làm cho split sạch hơn (không phải regex strip function).
 
 ---
 
 ## Đọc lại
-
-→ `split-0-overview.md` — nếu cần ôn bối cảnh tổng thể.

@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # ============================================================
-# split/08-strip-content-and-plan.sh — content.js + plan + shared comments.
+# split/08-strip-content-and-plan.sh — content.js + shared comments.
 # ============================================================
 # Step 9 of the split pipeline. Strips the @MENTION block from
-# content.js, the dev/reviewer branch from actions-inject.js, the
-# license importScripts line from background.js, and neutralizes the
-# plan/license comments in the shared Community files.
+# content.js, the dev/reviewer branch from actions-inject.js, and
+# neutralizes the Pro-only comments in the shared Community files.
 #
 # Verbatim move from the original monolithic split-community.sh section
-# 4 (content + plan + shared-comment part). No logic change.
+# 4 (content + shared-comment part). No logic change.
 # ============================================================
 
 # Shared Community files — strip references to internal docs (docs/split-*.md)
 # that are NOT shipped in the Community repo (docs/ folder is Pro-only).
-python3 - "$EXT/background.js" "$EXT/adapters/index.js" "$EXT/content-marker.js" "$EXT/popup/plan-init.js" <<'PY'
+python3 - "$EXT/background.js" "$EXT/adapters/index.js" "$EXT/content-marker.js" <<'PY'
 import os, re, sys
 for path in sys.argv[1:]:
     if not os.path.exists(path):
@@ -40,68 +39,6 @@ src = src.replace(
     '  // Dung cho analytics attribution: payload copy tu tab AI nao.\n',
     '  // Tra role hien tai cua adapter dang active (neu co).\n',
 )
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# popup/features.js — collapse the Pro-aware banner comment into a
-# shorter Community-appropriate one that describes the plan mechanism
-# without leaking Pro/license details.
-python3 - "$EXT/popup/features.js" <<'PY'
-import sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-
-new_header = (
-    "// ============================================================\n"
-    "// FEATURE FLAGS\n"
-    "// ============================================================\n"
-    "// Central place to \"unplug\" features without deleting code.\n"
-    "// Flip a flag to true to re-enable the feature fully.\n"
-    "//\n"
-    "// PLAN\n"
-    "// ----\n"
-    "// `window.__RUNCTX_PLAN__` is the single source of truth for the plan.\n"
-    "// It is hydrated from chrome.storage.local.currentPlan by\n"
-    "// popup/plan-init.js before any plan-gated UI is rendered.\n"
-    "//\n"
-    "// Default is 'community'. A Pro license activated via Settings flips it\n"
-    "// to 'pro' and the popup reloads with the full UI.\n"
-    "//\n"
-    "// Quick toggle for dev/test (DevTools console of the popup):\n"
-    "//   chrome.storage.local.set({ currentPlan: \"pro\"       }, () => location.reload());\n"
-    "//   chrome.storage.local.set({ currentPlan: \"community\" }, () => location.reload());\n"
-    "//   chrome.storage.local.remove(\"currentPlan\",             () => location.reload());\n"
-    "// --------------------------------------------------------------------\n"
-)
-
-idx = src.find("window.__RUNCTX_PLAN__ = ")
-if idx != -1:
-    src = new_header + "\n" + src[idx:]
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# popup/plan-init.js — trim the license-specific comment in the storage
-# callback into a short, Community-neutral note. The upstream comment block
-# ends with "See docs/split-4-rules.md rule 8." — the docs/split-* strip
-# above already removed that line, leaving a dangling "See". This pass
-# rewrites the whole block cleanly.
-python3 - "$EXT/popup/plan-init.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-src = re.sub(
-    r'\n\s*// No stored plan: default to \'community\'[^\n]*\n(?:\s*//[^\n]*\n)*',
-    "\n        // No stored plan: default to 'community'.\n",
-    src,
-)
-src = re.sub(
-    r'\n\s*// No stored plan: default to \'free\'[^\n]*\n(?:\s*//[^\n]*\n)*',
-    "\n        // No stored plan: default to 'community'.\n",
-    src,
-)
-# Safety net: collapse a dangling "See\n" line left by the docs/split-*.md
-# strip above (upstream comment ended with "See docs/split-4-rules.md rule 8.").
-src = re.sub(r'\n\s*// See\s*\n', '\n', src)
 open(path, "w", encoding="utf-8").write(src)
 PY
 
@@ -208,6 +145,29 @@ src = re.sub(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# services/payload-watcher.js — drop the registerSpecialType("switch")
+# line. The "switch" payload type belongs to the multi-agent workflow
+# (Pro-only). Removing this registration leaves the detector's special-type
+# list empty, which is the desired Community behaviour.
+python3 - "$EXT/services/payload-watcher.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+# Drop the comment block + the registerSpecialType call.
+src, n = re.subn(
+    r'\n// Register the "switch" payload type[\s\S]*?registerSpecialType\?\.\("switch"\);\n',
+    '\n',
+    src,
+    count=1,
+)
+if n == 0:
+    sys.stderr.write(
+        "payload-watcher.js: registerSpecialType('switch') line not found\n"
+    )
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # content.js — drop the @MENTION init block (Pro feature: mention/ is
 # removed from Community, so the IIFE would spam "core.js not loaded" warnings).
 python3 - "$EXT/content.js" <<'PY'
@@ -242,27 +202,5 @@ if m:
         if src[j:j+1] == "\n":
             j += 1
         src = src[:start] + src[j:]
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# background.js — drop the Pro license importScripts line. Match the
-# banner comment (3 lines) + the importScripts call with whitespace-tolerant
-# patterns, so it survives future edits to the comment wording.
-python3 - "$EXT/background.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-# Remove any leading comment block that ends with the importScripts call.
-# The comment block is 3 lines on the current Pro source, but we tolerate
-# a variable number of comment lines.
-pattern = re.compile(
-    r'\n(?://[^\n]*\n)+[ \t]*importScripts\("services/license-check\.js"\);\n',
-)
-src, n = pattern.subn('\n', src, count=1)
-if n == 0:
-    sys.stderr.write(
-        "background.js: importScripts('services/license-check.js') not found\n"
-    )
-    sys.exit(1)
 open(path, "w", encoding="utf-8").write(src)
 PY

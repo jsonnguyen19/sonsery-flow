@@ -30,7 +30,7 @@ Trạng thái: CHỐT — đang chạy production.
 | Tab Settings | ✅ | ✅ |
 | Tab Project | ❌ | ✅ |
 | Tab Terminal | ❌ | ✅ |
-| Tab Chat | ❌ (đang flag off cả Pro) | ✅ (khi bật lại) |
+| Tab Chat | ❌ (Pro cũng flag off — dev flag `chatTab`) | ✅ (khi bật flag `chatTab`) |
 | Tab Skills | ❌ | ✅ |
 | Multi-agent Dev↔Reviewer (switch) | ❌ | ✅ |
 | Diff preview | ❌ | ✅ |
@@ -47,17 +47,15 @@ Pro = UI đầy đủ + safety + đa AI. Ai thấy hợp → tự nguyện nâng
 
 ## 2. Hiện trạng code
 
-Repo Pro là **monolithic**: tất cả code Community + Pro nằm chung, phân biệt
-bằng `window.__RUNCTX_PLAN__` đọc từ `chrome.storage.local.currentPlan`.
+Repo Pro là **bản Pro**, ship đầy đủ tính năng — **không có runtime plan
+gate**. Sự tách biệt Community/Pro được xử lý **hoàn toàn ở build time** bởi
+`scripts/split-community.sh`.
 
 - `runctx-extension/manifest.json` — khai báo **tất cả 13 host** + 13 adapter.
 - `popup.html` — chứa **tất cả 8 tab**.
-- `popup/features.js` — định nghĩa `window.__RUNCTX_PLAN__` default (`'pro'`
-trong Pro repo, `'free'` trong Community repo).
-- `popup/plan-init.js` — hydrate plan từ storage trước khi setupTabs().
-- `popup/tabs.js` — `_applyPlanGate()` xoá tab Pro khi plan Free.
-- `adapters/index.js` — `_FREE_ADAPTERS` whitelist + `_computeVisibleAdapters()`.
-- `services/license.js` + `services/license-check.js` — license subsystem.
+- `popup/features.js` — chỉ còn `window.__RUNCTX_FLAGS__` (dev feature flags).
+- `popup/tabs.js` — `_applyChatFeatureFlag()` xoá tab Chat khi flag `chatTab` off.
+- `adapters/index.js` — registry thuần, không filter theo plan.
 - `content-marker.js` — set `window.__RUNCTX_IS_CONTENT_SCRIPT__ = true`, entry
   đầu tiên của content script.
 
@@ -82,28 +80,23 @@ Khi publish Community:
 
 ### 3.2 Cơ chế hoạt động
 
-Khi `plan = 'free'` (Community):
-- Tab Project, Terminal, Chat, Skills bị **xoá khỏi DOM** lúc khởi động.
-- Adapter list bị **filter** chỉ còn chatgpt + claude + gemini + deepseek +
-  fallback (chỉ áp dụng trong popup; content script luôn thấy đủ adapter —
-  xem `split-4-rules.md` rule 6).
+**Pro repo** (bản Pro): tất cả tab + adapter + tính năng đều active. Tab Chat
+bị ẩn nếu dev feature flag `window.__RUNCTX_FLAGS__.chatTab` = false (xem
+`popup/features.js`).
 
-Hành vi `mention/` và `diff-preview-modal.js` khác nhau theo repo:
+**Community repo** (build từ `scripts/split-community.sh`): các file Pro bị
+**xoá hẳn** khỏi repo + strip reference khỏi `manifest.json` và
+`popup.html`:
 
-- **Pro repo** (monolithic, chạy cả 2 plan): các file Pro này vẫn load trong
-  content script nhưng **không được trigger** khi plan Free — không có UI để
-  kích hoạt.
-- **Community repo** (build từ `scripts/split-community.sh`): các file Pro bị
-  **xoá hẳn** khỏi repo + strip reference khỏi `manifest.json` và
-  `popup.html`. Community repo không chứa code Pro dưới bất kỳ dạng nào.
+- Tab Project, Terminal, Chat, Skills — xoá khỏi `popup.html`.
+- Adapter Pro (qwen/zai/kimi/huggingface/ptero/duck/arena/aistudio) — xoá
+  file + bỏ khỏi `manifest.json`.
+- `mention/`, `diff-preview-modal.js`, `mobile-bridge.js`, Stats analytics
+  sub-tabs, git RPC wrappers, role/switch subsystem — xoá sạch.
+- Community repo không chứa code Pro dưới bất kỳ dạng nào.
 
-Khi `plan = 'pro'` (sau validate license):
-- Toàn bộ tab hiển thị bình thường.
-- Toàn bộ adapter active.
-- `mention/`, diff preview, mobile remote hoạt động đầy đủ.
-
-**Core automation KHÔNG BAO GIỜ bị gate** — `payload-watcher.js`,
-`result-watcher.js`, backend Python luôn chạy bất kể plan.
+**Core automation** — `payload-watcher.js`, `result-watcher.js`, backend
+Python — luôn chạy ở cả 2 repo, không bị gate bởi bất cứ thứ gì.
 
 ---
 
