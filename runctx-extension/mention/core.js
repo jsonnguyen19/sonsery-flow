@@ -1115,47 +1115,67 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       }
     }
 
+    /**
+     * Doc content cua 1 file/prompt qua RPC `read`.
+     * Tra {ok, content}. Tu toast loi + clear savedRange khi fail.
+     * @param {string} path
+     * @param {{root?: string, errorLabel?: string}} [opts]
+     */
+    async _readContentViaRpc(path, { root, errorLabel } = {}) {
+      const params = root ? { path, root } : { path };
+      const label = errorLabel || path;
+      try {
+        const res = await this.rpcFn("read", params);
+        const entry = unwrapRpcEntry(res);
+        if (!entry?.success) {
+          window.__RUNCTX__.showToast?.(`Cannot read ${label} (directory?)`, "warn");
+          this._savedRange = null;
+          return { ok: false, content: "" };
+        }
+        return { ok: true, content: entry.content || "" };
+      } catch {
+        window.__RUNCTX__.showToast?.(`Cannot read ${label}`, "warn");
+        this._savedRange = null;
+        return { ok: false, content: "" };
+      }
+    }
+
+    /**
+     * Commit text da format vao composer: restore caret -> xoa trigger -> insert.
+     * Bat buoc restore vi await RPC truoc do co the da lam mat selection
+     * (React re-render). Xoa trigger truoc khi chen de tranh `@@path`.
+     * @param {string} formatted
+     * @param {string} label - dung cho log khi insert fail
+     * @returns {boolean} insert thanh cong hay khong
+     */
+    _commitInsert(formatted, label) {
+      this.composer?.focus?.({ preventScroll: true });
+      this._restoreRange();
+      this._savedRange = null;
+      this._removeTrigger();
+
+      const insertFn = this.adapter.insertText || defaultInsertText;
+      const ok = insertFn(this.composer, formatted);
+      if (!ok) {
+        window.__RUNCTX__.Logger?.warn?.("[mention] insert failed for", label);
+      }
+      return ok;
+    }
+
     async _insertFile(path) {
       this._closeDropdown();
       if (!path) return;
 
       // Doc file content qua RPC. Neu fail (vd path la directory — RPC search
       // khong phan biet dir/file) thi abort, KHONG chen prompt rac.
-      let content = "";
-      let sizeBytes = 0;
-      try {
-        const res = await this.rpcFn("read", { path });
-        const entry = unwrapRpcEntry(res);
-        if (!entry?.success) {
-          window.__RUNCTX__.showToast?.(`Cannot read ${path} (directory?)`, "warn");
-          this._savedRange = null;
-          return;
-        }
-        content = entry.content || "";
-        sizeBytes = byteLength(content);
-      } catch {
-        window.__RUNCTX__.showToast?.(`Cannot read ${path}`, "warn");
-        this._savedRange = null;
-        return;
-      }
+      const { ok, content } = await this._readContentViaRpc(path, {
+        errorLabel: `${path} (directory?)`,
+      });
+      if (!ok) return;
+      const sizeBytes = byteLength(content);
 
       const formatted = formatFileForInsert(path, content);
-
-      // Restore caret ve dung vi tri truoc khi dropdown mo. Bat buoc vi
-      // await RPC o tren co the da lam mat selection (React re-render).
-      this.composer?.focus?.({ preventScroll: true });
-      this._restoreRange();
-      this._savedRange = null;
-
-      // Xoa trigger `@query` user da go truoc khi chen `@path\n...`.
-      // Neu khong xoa -> ket qua bi `@@path` (xem bug thuc te).
-      this._removeTrigger();
-
-      const insertFn = this.adapter.insertText || defaultInsertText;
-      const ok = insertFn(this.composer, formatted);
-      if (!ok) {
-        window.__RUNCTX__.Logger?.warn?.("[mention] insert failed for", path);
-      }
+      this._commitInsert(formatted, path);
 
       // Warn nhe (khong block).
       this.fileCount += 1;
@@ -1184,54 +1204,21 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           this._savedRange = null;
           return;
         }
-
         const rawUser = String(skill.content || "").trimEnd();
-        this.composer?.focus?.({ preventScroll: true });
-        this._restoreRange();
-        this._savedRange = null;
-        this._removeTrigger();
-
-        const insertFnUser = this.adapter.insertText || defaultInsertText;
-        const okUser = insertFnUser(this.composer, rawUser);
-        if (!okUser) {
-          window.__RUNCTX__.Logger?.warn?.("[mention] insert user skill failed for", label);
-        }
+        this._commitInsert(rawUser, label);
         return;
       }
 
       const name = item;
       const fullPath = this.promptIndex.pathOf(name);
-      let content = "";
-      try {
-        const res = await this.rpcFn("read", { path: fullPath, root: "package" });
-        const entry = unwrapRpcEntry(res);
-        if (!entry?.success) {
-          window.__RUNCTX__.showToast?.(`Cannot read prompt ${name}`, "warn");
-          this._savedRange = null;
-          return;
-        }
-        content = entry.content || "";
-      } catch {
-        window.__RUNCTX__.showToast?.(`Cannot read prompt ${name}`, "warn");
-        this._savedRange = null;
-        return;
-      }
+      const { ok, content } = await this._readContentViaRpc(fullPath, {
+        root: "package",
+        errorLabel: `prompt ${name}`,
+      });
+      if (!ok) return;
 
       const formatted = formatPromptForInsert(name, content);
-
-      // Restore caret ve dung vi tri truoc khi dropdown mo.
-      this.composer?.focus?.({ preventScroll: true });
-      this._restoreRange();
-      this._savedRange = null;
-
-      // Xoa trigger `@@query` user da go truoc khi chen prompt.
-      this._removeTrigger();
-
-      const insertFn = this.adapter.insertText || defaultInsertText;
-      const ok = insertFn(this.composer, formatted);
-      if (!ok) {
-        window.__RUNCTX__.Logger?.warn?.("[mention] insert prompt failed for", name);
-      }
+      this._commitInsert(formatted, name);
     }
 
     _maybeWarn() {
