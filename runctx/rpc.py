@@ -10,9 +10,8 @@ from typing import Any, Dict, Optional, Tuple
 
 from .constants import RPC_TOOLS
 from .dispatcher import process_payload
-from .root import get_base_root as _get_base_root
-from .root import get_package_root as _get_package_root
-from .root import get_project_root as _get_project_root
+from .root import ROOT_BASE, ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind
+from .root import get_root as _get_root
 from .utils.fs import EXCLUDED_DIRS
 
 
@@ -32,8 +31,8 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     # (base_root duoc caller truyen theo root_kind: package -> PACKAGE_ROOT)
     """Validate + resolve path trong root. Trả ABSOLUTE path đã resolve.
 
-    base_root: root de resolve (mac dinh = _get_project_root(), tuc active root).
-    Voi tool git_root thi caller truyen base_root=_get_base_root() vi path duoc
+    base_root: root de resolve (mac dinh = get_root(ROOT_PROJECT), tuc active root).
+    Voi tool git_root thi caller truyen base_root=get_root(ROOT_BASE) vi path duoc
     chon TRUOC khi active-root duoc set.
 
     Validate:
@@ -76,7 +75,7 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     if ".." in raw.parts:
         raise RpcError(400, f"parent traversal is not allowed: {value}")
 
-    root = _get_project_root()
+    root = _get_root(ROOT_PROJECT)
     try:
         resolved = (raw if raw.is_absolute() else root / raw).resolve()
     except OSError as exc:
@@ -104,13 +103,14 @@ def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
         # git_root chon sub-root TRONG base root (chua ap active-root),
         # nen validate phai resolve theo base root, khong theo active root.
         if "path" in params:
-            _resolve_within_root(params["path"], base_root=_get_base_root())
+            _resolve_within_root(params["path"], base_root=_get_root(ROOT_BASE))
         return
     # Cac tool khac dung truong 'path' — resolve theo active root (mac dinh),
     # tru khi params['root'] == 'package' thi resolve theo PACKAGE_ROOT.
     if "path" in params:
-        if params.get("root") == "package":
-            _resolve_within_root(params["path"], base_root=_get_package_root())
+        kind = normalize_root_kind(params.get("root"))
+        if kind == ROOT_PACKAGE:
+            _resolve_within_root(params["path"], base_root=_get_root(kind))
         else:
             _resolve_within_root(params["path"])
     # write/replace nhan mang 'files': [{path, content|search/replace}].

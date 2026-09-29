@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from ..constants import RPC_SUBPROCESS_TIMEOUT
-from ..root import get_project_root as _get_project_root
+from ..root import ROOT_PROJECT, normalize_root_kind
+from ..root import get_root as _get_root
 
 
 def _root_kind(params: dict[str, Any]) -> str:
@@ -21,8 +22,7 @@ def _root_kind(params: dict[str, Any]) -> str:
     phai resolve theo PACKAGE_ROOT thay vi project root (pwd/active-root).
     Gia tri la khac → coi nhu 'project' (backward-compat).
     """
-    value = params.get("root")
-    return "package" if value == "package" else "project"
+    return normalize_root_kind(params.get("root"))
 
 
 def _run(args: list[str], cwd: Path | None = None) -> dict[str, Any]:
@@ -30,7 +30,7 @@ def _run(args: list[str], cwd: Path | None = None) -> dict[str, Any]:
     try:
         proc = subprocess.run(
             args,
-            cwd=str(cwd or _get_project_root()),
+            cwd=str(cwd or _get_root(ROOT_PROJECT)),
             capture_output=True,
             text=True,
             encoding="utf-8",

@@ -12,15 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..root import (
-    get_package_root as _get_package_root,
-)
-from ..root import (
-    get_project_root as _get_project_root,
-)
-from ..root import (
-    resolve_tool_path as _resolve_tool_path,
-)
+from ..root import get_root as _get_root
+from ..root import resolve_tool_path as _resolve_tool_path
 from ._common import _root_kind, _run
 
 # Gioi han traversal cho tree: chi giu depth de tranh symlink loop / dir
@@ -97,10 +90,7 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     recursive = bool(params.get("recursive", False))
     root_kind = _root_kind(params)
     root = _resolve_tool_path(rel, root_kind)
-    if root_kind == "package":
-        display_root = _get_package_root()
-    else:
-        display_root = _get_project_root()
+    display_root = _get_root(root_kind)
 
     if not root.exists() or not root.is_dir():
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
@@ -167,10 +157,7 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
     from ..utils.fs import EXCLUDED_DIRS
 
     root = _resolve_tool_path(rel, root_kind)
-    if root_kind == "package":
-        display_root = _get_package_root()
-    else:
-        display_root = _get_project_root()
+    display_root = _get_root(root_kind)
     matches: list[str] = []
 
     for path in root.rglob(f"*{query}*"):

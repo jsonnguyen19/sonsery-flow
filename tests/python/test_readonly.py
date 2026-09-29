@@ -11,7 +11,7 @@ def _isolate_root_state(tmp_path, monkeypatch):
 
     Ly do: neu khong patch PWD_FILE / ACTIVE_ROOT_FILE, developer co the co
     ~/.config/sonsery/.state/watchctx.pwd
-    (hoac .active-root) tro sai cho -> get_project_root() tra ve root sai ->
+    (hoac .active-root) tro sai cho -> get_root(ROOT_PROJECT) tra ve root sai ->
     7 test trong module nay fail oan (not found: runctx).
 
     PWD_FILE duoc ghi = PACKAGE_ROOT (repo root that su) de cac test van

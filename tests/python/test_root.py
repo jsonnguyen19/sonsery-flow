@@ -1,7 +1,7 @@
 """Test Root Bar feature: root resolution, roots scan, git_root setter.
 
 Bao gom:
-- runctx/root.py: get_base_root, get_project_root, set_active_root.
+- runctx/root.py: get_root(kind), normalize_root_kind, set_active_root.
 - tools.handle_roots: scan sub-repo.
 - tools.handle_git_root: validate + ghi active-root.
 - rpc._resolve_within_root: validate path theo base_root override.
@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 from runctx import root as root_module
-from runctx import tools
 from runctx import rpc as rpc_module
+from runctx import tools
 
 # ============ Fixtures ============
 
@@ -66,42 +66,42 @@ def workspace(tmp_path, isolated_state):
 # ============ root.py ============
 
 
-def test_get_base_root_reads_pwd_file(workspace, isolated_state):
-    assert root_module.get_base_root() == workspace
+def test_get_root_base_reads_pwd_file(workspace, isolated_state):
+    assert root_module.get_root(root_module.ROOT_BASE) == workspace
 
 
-def test_get_base_root_falls_back_to_package_root(isolated_state, monkeypatch):
+def test_get_root_base_falls_back_to_package_root(isolated_state, monkeypatch):
     # pwd file khong ton tai
     monkeypatch.setattr(root_module, "PWD_FILE", isolated_state["dir"] / "nonexistent")
-    assert root_module.get_base_root() == root_module.PACKAGE_ROOT
+    assert root_module.get_root(root_module.ROOT_BASE) == root_module.PACKAGE_ROOT
 
 
-def test_get_base_root_ignores_invalid_content(isolated_state):
+def test_get_root_base_ignores_invalid_content(isolated_state):
     isolated_state["pwd"].write_text("not-absolute-path", encoding="utf-8")
-    assert root_module.get_base_root() == root_module.PACKAGE_ROOT
+    assert root_module.get_root(root_module.ROOT_BASE) == root_module.PACKAGE_ROOT
 
 
-def test_get_project_root_no_active(workspace):
-    assert root_module.get_project_root() == workspace
+def test_get_root_project_no_active(workspace):
+    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
 
 
-def test_get_project_root_uses_active_inside_base(workspace, isolated_state):
+def test_get_root_project_uses_active_inside_base(workspace, isolated_state):
     active = workspace / "repo-a"
     isolated_state["active"].write_text(str(active), encoding="utf-8")
-    assert root_module.get_project_root() == active
+    assert root_module.get_root(root_module.ROOT_PROJECT) == active
 
 
-def test_get_project_root_ignores_active_outside_base(workspace, isolated_state, tmp_path):
+def test_get_root_project_ignores_active_outside_base(workspace, isolated_state, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     isolated_state["active"].write_text(str(outside), encoding="utf-8")
     # active nam ngoai base → fallback base
-    assert root_module.get_project_root() == workspace
+    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
 
 
-def test_get_project_root_ignores_missing_active(workspace, isolated_state):
+def test_get_root_project_ignores_missing_active(workspace, isolated_state):
     isolated_state["active"].write_text("/does/not/exist/anywhere", encoding="utf-8")
-    assert root_module.get_project_root() == workspace
+    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
 
 
 def test_set_active_root_writes_file(workspace, isolated_state):

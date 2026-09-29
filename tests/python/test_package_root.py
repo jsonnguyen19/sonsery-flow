@@ -1,7 +1,7 @@
 """Test root resolution + path validation.
 
 Bao gom:
-- root.get_base_root / get_project_root (pwd + active-root).
+- root.get_root(kind): base / project / package.
 - root.resolve_tool_path: project root va package root.
 - utils.fs.safe_path: chan absolute / '..' / excluded dirs.
 - rpc._resolve_within_root: chan absolute / '..' / escape.
@@ -19,8 +19,8 @@ import pytest
 
 import watchctx
 from runctx import root as root_module
-from runctx import tools
 from runctx import rpc as rpc_module
+from runctx import tools
 from runctx.utils import fs as fs_module
 
 # ============ Fixtures ============
@@ -45,27 +45,27 @@ def _rpc(tool, params=None, req_id=1):
 
 
 def _package_root() -> Path:
-    return root_module.get_package_root()
+    return root_module.get_root(root_module.ROOT_PACKAGE)
 
 
-# ============ root.get_base_root / get_project_root ============
+# ============ root.get_root(kind) ============
 
 
-def test_get_base_root_uses_pwd(workspace, isolated_state):
-    assert root_module.get_base_root() == workspace
+def test_get_root_base_uses_pwd(workspace, isolated_state):
+    assert root_module.get_root(root_module.ROOT_BASE) == workspace
 
 
-def test_get_project_root_respects_active_root(workspace, isolated_state):
+def test_get_root_project_respects_active_root(workspace, isolated_state):
     active = workspace / "sub"
     isolated_state["active"].write_text(str(active), encoding="utf-8")
-    assert root_module.get_project_root() == active
+    assert root_module.get_root(root_module.ROOT_PROJECT) == active
 
 
-def test_get_project_root_falls_back_when_active_invalid(workspace, isolated_state, tmp_path):
+def test_get_root_project_falls_back_when_active_invalid(workspace, isolated_state, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     isolated_state["active"].write_text(str(outside), encoding="utf-8")
-    assert root_module.get_project_root() == workspace
+    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
 
 
 # ============ root.resolve_tool_path ============

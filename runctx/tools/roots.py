@@ -11,15 +11,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..root import (
-    get_base_root as _get_base_root,
-)
-from ..root import (
-    get_project_root as _get_project_root,
-)
-from ..root import (
-    set_active_root as _set_active_root,
-)
+from ..root import ROOT_BASE, ROOT_PROJECT
+from ..root import get_root as _get_root
+from ..root import set_active_root as _set_active_root
 from ._common import _run
 
 
@@ -74,7 +68,7 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
     """
     from ..utils.fs import EXCLUDED_DIRS
 
-    base = _get_base_root()
+    base = _get_root(ROOT_BASE)
     if not base.exists() or not base.is_dir():
         return [{"success": False, "error": f"base root not a directory: {base}"}]
 
@@ -125,7 +119,7 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     # current = active root dang duoc dung (co the = base hoac sub-root).
     # So sanh theo path relative de UI match duoc voi option value.
-    current_root = _get_project_root()
+    current_root = _get_root(ROOT_PROJECT)
     current_rel = "."
     try:
         rel = current_root.resolve().relative_to(base.resolve())
@@ -141,12 +135,12 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     params: {path: str} — relative toi base root. "." = reset ve base root.
     Validate: path phai nam trong base root (khong escape, khong ..).
-    Ghi vao _ACTIVE_ROOT_FILE de _get_project_root() doc.
+    Ghi vao active-root file de get_root(ROOT_PROJECT) doc sau nay.
     """
     from ..utils.fs import EXCLUDED_DIRS
 
     rel = str(params.get("path", "."))
-    base = _get_base_root()
+    base = _get_root(ROOT_BASE)
 
     if rel in (".", ""):
         # Reset ve base root: xoa active-root file
