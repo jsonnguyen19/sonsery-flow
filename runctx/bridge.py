@@ -169,26 +169,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         Response 404: {success: false, data: null, error: ...}
         Response 500: {success: false, data: null, error: ...} (kill stuck)
         """
-        try:
-            body = self._read_body()
-        except ValueError as exc:
-            self.send_json({"success": False, "data": None, "error": str(exc)}, status=400)
-            return
-
-        try:
-            payload = json.loads(body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self.send_json(
-                {"success": False, "data": None, "error": f"invalid JSON: {exc}"},
-                status=400,
-            )
-            return
-
-        if not isinstance(payload, dict):
-            self.send_json(
-                {"success": False, "data": None, "error": "body must be an object"},
-                status=400,
-            )
+        payload, err = self._read_json_body()
+        if err is not None:
+            self.send_json({"success": False, "data": None, "error": err}, status=400)
             return
 
         from . import subruns as _subruns
@@ -263,17 +246,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _handle_rpc(self) -> None:
-        """POST /rpc: validate -> dispatch -> tra ket qua ngay."""
-        try:
-            body = self._read_body()
-        except ValueError as exc:
-            self.send_json({"error": str(exc)}, status=400)
-            return
+        """POST /rpc: validate -> dispatch -> tra ket qua ngay.
 
-        try:
-            request = json.loads(body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self.send_json({"error": f"invalid JSON: {exc}"}, status=400)
+        Khac cac handler khac, /rpc tra {error} (khong co success/data) khi
+        request sai — giu nguyen contract cu.
+        """
+        request, err = self._read_json_body()
+        if err is not None:
+            self.send_json({"error": err}, status=400)
             return
 
         status, response = handle_rpc_request(request)
