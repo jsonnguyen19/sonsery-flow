@@ -25,6 +25,14 @@ QUY TẮC:
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
 
+TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
+- Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
+- Nhiều shell command độc lập → "mode": "parallel". Lệnh cần output của lệnh trước → sequential.
+- Không đọc lại file/range đã có trong context. Không đoán nội dung, cần thì đọc.
+- Nhiều edit trong cùng 1 file được áp dụng tuần tự: "search" của edit sau phải khớp nội dung SAU edit trước.
+- Bước kiểm tra gộp 1 payload shell parallel: grep sót + compile/syntax/lint + test + git status --short.
+- Kiểm tra fail → sửa gộp 1 lượt rồi verify lại.
+
 SEARCH DISCIPLINE (khi investigate):
 - Thứ tự: ls cấu trúc → grep tìm vị trí (scope hẹp theo cấu trúc vừa thấy) → read đúng range. Không nhảy bước.
 - Pattern phải có NGỮ CẢNH, không search keyword trần.
@@ -64,6 +72,14 @@ QUY TẮC:
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
+
+TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
+- Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
+- Nhiều shell command độc lập → "mode": "parallel". Lệnh cần output của lệnh trước → sequential.
+- Không đọc lại file/range đã có trong context. Không đoán nội dung, cần thì đọc.
+- Nhiều edit trong cùng 1 file được áp dụng tuần tự: "search" của edit sau phải khớp nội dung SAU edit trước.
+- Bước kiểm tra gộp 1 payload shell parallel: grep sót + compile/syntax/lint + test + git status --short.
+- Kiểm tra fail → sửa gộp 1 lượt rồi verify lại.
 
 SEARCH DISCIPLINE (khi investigate):
 - Thứ tự: ls cấu trúc → grep tìm vị trí (scope hẹp theo cấu trúc vừa thấy) → read đúng range. Không nhảy bước.
@@ -116,6 +132,14 @@ QUY TẮC:
 - Gộp tối đa nhiều file/lệnh/range trong 1 payload để tối ưu lượt chạy.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
+
+TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
+- Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
+- Nhiều shell command độc lập → "mode": "parallel". Lệnh cần output của lệnh trước → sequential.
+- Không đọc lại file/range đã có trong context. Không đoán nội dung, cần thì đọc.
+- Nhiều edit trong cùng 1 file được áp dụng tuần tự: "search" của edit sau phải khớp nội dung SAU edit trước.
+- Bước kiểm tra gộp 1 payload shell parallel: grep sót + compile/syntax/lint + test + git status --short.
+- Kiểm tra fail → sửa gộp 1 lượt rồi verify lại.
 
 SEARCH DISCIPLINE (khi investigate):
 - Thứ tự: ls cấu trúc → grep tìm vị trí (scope hẹp theo cấu trúc vừa thấy) → read đúng range. Không nhảy bước.
