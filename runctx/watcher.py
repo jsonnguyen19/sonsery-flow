@@ -13,10 +13,14 @@ import yaml
 from . import analytics as _analytics
 from . import history as _history
 from .bridge import BRIDGE_PORT_FILE, start_bridge_server
-from .clipboard import get_clipboard, set_clipboard, start_clipboard_listener
-from .clipboard.windows import clipboard_event_queue
 from .constants import BRIDGE_HOST, BRIDGE_PORT, CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
 from .payload import invalid_result, parse_runctx_payload
+from .platform.clipboard import (
+    clipboard_event_queue,
+    get_clipboard,
+    set_clipboard,
+    start_clipboard_listener,
+)
 from .runner import run_runctx
 from .state import set_latest_result
 from .ui import (

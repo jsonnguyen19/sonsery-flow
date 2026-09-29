@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Tuple
 
-from .clipboard import set_clipboard
+from .platform.clipboard import set_clipboard
 from .state import append_log
 
 # Project root = parent cua package `runctx/`

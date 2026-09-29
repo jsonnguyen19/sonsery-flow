@@ -14,18 +14,6 @@ entry point khi goi truc tiep.
 from pathlib import Path
 
 from runctx.bridge import BridgeHandler, start_bridge_server
-from runctx.clipboard import (
-    _get_clipboard_linux,
-    _get_clipboard_macos,
-    _get_clipboard_windows,
-    _set_clipboard_linux,
-    _set_clipboard_macos,
-    _set_clipboard_windows,
-    get_clipboard,
-    set_clipboard,
-    start_clipboard_listener,
-)
-from runctx.clipboard.windows import clipboard_event_queue
 from runctx.constants import (
     BRIDGE_HOST,
     BRIDGE_PORT,
@@ -35,6 +23,12 @@ from runctx.constants import (
     RUNCTX_TOOLS,
 )
 from runctx.payload import invalid_result, parse_runctx_payload
+from runctx.platform.clipboard import (
+    clipboard_event_queue,
+    get_clipboard,
+    set_clipboard,
+    start_clipboard_listener,
+)
 from runctx.rpc import handle_rpc_request, validate_request_only
 from runctx.runner import run_runctx
 from runctx.state import (
@@ -64,12 +58,6 @@ __all__ = [
     "start_bridge_server",
     "validate_request_only",
     # clipboard
-    "_get_clipboard_linux",
-    "_get_clipboard_macos",
-    "_get_clipboard_windows",
-    "_set_clipboard_linux",
-    "_set_clipboard_macos",
-    "_set_clipboard_windows",
     "clipboard_event_queue",
     "get_clipboard",
     "set_clipboard",

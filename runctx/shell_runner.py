@@ -5,7 +5,8 @@ sub_id). Viec dang ky la OPTIONAL — khong truyen sub_id thi hanh vi y het
 ban cu (backward compat).
 
 Spawn luon tao process group rieng (POSIX: start_new_session, Windows:
-CREATE_NEW_PROCESS_GROUP) de co the kill ca cay sau nay.
+CREATE_NEW_PROCESS_GROUP) de co the kill ca cay sau nay — chi tiet trong
+runctx.platform.system.spawn_kwargs().
 
 Tren Linux: chi source NVM khi command thuc su can Node (npm/pnpm/yarn/node/...).
 Cac command khac chay truc tiep -> tranh overhead ~3s/lan load NVM.
@@ -14,40 +15,19 @@ Xem docs/features-subrun-manager.md.
 """
 
 import os
-import platform
 import re
 import subprocess
 from typing import List, Optional, Tuple
 
 from . import subruns
+from .platform import get_pgid, spawn_kwargs
+from .platform.shell import build_shell_candidates
 from .utils import askpass
 from .utils.output import lowercase_first
 
 # Pattern nhan dien command can Node runtime. Neu match -> phai source NVM.
 # Word-boundary de tranh match nham (vd 'nodemon' cung match 'node' neu khong \b).
 _NODE_CMD_RE = re.compile(r"\b(npm|pnpm|yarn|npx|node|bun|deno)\b")
-
-# Windows flag: tao process group rieng cho tung lan spawn.
-_CREATE_NEW_PROCESS_GROUP = (
-    getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if platform.system() == "Windows" else 0
-)
-
-
-def _spawn_kwargs() -> dict:
-    """Kwargs chung cho Popen de tao process group rieng."""
-    if platform.system() == "Windows":
-        return {"creationflags": _CREATE_NEW_PROCESS_GROUP}
-    return {"start_new_session": True}
-
-
-def _get_pgid(pid: int) -> int:
-    """Lay PGID cua process. Windows khong co -> fallback dung PID."""
-    if platform.system() == "Windows":
-        return pid
-    try:
-        return os.getpgid(pid)
-    except Exception:
-        return pid
 
 
 def _run_popen(
@@ -80,7 +60,7 @@ def _run_popen(
         stdin=subprocess.DEVNULL,
         bufsize=1,
         env=env,
-        **_spawn_kwargs(),
+        **spawn_kwargs(),
     )
 
     # Dang ky sub-run (optional). Loi register khong duoc lam chet command.
@@ -95,7 +75,7 @@ def _run_popen(
                 command=label,
                 mode=mode,
                 pid=process.pid,
-                pgid=_get_pgid(process.pid),
+                pgid=get_pgid(process.pid),
             )
         except Exception as exc:
             print(f"WARN: subrun register failed for {sub_id}: {exc}")
@@ -142,7 +122,6 @@ def run_shell(
     if askpass.is_auth_command(cmd):
         askpass.setup_env(env)
 
-    system = platform.system()
     # `display_command` = command goc user viet, truyen xuong de lam label dep.
     common = {
         "sub_id": sub_id,
@@ -151,37 +130,23 @@ def run_shell(
         "display_command": cmd,
     }
 
-    # Choose shell based on OS
-    if system == "Windows":
-        # Use PowerShell or cmd
-        return _run_popen(["powershell.exe", "-NoProfile", "-Command", cmd], env=env, **common)
-
-    if system == "Darwin":
-        # macOS - use zsh (default on modern macOS)
-        return _run_popen(["zsh", "-ic", cmd], env=env, **common)
-
     # Linux - source NVM chi khi command can Node runtime.
     # Tranh overhead ~3s moi lan load NVM cho cac command khong lien quan.
     needs_nvm = bool(_NODE_CMD_RE.search(cmd))
 
-    try:
-        if needs_nvm:
-            wrapped = f"source ~/.nvm/nvm.sh && {cmd}"
-        else:
-            wrapped = cmd
-        return _run_popen(["zsh", "-l", "-c", wrapped], env=env, **common)
-    except FileNotFoundError:
-        # Fallback to bash if zsh not found
-        pass
+    # Candidate shell argv cho OS hien tai. Windows/macOS: 1 candidate (khong
+    # fallback — giu nguyen hanh vi cu). Linux: zsh -> bash -> sh.
+    candidates = build_shell_candidates(cmd, needs_nvm)
 
-    # Fallback to bash/sh
-    for shell in ["bash", "sh"]:
+    if len(candidates) == 1:
+        # Single candidate: goi truc tiep, khong catch FileNotFoundError
+        # (giu nguyen hanh vi cu tren Windows/macOS).
+        return _run_popen(candidates[0], env=env, **common)
+
+    # Multi-candidate (Linux): fallback khi shell khong tim thay.
+    for argv in candidates:
         try:
-            if needs_nvm:
-                wrapped = f"source ~/.nvm/nvm.sh 2>/dev/null && {cmd}"
-            else:
-                wrapped = cmd
-            return _run_popen([shell, "-c", wrapped], env=env, **common)
+            return _run_popen(argv, env=env, **common)
         except FileNotFoundError:
             continue
 

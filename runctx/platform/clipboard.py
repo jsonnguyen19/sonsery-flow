@@ -1,14 +1,85 @@
-"""Windows clipboard backend + event-driven listener (PowerShell)."""
+"""Cross-platform clipboard.
+
+Toan bo backend clipboard (Linux/macOS/Windows) + dispatch theo OS nam trong
+file nay. Caller CHI goi `get_clipboard()`, `set_clipboard(text)`,
+`start_clipboard_listener()`, `clipboard_event_queue` — khong can biet OS.
+
+Cac ham `_*` ben duoi la private, khong export ra ngoai.
+"""
+
+from __future__ import annotations
 
 import base64
-import platform
 import queue
 import subprocess
 import threading
 
 from ..constants import CLIPBOARD_TIMEOUT
+from .system import current_os, is_windows
 
-clipboard_event_queue: "queue.Queue[str]" = queue.Queue()
+# ============ PUBLIC STATE ============
+
+# Queue nhan su kien clipboard tu Windows listener (event-driven mode).
+clipboard_event_queue: queue.Queue[str] = queue.Queue()
+
+
+# ============ LINUX BACKEND ============
+
+_LINUX_GET_COMMANDS = ["xclip -selection clipboard -o", "wl-paste"]
+_LINUX_SET_COMMANDS = ["xclip -selection clipboard", "wl-copy"]
+
+
+def _get_clipboard_linux() -> str:
+    """Get clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in _LINUX_GET_COMMANDS:
+        try:
+            result = subprocess.run(
+                cmd, shell=True, text=True, capture_output=True, timeout=CLIPBOARD_TIMEOUT
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                return result.stdout.strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _set_clipboard_linux(text: str) -> bool:
+    """Set clipboard on Linux using xclip or wl-clipboard."""
+    for cmd in _LINUX_SET_COMMANDS:
+        try:
+            subprocess.run(
+                cmd, input=text, text=True, shell=True, timeout=CLIPBOARD_TIMEOUT, check=True
+            )
+            return True
+        except Exception:
+            pass
+    return False
+
+
+# ============ MACOS BACKEND ============
+
+
+def _get_clipboard_macos() -> str:
+    """Get clipboard on macOS using pbpaste."""
+    try:
+        result = subprocess.run(
+            ["pbpaste"], text=True, capture_output=True, timeout=CLIPBOARD_TIMEOUT
+        )
+        return result.stdout.strip() if result.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _set_clipboard_macos(text: str) -> bool:
+    """Set clipboard on macOS using pbcopy."""
+    try:
+        subprocess.run(["pbcopy"], input=text, text=True, timeout=CLIPBOARD_TIMEOUT, check=True)
+        return True
+    except Exception:
+        return False
+
+
+# ============ WINDOWS BACKEND ============
 
 
 def _get_clipboard_windows() -> str:
@@ -52,14 +123,11 @@ def _set_clipboard_windows(text: str) -> bool:
         return False
 
 
-def start_clipboard_listener():
-    """Start clipboard listener - only supported on Windows.
+def _start_clipboard_listener_windows():
+    """Windows-only event-driven listener (PowerShell + WinForms).
 
-    Tra ve None tren non-Windows (watcher se bao mode polling).
+    Tra ve Popen hoac None neu khong start duoc (caller se fallback polling).
     """
-    if platform.system() != "Windows":
-        return None
-
     CLIPBOARD_LISTENER_PS1 = r"""
 $ErrorActionPreference = 'Stop'
 
@@ -231,9 +299,47 @@ try {
     return process
 
 
+# ============ PUBLIC API (dispatch theo OS) ============
+#
+# Dung dict dispatch thay if/elif chain — tuong duong "switch case" nhung
+# van chay duoc tren Python 3.8 (match/case chi co tu 3.10).
+# Fallback cho OS khong co trong bang la backend Linux (giong hanh vi cu).
+
+_GET_CLIPBOARD_BY_OS = {
+    "Windows": _get_clipboard_windows,
+    "Darwin": _get_clipboard_macos,
+}
+
+_SET_CLIPBOARD_BY_OS = {
+    "Windows": _set_clipboard_windows,
+    "Darwin": _set_clipboard_macos,
+}
+
+
+def get_clipboard() -> str:
+    """Cross-platform clipboard getter. Caller khong can biet OS."""
+    getter = _GET_CLIPBOARD_BY_OS.get(current_os(), _get_clipboard_linux)
+    return getter()
+
+
+def set_clipboard(text: str) -> None:
+    """Cross-platform clipboard setter. Caller khong can biet OS."""
+    setter = _SET_CLIPBOARD_BY_OS.get(current_os(), _set_clipboard_linux)
+    setter(text)
+
+
+def start_clipboard_listener():
+    """Start clipboard event listener. Chi Windows ho tro; OS khac -> None
+    (watcher se bao mode polling).
+    """
+    if not is_windows():
+        return None
+    return _start_clipboard_listener_windows()
+
+
 __all__ = [
-    "_get_clipboard_windows",
-    "_set_clipboard_windows",
     "clipboard_event_queue",
+    "get_clipboard",
+    "set_clipboard",
     "start_clipboard_listener",
 ]

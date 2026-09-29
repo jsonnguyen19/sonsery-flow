@@ -85,9 +85,7 @@ def test_get_passphrase_from_file(monkeypatch, tmp_path):
     monkeypatch.setattr(askpass, "PASSPHRASE_FILE", fake_file)
     monkeypatch.delenv("SONSSH_PASSPHRASE", raising=False)
     # Chan keyring (co the co tren may CI) de test file duoc dung.
-    monkeypatch.setattr(askpass, "_from_keyring_linux", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_macos", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_windows", lambda: None)
+    monkeypatch.setattr(askpass._platform_askpass, "get_keyring", lambda: None)
     assert askpass.get_passphrase() == "file-secret"
 
 
@@ -96,18 +94,14 @@ def test_file_with_only_newline(monkeypatch, tmp_path):
     fake_file.write_text("\n", encoding="utf-8")
     monkeypatch.setattr(askpass, "PASSPHRASE_FILE", fake_file)
     monkeypatch.delenv("SONSSH_PASSPHRASE", raising=False)
-    monkeypatch.setattr(askpass, "_from_keyring_linux", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_macos", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_windows", lambda: None)
+    monkeypatch.setattr(askpass._platform_askpass, "get_keyring", lambda: None)
     assert askpass.get_passphrase() is None
 
 
 def test_missing_file_returns_none(monkeypatch, tmp_path):
     monkeypatch.setattr(askpass, "PASSPHRASE_FILE", tmp_path / "nonexistent")
     monkeypatch.delenv("SONSSH_PASSPHRASE", raising=False)
-    monkeypatch.setattr(askpass, "_from_keyring_linux", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_macos", lambda: None)
-    monkeypatch.setattr(askpass, "_from_keyring_windows", lambda: None)
+    monkeypatch.setattr(askpass._platform_askpass, "get_keyring", lambda: None)
     assert askpass.get_passphrase() is None
 
 
