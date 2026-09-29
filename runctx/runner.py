@@ -18,8 +18,12 @@ import time
 from pathlib import Path
 from typing import Tuple
 
+import yaml
+
 from .platform.clipboard import set_clipboard
 from .state import append_log
+from .utils import askpass
+from .utils.fence import extract_code_fence
 
 # Project root = parent cua package `runctx/`
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -34,8 +38,38 @@ def _unlink_quiet(path: str) -> None:
         pass
 
 
+def _will_need_tty(payload: str) -> bool:
+    """True neu payload se chay shell auth command ma KHONG co passphrase
+    available -> process con se chay voi TTY (interactive_tty=True).
+
+    Khi do, ssh se chiem /dev/tty de prompt passphrase truc tiep. Progress bar
+    cua runner phai tat de tranh ghi de \\r len prompt cua ssh (khong di qua
+    stdout pipe nen runner khong the detect tu output).
+    """
+    try:
+        parsed = yaml.safe_load(extract_code_fence(payload))
+    except Exception:
+        return False
+    if not isinstance(parsed, dict):
+        return False
+    if parsed.get("tool") != "shell":
+        return False
+    commands = parsed.get("commands")
+    if not isinstance(commands, list):
+        return False
+    if not any(isinstance(c, str) and askpass.is_auth_command(c) for c in commands):
+        return False
+    # Chi can TTY khi KHONG co passphrase tu dong (env/file/keyring).
+    return askpass.get_passphrase() is None
+
+
 def run_runctx(payload: str) -> Tuple[int, str]:
     set_clipboard(payload)
+
+    # Khi payload la auth command va chua co passphrase tu dong -> process con
+    # se chay voi TTY (xem shell_runner.run_shell). ssh se prompt truc tiep
+    # tren /dev/tty; progress bar cua runner phai tat de khong de len prompt.
+    suppress_progress = _will_need_tty(payload)
 
     env = os.environ.copy()
     env["LANG"] = "C.UTF-8"
@@ -99,6 +133,11 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         output_thread = threading.Thread(target=read_output, daemon=True)
         output_thread.start()
 
+        # Khi suppress_progress: khong in progress bar (tranh de len prompt
+        # passphrase cua ssh). Chi stream output binh thuong.
+        if suppress_progress:
+            print("running runctx (interactive auth, waiting for input)...", flush=True)
+
         while process.poll() is None:
             now = time.time()
             elapsed = int(now - started_at)
@@ -118,7 +157,8 @@ def run_runctx(payload: str) -> Tuple[int, str]:
                 pass
 
             # Update progress bar every 0.2s, but only if no output in queue
-            if now - last_update > 0.2 and output_queue.qsize() == 0:
+            # VA khong phai auth command (tranh de len ssh prompt).
+            if not suppress_progress and now - last_update > 0.2 and output_queue.qsize() == 0:
                 # Progress bar: [████████░░░░░░] 10s
                 filled = int((elapsed % 60) / 60 * bar_length)
                 bar = "█" * filled + "░" * (bar_length - filled)
@@ -127,8 +167,11 @@ def run_runctx(payload: str) -> Tuple[int, str]:
 
             time.sleep(0.05)
 
-        # Clear progress bar line before final output
-        print("\r" + " " * 80 + "\r", end="", flush=True)
+        # Clear progress bar line before final output (skip khi suppress vi
+        # khong co progress bar nao de clear, va tranh xoa dong prompt cuoi cua
+        # ssh neu user vua nhap xong).
+        if not suppress_progress:
+            print("\r" + " " * 80 + "\r", end="", flush=True)
 
         # Read any remaining output
         try:

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-Setup SSH passphrase cho tool shell (git push/fetch/ls-remote...).
+Setup SSH passphrase for the shell tool (git push/fetch/ls-remote...).
 
-Mac dinh tool chay non-interactive (stdin=DEVNULL, khong TTY) nen ssh khong
-hoi duoc passphrase -> push fail. Script nay luu passphrase vao 1 noi ma
-askpass helper doc duoc, de push chay tu dong.
+When a shell command runs in a background session without a TTY, ssh cannot
+prompt for the passphrase. This script stores the passphrase in a location
+that the askpass helper can read, so push/fetch run non-interactively.
 
-Cach dung:
-    python3 scripts/setup-ssh-passphrase.py            # luu vao file (~/.ssh/passphrase)
-    python3 scripts/setup-ssh-passphrase.py --keyring  # luu vao keyring (neu co)
-    python3 scripts/setup-ssh-passphrase.py --show     # xem dang luu o dau
-    python3 scripts/setup-ssh-passphrase.py --clear    # xoa passphrase da luu
+Usage:
+    python3 scripts/setup-ssh-passphrase.py            # save to file (~/.ssh/passphrase)
+    python3 scripts/setup-ssh-passphrase.py --keyring  # save to system keyring (if available)
+    python3 scripts/setup-ssh-passphrase.py --show     # show where the passphrase is stored
+    python3 scripts/setup-ssh-passphrase.py --clear    # remove the stored passphrase
 
-Hoac qua pnpm:
+Or via pnpm:
     pnpm ssh:setup
     pnpm ssh:show
     pnpm ssh:clear
@@ -43,8 +43,8 @@ def _have_macos_security() -> bool:
 
 
 def cmd_show() -> int:
-    """In trang thai hien tai: passphrase dang luu o dau (neu co)."""
-    print("Trang thai passphrase hien tai:\n")
+    """Print current status: where the passphrase is stored (if any)."""
+    print("Current passphrase status:\n")
 
     found = False
 
@@ -54,12 +54,12 @@ def cmd_show() -> int:
             content = PASSPHRASE_FILE.read_text(encoding="utf-8").strip()
             masked = "*" * len(content) if content else "(empty)"
             mode = oct(PASSPHRASE_FILE.stat().st_mode & 0o777)
-            print(f"  [file]    {PASSPHRASE_FILE}  ({masked}, quyen {mode})")
+            print(f"  [file]    {PASSPHRASE_FILE}  ({masked}, mode {mode})")
             found = True
         except Exception as e:
-            print(f"  [file]    {PASSPHRASE_FILE}  (loi doc: {e})")
+            print(f"  [file]    {PASSPHRASE_FILE}  (read error: {e})")
     else:
-        print(f"  [file]    {PASSPHRASE_FILE}  (chua co)")
+        print(f"  [file]    {PASSPHRASE_FILE}  (not set)")
 
     # 2. Keyring
     if _have_secret_tool():
@@ -71,36 +71,36 @@ def cmd_show() -> int:
                 timeout=3,
             )
             if r.returncode == 0 and r.stdout.strip():
-                print(f"  [keyring] service={KEYRING_SERVICE} key={KEYRING_KEY}  (da luu)")
+                print(f"  [keyring] service={KEYRING_SERVICE} key={KEYRING_KEY}  (stored)")
                 found = True
             else:
-                print(f"  [keyring] service={KEYRING_SERVICE} key={KEYRING_KEY}  (chua co)")
+                print(f"  [keyring] service={KEYRING_SERVICE} key={KEYRING_KEY}  (not set)")
         except Exception:
-            print("  [keyring] khong truy cap duoc")
+            print("  [keyring] cannot access")
     elif _have_macos_security():
-        print("  [keyring] macOS Keychain (kiem tra bang: security find-generic-password)")
+        print("  [keyring] macOS Keychain (check with: security find-generic-password)")
     else:
-        print("  [keyring] khong co san (khong co secret-tool / security)")
+        print("  [keyring] not available (no secret-tool / security)")
 
     # 3. Env var
     import os
 
     if os.environ.get("SONSSH_PASSPHRASE"):
-        print("  [env]     SONSSH_PASSPHRASE  (dang set)")
+        print("  [env]     SONSSH_PASSPHRASE  (set)")
         found = True
     else:
-        print("  [env]     SONSSH_PASSPHRASE  (chua set)")
+        print("  [env]     SONSSH_PASSPHRASE  (not set)")
 
     print()
     if not found:
-        print("Chua co passphrase. Chay: pnpm ssh:setup")
+        print("No passphrase found. Run: pnpm ssh:setup")
         return 1
-    print("Da co passphrase. git push/fetch se chay tu dong.")
+    print("Passphrase found. git push/fetch will run non-interactively.")
     return 0
 
 
 def cmd_clear() -> int:
-    """Xoa passphrase da luu (file + keyring neu co)."""
+    """Remove the stored passphrase (file + keyring if available)."""
     removed = []
 
     if PASSPHRASE_FILE.exists():
@@ -108,7 +108,7 @@ def cmd_clear() -> int:
             PASSPHRASE_FILE.unlink()
             removed.append(str(PASSPHRASE_FILE))
         except Exception as e:
-            print(f"WARN: khong xoa duoc {PASSPHRASE_FILE}: {e}")
+            print(f"WARN: could not remove {PASSPHRASE_FILE}: {e}")
 
     if _have_secret_tool():
         try:
@@ -122,11 +122,11 @@ def cmd_clear() -> int:
             pass
 
     if removed:
-        print("Da xoa passphrase:")
+        print("Removed passphrase:")
         for x in removed:
             print(f"  - {x}")
     else:
-        print("Khong co gi de xoa.")
+        print("Nothing to remove.")
     return 0
 
 
@@ -138,7 +138,7 @@ def _save_to_file(passphrase: str) -> bool:
             PASSPHRASE_FILE.chmod(0o600)
         return True
     except Exception as e:
-        print(f"LOI: khong ghi duoc {PASSPHRASE_FILE}: {e}")
+        print(f"ERROR: could not write {PASSPHRASE_FILE}: {e}")
         return False
 
 
@@ -187,65 +187,66 @@ def _save_to_keyring(passphrase: str) -> bool:
 
 
 def cmd_setup(use_keyring: bool) -> int:
-    """Prompt nhap passphrase, luu vao file hoac keyring."""
-    print("Setup SSH passphrase cho tool shell\n")
-    print("Passphrase nay la passphrase cua key ~/.ssh/id_ed25519_github.")
-    print("No duoc luu de ssh tu dong mo key khi chay git push/fetch qua tool.\n")
+    """Prompt for the passphrase and store it in a file or the keyring."""
+    print("Setup SSH passphrase for the shell tool\n")
+    print("This is the passphrase for the key ~/.ssh/id_ed25519_github.")
+    print("It will be stored so ssh can unlock the key automatically when")
+    print("the shell tool runs git push/fetch.\n")
 
     backend = "file"
     if use_keyring:
         if _have_secret_tool() or _have_macos_security():
             backend = "keyring"
         else:
-            print("WARN: --keyring duoc yeu cau nhung may khong co secret-tool/security.")
-            print("Fallback sang file.\n")
+            print("WARN: --keyring requested but no secret-tool/security available.")
+            print("Falling back to file.\n")
 
     try:
-        pw1 = getpass.getpass("Nhap passphrase: ")
-        pw2 = getpass.getpass("Nhap lai de xac nhan: ")
+        pw1 = getpass.getpass("Enter passphrase: ")
+        pw2 = getpass.getpass("Confirm passphrase: ")
     except (KeyboardInterrupt, EOFError):
-        print("\nHuy.")
+        print("\nCancelled.")
         return 1
 
     if not pw1:
-        print("LOI: passphrase rong.")
+        print("ERROR: passphrase is empty.")
         return 1
     if pw1 != pw2:
-        print("LOI: hai lan nhap khong khop.")
+        print("ERROR: passphrases do not match.")
         return 1
 
     print()
     if backend == "keyring":
         if _save_to_keyring(pw1):
-            print(f"OK: da luu vao keyring (service={KEYRING_SERVICE}, key={KEYRING_KEY}).")
+            print(f"OK: stored in keyring (service={KEYRING_SERVICE}, key={KEYRING_KEY}).")
         else:
-            print("LOI: khong luu duoc vao keyring. Thu lai voi --file hoac khong co --keyring.")
+            print("ERROR: could not store in keyring. Retry without --keyring to use a file.")
             return 1
     else:
         if _save_to_file(pw1):
-            print(f"OK: da luu vao {PASSPHRASE_FILE} (quyen 600).")
+            print(f"OK: stored in {PASSPHRASE_FILE} (mode 600).")
         else:
             return 1
 
     print()
-    print("Test nhanh:")
-    print("  pnpm ssh:show     # xem dang luu o dau")
-    print("  git push          # chay trong tool shell -> khong hoi passphrase")
+    print("Quick test:")
+    print("  pnpm ssh:show     # show where the passphrase is stored")
+    print("  git push          # run via the shell tool -> no passphrase prompt")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Setup SSH passphrase cho tool shell (git push tu dong).",
+        description="Setup SSH passphrase for the shell tool (auto git push).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
-        "--keyring", action="store_true", help="Luu vao keyring he thong thay vi file"
+        "--keyring", action="store_true", help="Store in the system keyring instead of a file"
     )
-    group.add_argument("--show", action="store_true", help="Xem passphrase dang luu o dau")
-    group.add_argument("--clear", action="store_true", help="Xoa passphrase da luu")
+    group.add_argument("--show", action="store_true", help="Show where the passphrase is stored")
+    group.add_argument("--clear", action="store_true", help="Remove the stored passphrase")
     args = parser.parse_args()
 
     if args.show:
