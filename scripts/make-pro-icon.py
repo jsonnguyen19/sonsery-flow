@@ -26,17 +26,21 @@ TMP_SVG = ICONS / ".icon-pro.generated.svg"
 # coordinates below are scaled from the 32x32 viewBox used by logo-pro.svg
 # (star centre at ~25.8, 6.5), so the two brand marks line up visually.
 STAR_PATH = (
-    "M 828.8 96 "
-    "L 851.2 172.8 "
-    "L 934.4 179.2 "
-    "L 870.4 236.8 "
-    "L 889.6 320 "
-    "L 828.8 275.2 "
-    "L 768 320 "
-    "L 787.2 236.8 "
-    "L 723.2 179.2 "
-    "L 806.4 172.8 Z"
+    "M 864 371.2 "
+    "L 891.2 433.6 "
+    "L 958.4 440 "
+    "L 907.2 486.4 "
+    "L 921.6 553.6 "
+    "L 864 514.4 "
+    "L 806.4 553.6 "
+    "L 820.8 486.4 "
+    "L 769.6 440 "
+    "L 836.8 433.6 Z"
 )
+
+PRO_TEXT_X = 864         # centre of the star
+PRO_TEXT_Y = 691.2       # baseline for the 'Pro' label under the star
+PRO_TEXT_SIZE = 134.4    # font size for 'Pro'
 
 
 def main() -> int:
@@ -53,7 +57,10 @@ def main() -> int:
         f'  <image x="0" y="0" width="1024" height="1024" '
         f'xlink:href="data:image/png;base64,{b64}" />\n'
         f'  <path d="{STAR_PATH}" fill="#FBBF24" '
-        'stroke="#0a0a0b" stroke-width="16" stroke-linejoin="round" />\n'
+        'stroke="#0a0a0b" stroke-width="11.2" stroke-linejoin="round" />\n'
+        f'  <text x="{PRO_TEXT_X}" y="{PRO_TEXT_Y}" text-anchor="middle" '
+        'font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" '
+        f'font-size="{PRO_TEXT_SIZE}" font-weight="700" fill="#FBBF24">Pro</text>\n'
         "</svg>\n"
     )
 
