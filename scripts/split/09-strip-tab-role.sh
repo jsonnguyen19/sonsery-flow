@@ -306,7 +306,7 @@ PY
 
 # popup/tabs.js — drop the Pro-only tab entries + their activation hooks.
 # Community ships exactly 4 tabs (flow, stats, history, settings); the
-# project / terminal / skills / chat entries are Pro-only and their
+# project / terminal / skills entries are Pro-only and their
 # corresponding popup/xxx.js modules are not shipped. The `data-tab`
 # buttons are already stripped from popup.html, so the entries here are
 # dead lookups (no-op), but they leak the Pro tab inventory in a public
@@ -317,7 +317,7 @@ path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
 # 1. Drop the Pro-only entries from the tabContents object literal.
-for name in ("project", "terminal", "skills", "chat"):
+for name in ("project", "terminal", "skills"):
     src, n = re.subn(
         r'\n\s*' + re.escape(name) + r': document\.getElementById\("tab-' + re.escape(name) + r'"\),',
         '', src, count=1,
@@ -348,14 +348,9 @@ src = re.sub(
     '', src, count=1,
 )
 
-# 5. Drop the chat-tab activation block (inside `if (CHAT_TAB_ENABLED)`).
-src = re.sub(
-    r'\n\n\s*// Chat: polling LUON chay nen[^\n]*\n'
-    r'\s*if \(CHAT_TAB_ENABLED\) \{\n'
-    r'\s*window\.__RUNCTX_POPUP__\?\.setChatTabActive\?\.\(tabName === "chat"\);\n'
-    r'\s*\}',
-    '', src, count=1,
-)
+# 5. (removed) The chat-tab activation block (CHAT_TAB_ENABLED +
+#    setChatTabActive) no longer exists in the Pro repo — the Chat tab was
+#    deleted, so there is nothing left to strip here.
 
 open(path, "w", encoding="utf-8").write(src)
 PY

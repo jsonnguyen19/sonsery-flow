@@ -45,35 +45,6 @@ edits = {
             '  // This repo ships every registered adapter; there is no runtime plan gate.',
         ]),
     )],
-    'popup/features.js': [(
-        '\n'.join([
-            '// These are DEV-ONLY feature flags. They are independent from the',
-            '// Community/Pro split, which is handled at build time by',
-            '// scripts/split-community.sh (the Pro repo IS the Pro product — it',
-            '// always ships with every feature enabled at the plan level).',
-        ]),
-        '\n'.join([
-            '// These are DEV-ONLY feature flags. They only unplug a feature',
-            '// temporarily and are independent of any edition split.',
-        ]),
-    )],
-    'popup/tabs.js': [
-        (
-            '\n'.join([
-                '// This is a dev-only flag — it is independent from the Community/Pro',
-                '// split, which is handled at build time by scripts/split-community.sh.',
-            ]),
-            '// This is a dev-only flag, independent of any edition split.',
-        ),
-        (
-            '\n'.join([
-                '// from the DOM. All other tabs are always shown — the Pro repo ships every',
-                '// feature, and the Community split is produced at build time by',
-                '// scripts/split-community.sh, not by any runtime plan gate.',
-            ]),
-            '// from the DOM. All other tabs are always shown; there is no runtime plan gate.',
-        ),
-    ],
 }
 for rel, pairs in edits.items():
     path = os.path.join(ext, rel)

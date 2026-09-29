@@ -18,8 +18,7 @@
 // INIT
 // ============================================================
 
-// Setup tabs. Only dev feature flags (see popup/features.js) can hide a
-// tab — there is no runtime plan gate.
+// Setup tabs.
 setupTabs();
 
 // Init theme (system/dark/light) — đăng ký listener OS khi mode=system

@@ -60,12 +60,10 @@ pro_identifiers=(
   # endpoints and their message handlers must not ship. NOTE: runctx/subruns.py
   # itself stays (watcher orphan cleanup).
   'RUNCTX_BRIDGE_SUBRUNS' '_handle_subruns_kill'
-  # Chat tab (Pro) — DeepSeek DOM scrape + the older-history scroll helper.
-  # The message types + helper function names are Pro-only, so any leftover is
-  # a leak of the Pro Chat tab feature.
-  'DEEPSEEK_HOST_RE' 'findDeepSeekTab' 'handleChatFetch'
-  'RUNCTX_CHAT_FETCH' 'RUNCTX_SCRAPE_CHAT' 'scrapeDeepSeekChat'
-  'scrollAndScrapeOlder' 'findScrollContainer'
+  # Chat scraper helpers — still present in the Pro repo (the mobile remote
+  # reuses scrapeDeepSeekChat / sanitizeChatHtml), but must NOT ship in the
+  # Community build (which does not ship the mobile remote).
+  'scrapeDeepSeekChat' 'scrollAndScrapeOlder' 'findScrollContainer'
 )
 violations=""
 for id in "${pro_identifiers[@]}"; do
@@ -77,7 +75,7 @@ done
 
 # Also fail if any Pro-only file slipped through.
 pro_files=(
-  "$EXT_JS/popup/project.js" "$EXT_JS/popup/terminal.js" "$EXT_JS/popup/chat.js"
+  "$EXT_JS/popup/project.js" "$EXT_JS/popup/terminal.js"
   "$EXT_JS/popup/skills.js" "$EXT_JS/popup/skill-editor.js" "$EXT_JS/popup/skill-store.js"
   "$EXT_JS/popup/skills-io.js" "$EXT_JS/popup/prompts.js.bak"
   "$EXT_JS/popup/roles.js" "$EXT_JS/popup/roles.css"
@@ -216,19 +214,12 @@ done
 # Pro popup modules must not be invoked from popup.js / tabs.js (they are
 # not shipped in Community and would be a ReferenceError if not for the
 # optional-chaining no-op).
-for fn in setupProjectTab onProjectTabActivated setTerminalTabActive setChatTabActive; do
+for fn in setupProjectTab onProjectTabActivated setTerminalTabActive; do
   hits=$(grep -rl "$fn" "$EXT_JS" --include='*.js' 2>/dev/null || true)
   if [[ -n "$hits" ]]; then
     violations+="  - Pro popup hook '$fn' still referenced -> $hits"$'\n'
   fi
 done
-
-# NOTE: 'tab-chat' is intentionally NOT in the leak list. The chatTab dev
-# flag keeps a `if (el.id === "tab-chat") el.remove()` line in popup/tabs.js
-# — that is a generic DOM cleanup for the (dev-only) Chat tab, not a Pro
-# feature reference. The actual chat MIRROR logic (scrape/IndexedDB) is
-# already stripped by 07-strip-background.sh; only the empty tab markup
-# stays behind, hidden behind the flag.
 
 # Backend Python — same guard. The Community build must not contain the
 # analytics module, and the shared backend files must not reference the

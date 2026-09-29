@@ -141,16 +141,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message?.type === "RUNCTX_SCRAPE_CHAT") {
-    try {
-      const data = scrapeDeepSeekChat();
-      sendResponse({ ok: true, data });
-    } catch (e) {
-      sendResponse({ ok: false, error: String(e?.message || e) });
-    }
-    return true;
-  }
-
   if (message?.type === "RUNCTX_REFRESH_SWITCH") {
     if (pendingSwitchTick) {
       sendResponse({ ok: true, skipped: true });

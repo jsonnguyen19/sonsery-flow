@@ -108,68 +108,26 @@ src = re.sub(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# background.js — strip the DeepSeek chat-scrape subsystem. It only serves
-# the Pro Chat tab (RUNCTX_CHAT_FETCH), which doesn't exist in the Community
-# build. Removing DEEPSEEK_HOST_RE + findDeepSeekTab + handleChatFetch + the
-# onMessage branch keeps the open-source build clean.
+# background.js — strip the RUNCTX_SWITCH_TAB branch from the onMessage
+# listener. RUNCTX_SWITCH_TAB is the role subsystem (Pro) and must not ship
+# in Community because its handler `.handleSwitchTab(...)` references
+# self.__RUNCTX_ROLE__, which does not exist there.
 #
-# NOTE (2026-09 refactor): the Pro repo renamed the banner from
-# `// =====\n// CHAT FETCH ...\n// =====` to `// CHAT FETCH — SCRAPE DEEPSEEK
-# CHAT DOM` (no leading =====), and moved the block AFTER the switch-tab
-# branch (handleSwitchTab is now the marker that ends the block, in the
-# switch branch, not the chat-scrape block). The old banner regex therefore
-# silently skipped the whole strip. We now slice by CONTENT markers:
-# start = banner `// CHAT FETCH — SCRAPE`, end = banner `// AUTOMATION
-# TOGGLE`. Both must exist or we fail loud so a future Pro refactor cannot
-# leave Pro code in the Community build again.
+# NOTE: the Chat tab + its DeepSeek chat-scrape subsystem (RUNCTX_CHAT_FETCH,
+# DEEPSEEK_HOST_RE, findDeepSeekTab, handleChatFetch) were removed from the
+# Pro repo entirely, so there is nothing left to strip here.
 python3 - "$EXT/background.js" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
-# 1. Remove the RUNCTX_CHAT_FETCH + RUNCTX_SWITCH_TAB branches from the
-#    onMessage listener FIRST — the CHAT_FETCH branch contains the only call
-#    site of handleChatFetch(), so removing it must precede the block slice
-#    and the sanity check below. RUNCTX_SWITCH_TAB is the role subsystem (Pro)
-#    and is also stripped here because the handler `.handleSwitchTab(...)`
-#    references self.__RUNCTX_ROLE__, which does not exist in Community.
-for msg in ("RUNCTX_CHAT_FETCH", "RUNCTX_SWITCH_TAB"):
-    src = re.sub(
-        r'\n\s*if \(message\?\.type === "' + re.escape(msg) + r'"\) \{.*?\n\s*return true;\n\s*\}\n',
-        '\n',
-        src,
-        count=1,
-        flags=re.DOTALL,
-    )
-
-# 2. Remove the CHAT FETCH block (DEEPSEEK_HOST_RE + findDeepSeekTab +
-#    handleChatFetch). Slice from the CHAT FETCH banner to the next top-level
-#    banner (AUTOMATION TOGGLE). Both banners must exist or we fail loud.
-start_m = re.search(r'\n// =+\n// CHAT FETCH[^\n]*\n// =+\n', src)
-if not start_m:
-    sys.stderr.write(
-        "background.js: CHAT FETCH banner not found — update the strip rule "
-        "(Pro refactor renamed the banner again?)\n"
-    )
-    sys.exit(1)
-start = start_m.start()
-end_m = re.search(r'\n// =+\n// AUTOMATION TOGGLE[^\n]*\n// =+\n', src[start:])
-if not end_m:
-    sys.stderr.write(
-        "background.js: AUTOMATION TOGGLE banner not found after CHAT FETCH "
-        "— cannot slice the chat-scrape block\n"
-    )
-    sys.exit(1)
-end = start + end_m.start()
-src = src[:start] + '\n' + src[end:]
-
-# Sanity: the removed block must have contained all three Pro identifiers.
-for ident in ("DEEPSEEK_HOST_RE", "findDeepSeekTab", "handleChatFetch"):
-    if ident in src:
-        sys.stderr.write(
-            "background.js: '%s' still present after CHAT FETCH strip\n" % ident
-        )
-        sys.exit(1)
+src = re.sub(
+    r'\n\s*if \(message\?\.type === "RUNCTX_SWITCH_TAB"\) \{.*?\n\s*return true;\n\s*\}\n',
+    '\n',
+    src,
+    count=1,
+    flags=re.DOTALL,
+)
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -225,11 +183,12 @@ src = re.sub(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# content.js — strip the Pro Chat-tab scrape subsystem (DeepSeek DOM scrape +
-# older-history scroll + the RUNCTX_SCRAPE_CHAT onMessage handler). These are
-# only used by the Pro Chat tab (popup/chat.js, services/role-manager.js)
-# which is not shipped in Community. This block runs BEFORE the mobile
-# comment cleanup below so the removed lines don't leave dangling comments.
+# content.js — strip the DeepSeek chat-scrape subsystem (DOM scrape +
+# older-history scroll + IndexedDB reader). In the Pro repo these are reused
+# by the mobile remote, but the Community build does not ship the mobile
+# remote, so the whole subsystem is dropped there. This block runs BEFORE the
+# mobile comment cleanup below so the removed lines don't leave dangling
+# comments.
 #
 # NOTE (2026-09 refactor): the earlier rule that stripped only the mobile
 # comment left the whole scrape subsystem in place because the exact-string
@@ -240,21 +199,12 @@ import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
-# 1. Remove the RUNCTX_SCRAPE_CHAT onMessage branch (references
-#    scrapeDeepSeekChat, which is removed below).
-new_src, n = re.subn(
-    r'\n\s*if \(message\?\.type === "RUNCTX_SCRAPE_CHAT"\) \{.*?\n\s*return true;\n\s*\}\n',
-    '\n',
-    src,
-    count=1,
-    flags=re.DOTALL,
-)
-if n == 0:
-    sys.stderr.write(
-        "content.js: RUNCTX_SCRAPE_CHAT handler not found — update the strip rule\n"
-    )
-    sys.exit(1)
-src = new_src
+# 1. (removed) The RUNCTX_SCRAPE_CHAT onMessage branch no longer exists in
+#    the Pro repo — the Chat tab was deleted, so content.js has no such
+#    handler to strip. The scraper functions themselves (scrapeDeepSeekChat,
+#    sanitizeChatHtml, CHAT_SCRAPE_*) are still kept in Pro because the
+#    mobile remote reuses them; the section slice below removes them from
+#    the Community build (which does not ship the mobile remote).
 
 # 2. Remove the DEEPSEEK CHAT SCRAPER banner + the entire section up to the
 #    LOAD HISTORY banner (which starts the next Pro-only subsystem).

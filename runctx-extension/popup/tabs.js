@@ -1,31 +1,8 @@
 // ============================================================
-// FEATURE FLAGS
-// ============================================================
-// Chat tab is currently unplugged. Code/UI kept intact so it can be
-// re-enabled by flipping window.__RUNCTX_FLAGS__.chatTab back to true.
-// This is a dev-only flag — it is independent from the Community/Pro
-// split, which is handled at build time by scripts/split-community.sh.
-const CHAT_TAB_ENABLED = window.__RUNCTX_FLAGS__?.chatTab === true;
-
-// ============================================================
 // TABS + RENDER
 // ============================================================
 
 let _tabsOverflowSetup = false;
-
-// Apply dev feature flags to the tab bar. Currently only the chatTab flag
-// exists: when it is off, the Chat tab button and its content are removed
-// from the DOM. All other tabs are always shown — the Pro repo ships every
-// feature, and the Community split is produced at build time by
-// scripts/split-community.sh, not by any runtime plan gate.
-function _applyChatFeatureFlag() {
-  if (CHAT_TAB_ENABLED) return;
-
-  document.querySelectorAll('.tab-btn[data-tab="chat"]').forEach((btn) => btn.remove());
-  document.querySelectorAll(".tab-content").forEach((el) => {
-    if (el.id === "tab-chat") el.remove();
-  });
-}
 
 // Build the ⋯ overflow menu from tabs flagged with data-overflow="true",
 // and keep the menu's active state in sync with the visible tab bar.
@@ -152,13 +129,10 @@ function _setupTabsOverflow() {
 }
 
 function setupTabs() {
-  _applyChatFeatureFlag();
   _setupTabsOverflow();
 
   // Only real tab buttons (with data-tab); excludes the ⋯ overflow button.
   const tabBtns = document.querySelectorAll(".tab-btn[data-tab]");
-  // Every tab is looked up unconditionally — the chatTab flag already
-  // removed the Chat nodes above when it was off.
   const tabContents = {
     flow: document.getElementById("tab-flow"),
     stats: document.getElementById("tab-stats"),
@@ -167,7 +141,6 @@ function setupTabs() {
     project: document.getElementById("tab-project"),
     terminal: document.getElementById("tab-terminal"),
     skills: document.getElementById("tab-skills"),
-    chat: document.getElementById("tab-chat"),
   };
 
   tabBtns.forEach((btn) => {
@@ -208,11 +181,6 @@ function setupTabs() {
       // Vao tab terminal -> flush pending + poll ngay (hien logs moi ngay).
       // Roi tab -> gom lines vao pending (khong dung DOM) de tranh flood.
       window.__RUNCTX_POPUP__?.setTerminalTabActive?.(tabName === "terminal");
-
-      // Chat: polling LUON chay nen. Chi doi che do render khi vao/roi tab.
-      if (CHAT_TAB_ENABLED) {
-        window.__RUNCTX_POPUP__?.setChatTabActive?.(tabName === "chat");
-      }
     });
   });
 }

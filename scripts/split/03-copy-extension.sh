@@ -103,7 +103,6 @@ EXT="$DEST/runctx-extension"
 # 3a. Pro-only extension files (docs §4.3) — delete after copy.
 rm -f "$EXT/popup/project.js" "$EXT/popup/project.css" \
       "$EXT/popup/terminal.js" "$EXT/popup/terminal.css" \
-      "$EXT/popup/chat.js" "$EXT/popup/chat.css" \
       "$EXT/popup/skills.js" "$EXT/popup/skills.css" \
       "$EXT/popup/skill-editor.js" "$EXT/popup/skill-store.js" "$EXT/popup/skills-io.js" \
       "$EXT/popup/roles.js" "$EXT/popup/roles.css" \
@@ -549,19 +548,6 @@ src = re.sub(
     r'\n  \{\n    // Landing page[\s\S]*?\n  \},\n',
     '\n',
     src,
-)
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# popup/features.js — drop the 'Chat tab (DeepSeek chat mirror)' Pro hint
-# from the comment. The chatTab flag itself is generic (dev flag) and stays.
-python3 - "$DEST/runctx-extension/popup/features.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-src = src.replace(
-    '  // Chat tab (DeepSeek chat mirror). Unplugged: the tab button and its\n',
-    '  // Chat tab (unplugged dev feature). The tab button and its\n',
 )
 open(path, "w", encoding="utf-8").write(src)
 PY

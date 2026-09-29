@@ -220,17 +220,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message?.type === "RUNCTX_CHAT_FETCH") {
-    handleChatFetch()
-      .then((result) => {
-        sendResponse(result);
-      })
-      .catch((err) => {
-        sendResponse({ ok: false, error: err.message });
-      });
-    return true;
-  }
-
   if (message?.type === "RUNCTX_BRIDGE_CONSUME_RESULT") {
     proxyBridgeRequest("/result/consume", { method: "POST" })
       .then((res) => {
@@ -363,76 +352,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
-
-// ============================================================
-// CHAT FETCH — SCRAPE DEEPSEEK CHAT DOM
-// ============================================================
-// Tim tab DeepSeek (uu tien pinnedTabId, fallback tab active cua window
-// hien tai), roi yeu cau content script scrape DOM va tra ve HTML da
-// duoc sanitize. Neu khong tim thay tab hoac tab khong phai DeepSeek
-// -> tra loi {ok:false, error} de popup hien OFFLINE.
-
-const DEEPSEEK_HOST_RE = /^https?:\/\/chat\.deepseek\.com\//i;
-
-async function findDeepSeekTab() {
-  // 1) Uu tien pinnedTabId neu la DeepSeek.
-  try {
-    const state = await chrome.storage.local.get(["pinnedTabId"]);
-    const pinnedId = state.pinnedTabId;
-    if (Number.isInteger(pinnedId)) {
-      try {
-        const tab = await chrome.tabs.get(pinnedId);
-        if (tab?.url && DEEPSEEK_HOST_RE.test(tab.url)) return tab;
-      } catch {
-        // Pinned tab da dong — bo qua, fallback ben duoi.
-      }
-    }
-  } catch {
-    // chrome.storage fail — khong nghiem trong, tiep tuc fallback.
-  }
-
-  // 2) Fallback: tab active cua window hien tai neu match host.
-  try {
-    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (active?.url && DEEPSEEK_HOST_RE.test(active.url)) return active;
-  } catch {
-    // Query fail — bo qua.
-  }
-
-  // 3) Fallback cuoi: tab bat ky trong cung window co host DeepSeek.
-  //    Dung khi user mo side panel nhung focus dang o tab khac.
-  try {
-    const tabs = await chrome.tabs.query({ currentWindow: true });
-    for (const tab of tabs) {
-      if (tab?.url && DEEPSEEK_HOST_RE.test(tab.url)) return tab;
-    }
-  } catch {
-    // Query fail — bo qua.
-  }
-
-  return null;
-}
-
-async function handleChatFetch() {
-  const tab = await findDeepSeekTab();
-  if (!tab || !Number.isInteger(tab.id)) {
-    return { ok: false, error: "No DeepSeek tab found" };
-  }
-
-  return new Promise((resolve) => {
-    chrome.tabs.sendMessage(tab.id, { type: "RUNCTX_SCRAPE_CHAT" }, (res) => {
-      if (chrome.runtime.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-        return;
-      }
-      if (!res?.ok) {
-        resolve({ ok: false, error: res?.error || "scrape failed" });
-        return;
-      }
-      resolve({ ok: true, data: res.data });
-    });
-  });
-}
 
 // ============================================================
 // AUTOMATION TOGGLE — dùng chung cho hotkey + mobile-bridge
