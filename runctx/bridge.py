@@ -25,7 +25,7 @@ from .state import consume_latest_result, get_latest_result_payload, get_log_sin
 active_bridge_port: int = 0
 
 
-def _read_root_file(path) -> str | None:
+def _read_root_file(path) -> "str | None":
     """Doc file state root (pwd / active-root). Tra None neu chua co / invalid."""
     try:
         raw = path.read_text(encoding="utf-8").strip()

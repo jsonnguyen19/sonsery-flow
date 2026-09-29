@@ -38,9 +38,9 @@ STAR_PATH = (
     "L 836.8 433.6 Z"
 )
 
-PRO_TEXT_X = 864         # centre of the star
-PRO_TEXT_Y = 691.2       # baseline for the 'Pro' label under the star
-PRO_TEXT_SIZE = 134.4    # font size for 'Pro'
+PRO_TEXT_X = 864  # centre of the star
+PRO_TEXT_Y = 691.2  # baseline for the 'Pro' label under the star
+PRO_TEXT_SIZE = 134.4  # font size for 'Pro'
 
 
 def main() -> int:
