@@ -9,21 +9,23 @@
 
 ## 4.1 Backend Python — toàn bộ thuộc Community (MIT)
 
-Tất cả file trong `runctx/` là Community. Không có logic Pro nào ở backend.
+Phần lớn `runctx/` là Community. Ngoại lệ Pro: `analytics.py` và package `tools/` — script split xoá chúng rồi strip wiring ở dispatcher / constants / bridge / rpc / root / watcher.
 
 | File / thư mục | Ghi chú |
 |---|---|
 | `runctx/__init__.py` | |
-| `runctx/analytics.py` | Backend thu thập — UI analytics là Pro |
+| `runctx/analytics.py` | **Pro** — bị xoá khỏi Community (kèm section ANALYTICS trong `constants.py`) |
 | `runctx/bridge.py` | HTTP bridge server |
-| `runctx/clipboard/` | Cross-platform clipboard |
+| `runctx/platform/` | Lớp cross-platform: clipboard, shell, process, lock, zombie, askpass, system |
 | `runctx/constants.py` | |
 | `runctx/core_main.py` | |
 | `runctx/dispatcher.py` | |
 | `runctx/handlers.py` | 4 tool: shell/read/replace/write |
 | `runctx/history.py` | Ring buffer lịch sử |
 | `runctx/payload.py` | |
-| `runctx/readonly.py` | 10 RPC tool đọc |
+| `runctx/tools/` | **Pro** — git / fs_read / roots RPC handlers (tách từ `readonly.py` cũ), xoá cả package khỏi Community |
+| `runctx-extension/content.js` (chat scrape) | **Pro** — `scrapeDeepSeekChat`, `scrollAndScrapeOlder`, `findScrollContainer`, `msgKey`, `RUNCTX_SCRAPE_CHAT` handler (Chat tab trong side panel), strip trong 08 |
+| `runctx-extension/background.js` (chat fetch) | **Pro** — `DEEPSEEK_HOST_RE`, `findDeepSeekTab`, `handleChatFetch`, `RUNCTX_CHAT_FETCH` handler (Chat tab), strip trong 07 |
 | `runctx/root.py` | |
 | `runctx/rpc.py` | |
 | `runctx/runner.py` | |
@@ -31,7 +33,7 @@ Tất cả file trong `runctx/` là Community. Không có logic Pro nào ở bac
 | `runctx/state.py` | |
 | `runctx/subruns.py` | |
 | `runctx/ui.py` | CLI UI |
-| `runctx/utils/` | fence, fs, hash, output, process |
+| `runctx/utils/` | askpass, fence, fs, hash, output, process |
 | `runctx/watcher.py` | |
 | `runctx_core.py` | Facade entrypoint |
 | `watchctx.py` | Facade entrypoint |

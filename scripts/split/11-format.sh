@@ -64,3 +64,25 @@ fi
 )
 
 echo "ok: prettier formatted Community ext tree"
+
+# ---------- Python: ruff (unused imports + format) ------------------------
+# The backend/test strip passes (01, 02) drop functions and imports with regex,
+# which leaves unused imports (vd test_rpc.py: Path, bridge_module) and blank
+# lines that fail `pnpm lint` / `pnpm format:check` in the Community repo.
+# Use the Pro repo's ruff and run inside $DEST so the copied pyproject.toml
+# config applies. --no-cache keeps .ruff_cache out of the staging tree.
+RUFF_BIN="$SRC/.venv-test/bin/ruff"
+if [[ ! -x "$RUFF_BIN" ]]; then
+  RUFF_BIN="$(command -v ruff || true)"
+fi
+if [[ -z "$RUFF_BIN" ]]; then
+  echo "error: ruff not found (.venv-test/bin/ruff or PATH) — run 'pnpm setup:dev' in the Pro repo first" >&2
+  exit 1
+fi
+(
+  cd "$DEST"
+  "$RUFF_BIN" check . --select F401,I001 --fix --no-cache --quiet
+  "$RUFF_BIN" format . --no-cache --quiet
+)
+
+echo "ok: ruff fixed + formatted Community Python tree"

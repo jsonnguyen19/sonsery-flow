@@ -26,6 +26,66 @@ for path in sys.argv[1:]:
     open(path, "w", encoding="utf-8").write(src)
 PY
 
+# Shared Community files — neutralize comments that name the split tooling or
+# call the source repo "the Pro repo / Pro product". Those comments were added
+# when the runtime plan gate was removed. Fail loudly if one is not found so a
+# future comment edit in the Pro repo cannot silently leak into the build.
+python3 - "$EXT" <<'PY'
+import os, sys
+ext = sys.argv[1]
+edits = {
+    'adapters/index.js': [(
+        '\n'.join([
+            '  // This repo is the Pro product, so every registered adapter is always',
+            '  // available. The Community build is produced at build time by',
+            '  // scripts/split-community.sh (which drops the Pro-only adapter files and',
+            '  // the corresponding manifest entries), so no runtime plan gate is needed.',
+        ]),
+        '\n'.join([
+            '  // This repo ships every registered adapter; there is no runtime plan gate.',
+        ]),
+    )],
+    'popup/features.js': [(
+        '\n'.join([
+            '// These are DEV-ONLY feature flags. They are independent from the',
+            '// Community/Pro split, which is handled at build time by',
+            '// scripts/split-community.sh (the Pro repo IS the Pro product — it',
+            '// always ships with every feature enabled at the plan level).',
+        ]),
+        '\n'.join([
+            '// These are DEV-ONLY feature flags. They only unplug a feature',
+            '// temporarily and are independent of any edition split.',
+        ]),
+    )],
+    'popup/tabs.js': [
+        (
+            '\n'.join([
+                '// This is a dev-only flag — it is independent from the Community/Pro',
+                '// split, which is handled at build time by scripts/split-community.sh.',
+            ]),
+            '// This is a dev-only flag, independent of any edition split.',
+        ),
+        (
+            '\n'.join([
+                '// from the DOM. All other tabs are always shown — the Pro repo ships every',
+                '// feature, and the Community split is produced at build time by',
+                '// scripts/split-community.sh, not by any runtime plan gate.',
+            ]),
+            '// from the DOM. All other tabs are always shown; there is no runtime plan gate.',
+        ),
+    ],
+}
+for rel, pairs in edits.items():
+    path = os.path.join(ext, rel)
+    src = open(path, encoding='utf-8').read()
+    for old, new in pairs:
+        if old not in src:
+            sys.stderr.write('08: comment block not found in ' + rel + ' - update the strip rule\n')
+            sys.exit(1)
+        src = src.replace(old, new, 1)
+    open(path, 'w', encoding='utf-8').write(src)
+PY
+
 # adapters/index.js — the getCurrentRole() accessor was only used by the
 # Pro analytics origin attribution (payload-watcher POST /origin). The call
 # is stripped above; keep the method (harmless public accessor) but drop

@@ -304,6 +304,156 @@ if n == 0:
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# popup/tabs.js — drop the Pro-only tab entries + their activation hooks.
+# Community ships exactly 4 tabs (flow, stats, history, settings); the
+# project / terminal / skills / chat entries are Pro-only and their
+# corresponding popup/xxx.js modules are not shipped. The `data-tab`
+# buttons are already stripped from popup.html, so the entries here are
+# dead lookups (no-op), but they leak the Pro tab inventory in a public
+# file — strip them too, and fail loud if the upstream layout changes.
+python3 - "$EXT/popup/tabs.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Drop the Pro-only entries from the tabContents object literal.
+for name in ("project", "terminal", "skills", "chat"):
+    src, n = re.subn(
+        r'\n\s*' + re.escape(name) + r': document\.getElementById\("tab-' + re.escape(name) + r'"\),',
+        '', src, count=1,
+    )
+
+# 2. Drop the if-block that renders skills when its tab is active.
+src, n = re.subn(
+    r'\n\n\s*// Render skills when switching to skills tab\n'
+    r'\s*if \(tabName === "skills"\) \{\n'
+    r'(?:\s*[^\n]*\n)*?\s*\}',
+    '', src, count=1,
+)
+
+# 3. Drop the project-tab activation hook.
+src = re.sub(
+    r'\n\n\s*// Auto-load project status when opening project tab\n'
+    r'\s*if \(tabName === "project"\) \{\n'
+    r'\s*window\.__RUNCTX_POPUP__\?\.onProjectTabActivated\?\.\(\);\n'
+    r'\s*\}',
+    '', src, count=1,
+)
+
+# 4. Drop the terminal-tab activation block (banner comment + call).
+src = re.sub(
+    r'\n\n\s*// Terminal: polling LUON chay nen[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*'
+    r'\s*window\.__RUNCTX_POPUP__\?\.setTerminalTabActive\?\.\(tabName === "terminal"\);',
+    '', src, count=1,
+)
+
+# 5. Drop the chat-tab activation block (inside `if (CHAT_TAB_ENABLED)`).
+src = re.sub(
+    r'\n\n\s*// Chat: polling LUON chay nen[^\n]*\n'
+    r'\s*if \(CHAT_TAB_ENABLED\) \{\n'
+    r'\s*window\.__RUNCTX_POPUP__\?\.setChatTabActive\?\.\(tabName === "chat"\);\n'
+    r'\s*\}',
+    '', src, count=1,
+)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# popup.js — drop the 'Initial skills render' orphan comment (skills tab is
+# not shipped in Community).
+python3 - "$EXT/popup.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = re.sub(
+    r'\n// Initial skills render \(neu tab skills la default[^\n]*\n',
+    '\n', src,
+)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# services/payload-detector.js — strip every reference to the Pro-only
+# adapter sites (Qwen, Kimi, Z.ai, Duck.ai, Arena.ai, HuggingFace). Comments
+# are dropped; the qwen-markdown code block scan is dropped whole (the
+# generic [class*="assistant"] selector above already matches the same DOM in
+# the shipped sites); the now-orphan Monaco extractor goes with it.
+python3 - "$EXT/services/payload-detector.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Drop any comment that names a Pro adapter.
+for pattern in (
+    r'[^\n]*//[^\n]*\bQwen[^\n]*\n',
+    r'[^\n]*//[^\n]*\bqwen[^\n]*\n',
+    r'[^\n]*//[^\n]*\bKimi\b[^\n]*\n',
+    r'[^\n]*//[^\n]*\bkimi\b[^\n]*\n',
+    r'[^\n]*//[^\n]*\bZ\.ai\b[^\n]*\n',
+    r'[^\n]*//[^\n]*\bDuck\.ai\b[^\n]*\n',
+    r'[^\n]*//[^\n]*\bArena\.ai\b[^\n]*\n',
+    r'[^\n]*//[^\n]*\bHuggingFace\b[^\n]*\n',
+):
+    src = re.sub(pattern, '', src)
+
+# 2. Drop the qwen-specific selector.
+src = src.replace('    ".qwen-markdown",\n', '')
+
+# 3. Drop the block that scans .qwen-markdown-code-body (comment + loop).
+src = re.sub(
+    r'\n\s*//[^\n]*Monaco[^\n]*\n'
+    r'\s*Array\.from\(document\.querySelectorAll\("\.qwen-markdown-code-body"\)\)\.forEach\(\(node\) => \{\n'
+    r'\s*pushBlock\(window\.__RUNCTX__\.HashUtils\.cleanCodeBlock\(extractMonacoCodeText\(node\)\)\);\n'
+    r'\s*\}\);\n',
+    '\n',
+    src,
+)
+# Fallback: block without a leading comment.
+src = re.sub(
+    r'\n\s*Array\.from\(document\.querySelectorAll\("\.qwen-markdown-code-body"\)\)\.forEach\(\(node\) => \{\n'
+    r'\s*pushBlock\(window\.__RUNCTX__\.HashUtils\.cleanCodeBlock\(extractMonacoCodeText\(node\)\)\);\n'
+    r'\s*\}\);\n',
+    '\n',
+    src,
+)
+
+# 4. Drop the Monaco extractor (only the removed block used it).
+src = re.sub(
+    r'\n//[^\n]*Monaco[^\n]*\nfunction extractMonacoCodeText\(container\) \{[\s\S]*?\n\}\n',
+    '\n',
+    src,
+)
+
+# 5. Final pass on any remaining comment that names a Pro adapter.
+src = re.sub(r'[^\n]*\bQwen\b[^\n]*\n', lambda m: '' if '//' in m.group(0) else m.group(0), src)
+src = re.sub(r'[^\n]*\bKimi\b[^\n]*\n', lambda m: '' if '//' in m.group(0) else m.group(0), src)
+
+# 6. Sanity: no Pro adapter names may remain (case-insensitive).
+for name in (r'\bqwen\b', r'\bkimi\b', r'\bZ\.ai\b', r'\bDuck\.ai\b', r'\bArena\.ai\b', r'\bHuggingFace\b'):
+    if re.search(name, src, flags=re.IGNORECASE):
+        sys.stderr.write(
+            "payload-detector.js: Pro adapter '%s' still present after strip\n" % name
+        )
+        sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# services/result-watcher.js — drop the 'Lexical/Kimi' comment hint.
+python3 - "$EXT/services/result-watcher.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = src.replace(
+    "// Some editors (Lexical/Kimi) need a moment before they accept input, so the\n",
+    "// Some editors need a moment before they accept input, so the\n",
+)
+if re.search(r'\bKimi\b', src):
+    sys.stderr.write("result-watcher.js: 'Kimi' still present after strip\n")
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # content.js — drop switch handling: RUNCTX_REFRESH_SWITCH branch,
 # handleSwitchPayload(), and the `onSwitch:` callback wiring.
 #

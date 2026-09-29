@@ -3,7 +3,7 @@
 # split/02-strip-backend-pro.sh — Strip Pro-only backend modules.
 # ============================================================
 # Step 3 of the split pipeline. Removes analytics.py + every Pro-only
-# readonly handler + the bridge/watcher/dispatcher/constants/rpc wiring
+# runctx/tools package + the bridge/watcher/dispatcher/constants/rpc wiring
 # that exposes them over RPC.
 #
 # Verbatim move from the original monolithic split-community.sh section
@@ -18,75 +18,11 @@
 rm -f "$DEST/runctx/analytics.py"
 rm -f "$DEST/tests/python/test_analytics.py"
 
-# readonly.py — drop the Pro-only git_write / roots / git_root handlers.
-# git_write is exposed over bridge RPC (RPC_TOOLS) and would let any local
-# webpage run `git add/discard` against the project — Pro-only feature
-# (Project tab), so it must not ship in the open-source build.
-python3 - "$DEST/runctx/readonly.py" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-
-def drop_function(text, name):
-    # Match `def <name>(` at column 0, then walk to the balanced close by
-    # consuming until the next top-level `def ` / `class ` / EOF. This is
-    # robust against nested defs + docstrings (a brace walker cannot be
-    # used in Python).
-    pat = re.compile(r'\ndef ' + re.escape(name) + r'\s*\(')
-    m = pat.search(text)
-    if not m:
-        return text, False
-    start = m.start()
-    # Find the next top-level def/class after start (column 0).
-    nxt = re.search(r'\n(?=def |class |# =+\n# )', text[m.end():])
-    if nxt:
-        end = m.end() + nxt.start() + 1  # keep the leading \n of the next block
-    else:
-        end = len(text)
-    return text[:start] + text[end:], True
-
-# The Pro-only handlers (git / stat / list / tree / search / grep /
-# roots / git_root / read_file) are one contiguous block: from the first
-# `# ============ GIT ============` banner down to just before
-# end of file (handle_read_file is the last function). Nothing in
-# readonly.py survives after the GIT banner in Community. Slicing by range
-# is far more robust than deleting ~15 functions one by one with a fragile
-# next-def scanner.
-start_marker = "# ============ GIT ============"
-start_idx = src.find(start_marker)
-if start_idx == -1:
-    sys.stderr.write(
-        "readonly.py: GIT banner marker not found — "
-        "check the upstream layout\n"
-    )
-    sys.exit(1)
-src = src[:start_idx].rstrip() + "\n"
-
-# `_run` (shared subprocess runner) sits just BEFORE the GIT banner — it
-# is only used by the Pro handlers above, so drop it separately. Its next
-# top-level marker is the GIT banner comment.
-src, _ = drop_function(src, "_run")
-
-# `handle_read_file` sits at the end of file (already sliced off above) —
-# drop it separately. It is the last function in the module.
-idx = src.find("def handle_read_file")
-if idx != -1:
-    src = src[:idx].rstrip() + "\n"
-
-# `_is_safe_git_ref` / `_is_safe_stash_ref` (git ref validators) sit just
-# before the GIT banner and were only used by handle_git (dropped
-# above) — remove them as orphan helpers. Each has a leading _GIT_REF_RE /
-# _STASH_REF_RE module constant too.
-src, _ = drop_function(src, "_is_safe_git_ref")
-src, _ = drop_function(src, "_is_safe_stash_ref")
-src = re.sub(r'\n_GIT_REF_RE = re\.compile\([^\n]*\)\n', '\n', src)
-src = re.sub(r'\n_STASH_REF_RE = re\.compile\([^\n]*\)\n', '\n', src)
-
-# The `_root_kind` helper (module scope) was only used by the Pro handlers.
-src, _ = drop_function(src, "_root_kind")
-
-open(path, "w", encoding="utf-8").write(src)
-PY
+# runctx/tools/ (git / fs_read / roots / _common) — the package that replaced
+# the old readonly.py. Every handler in it backs a Pro-only feature (Project
+# tab, @mention, diff-preview, Root Bar), so the whole package is dropped
+# instead of sliced. Its callers (dispatcher / rpc / root) are trimmed below.
+rm -rf "$DEST/runctx/tools"
 
 # dispatcher.py — drop every Pro-only RPC dispatcher + registry entry.
 # Community RPC surface = {history tools}. The clipboard flow (shell/read/replace/write) goes through
@@ -112,9 +48,9 @@ for fn in pro_dispatch:
         count=1,
     )
 
-# Trim the readonly import block to only the Community handlers.
+# Trim the tools import block to only the Community handlers.
 # The block is:
-#   from .readonly import (
+#   from .tools import (
 #       handle_git, ...
 #   )
 # Drop every Pro name; the emptied import block is removed right after.
@@ -125,8 +61,8 @@ for name in (
 ):
     src = re.sub(r'\n\s*' + re.escape(name) + r',', '', src)
 
-# All names are gone -> `from .readonly import (\n)` would be a syntax error.
-src = re.sub(r'from \.readonly import \(\s*\)\n', '', src)
+# All names are gone -> `from .tools import (\n)` would be a syntax error.
+src = re.sub(r'from \.tools import \(\s*\)\n', '', src)
 
 # Drop the registry entries for every Pro tool.
 for tool in (
@@ -169,6 +105,22 @@ for tool in (
     "read", "write", "roots", "git_root",
 ):
     src = re.sub(r'\n\s*"' + re.escape(tool) + r'",', '', src)
+
+# Drop the whole ANALYTICS section (ANALYTICS_*, ORIGIN_TTL_SECONDS,
+# CHARS_PER_TOKEN, KNOWN_AI_ROLES, KNOWN_ERROR_TYPES). analytics.py is the only
+# consumer once watcher.py is stripped (below), and KNOWN_AI_ROLES lists every
+# Pro adapter name, so keeping it would leak the Pro inventory.
+src, n_an = re.subn(
+    r'\n# =+ ANALYTICS =+\n.*?(?=\n# =+ HISTORY =+\n)',
+    '',
+    src,
+    count=1,
+    flags=re.DOTALL,
+)
+if n_an == 0:
+    sys.stderr.write("constants.py: ANALYTICS section not found\n")
+    sys.exit(1)
+src = src.replace(" (dung cho Root Bar / git_root)", "")
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -298,6 +250,25 @@ src = src.replace(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# root.py (second pass) — indentation-tolerant neutralize of leftover Pro names
+# in docstrings/comments. The exact-string replaces above miss when the indent
+# differs from what the file really has.
+python3 - "$DEST/runctx/root.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = src.replace("handle_git_root()", "active-root")
+src = src.replace("shared giữa rpc.py và runctx.tools.", "shared giữa các module backend.")
+src = re.sub(
+    r"2 chỗ \(rpc\.py cho path validation, runctx\.tools cho tool execution\)\.",
+    "2 chỗ.",
+    src,
+)
+src = src.replace(" (dung cho Root Bar / git_root)", "")
+src = src.replace("cac noi\n# dung (fs_read, rpc, ...)", "cac noi\n# dung (rpc, ...)")
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # rpc.py — drop the Pro-only git_root validation branch. git_root is a
 # Project-tab (Pro) RPC tool; the Community bridge must not accept it.
 python3 - "$DEST/runctx/rpc.py" <<'PY'
@@ -310,7 +281,7 @@ src = re.sub(
     r'\n\s*if tool == "git_root":\n'
     r'(?:\s*# [^\n]*\n)*'
     r'(?:\s*if "path" in params:\n'
-    r'\s*_resolve_within_root\(params\["path"\], base_root=_get_base_root\(\)\)\n)'
+    r'\s*_resolve_within_root\(params\["path"\], base_root=_get_root\(ROOT_BASE\)\)\n)'
     r'\s*return\n',
     '\n',
     src,
@@ -323,8 +294,18 @@ src = src.replace(
     "deu ho tro param nay; git thi khong (luon project).",
 )
 src = src.replace(
-    "Voi tool git_root thi caller truyen base_root=_get_base_root() vi path duoc\n",
+    "    Voi tool git_root thi caller truyen base_root=get_root(ROOT_BASE) vi path duoc\n"
+    "    chon TRUOC khi active-root duoc set.\n",
     "",
+)
+src = src.replace(
+    "PACKAGE_ROOT,\n    # git_root -> base_root). Day la contract cua caller.",
+    "PACKAGE_ROOT).\n    # Day la contract cua caller.",
+)
+# ROOT_BASE was only used by the stripped git_root branch -> unused import.
+src = src.replace(
+    "from .root import ROOT_BASE, ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind\n",
+    "from .root import ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind\n",
 )
 
 open(path, "w", encoding="utf-8").write(src)
@@ -339,6 +320,10 @@ src = open(path, encoding="utf-8").read()
 
 # Drop the `from . import analytics as _analytics` import line.
 src = re.sub(r'\nfrom \. import analytics as _analytics\n', '\n', src)
+
+# CHARS_PER_TOKEN was only used by the analytics append hook (stripped below);
+# the ANALYTICS constants are dropped from constants.py, so drop the import too.
+src = re.sub(r'\n    CHARS_PER_TOKEN,', '', src)
 
 # Drop the origin snapshot comment + line.
 src = re.sub(

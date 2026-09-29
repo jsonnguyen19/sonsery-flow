@@ -19,6 +19,8 @@ pro_identifiers=(
   'MentionController' 'MentionRpcBridge'
   'DEV_CONTENT' 'REVIEWER_CONTENT' 'TODO_TASK_CONTENT' 'PAYLOAD_SKILL_CONTENT'
   'E2E_CRUD_SKILL_CONTENT' 'E2E_SWITCH_AGENTS_CONTENT'
+  'PROJECT_CHECK_SKILL_CONTENT' 'TEST_WRITING_SKILL_CONTENT'
+  'REFACTOR_SKILL_CONTENT' 'DEBUGGING_SKILL_CONTENT'
   # switch multi-agent (Pro) — nothing in Community may reference these.
   'RUNCTX_SWITCH_TAB' 'handleSwitchTab' 'handleSwitchPayload'
   'RUNCTX_REFRESH_SWITCH' 'setupRoleButtons' 'setupSwitchRoleButton'
@@ -58,6 +60,12 @@ pro_identifiers=(
   # endpoints and their message handlers must not ship. NOTE: runctx/subruns.py
   # itself stays (watcher orphan cleanup).
   'RUNCTX_BRIDGE_SUBRUNS' '_handle_subruns_kill'
+  # Chat tab (Pro) — DeepSeek DOM scrape + the older-history scroll helper.
+  # The message types + helper function names are Pro-only, so any leftover is
+  # a leak of the Pro Chat tab feature.
+  'DEEPSEEK_HOST_RE' 'findDeepSeekTab' 'handleChatFetch'
+  'RUNCTX_CHAT_FETCH' 'RUNCTX_SCRAPE_CHAT' 'scrapeDeepSeekChat'
+  'scrollAndScrapeOlder' 'findScrollContainer'
 )
 violations=""
 for id in "${pro_identifiers[@]}"; do
@@ -161,12 +169,66 @@ fi
 # runctxGlobals map. Catches a regression if the Pro repo adds a new
 # prompt const that the strip rule above does not know about.
 if [[ -f "$DEST/eslint.config.mjs" ]]; then
-  for pro_const in DEV_CONTENT REVIEWER_CONTENT TODO_TASK_CONTENT PAYLOAD_SKILL_CONTENT DEV_SKILL_CONTENT REVIEWER_SKILL_CONTENT E2E_CRUD_SKILL_CONTENT E2E_SWITCH_AGENTS_CONTENT; do
+  for pro_const in DEV_CONTENT REVIEWER_CONTENT TODO_TASK_CONTENT PAYLOAD_SKILL_CONTENT DEV_SKILL_CONTENT REVIEWER_SKILL_CONTENT E2E_CRUD_SKILL_CONTENT E2E_SWITCH_AGENTS_CONTENT PROJECT_CHECK_SKILL_CONTENT TEST_WRITING_SKILL_CONTENT REFACTOR_SKILL_CONTENT DEBUGGING_SKILL_CONTENT; do
     if grep -q "^[[:space:]]*$pro_const[[:space:]]*:" "$DEST/eslint.config.mjs"; then
       violations+="  - eslint.config.mjs still declares Pro prompt global: $pro_const"$"\n"
     fi
   done
+  # Also fail if the map still declares the Pro-only UI globals (role /
+  # skills / diff-preview). Those functions do not exist in Community, so
+  # the declaration leaks the Pro feature inventory in a public file.
+  for pro_global in renderSkills renderRoleStatus setTabRole \
+                    setupRoleButtons setupSwitchRoleButton setupRefreshSwitchButton \
+                    setupDiffPreviewToggle loadDiffPreviewState; do
+    if grep -q "^[[:space:]]*$pro_global[[:space:]]*:" "$DEST/eslint.config.mjs"; then
+      violations+="  - eslint.config.mjs still declares Pro UI global: $pro_global"$"\n"
+    fi
+  done
+  # The landing/ block inside the array is dead (landing/ is not shipped).
+  if grep -q '"landing/\*\*/\*\*\.js"' "$DEST/eslint.config.mjs"; then
+    violations+="  - eslint.config.mjs still has landing/** block"$"\n"
+  fi
 fi
+
+# package.json lint-staged must not reference the (unshipped) landing/ tree.
+if [[ -f "$DEST/package.json" ]]; then
+  if grep -q '"landing/\*\*/\*\*\.{js,css}"' "$DEST/package.json"; then
+    violations+="  - package.json lint-staged still lists landing/**"$"\n"
+  fi
+fi
+
+# Extension code must not call renderSkills() (Pro function).
+render_skills_hits=$(grep -rl 'renderSkills' "$EXT_JS" --include='*.js' 2>/dev/null || true)
+if [[ -n "$render_skills_hits" ]]; then
+  violations+="  - renderSkills() still referenced -> $render_skills_hits"$'\n'
+fi
+
+# Site-specific Pro adapters must not be named in the ext tree (comments or
+# selectors). Community ships only chatgpt / claude / gemini / deepseek /
+# fallback, so any of the other adapter names in code/comments is a leak.
+for adapter in qwen zai 'Z\.ai' 'Duck\.ai' 'Arena\.ai' huggingface ptero kimi; do
+  hits=$(grep -rliE "\\b${adapter}\\b" "$EXT_JS" --include='*.js' --include='*.html' --include='*.json' 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - Pro adapter name '$adapter' still referenced -> $hits"$'\n'
+  fi
+done
+
+# Pro popup modules must not be invoked from popup.js / tabs.js (they are
+# not shipped in Community and would be a ReferenceError if not for the
+# optional-chaining no-op).
+for fn in setupProjectTab onProjectTabActivated setTerminalTabActive setChatTabActive; do
+  hits=$(grep -rl "$fn" "$EXT_JS" --include='*.js' 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - Pro popup hook '$fn' still referenced -> $hits"$'\n'
+  fi
+done
+
+# NOTE: 'tab-chat' is intentionally NOT in the leak list. The chatTab dev
+# flag keeps a `if (el.id === "tab-chat") el.remove()` line in popup/tabs.js
+# — that is a generic DOM cleanup for the (dev-only) Chat tab, not a Pro
+# feature reference. The actual chat MIRROR logic (scrape/IndexedDB) is
+# already stripped by 07-strip-background.sh; only the empty tab markup
+# stays behind, hidden behind the flag.
 
 # Backend Python — same guard. The Community build must not contain the
 # analytics module, and the shared backend files must not reference the
@@ -180,7 +242,7 @@ for ident in 'import analytics' 'from . import analytics' '_analytics' \
              'def handle_git(' 'def handle_stat' 'def handle_list' \
              'def handle_search' 'def handle_read_file' 'def handle_git(' \
              'def _run(' 'def _walk_tree' 'def _search_by_name' \
-             'def _search_by_content' 'def _is_git_repo'; do
+             'def _search_by_content' 'def _is_git_repo' 'git_root' 'fs_read'; do
   hits=$(grep -rl "$ident" "$BACKEND" --include='*.py' 2>/dev/null || true)
   if [[ -n "$hits" ]]; then
     violations+="  - backend identifier '$ident' -> $hits"$"\n"
@@ -197,6 +259,24 @@ for tool in '"git_write"' '"roots"' '"git_root"' \
     violations+="  - backend RPC tool $tool -> $hits"$"\n"
   fi
 done
+# runctx/tools/ (Pro RPC handlers, ex-readonly.py) must be gone and nothing may
+# import it — otherwise the Community backend fails at import time.
+if [[ -d "$BACKEND/tools" ]]; then
+  violations+="  - backend dir present: runctx/tools"$'\n'
+fi
+tools_refs=$(grep -rlE 'runctx\.tools|from \.tools|from runctx import tools|import tools' \
+  "$DEST/runctx" "$DEST/tests" --include='*.py' 2>/dev/null || true)
+if [[ -n "$tools_refs" ]]; then
+  violations+="  - Pro tools package still referenced -> $tools_refs"$'\n'
+fi
+# ANALYTICS constants (incl. KNOWN_AI_ROLES = full Pro adapter list) must not ship.
+for const in ANALYTICS_FILE ANALYTICS_CAP ANALYTICS_VERSION KNOWN_AI_ROLES \
+             KNOWN_ERROR_TYPES ORIGIN_TTL_SECONDS CHARS_PER_TOKEN; do
+  hits=$(grep -rl "$const" "$DEST/runctx" "$DEST/tests" --include='*.py' 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - Pro analytics constant '$const' -> $hits"$'\n'
+  fi
+done
 # Sanity: RPC_TOOLS in the Community build must be exactly the 4-tool set.
 rpc_check=$(cd "$DEST" && python3 -c "import sys; sys.path.insert(0,'.'); from runctx.constants import RPC_TOOLS; print('|'.join(sorted(RPC_TOOLS)))" 2>/dev/null || echo "IMPORT_FAIL")
 expected_rpc="clear_history|get_history|get_history_detail|set_history_cap"
@@ -208,6 +288,57 @@ disp_check=$(cd "$DEST" && python3 -c "import sys; sys.path.insert(0,'.'); from 
 for pt in git git_write stat list tree search grep roots git_root; do
   if [[ "|$disp_check|" == *"|$pt|"* ]]; then
     violations+="  - dispatcher still exposes Pro tool: $pt"$"\n"
+  fi
+done
+
+# The Community build must not mention the split tooling or call itself a
+# derivative of the Pro repo/product (comments included).
+leak_hits=$(grep -rlE 'split-community|sync-community|split:community|Pro repo|Pro product' \
+  "$DEST/runctx-extension" "$DEST/runctx" "$DEST/tests" \
+  --include='*.js' --include='*.html' --include='*.py' --include='*.json' 2>/dev/null || true)
+if [[ -n "$leak_hits" ]]; then
+  violations+="  - split tooling / Pro repo wording leaked -> $leak_hits"$'\n'
+fi
+
+# The Community build must not reference 'mobile' anywhere in the ext tree
+# (the mobile remote feature is Pro-only). This catches comments that the Pro
+# refactor reworded without the split rules being updated.
+mobile_hits=$(grep -rlE '\bmobile\b|\bMobile\b' "$EXT_JS" --include='*.js' --include='*.html' 2>/dev/null || true)
+if [[ -n "$mobile_hits" ]]; then
+  violations+="  - 'mobile' still referenced (ext tree) -> $mobile_hits"$'\n'
+fi
+
+# Setup scripts + README must not advertise the Pro-only mobile remote server
+# (run-mobile wrapper / watchmobile alias / mobile/server.py). Those wrappers
+# are not shipped in Community and the setup would print dead commands.
+for f in "$DEST/README.md" "$DEST/scripts/README.md" "$DEST/scripts/setup.py" "$DEST/scripts/about.py" "$DEST/vitest.config.js"; do
+  if [[ ! -f "$f" ]]; then continue; fi
+  hits=$(grep -lE 'run-mobile|watchmobile|Mobile remote server|mobile/server\.py|mobile/run_with_tunnel\.sh|runctx-extension/mention/__tests__' "$f" 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - mobile/setup leak in $(basename "$f")"$'\n'
+  fi
+done
+
+# The Community repo never ships examples/ or landing/ (both are Pro-only).
+# Any remaining reference to them is a broken link / dead reference.
+for f in "$DEST/README.md" "$DEST/scripts/README.md" "$DEST/scripts/setup.py" "$DEST/scripts/about.py"; do
+  if [[ ! -f "$f" ]]; then continue; fi
+  if grep -q 'examples/' "$f" 2>/dev/null; then
+    violations+="  - 'examples/' ref in $(basename "$f") (folder not shipped)"$'\n'
+  fi
+done
+if [[ -f "$DEST/scripts/render-assets.sh" ]]; then
+  violations+="  - Pro-only tool shipped: scripts/render-assets.sh (needs landing/)"$'\n'
+fi
+
+# Community requirements must not list mobile-only deps.
+for f in "$DEST/requirements.txt" "$DEST/requirements-dev.txt"; do
+  if [[ ! -f "$f" ]]; then continue; fi
+  if grep -qE '^(websockets|qrcode)' "$f" 2>/dev/null; then
+    violations+="  - mobile-only dep still in $(basename "$f")"$'\n'
+  fi
+  if grep -qiE '\bmobile\b' "$f" 2>/dev/null; then
+    violations+="  - 'mobile' still referenced in $(basename "$f")"$'\n'
   fi
 done
 

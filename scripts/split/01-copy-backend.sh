@@ -220,6 +220,23 @@ for name in (
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# tests/python/test_root.py (second pass) — once the Pro-only tests above are
+# dropped nothing uses the `tools` package (removed from Community), so its
+# import must go too, otherwise the whole test module fails at import time.
+python3 - "$DEST/tests/python/test_root.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = re.sub(r'^from runctx import tools\n', '', src, flags=re.MULTILINE)
+src = src.replace('Test Root Bar feature: root resolution, roots scan, git_root setter.', 'Test root resolution (get_root, normalize_root_kind, set_active_root).')
+src = re.sub(r'\n# =+ _is_git_repo[^\n]*=+\n', '\n', src)
+src = re.sub(r'^- tools\.handle_[a-z_]+:[^\n]*\n', '', src, flags=re.MULTILINE)
+if re.search(r'\btools\.', src):
+    sys.stderr.write("test_root.py: still references tools.* after strip\n")
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # Community repo does NOT need the split/sync tooling itself — those are
 # build tools of the Pro repo. Shipping them would (a) leak the full Pro
 # prompt inventory in the pro_identifiers verify array + strip rules, and
