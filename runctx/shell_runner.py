@@ -22,6 +22,7 @@ from typing import List, Optional, Tuple
 from . import subruns
 from .platform import get_pgid, spawn_kwargs
 from .platform.shell import build_shell_candidates
+from .platform.system import is_windows
 from .utils import askpass
 from .utils.output import lowercase_first
 
@@ -38,6 +39,7 @@ def _run_popen(
     payload_id: Optional[int] = None,
     mode: str = "sequential",
     display_command: Optional[str] = None,
+    interactive_tty: bool = False,
 ) -> Tuple[int, str]:
     """Spawn subprocess, stream stdout to console, return (exit_code, output).
 
@@ -49,19 +51,46 @@ def _run_popen(
 
     `display_command`: command goc user viet (khong co prefix `source ~/.nvm/...`).
     Dung lam label trong registry de UI hien thi dep. Fallback ve args[-1] neu None.
+
+    `interactive_tty=True` (POSIX): KHONG dung stdin=DEVNULL va KHONG
+    start_new_session -> process con ke thua controlling terminal cua watcher,
+    nho do ssh/git co the prompt user nhap passphrase truc tiep nhu terminal
+    binh thuong. Chi dung cho auth command khi KHONG co passphrase tu dong.
+    Khi bat interactive_tty, bo qua subrun register (khong the killpg an toan
+    vi process con dung chung pgid voi watcher).
     """
-    process = subprocess.Popen(
-        args,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
-        bufsize=1,
-        env=env,
-        **spawn_kwargs(),
-    )
+    if interactive_tty and not is_windows():
+        # Inherit stdin (TTY that) + khong tao session moi -> giu controlling
+        # terminal. ssh se prompt user nhap passphrase truc tiep.
+        process = subprocess.Popen(
+            args,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=None,
+            bufsize=1,
+            env=env,
+        )
+    else:
+        process = subprocess.Popen(
+            args,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            bufsize=1,
+            env=env,
+            **spawn_kwargs(),
+        )
+
+    # Khi interactive_tty: bo qua register de tranh killpg nham vao pgid cua
+    # watcher (process con khong tao session rieng).
+    if interactive_tty and not is_windows():
+        sub_id = None
 
     # Dang ky sub-run (optional). Loi register khong duoc lam chet command.
     if sub_id is not None:
@@ -115,12 +144,20 @@ def run_shell(
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
 
-    # Lenh can auth (git push/fetch/pull/clone, ssh, scp, sftp): ssh khong the
-    # hoi passphrase truc tiep vi stdin=DEVNULL + khong TTY. Set SSH_ASKPASS de
-    # ssh goi helper lay passphrase tu env/file/keyring. Cac lenh khac khong
-    # dung den -> giu nguyen hanh vi cu.
+    # Lenh can auth (git push/fetch/pull/clone, ssh, scp, sftp):
+    # - Neu user DA setup passphrase tu dong (env/file/keyring) -> set SSH_ASKPASS
+    #   de ssh goi helper, push chay khong can hoi.
+    # - Neu CHUA co passphrase -> KHONG set SSH_ASKPASS; chay command voi TTY
+    #   ke thua tu watcher de ssh prompt user nhap passphrase truc tiep (nhu
+    #   terminal binh thuong). Tranh truong hop helper exit 1 lam ssh fail ngay
+    #   ma khong cho user co hoi nhap pass.
+    # Cac lenh khac khong dung den -> giu nguyen hanh vi cu.
+    interactive_tty = False
     if askpass.is_auth_command(cmd):
-        askpass.setup_env(env)
+        if askpass.get_passphrase():
+            askpass.setup_env(env)
+        elif not is_windows():
+            interactive_tty = True
 
     # `display_command` = command goc user viet, truyen xuong de lam label dep.
     common = {
@@ -128,6 +165,7 @@ def run_shell(
         "payload_id": payload_id,
         "mode": mode,
         "display_command": cmd,
+        "interactive_tty": interactive_tty,
     }
 
     # Linux - source NVM chi khi command can Node runtime.
