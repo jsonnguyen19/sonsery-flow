@@ -52,6 +52,9 @@ const runctxGlobals = {
   getSpeedMode: "readonly",
   getSpeedFactor: "readonly",
   saveSpeedMode: "readonly",
+  // popup/dom-utils.js (shared by project.js + terminal.js)
+  escapeHtml: "readonly",
+  escapeRegExp: "readonly",
   // popup/helpers.js
   getActiveTab: "readonly",
   autoCollapseSidebar: "readonly",

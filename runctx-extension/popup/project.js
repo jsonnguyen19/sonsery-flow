@@ -66,21 +66,8 @@
     searchResult: null,
   };
 
-  // Utility helpers
-  function escapeHtml(str) {
-    if (!str) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-  }
-
-  // Escape a regex special char class for building a literal RegExp from user input.
-  function escapeRegExp(str) {
-    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
+  // Utility helpers — escapeHtml / escapeRegExp live in popup/dom-utils.js
+  // (shared with terminal.js; loaded before this file in popup.html).
 
   // Highlight every case-insensitive occurrence of `query` inside RAW `text`,
   // returning HTML-safe output. We escape each segment separately so keyword

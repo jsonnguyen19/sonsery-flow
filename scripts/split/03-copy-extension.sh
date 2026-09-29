@@ -103,6 +103,7 @@ EXT="$DEST/runctx-extension"
 # 3a. Pro-only extension files (docs §4.3) — delete after copy.
 rm -f "$EXT/popup/project.js" "$EXT/popup/project.css" \
       "$EXT/popup/terminal.js" "$EXT/popup/terminal.css" \
+      "$EXT/popup/dom-utils.js" \
       "$EXT/popup/skills.js" "$EXT/popup/skills.css" \
       "$EXT/popup/skill-editor.js" "$EXT/popup/skill-store.js" "$EXT/popup/skills-io.js" \
       "$EXT/popup/roles.js" "$EXT/popup/roles.css" \
@@ -582,6 +583,14 @@ src = re.sub(r'\n\s*// popup/skills\.js\n(?:\s*[A-Za-z_]+: "readonly",\n)+', '\n
 
 # Drop the whole '// popup/roles.js' section.
 src = re.sub(r'\n\s*// popup/roles\.js\n(?:\s*[A-Za-z_]+: "readonly",\n)+', '\n', src)
+
+# Drop the whole '// popup/dom-utils.js' section (escapeHtml / escapeRegExp —
+# the file is stripped from Community, so its cross-file globals are dead).
+src = re.sub(
+    r'\n\s*// popup/dom-utils\.js[^\n]*\n(?:\s*[A-Za-z_]+: "readonly",\n)+',
+    '\n',
+    src,
+)
 
 # Inside the '// popup/actions.js' section, drop individual role/diff-preview
 # declarations.

@@ -484,13 +484,7 @@
     return formatDuration(finished - item.started_at);
   }
 
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
+  // escapeHtml lives in popup/dom-utils.js (shared; loaded before this file).
 
   // Cat label dai -> giu 60 ky tu dau + ellipsis. Full label nam trong title.
   function shortenLabel(label, max = 60) {

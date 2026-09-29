@@ -20,7 +20,7 @@ src = open(path, encoding="utf-8").read()
 
 pro_css = ("skills", "project", "terminal", "chat")
 pro_js = ("skill-store", "skill-editor", "skills-io", "skills",
-          "project", "terminal", "chat")
+          "project", "terminal", "chat", "dom-utils")
 
 for name in pro_css:
     src = re.sub(rf'\s*<link[^>]*"popup/{name}\.css"[^>]*>\n', "", src)
