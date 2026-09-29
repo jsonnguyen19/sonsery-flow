@@ -1,9 +1,9 @@
-"""Project root resolution — shared giữa rpc.py và readonly.py.
+"""Project root resolution — shared giữa rpc.py và runctx.tools.
 
 Lý do tồn tại: trước đây logic đọc watchctx.pwd + active-root bị copy
-2 chỗ (rpc.py cho path validation, readonly.py cho tool execution).
+2 chỗ (rpc.py cho path validation, runctx.tools cho tool execution).
 Nếu 2 bên lệch nhau → security hole (rpc validate theo root X nhưng
-readonly đọc theo root Y).
+tool đọc theo root Y).
 
 Module này là single source of truth cho:
 - Đường dẫn các state file (pwd, active-root).

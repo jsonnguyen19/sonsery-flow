@@ -2,8 +2,8 @@
 
 Bao gom:
 - runctx/root.py: get_base_root, get_project_root, set_active_root.
-- readonly.handle_roots: scan sub-repo.
-- readonly.handle_git_root: validate + ghi active-root.
+- tools.handle_roots: scan sub-repo.
+- tools.handle_git_root: validate + ghi active-root.
 - rpc._resolve_within_root: validate path theo base_root override.
 
 Isolation: monkeypatch các state file path để không đụng ~/.config/sonsery.
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from runctx import readonly as readonly_module
 from runctx import root as root_module
+from runctx import tools
 from runctx import rpc as rpc_module
 
 # ============ Fixtures ============
@@ -126,7 +126,7 @@ def test_clear_active_root_missing_ok(isolated_state):
 
 
 def test_handle_roots_lists_sub_repos(workspace):
-    result = readonly_module.handle_roots({})
+    result = tools.handle_roots({})
     assert len(result) == 1
     item = result[0]
     assert item["success"] is True
@@ -149,7 +149,7 @@ def test_handle_roots_lists_sub_repos(workspace):
 
 def test_handle_roots_current_reflects_active(workspace, isolated_state):
     isolated_state["active"].write_text(str(workspace / "repo-a"), encoding="utf-8")
-    result = readonly_module.handle_roots({})
+    result = tools.handle_roots({})
     assert result[0]["current"] == "repo-a"
 
 
@@ -157,7 +157,7 @@ def test_handle_roots_base_is_git(tmp_path, isolated_state):
     base = tmp_path / "ws"
     _git_init(base, branch="main")
     isolated_state["pwd"].write_text(str(base), encoding="utf-8")
-    result = readonly_module.handle_roots({})
+    result = tools.handle_roots({})
     assert result[0]["roots"][0]["kind"] == "repo"
     assert result[0]["roots"][0]["is_git"] is True
 
@@ -165,7 +165,7 @@ def test_handle_roots_base_is_git(tmp_path, isolated_state):
 def test_handle_roots_base_missing(isolated_state, monkeypatch):
     monkeypatch.setattr(root_module, "PWD_FILE", isolated_state["dir"] / "none")
     # base fallback ve PACKAGE_ROOT (ton tai) → van thanh cong
-    result = readonly_module.handle_roots({})
+    result = tools.handle_roots({})
     assert result[0]["success"] is True
 
 
@@ -175,7 +175,7 @@ def test_handle_roots_skips_symlink_escape(workspace, tmp_path):
     _git_init(outside)
     link = workspace / "evil-link"
     link.symlink_to(outside)
-    result = readonly_module.handle_roots({})
+    result = tools.handle_roots({})
     paths = {r["path"] for r in result[0]["roots"]}
     assert "evil-link" not in paths
 
@@ -190,7 +190,7 @@ def test_is_git_repo_gitdir_file_valid(tmp_path):
     worktree = tmp_path / "worktree"
     worktree.mkdir()
     (worktree / ".git").write_text(f"gitdir: {real_repo / '.git'}", encoding="utf-8")
-    is_git, _ = readonly_module._is_git_repo(worktree)
+    is_git, _ = tools._is_git_repo(worktree)
     assert is_git is True
 
 
@@ -199,7 +199,7 @@ def test_is_git_repo_gitdir_file_missing_target(tmp_path):
     worktree = tmp_path / "worktree"
     worktree.mkdir()
     (worktree / ".git").write_text("gitdir: /nonexistent/nowhere", encoding="utf-8")
-    is_git, _ = readonly_module._is_git_repo(worktree)
+    is_git, _ = tools._is_git_repo(worktree)
     assert is_git is False
 
 
@@ -208,7 +208,7 @@ def test_is_git_repo_gitdir_file_empty(tmp_path):
     d = tmp_path / "d"
     d.mkdir()
     (d / ".git").write_text("", encoding="utf-8")
-    is_git, _ = readonly_module._is_git_repo(d)
+    is_git, _ = tools._is_git_repo(d)
     assert is_git is False
 
 
@@ -217,7 +217,7 @@ def test_is_git_repo_gitdir_file_wrong_prefix(tmp_path):
     d = tmp_path / "d"
     d.mkdir()
     (d / ".git").write_text("random content", encoding="utf-8")
-    is_git, _ = readonly_module._is_git_repo(d)
+    is_git, _ = tools._is_git_repo(d)
     assert is_git is False
 
 
@@ -225,7 +225,7 @@ def test_is_git_repo_gitdir_file_wrong_prefix(tmp_path):
 
 
 def test_handle_git_root_valid_sub(workspace, isolated_state):
-    result = readonly_module.handle_git_root({"path": "repo-a"})
+    result = tools.handle_git_root({"path": "repo-a"})
     assert result[0]["success"] is True
     assert result[0]["is_git"] is True
     assert result[0]["branch"] == "main"
@@ -236,38 +236,38 @@ def test_handle_git_root_valid_sub(workspace, isolated_state):
 
 def test_handle_git_root_dot_resets(workspace, isolated_state):
     isolated_state["active"].write_text(str(workspace / "repo-a"), encoding="utf-8")
-    result = readonly_module.handle_git_root({"path": "."})
+    result = tools.handle_git_root({"path": "."})
     assert result[0]["success"] is True
     assert not isolated_state["active"].exists()
 
 
 def test_handle_git_root_rejects_parent(workspace):
-    result = readonly_module.handle_git_root({"path": ".."})
+    result = tools.handle_git_root({"path": ".."})
     assert result[0]["success"] is False
     assert "parent traversal" in result[0]["error"]
 
 
 def test_handle_git_root_rejects_absolute(workspace):
-    result = readonly_module.handle_git_root({"path": "/tmp"})
+    result = tools.handle_git_root({"path": "/tmp"})
     assert result[0]["success"] is False
     assert "absolute" in result[0]["error"]
 
 
 def test_handle_git_root_rejects_excluded(workspace):
-    result = readonly_module.handle_git_root({"path": "node_modules"})
+    result = tools.handle_git_root({"path": "node_modules"})
     assert result[0]["success"] is False
     assert "excluded" in result[0]["error"]
 
 
 def test_handle_git_root_rejects_file(workspace):
     (workspace / "file.txt").write_text("x", encoding="utf-8")
-    result = readonly_module.handle_git_root({"path": "file.txt"})
+    result = tools.handle_git_root({"path": "file.txt"})
     assert result[0]["success"] is False
     assert "not a directory" in result[0]["error"]
 
 
 def test_handle_git_root_rejects_nonexistent(workspace):
-    result = readonly_module.handle_git_root({"path": "nope"})
+    result = tools.handle_git_root({"path": "nope"})
     assert result[0]["success"] is False
     assert "not a directory" in result[0]["error"]
 
@@ -277,7 +277,7 @@ def test_handle_git_root_rejects_symlink_escape(workspace, tmp_path):
     outside.mkdir()
     link = workspace / "evil"
     link.symlink_to(outside)
-    result = readonly_module.handle_git_root({"path": "evil"})
+    result = tools.handle_git_root({"path": "evil"})
     assert result[0]["success"] is False
     assert "escapes" in result[0]["error"]
 

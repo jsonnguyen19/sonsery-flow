@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import history as _history
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
-from .readonly import (
+from .tools import (
     handle_git,
     handle_git_root,
     handle_git_write,

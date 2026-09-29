@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 import watchctx
-from runctx import readonly as readonly_module
 from runctx import root as root_module
+from runctx import tools
 from runctx import rpc as rpc_module
 from runctx.utils import fs as fs_module
 
@@ -164,7 +164,7 @@ def test_resolve_within_root_package_base_rejects_absolute(workspace):
 def test_handle_list_prompts_from_other_cwd(tmp_project, isolated_state):
     """watchctx chay o repo khac van thay prompts/ cua tool."""
     assert not (tmp_project / "prompts").exists()
-    result = readonly_module.handle_list({"path": "prompts", "root": "package", "recursive": True})
+    result = tools.handle_list({"path": "prompts", "root": "package", "recursive": True})
     assert result[0]["success"] is True, result[0]
     entries = result[0]["entries"]
     assert any(e.endswith("dev.txt") for e in entries), entries
@@ -173,7 +173,7 @@ def test_handle_list_prompts_from_other_cwd(tmp_project, isolated_state):
 def test_handle_read_prompt_from_other_cwd(tmp_project, isolated_state):
     """Doc 1 prompt file tu repo khac."""
     assert not (tmp_project / "prompts").exists()
-    result = readonly_module.handle_read_file({"path": "prompts/dev.txt", "root": "package"})
+    result = tools.handle_read_file({"path": "prompts/dev.txt", "root": "package"})
     assert result[0]["success"] is True, result[0]
     assert len(result[0]["content"]) > 0
 
