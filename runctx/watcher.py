@@ -13,7 +13,27 @@ import yaml
 from . import analytics as _analytics
 from . import history as _history
 from .bridge import BRIDGE_PORT_FILE, start_bridge_server
-from .constants import BRIDGE_HOST, BRIDGE_PORT, CONFIG_APP_NAME, CONFIG_DIR_NAME, RUNCTX_TOOLS
+from .constants import (
+    BRIDGE_HOST,
+    BRIDGE_PORT,
+    LAST_INPUT_HASH_FILE,
+    LAST_OUTPUT_HASH_FILE,
+    PID_FILE,
+    PWD_FILE,
+    RUNCTX_TOOLS,
+)
+from .constants import (
+    IDLE_SLEEP as _IDLE_SLEEP,
+)
+from .constants import (
+    PAYLOAD_PREVIEW_CHARS as _PAYLOAD_PREVIEW_CHARS,
+)
+from .constants import (
+    QUEUE_TIMEOUT as _QUEUE_TIMEOUT,
+)
+from .constants import (
+    TOOL_DECL_PREVIEW_LINES as _TOOL_DECL_PREVIEW_LINES,
+)
 from .payload import invalid_result, parse_runctx_payload
 from .platform.clipboard import (
     clipboard_event_queue,
@@ -37,24 +57,6 @@ from .ui import (
 from .utils.fence import extract_code_fence
 from .utils.hash import read_hash, sha, write_hash
 from .utils.process import shutdown_old_watchctx
-
-CONFIG_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME
-STATE_DIR = CONFIG_DIR / ".state"
-LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"
-LAST_OUTPUT_HASH_FILE = STATE_DIR / "watchctx.last-output.hash"
-PID_FILE = STATE_DIR / "watchctx.pid"
-# PWD cua watchctx luc khoi dong. Bridge RPC doc file nay lam project root
-# thay vi hardcode parent cua package (giong logic clipboard flow).
-PWD_FILE = STATE_DIR / "watchctx.pwd"
-
-# So dong dau duoc kiem tra de detect tool declaration (strict check)
-_TOOL_DECL_PREVIEW_LINES = 3
-# So ky tu payload preview in ra console truoc khi chay
-_PAYLOAD_PREVIEW_CHARS = 1200
-# Thoi gian cho giua cac vong poll (giay)
-_IDLE_SLEEP = 0.5
-# Timeout cho clipboard event queue (giay)
-_QUEUE_TIMEOUT = 0.5
 
 
 def _declares_runctx_tool(text: str) -> bool:

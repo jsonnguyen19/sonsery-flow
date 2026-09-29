@@ -29,25 +29,18 @@ import json
 import os
 import threading
 import time
-from pathlib import Path
 from typing import Any
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME
-
-STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
-HISTORY_FILE = STATE_DIR / "payload_history.json"
-HISTORY_CAP_FILE = STATE_DIR / "watchctx.history-cap"
-
-DEFAULT_CAP = 100
-MIN_CAP = 20
-MAX_CAP = 1000
-
-# Preview cat ngan trong list view (tranh response RPC > 100KB).
-HISTORY_PREVIEW_CHARS = 300
-
-# Cap toi da cho payload/result luu trong file (tranh file phinh vo han
-# khi user chay payload lon). 20KB/field x 100 rows ~ 4MB worst case.
-HISTORY_FULL_CHARS = 20_000
+from .constants import (
+    DEFAULT_CAP,
+    HISTORY_CAP_FILE,
+    HISTORY_FILE,
+    HISTORY_FULL_CHARS,
+    HISTORY_PREVIEW_CHARS,
+    MAX_CAP,
+    MIN_CAP,
+    STATE_DIR,
+)
 
 _lock = threading.Lock()
 _cache: list[dict[str, Any]] | None = None

@@ -29,45 +29,21 @@ import json
 import os
 import threading
 import time
-from pathlib import Path
 from typing import Any
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME
-
-STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
-ANALYTICS_FILE = STATE_DIR / "analytics.json"
-
-VERSION = 1
-CAP = 5000  # ring buffer cap cứng
-
-# TTL cho last_origin (giây). Origin cũ hơn -> unknown.
-ORIGIN_TTL_SECONDS = 5
-
-# Uoc luong token: ~4 ky tu / token (dong bo voi estimateTokens extension).
-CHARS_PER_TOKEN = 4
-
-KNOWN_AI_ROLES = {
-    "chatgpt",
-    "claude",
-    "deepseek",
-    "qwen",
-    "gemini",
-    "kimi",
-    "zai",
-    "duck",
-    "arena",
-    "aistudio",
-    "huggingface",
-    "ptero",
-}
-
-KNOWN_ERROR_TYPES = {
-    "replace_no_match",
-    "replace_multiple_match",
-    "file_not_found",
-    "timeout",
-    "permission",
-}
+from .constants import (
+    ANALYTICS_CAP as CAP,
+)
+from .constants import (
+    ANALYTICS_FILE,
+    KNOWN_AI_ROLES,
+    KNOWN_ERROR_TYPES,
+    ORIGIN_TTL_SECONDS,
+    STATE_DIR,
+)
+from .constants import (
+    ANALYTICS_VERSION as VERSION,
+)
 
 _lock = threading.Lock()
 _cache: list[dict[str, Any]] | None = None

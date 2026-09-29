@@ -19,13 +19,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME
+from .constants import (
+    ACTIVE_ROOT_FILE,
+    PWD_FILE,
+    ROOT_BASE,
+    ROOT_PACKAGE,
+    ROOT_PROJECT,
+    STATE_DIR,
+)
 
 # Fallback khi watchctx chưa ghi PWD file (vd: chạy test, chạy lần đầu).
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
-PWD_FILE = STATE_DIR / "watchctx.pwd"
-ACTIVE_ROOT_FILE = STATE_DIR / "watchctx.active-root"
 
 
 def _read_root_file(path: Path) -> Path | None:
@@ -122,10 +126,6 @@ def _resolve_package() -> Path:
 # - project: pwd/active-root cua watchctx (mac dinh cho moi tool doc/ghi/git).
 # - package: tool root (prompts/ mention @@) — KHONG phu thuoc pwd.
 # - base:    pwd cua watchctx, bo qua active-root (dung cho Root Bar / git_root).
-ROOT_PROJECT = "project"
-ROOT_PACKAGE = "package"
-ROOT_BASE = "base"
-
 _ROOT_RESOLVERS: dict[str, Callable[[], Path]] = {
     ROOT_PROJECT: _resolve_project,
     ROOT_PACKAGE: _resolve_package,

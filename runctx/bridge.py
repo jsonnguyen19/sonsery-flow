@@ -6,26 +6,21 @@ import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .constants import (
     BRIDGE_HOST,
     BRIDGE_PORT,
+    BRIDGE_PORT_FILE,
     BRIDGE_PORT_SCAN_RANGE,
-    CONFIG_APP_NAME,
-    CONFIG_DIR_NAME,
     MAX_RPC_REQUEST_BYTES,
 )
+from .rpc import handle_rpc_request
+from .state import consume_latest_result, get_latest_result_payload, get_log_since
 
 # Port thuc te ma bridge dang listen. Duoc set trong start_bridge_server().
 # Watcher + cac module khac doc bien nay de in/ghi dung port.
 active_bridge_port: int = 0
-
-STATE_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME / ".state"
-BRIDGE_PORT_FILE = STATE_DIR / "watchctx.bridge-port"
-from .rpc import handle_rpc_request
-from .state import consume_latest_result, get_latest_result_payload, get_log_since
 
 
 def _cors_headers() -> list:

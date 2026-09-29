@@ -25,30 +25,21 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .constants import CONFIG_APP_NAME, CONFIG_DIR_NAME
+from .constants import (
+    CLEANUP_TIMEOUT,
+    KILL_FINAL_WAIT,
+    KILL_GRACE_SECONDS,
+    KILL_POLL_INTERVAL,
+    REGISTRY_VERSION,
+    STATE_DIR,
+    SUBUNS_FILE,
+    SUBUNS_LOCK_FILE,
+    SUBUNS_TMP_FILE,
+)
 from .platform import is_group_alive, kill_group
 from .platform.lock import acquire_lock, release_lock
 from .platform.process import SIGKILL, SIGTERM
 from .platform.system import is_windows
-
-# ============ CONSTANTS ============
-
-CONFIG_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME
-STATE_DIR = CONFIG_DIR / ".state"
-SUBUNS_FILE = STATE_DIR / "watchctx.subruns.json"
-SUBUNS_LOCK_FILE = STATE_DIR / "watchctx.subruns.lock"
-SUBUNS_TMP_FILE = STATE_DIR / "watchctx.subruns.json.tmp"
-
-REGISTRY_VERSION = 1
-
-# Grace period truoc khi SIGKILL.
-KILL_GRACE_SECONDS = 5.0
-KILL_POLL_INTERVAL = 0.2
-# Doi toi da sau SIGKILL truoc khi danh dau 'stuck'.
-KILL_FINAL_WAIT = 1.0
-# Doi toi da cho cleanup_all (dung trong finally watcher).
-CLEANUP_TIMEOUT = 10.0
-
 
 # ============ FILE LOCK ============
 
