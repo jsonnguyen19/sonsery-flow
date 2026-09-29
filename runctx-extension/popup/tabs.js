@@ -243,6 +243,9 @@ async function render() {
   renderBadge();
   renderPinBtn();
   renderRoleStatus();
+  if (typeof window.__RUNCTX_POPUP__?.renderWatchStatus === "function") {
+    window.__RUNCTX_POPUP__.renderWatchStatus();
+  }
 
   // NOTE: loadSettingsToUI() da duoc goi 1 lan khi popup mo (popup.js).
   // KHONG goi lai o day: render() chay moi giay qua setInterval, se

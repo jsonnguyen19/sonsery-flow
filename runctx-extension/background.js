@@ -220,6 +220,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_BRIDGE_GET_STATE") {
+    proxyBridgeRequest(`/state?t=${Date.now()}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          sendResponse({ ok: false, status: res.status });
+          return;
+        }
+        const data = await res.json();
+        sendResponse({ ok: true, data });
+      })
+      .catch((err) => {
+        sendResponse({ ok: false, error: err.message });
+      });
+    return true;
+  }
+
   if (message?.type === "RUNCTX_BRIDGE_CONSUME_RESULT") {
     proxyBridgeRequest("/result/consume", { method: "POST" })
       .then((res) => {

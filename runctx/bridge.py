@@ -9,11 +9,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .constants import (
+    ACTIVE_ROOT_FILE,
     BRIDGE_HOST,
     BRIDGE_PORT,
     BRIDGE_PORT_FILE,
     BRIDGE_PORT_SCAN_RANGE,
     MAX_RPC_REQUEST_BYTES,
+    PWD_FILE,
 )
 from .rpc import handle_rpc_request
 from .state import consume_latest_result, get_latest_result_payload, get_log_since
@@ -21,6 +23,33 @@ from .state import consume_latest_result, get_latest_result_payload, get_log_sin
 # Port thuc te ma bridge dang listen. Duoc set trong start_bridge_server().
 # Watcher + cac module khac doc bien nay de in/ghi dung port.
 active_bridge_port: int = 0
+
+
+def _read_root_file(path) -> str | None:
+    """Doc file state root (pwd / active-root). Tra None neu chua co / invalid."""
+    try:
+        raw = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return raw or None
+
+
+def _get_watch_state() -> dict:
+    """Snapshot trang thai watchctx cho popup header.
+
+    Bridge chi chay khi watchctx alive -> `running` luon True o day. Popup
+    phan biet watchctx song/chet bang cach fetch fail (khong co response).
+    """
+    return {
+        "success": True,
+        "data": {
+            "running": True,
+            "pwd": _read_root_file(PWD_FILE),
+            "active_root": _read_root_file(ACTIVE_ROOT_FILE),
+            "bridge_port": active_bridge_port,
+        },
+        "error": None,
+    }
 
 
 def _cors_headers() -> list:
@@ -71,6 +100,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
             from . import analytics as _analytics
 
             self.send_json({"success": True, "data": _analytics.aggregate(), "error": None})
+            return
+
+        if path == "/state":
+            self.send_json(_get_watch_state())
             return
 
         if path.startswith("/result"):

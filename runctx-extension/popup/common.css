@@ -21,6 +21,10 @@
   font-size: var(--fs-xs);
 }
 
+#statusEl.warn {
+  color: var(--warning);
+}
+
 .section-header {
   font-size: var(--fs-xs);
   text-transform: uppercase;

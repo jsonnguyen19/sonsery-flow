@@ -7,7 +7,6 @@
 
 async function sendStateToTab() {
   const automationInput = document.getElementById("automation");
-  const statusEl = document.getElementById("statusEl");
   const tab = await getActiveTab();
   const enabled = automationInput.checked;
   await chrome.storage.local.set({ enabled });
@@ -17,14 +16,50 @@ async function sendStateToTab() {
       type: "RUNCTX_SET_STATE",
       enabled,
     });
-    statusEl.textContent = enabled
-      ? "Connected to this tab. Start watchctx in terminal."
-      : "Paused.";
   } catch {
-    statusEl.textContent = "Could not connect to this tab. Reload the page and try again.";
+    // Tab chua co content script — bo qua. Header #statusEl do
+    // renderWatchStatus quan ly.
   }
 
   renderBadge();
+}
+
+// ============================================================
+// WATCHCTX STATUS (header #statusEl)
+// ============================================================
+// Hien thi "watchctx @ <pwd>" khi bridge song, hoac "chua co watchctx".
+// Poll moi lan render() duoc goi (setInterval 1s trong popup.js).
+//
+async function fetchWatchState() {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_GET_STATE" }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) {
+          resolve(null);
+          return;
+        }
+        resolve(res.data?.data || null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function renderWatchStatus() {
+  const statusEl = document.getElementById("statusEl");
+  if (!statusEl) return;
+
+  const state = await fetchWatchState();
+  if (!state) {
+    statusEl.textContent = "no watchctx";
+    statusEl.classList.add("warn");
+    return;
+  }
+
+  statusEl.classList.remove("warn");
+  const effective = state.active_root || state.pwd;
+  statusEl.textContent = effective ? "watchctx @ " + effective : "watchctx @ (unknown pwd)";
 }
 
 // Set role buttons (ONLY set role, no context injection)
@@ -207,3 +242,4 @@ window.__RUNCTX_POPUP__.setupSwitchRoleButton = setupSwitchRoleButton;
 window.__RUNCTX_POPUP__.setupRefreshSwitchButton = setupRefreshSwitchButton;
 window.__RUNCTX_POPUP__.setupPinButton = setupPinButton;
 window.__RUNCTX_POPUP__.setupResetTokensButton = setupResetTokensButton;
+window.__RUNCTX_POPUP__.renderWatchStatus = renderWatchStatus;
