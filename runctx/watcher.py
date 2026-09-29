@@ -16,6 +16,7 @@ from .bridge import BRIDGE_PORT_FILE, start_bridge_server
 from .constants import (
     BRIDGE_HOST,
     BRIDGE_PORT,
+    CHARS_PER_TOKEN,
     LAST_INPUT_HASH_FILE,
     LAST_OUTPUT_HASH_FILE,
     PID_FILE,
@@ -277,7 +278,7 @@ def main() -> int:
                         _payload_id_an = (
                             parsed_payload.get("id") if isinstance(parsed_payload, dict) else None
                         )
-                        _cpt = _analytics.CHARS_PER_TOKEN
+                        _cpt = CHARS_PER_TOKEN
                         _tokens_in = max(1, len(payload) // _cpt) if payload else 0
                         _tokens_out = max(1, len(output) // _cpt) if output else 0
                         _analytics.append(
