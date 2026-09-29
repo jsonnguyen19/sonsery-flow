@@ -81,6 +81,7 @@
         const href = el.getAttribute("href") || "";
         // Allowlist scheme. Bỏ ký tự điều khiển/khoảng trắng trước khi test vì
         // trình duyệt bỏ qua chúng trong scheme (vd "java\tscript:").
+        // eslint-disable-next-line no-control-regex -- intentional: strip control chars from href scheme
         const norm = href.replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
         if (!/^(https?:|mailto:|#)/i.test(norm)) el.removeAttribute("href");
         if (el.hasAttribute("href")) {

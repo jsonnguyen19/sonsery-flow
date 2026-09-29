@@ -37,6 +37,13 @@ for key in (
     "ssh:clear",
 ):
     data.get("scripts", {}).pop(key, None)
+# mobile/ is Pro-only (the mobile remote is not shipped in Community), so drop
+# it from the JS lint scripts — otherwise `eslint runctx-extension mobile`
+# points at a missing directory and the Community lint fails.
+scripts = data.get("scripts", {})
+for key in ("lint:js", "lint:js:fix"):
+    if key in scripts:
+        scripts[key] = scripts[key].replace(" runctx-extension mobile", " runctx-extension")
 json.dump(data, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 open(path, "a", encoding="utf-8").write("\n")
 PY
@@ -534,6 +541,7 @@ import json, sys
 path = sys.argv[1]
 data = json.load(open(path, encoding="utf-8"))
 data.get("lint-staged", {}).pop("landing/**/*.{js,css}", None)
+data.get("lint-staged", {}).pop("mobile/static/**/*.js", None)
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
     f.write("\n")
@@ -547,6 +555,12 @@ src = open(path, encoding="utf-8").read()
 # Match the whole { // Landing page ... } object at top level of the array.
 src = re.sub(
     r'\n  \{\n    // Landing page[\s\S]*?\n  \},\n',
+    '\n',
+    src,
+)
+# Match the whole { // Mobile remote web app ... } object (mobile/ is not shipped).
+src = re.sub(
+    r'\n  \{\n    // Mobile remote web app[\s\S]*?\n  \},\n',
     '\n',
     src,
 )

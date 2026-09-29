@@ -436,7 +436,7 @@
     let ws;
     try {
       ws = new WebSocket(wsUrl());
-    } catch (e) {
+    } catch {
       scheduleReconnect();
       return;
     }

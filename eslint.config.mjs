@@ -165,6 +165,30 @@ export default [
     },
   },
   {
+    // Mobile remote web app (vanilla JS, no ES modules). Static assets are
+    // served to the phone browser, so they use browser globals directly.
+    files: ["mobile/static/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: {
+        ...globals.browser,
+      },
+    },
+    rules: {
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-cond-assign": "warn",
+      eqeqeq: ["warn", "smart"],
+      "no-var": "warn",
+      "prefer-const": "warn",
+      "no-useless-assignment": "off",
+    },
+  },
+  {
     // Test files dung ES modules (vitest) — dat SAU block general de override
     // sourceType: script thanh module.
     files: ["runctx-extension/**/__tests__/**/*.js"],

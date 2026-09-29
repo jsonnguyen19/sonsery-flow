@@ -15,8 +15,8 @@
     "sync:prompts": "python3 sync-prompts.py",
     "lint": ".venv-test/bin/ruff check .",
     "lint:fix": ".venv-test/bin/ruff check . --fix",
-    "lint:js": "eslint runctx-extension",
-    "lint:js:fix": "eslint runctx-extension --fix",
+    "lint:js": "eslint runctx-extension mobile",
+    "lint:js:fix": "eslint runctx-extension mobile --fix",
     "format": ".venv-test/bin/ruff format .",
     "format:check": ".venv-test/bin/ruff format . --check",
     "format:js": "prettier --write \"runctx-extension/**/*.{js,css,html}\"",
@@ -35,6 +35,9 @@
     "runctx-extension/**/*.{js,css,html}": [
       "eslint",
       "prettier --write"
+    ],
+    "mobile/static/**/*.js": [
+      "eslint"
     ],
     "landing/**/*.{js,css}": [
       "eslint",
