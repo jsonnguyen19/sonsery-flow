@@ -22,7 +22,7 @@ Mọi module chạy dưới `set -euo pipefail` kế thừa từ orchestrator, v
 | # | Module | Cụm feature |
 |---|---|---|
 | 00 | `00-skeleton.sh` | Tạo staging dir sạch |
-| 01 | `01-copy-backend.sh` | Copy backend Python + patch test suite (`test_rpc`, `test_global_access`, `test_root`) + patch `sync-prompts.py` |
+| 01 | `01-copy-backend.sh` | Copy backend Python + patch test suite (`test_rpc`, `test_root`) + patch `sync-prompts.py` |
 | 02 | `02-strip-backend-pro.sh` | Strip `analytics.py`, Pro readonly handlers, dispatcher/constants/bridge/rpc/watcher wiring |
 | 03 | `03-copy-extension.sh` | Copy repo meta + extension tree, xoá file Pro, regen `prompts.js` |
 | 04 | `04-strip-popup-html.sh` | Strip Pro blocks khỏi `popup.html` (tab, Stats analytics, License, Mobile, Diff Preview) |

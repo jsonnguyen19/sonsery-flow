@@ -13,7 +13,6 @@ from .dispatcher import process_payload
 from .root import get_base_root as _get_base_root
 from .root import get_package_root as _get_package_root
 from .root import get_project_root as _get_project_root
-from .root import is_global_access_enabled as _is_global_access_enabled
 from .utils.fs import EXCLUDED_DIRS
 
 
@@ -53,9 +52,7 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
         raise RpcError(400, "'path' must be a non-empty string")
 
     # base_root duoc caller chi dinh ro (vd: root="package" -> PACKAGE_ROOT,
-    # git_root -> base_root). Day la contract cua caller — KHONG duoc de
-    # global access override, vi neu khong se resolve theo CWD process,
-    # sai voi root_kind ma caller da chon.
+    # git_root -> base_root). Day la contract cua caller.
     if base_root is not None:
         raw = Path(value)
         if raw.is_absolute():
@@ -72,21 +69,6 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
             excluded = next(part for part in raw.parts if part in EXCLUDED_DIRS)
             raise RpcError(400, f"path contains excluded directory '{excluded}': {value}")
         return resolved
-
-    # Global Access: cho phep absolute + '..' + '~' + excluded dirs.
-    # Chi con validate kieu du lieu va resolve (khong check root boundary).
-    if _is_global_access_enabled():
-        raw = Path(value).expanduser()
-        try:
-            # Relative path van neo vao project root (ton trong active-root
-            # user da chon tu Root Bar). Chi absolute moi resolve tu do —
-            # neu resolve relative theo CWD se lech voi resolve_tool_path
-            # (security hole: validate root X nhung execute root Y).
-            if raw.is_absolute():
-                return raw.resolve()
-            return (_get_project_root() / raw).resolve()
-        except OSError as exc:
-            raise RpcError(400, f"cannot resolve path: {exc}") from exc
 
     raw = Path(value)
     if raw.is_absolute():

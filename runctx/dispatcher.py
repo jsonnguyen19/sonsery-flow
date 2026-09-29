@@ -10,7 +10,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import history as _history
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .readonly import (
-    handle_get_global_access,
     handle_git,
     handle_git_root,
     handle_git_write,
@@ -18,7 +17,6 @@ from .readonly import (
     handle_read_file,
     handle_roots,
     handle_search,
-    handle_set_global_access,
     handle_stat,
 )
 
@@ -133,17 +131,6 @@ def _dispatch_git_root(payload: Dict[str, Any]) -> Result:
     return all_success, results, None if all_success else "git_root failed"
 
 
-def _dispatch_get_global_access(payload: Dict[str, Any]) -> Result:
-    results = handle_get_global_access(payload)
-    return True, results, None
-
-
-def _dispatch_set_global_access(payload: Dict[str, Any]) -> Result:
-    results = handle_set_global_access(payload)
-    all_success = all(r.get("success", False) for r in results)
-    return all_success, results, None if all_success else "set_global_access failed"
-
-
 # ============ HISTORY (RPC-only, khong di qua clipboard) ============
 
 
@@ -206,8 +193,6 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "grep": _dispatch_grep,
     "roots": _dispatch_roots,
     "git_root": _dispatch_git_root,
-    "get_global_access": _dispatch_get_global_access,
-    "set_global_access": _dispatch_set_global_access,
     # History (RPC-only, khong di qua clipboard)
     "get_history": _dispatch_get_history,
     "get_history_detail": _dispatch_get_history_detail,

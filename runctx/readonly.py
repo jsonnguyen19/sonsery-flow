@@ -27,16 +27,10 @@ from .root import (
     get_project_root as _get_project_root,
 )
 from .root import (
-    is_global_access_enabled as _is_global_access_enabled,
-)
-from .root import (
     resolve_tool_path as _resolve_tool_path,
 )
 from .root import (
     set_active_root as _set_active_root,
-)
-from .root import (
-    set_global_access as _set_global_access,
 )
 
 # Gioi han traversal cho tree: chi giu depth de tranh symlink loop / dir
@@ -327,12 +321,8 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
     rel = str(params.get("path", "."))
     recursive = bool(params.get("recursive", False))
     root_kind = _root_kind(params)
-    # Base de tinh entries relative: project root khi global off, chinh `root`
-    # khi global on (vi root co the nam ngoai project root).
     root = _resolve_tool_path(rel, root_kind)
-    if _is_global_access_enabled():
-        display_root = root
-    elif root_kind == "package":
+    if root_kind == "package":
         display_root = _get_package_root()
     else:
         display_root = _get_project_root()
@@ -400,20 +390,12 @@ def handle_search(params: dict[str, Any]) -> list[dict[str, Any]]:
 def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[dict[str, Any]]:
     """Glob theo ten, gioi han so match.
 
-    Behavior ve format cua matches:
-    - Global OFF: matches la relative to project root (giong truoc day).
-    - Global ON: uu tien relative to `display_root` (= root tim kiem). Neu
-      root nam trong project_root thi matches relative (nhat quan voi OFF);
-      neu root ngoai project_root (vi du /etc) thi matches la absolute path.
-      Day la compromise: giu backward-compat cho truong hop pho bien (search
-      trong pwd), dong thoi van hoat dong khi search ngoai pwd.
+    Matches la relative to display_root (project root hoac package root).
     """
     from .utils.fs import EXCLUDED_DIRS
 
     root = _resolve_tool_path(rel, root_kind)
-    if _is_global_access_enabled():
-        display_root = root
-    elif root_kind == "package":
+    if root_kind == "package":
         display_root = _get_package_root()
     else:
         display_root = _get_project_root()
@@ -424,8 +406,7 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
             rel_path = path.relative_to(display_root)
             rel_path_str = rel_path.as_posix()
         except ValueError:
-            # Path nam ngoai display_root (chi xay ra khi global on va root
-            # tro ra ngoai project_root) → dung absolute path lam key.
+            # Path nam ngoai display_root (vd: symlink) → dung absolute path lam key.
             rel_path = path
             rel_path_str = path.as_posix()
         parts = rel_path.parts
@@ -671,23 +652,6 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
             "branch": branch,
         }
     ]
-
-
-def handle_get_global_access(_params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Tra ve trang thai Global Access hien tai."""
-    return [{"enabled": _is_global_access_enabled()}]
-
-
-def handle_set_global_access(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Bat/tat Global Access. params: {enabled: bool}."""
-    enabled = params.get("enabled")
-    if not isinstance(enabled, bool):
-        return [{"success": False, "error": "'enabled' must be a boolean"}]
-    try:
-        _set_global_access(enabled)
-    except OSError as exc:
-        return [{"enabled": enabled, "success": False, "error": str(exc)}]
-    return [{"enabled": enabled, "success": True}]
 
 
 def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:

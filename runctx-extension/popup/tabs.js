@@ -278,8 +278,7 @@ async function render() {
 
   // NOTE: loadSettingsToUI() da duoc goi 1 lan khi popup mo (popup.js).
   // KHONG goi lai o day: render() chay moi giay qua setInterval, se
-  // gay RPC get_global_access lien tuc + ghi de checkbox khi user dang
-  // tuong tac (race voi debounce setGlobalAccess).
+  // gay lai RPC / ghi de UI lien tuc khi user dang tuong tac.
 
   // Render token stats if stats tab is active
   const activeTab = document.querySelector(".tab-btn.active");

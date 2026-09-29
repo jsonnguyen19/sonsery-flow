@@ -300,7 +300,7 @@ cần thêm:
 3. finally block chạy:
    a. subruns.cleanup_all()  ← MỚI: kill hết sub-run, đợi 10s
    b. xoá .state/watchctx.subruns.json
-   c. xoá PID/PWD/bridge-port/active-root/global-access file
+   c. xoá PID/PWD/bridge-port/active-root file
    d. shutdown bridge server
    e. terminate clipboard listener
 4. Không còn orphan process nào

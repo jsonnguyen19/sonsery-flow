@@ -20,9 +20,8 @@ from runctx import bridge as bridge_module
 def _isolate_state(isolated_state):
     """Force every test in this module onto a private state dir.
 
-    Without this, tests that exercise path validation (absolute/traversal/
-    excluded/symlink) silently pass when the developer's Global Access is ON,
-    because safe_path bypasses all checks in that mode.
+    Without this, tests would read the developer's real state dir
+    (~/.config/sonsery/.state) instead of an isolated tmp_path.
     """
     return isolated_state
 

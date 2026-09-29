@@ -42,33 +42,13 @@ def safe_path(value: str) -> Path:
 
     Mac dinh: chi cho phep relative path trong pwd, chan absolute, '..',
     va cac excluded dirs (node_modules, venv, ...).
-
-    Khi Global Access duoc bat (Settings tab): bo qua moi gioi han tren —
-    cho phep absolute path, '..', va truy cap bat ky file nao tren may.
     """
-    # Import lazy de tranh circular import (runctx.utils.fs -> runctx.root).
-    # Chi bat ImportError: neu root import duoc thi moi loi khac phai bubble
-    # len de lo bug that su (khong silently fallback ve restricted mode).
-    try:
-        from ..root import is_global_access_enabled
-    except ImportError:
-        print(
-            "WARN: cannot import runctx.root; Global Access state unavailable, "
-            "falling back to restricted mode",
-            file=sys.stderr,
-        )
-    else:
-        if is_global_access_enabled():
-            return Path(value).expanduser()
-
     path = Path(value)
     if path.is_absolute():
         print(f"ERROR: absolute paths are not allowed: {value}")
-        print("HINT: Enable 'Global Access' in Settings tab to allow absolute paths")
         sys.exit(1)
     if ".." in path.parts:
         print(f"ERROR: parent traversal is not allowed: {value}")
-        print("HINT: Enable 'Global Access' in Settings tab to allow parent traversal")
         sys.exit(1)
     if _is_excluded_path(path):
         excluded_part = next(part for part in path.parts if part in EXCLUDED_DIRS)

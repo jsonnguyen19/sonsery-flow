@@ -129,7 +129,7 @@ Vòng lặp chính (`main()`):
      - `set_clipboard(wrapped)` → copy kết quả vào clipboard.
      - Ghi `LAST_OUTPUT_HASH_FILE`.
    - In console + toast `Copied result to clipboard` / `Published result to bridge`.
-6. `finally`: xoá PID/PWD/active-root/global-access file, shutdown bridge, terminate clipboard listener.
+6. `finally`: xoá PID/PWD/active-root file, shutdown bridge, terminate clipboard listener.
 
 ### 3.4 runctx_core subprocess
 

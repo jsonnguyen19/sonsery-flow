@@ -197,9 +197,9 @@ for tool in '"git_write"' '"roots"' '"git_root"' \
     violations+="  - backend RPC tool $tool -> $hits"$"\n"
   fi
 done
-# Sanity: RPC_TOOLS in the Community build must be exactly the 6-tool set.
+# Sanity: RPC_TOOLS in the Community build must be exactly the 4-tool set.
 rpc_check=$(cd "$DEST" && python3 -c "import sys; sys.path.insert(0,'.'); from runctx.constants import RPC_TOOLS; print('|'.join(sorted(RPC_TOOLS)))" 2>/dev/null || echo "IMPORT_FAIL")
-expected_rpc="clear_history|get_global_access|get_history|get_history_detail|set_global_access|set_history_cap"
+expected_rpc="clear_history|get_history|get_history_detail|set_history_cap"
 if [[ "$rpc_check" != "$expected_rpc" ]]; then
   violations+="  - RPC_TOOLS mismatch: got '$rpc_check' expected '$expected_rpc'"$"\n"
 fi

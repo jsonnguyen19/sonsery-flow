@@ -42,8 +42,8 @@ def _git_init(path: Path, branch: str = "main") -> None:
     )
 
 
-# `isolated_state` lives in conftest.py (includes GLOBAL_ACCESS_FILE so
-# tests stay isolated from the user's real Global Access setting).
+# `isolated_state` lives in conftest.py (isolates PWD/active-root state
+# files from the user's real state).
 
 
 @pytest.fixture

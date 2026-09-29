@@ -6,11 +6,11 @@ import watchctx
 
 
 @pytest.fixture(autouse=True)
-def _force_global_access_off(tmp_path, monkeypatch):
+def _isolate_root_state(tmp_path, monkeypatch):
     """Co lap moi state file cua runctx.root ve tmp_path.
 
-    Ly do: neu chi patch GLOBAL_ACCESS_FILE ma khong patch PWD_FILE /
-    ACTIVE_ROOT_FILE, developer co the co ~/.config/sonsery/.state/watchctx.pwd
+    Ly do: neu khong patch PWD_FILE / ACTIVE_ROOT_FILE, developer co the co
+    ~/.config/sonsery/.state/watchctx.pwd
     (hoac .active-root) tro sai cho -> get_project_root() tra ve root sai ->
     7 test trong module nay fail oan (not found: runctx).
 
@@ -21,11 +21,9 @@ def _force_global_access_off(tmp_path, monkeypatch):
 
     pwd_file = tmp_path / "watchctx.pwd"
     active_file = tmp_path / "watchctx.active-root"
-    global_file = tmp_path / "watchctx.global-access"
     pwd_file.write_text(str(root_module.PACKAGE_ROOT), encoding="utf-8")
     monkeypatch.setattr(root_module, "PWD_FILE", pwd_file)
     monkeypatch.setattr(root_module, "ACTIVE_ROOT_FILE", active_file)
-    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", global_file)
 
 
 # ============ Helper ============

@@ -1,8 +1,7 @@
 """Test safe_path - chống directory traversal.
 
-Isolation: autouse fixture tro GLOBAL_ACCESS_FILE vao `tmp_path`, dam bao
-test khong phu thuoc state that cua user (neu user bat Global Access o may
-→ safe_path bypass check → test se fail).
+Isolation: autouse fixture tro state file vao `tmp_path`, dam bao
+test khong phu thuoc state that cua user.
 """
 
 from pathlib import Path

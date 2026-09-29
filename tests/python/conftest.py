@@ -30,21 +30,18 @@ def sample_file(tmp_project):
 def isolated_state(tmp_path, monkeypatch):
     """Tro tat ca state file cua runctx.root vao tmp_path.
 
-    Bao gom: watchctx.pwd, watchctx.active-root, watchctx.global-access.
+    Bao gom: watchctx.pwd, watchctx.active-root.
     Dam bao test khong doc/ghi state that cua user (~/.config/sonsery).
     """
     from runctx import root as root_module
 
     pwd_file = tmp_path / "watchctx.pwd"
     active_file = tmp_path / "watchctx.active-root"
-    global_file = tmp_path / "watchctx.global-access"
     monkeypatch.setattr(root_module, "PWD_FILE", pwd_file)
     monkeypatch.setattr(root_module, "ACTIVE_ROOT_FILE", active_file)
-    monkeypatch.setattr(root_module, "GLOBAL_ACCESS_FILE", global_file)
     monkeypatch.setattr(root_module, "STATE_DIR", tmp_path)
     return {
         "pwd": pwd_file,
         "active": active_file,
-        "global": global_file,
         "dir": tmp_path,
     }

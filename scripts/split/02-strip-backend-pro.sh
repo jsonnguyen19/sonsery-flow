@@ -48,35 +48,33 @@ def drop_function(text, name):
 # The Pro-only handlers (git / stat / list / tree / search / grep /
 # roots / git_root / read_file) are one contiguous block: from the first
 # `# ============ GIT ============` banner down to just before
-# `def handle_get_global_access`. The two Community handlers
-# (handle_get_global_access / handle_set_global_access) sit AFTER that
-# block and must survive. Slicing by range is far more robust than
-# deleting ~15 functions one by one with a fragile next-def scanner.
+# end of file (handle_read_file is the last function). Nothing in
+# readonly.py survives after the GIT banner in Community. Slicing by range
+# is far more robust than deleting ~15 functions one by one with a fragile
+# next-def scanner.
 start_marker = "# ============ GIT ============"
-end_marker = "def handle_get_global_access"
 start_idx = src.find(start_marker)
-end_idx = src.find(end_marker)
-if start_idx == -1 or end_idx == -1 or end_idx <= start_idx:
+if start_idx == -1:
     sys.stderr.write(
-        "readonly.py: GIT..handle_get_global_access markers not found — "
+        "readonly.py: GIT banner marker not found — "
         "check the upstream layout\n"
     )
     sys.exit(1)
-src = src[:start_idx] + src[end_idx:]
+src = src[:start_idx].rstrip() + "\n"
 
 # `_run` (shared subprocess runner) sits just BEFORE the GIT banner — it
 # is only used by the Pro handlers above, so drop it separately. Its next
 # top-level marker is the GIT banner comment.
 src, _ = drop_function(src, "_run")
 
-# `handle_read_file` sits AFTER handle_set_global_access (end of file) —
+# `handle_read_file` sits at the end of file (already sliced off above) —
 # drop it separately. It is the last function in the module.
 idx = src.find("def handle_read_file")
 if idx != -1:
     src = src[:idx].rstrip() + "\n"
 
 # `_is_safe_git_ref` / `_is_safe_stash_ref` (git ref validators) sit just
-# before handle_get_global_access and were only used by handle_git (dropped
+# before the GIT banner and were only used by handle_git (dropped
 # above) — remove them as orphan helpers. Each has a leading _GIT_REF_RE /
 # _STASH_REF_RE module constant too.
 src, _ = drop_function(src, "_is_safe_git_ref")
@@ -91,8 +89,7 @@ open(path, "w", encoding="utf-8").write(src)
 PY
 
 # dispatcher.py — drop every Pro-only RPC dispatcher + registry entry.
-# Community RPC surface = {get_global_access, set_global_access, history
-# tools}. The clipboard flow (shell/read/replace/write) goes through
+# Community RPC surface = {history tools}. The clipboard flow (shell/read/replace/write) goes through
 # process_payload directly and keeps its dispatchers.
 python3 - "$DEST/runctx/dispatcher.py" <<'PY'
 import re, sys
@@ -118,16 +115,18 @@ for fn in pro_dispatch:
 # Trim the readonly import block to only the Community handlers.
 # The block is:
 #   from .readonly import (
-#       handle_get_global_access,
 #       handle_git, ...
 #   )
-# Drop the Pro names, keep the two global-access handlers.
+# Drop every Pro name; the emptied import block is removed right after.
 for name in (
     "handle_git_write", "handle_roots", "handle_git_root",
     "handle_git", "handle_list", "handle_read_file", "handle_search",
     "handle_stat",
 ):
     src = re.sub(r'\n\s*' + re.escape(name) + r',', '', src)
+
+# All names are gone -> `from .readonly import (\n)` would be a syntax error.
+src = re.sub(r'from \.readonly import \(\s*\)\n', '', src)
 
 # Drop the registry entries for every Pro tool.
 for tool in (
@@ -156,8 +155,7 @@ open(path, "w", encoding="utf-8").write(src)
 PY
 
 # constants.py — trim RPC_TOOLS to the Community surface only. The
-# Community extension only calls get/set_global_access (Settings) +
-# history tools (History tab) over RPC. Every other RPC tool backs the
+# Community extension only calls history tools (History tab) over RPC. Every other RPC tool backs the
 # Project tab / @mention / diff-preview (all Pro) and is stripped from
 # readonly.py + dispatcher.py above.
 python3 - "$DEST/runctx/constants.py" <<'PY'

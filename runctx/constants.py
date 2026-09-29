@@ -16,8 +16,6 @@ RPC_TOOLS = {
     "write",
     "roots",
     "git_root",
-    "get_global_access",
-    "set_global_access",
     # Payload history (MVP: list/get/clear + set cap)
     "get_history",
     "get_history_detail",
@@ -27,7 +25,6 @@ RPC_TOOLS = {
 
 CONFIG_DIR_NAME = ".config"
 CONFIG_APP_NAME = "sonsery"
-GLOBAL_ACCESS_FILE_NAME = "watchctx.global-access"
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 8765
 # So port scan them khi BRIDGE_PORT bi chiem/block (vi du Windows reserved

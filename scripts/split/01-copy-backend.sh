@@ -98,7 +98,7 @@ rm -f "$DEST/tests/python/test_mobile.py"
 rm -f "$DEST/tests/python/test_readonly.py"
 
 # tests/python/test_rpc.py — the RPC surface in Community is only
-# {get_global_access, set_global_access, history tools}. Rewrite the
+# {history tools}. Rewrite the
 # validation table to use a Community tool, drop the path-validation tests
 # (no Community RPC tool takes a path), drop the symlink/git-valid tests,
 # and fix the whitelist assertion.
@@ -108,7 +108,7 @@ path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
 # 1. Swap the generic validation tool from `git` (Pro) to a Community tool.
-src = src.replace('"tool": "git"', '"tool": "get_global_access"')
+src = src.replace('"tool": "git"', '"tool": "get_history"')
 
 # 2. Drop the path-validation rows (stat + path) from the param table.
 src = re.sub(
@@ -159,56 +159,9 @@ src = src.replace(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# tests/python/test_global_access.py — drop the 4 tests that call the
-# Pro-only readonly handlers (read_file / stat / list / search), and
-# neutralize the module docstring lines that name them.
-python3 - "$DEST/tests/python/test_global_access.py" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-
-def drop_test(text, name):
-    pat = re.compile(r'\ndef ' + re.escape(name) + r'\(')
-    m = pat.search(text)
-    if not m:
-        return text
-    nxt = re.search(r'\n(?=(?:@|def |class |# =+\n))', text[m.end():])
-    end = m.end() + nxt.start() if nxt else len(text)
-    return text[:m.start()].rstrip() + '\n\n' + text[end:].lstrip('\n')
-
-for name in (
-    "test_handle_read_file_uses_absolute_when_global_on",
-    "test_handle_stat_outside_pwd_when_global_on",
-    "test_handle_list_outside_pwd_when_global_on",
-    "test_handle_search_by_name_outside_pwd_when_global_on",
-):
-    src = drop_test(src, name)
-
-# Neutralize the module docstring lines that name the stripped handlers.
-src = re.sub(
-    r'\n- readonly\.handle_read_file / list / search voi absolute path khi global on\.',
-    '',
-    src,
-)
-src = re.sub(r'\n- RPC end-to-end: get/set_global_access qua watchctx\.handle_rpc_request\.',
-             '\n- RPC end-to-end: get/set_global_access qua watchctx.handle_rpc_request.',
-             src)
-
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# tests/python/test_global_access.py — neutralize docstring line that references
-# Pro-only readonly handlers (read_file/list/search).
-python3 - "$DEST/tests/python/test_global_access.py" <<'PY'
-import sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-src = src.replace(
-    "- readonly.handle_read_file / list / search voi absolute path khi global on.\n",
-    "",
-)
-open(path, "w", encoding="utf-8").write(src)
-PY
+# tests/python/test_package_root.py — exercises Pro-only readonly handlers
+# (list / read_file / tree), stripped from Community, so drop the module.
+rm -f "$DEST/tests/python/test_package_root.py"
 
 # tests/python/test_root.py — strip the Pro-only test groups that exercise
 # readonly.handle_roots / readonly.handle_git_root. Those handlers are
