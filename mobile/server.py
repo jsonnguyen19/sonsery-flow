@@ -339,7 +339,7 @@ async def ws_phone_handler(ws: Any) -> None:
         return
 
     origin = headers.get("Origin") if hasattr(headers, "get") else None
-    host_header = headers.get("Host") if hasattr(headers, "get") else ""
+    host_header = (headers.get("Host") if hasattr(headers, "get") else "") or ""
     if not _check_origin(origin, host_header, SESSIONS.phone_token):
         await ws.close(code=config.WS_CLOSE_BAD_ORIGIN, reason="bad origin")
         return

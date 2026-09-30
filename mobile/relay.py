@@ -111,7 +111,7 @@ class Relay:
         results = await asyncio.gather(*(_one(pid, c) for pid, c in items), return_exceptions=True)
         dead: list[str] = []
         for r in results:
-            if isinstance(r, Exception):
+            if isinstance(r, BaseException):
                 continue
             pid, ok = r
             if not ok:
