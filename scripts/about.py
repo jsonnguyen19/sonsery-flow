@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-About script cho Sonsery Flow.
+About script for Sonsery Flow.
 
-In ra cac thong tin co ban cua tool de nguoi dung nam nhanh:
-- Ten, version, mo ta
-- Duong dan project root
-- Duong dan extension (de copy vao chrome://extensions/ -> Load unpacked)
-- Cac port HTTP bridge dang dung
-- Danh sach lenh co san (setup / run / sync / dev)
-- Goi y cau hinh alias (user tu them)
+Prints basic tool info so users get up to speed quickly:
+- Name, version, description
+- Project root path
+- Extension path (to copy into chrome://extensions/ -> Load unpacked)
+- HTTP bridge ports in use
+- Available commands (setup / run / sync / dev)
+- Alias configuration hint (the user adds it themselves)
 
-Chay:
+Run:
     python3 scripts/about.py
-Hoac qua wrapper:
+Or via the wrapper:
     ./run --about
 """
 
@@ -60,10 +60,10 @@ class About:
 
     @staticmethod
     def _to_windows_path(path: Path) -> str | None:
-        """Convert Linux path sang WSL UNC path de paste vao Explorer.
+        """Convert a Linux path to a WSL UNC path to paste into Explorer.
 
-        Tra ve None neu khong chay trong WSL.
-        Vi du: /home/sonnguyen/projects -> \\\\wsl.localhost\\Ubuntu\\home\\sonnguyen\\projects
+        Returns None when not running under WSL.
+        Example: /home/sonnguyen/projects -> \\\\wsl.localhost\\Ubuntu\\home\\sonnguyen\\projects
         """
         distro = os.environ.get("WSL_DISTRO_NAME")
         if not distro:
@@ -85,7 +85,7 @@ class About:
         return sorted(ports)
 
     def _alias_hint(self) -> list:
-        """Goi y cau hinh alias (user tu them vao rc file)."""
+        """Suggest alias configuration (the user adds it to their rc file)."""
         root = self.project_root
         is_windows = platform.system() == "Windows"
         if is_windows:
@@ -95,34 +95,34 @@ class About:
                 f'  function watchctx-sync {{ & "{root}\\sync.bat" @args }}',
                 f'  function watchmobile   {{ & "{root}\\run-mobile.bat" @args }}',
                 "",
-                "  # Hoac chay truc tiep trong project:",
+                "  # Or run directly inside the project:",
                 "  .\\run.bat / .\\sync.bat / .\\run-mobile.bat",
             ]
         return [
-            "  # bash/zsh (~/.bashrc hoac ~/.zshrc):",
+            "  # bash/zsh (~/.bashrc or ~/.zshrc):",
             f"  alias watchctx='{root}/run'",
             f"  alias watchctx-sync='{root}/sync'",
             f"  alias watchmobile='{root}/run-mobile'",
             "",
-            "  # Hoac function (linh hoat hon):",
+            "  # Or a function (more flexible):",
             f"  watchctx()      {{ python3 '{root}/watchctx.py' \"$@\"; }}",
             f"  watchctx-sync() {{ python3 '{root}/sync-prompts.py' \"$@\"; }}",
             "",
-            "  # Hoac chay truc tiep trong project:",
+            "  # Or run directly inside the project:",
             "  ./run / ./sync / ./run-mobile",
         ]
 
     def render(self, info: dict) -> str:
         line = "=" * 60
         ports = info["ports"]
-        ports_str = f"{ports[0]}-{ports[-1]} ({len(ports)} ports)" if ports else "khong ro"
+        ports_str = f"{ports[0]}-{ports[-1]} ({len(ports)} ports)" if ports else "unknown"
         root = info["project_root"]
 
         out = []
         out.append(line)
         out.append(f"  {info['name']}  v{info['version']}")
         out.append(line)
-        out.append(f"  Mo ta        : {info['description']}")
+        out.append(f"  Description  : {info['description']}")
         out.append(f"  Project root : {info['project_root']}")
         out.append(f"  Platform     : {info['platform']}")
         out.append(f"  Python       : {info['python']}")
@@ -133,22 +133,22 @@ class About:
         if info["extension_exists"]:
             windows_path = self._to_windows_path(Path(info["extension_dir"]))
             if windows_path:
-                out.append("  Duong dan (copy vao Explorer / Load unpacked):")
+                out.append("  Path (copy into Explorer / Load unpacked):")
                 out.append(f"    {windows_path}")
                 out.append("")
-                out.append("  Duong dan Linux (tham khao):")
+                out.append("  Linux path (for reference):")
                 out.append(f"    {info['extension_dir']}")
             else:
-                out.append("  Duong dan (copy vao Load unpacked):")
+                out.append("  Path (copy into Load unpacked):")
                 out.append(f"    {info['extension_dir']}")
             out.append("")
-            out.append("  Cach cai:")
-            out.append("    1. Mo chrome://extensions/")
-            out.append("    2. Bat 'Developer mode'")
-            out.append("    3. Bam 'Load unpacked' -> paste duong dan tren vao Explorer")
+            out.append("  How to install:")
+            out.append("    1. Open chrome://extensions/")
+            out.append("    2. Enable 'Developer mode'")
+            out.append("    3. Click 'Load unpacked' -> paste the path above into Explorer")
         else:
-            out.append("  [CANH BAO] Khong tim thay thu muc runctx-extension/")
-            out.append(f"  Mong doi tai: {info['extension_dir']}")
+            out.append("  [WARNING] runctx-extension/ folder not found")
+            out.append(f"  Expected at: {info['extension_dir']}")
         out.append("")
         out.append(line)
         out.append("  HTTP BRIDGE")
@@ -156,28 +156,28 @@ class About:
         out.append(f"  Ports        : {ports_str}")
         out.append("")
         out.append(line)
-        out.append("  LENH CO SAN")
+        out.append("  AVAILABLE COMMANDS")
         out.append(line)
-        out.append("  pnpm setup                 # Setup cho end-user (venv + wrapper)")
-        out.append("  pnpm setup:dev             # Setup cho dev (test/lint tooling)")
-        out.append("  ./run                       # Chay watchctx (clipboard + HTTP bridge)")
-        out.append("  ./sync                      # Dong bo prompts vao extension")
+        out.append("  pnpm setup                 # End-user setup (venv + wrapper)")
+        out.append("  pnpm setup:dev             # Dev setup (test/lint tooling)")
+        out.append("  ./run                       # Run watchctx (clipboard + HTTP bridge)")
+        out.append("  ./sync                      # Sync prompts into the extension")
         out.append("  ./run-mobile                # Mobile remote server")
-        out.append("  pnpm check                  # Chay full lint + format + typecheck + test")
+        out.append("  pnpm check                  # Run full lint + format + typecheck + test")
         out.append("")
-        out.append("  Cach khac (khong can alias):")
-        out.append(f"    python3 '{root}/watchctx.py'       # Chay watchctx truc tiep")
-        out.append(f"    python3 '{root}/sync-prompts.py'   # Dong bo prompts")
+        out.append("  Alternative (no alias needed):")
+        out.append(f"    python3 '{root}/watchctx.py'       # Run watchctx directly")
+        out.append(f"    python3 '{root}/sync-prompts.py'   # Sync prompts")
         out.append("")
         out.append(line)
-        out.append("  ALIAS (TU CAU HINH)")
+        out.append("  ALIAS (OPTIONAL)")
         out.append(line)
-        out.append("  Setup KHONG tu ghi alias. Muon go 'watchctx' tu bat ky thu muc nao,")
-        out.append("  them cac dong sau vao shell config:")
+        out.append("  Setup NEVER writes aliases. To run 'watchctx' from any directory,")
+        out.append("  add the following lines to your shell config:")
         out.append("")
         out.extend(self._alias_hint())
         out.append("")
-        out.append(">> Xem them: examples/ (zshrc, bashrc, profile.ps1, config.fish, cmdrc)")
+        out.append(">> See more: examples/ (zshrc, bashrc, profile.ps1, config.fish, cmdrc)")
         out.append(line)
         return "\n".join(out)
 

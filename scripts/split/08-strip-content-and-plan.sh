@@ -63,9 +63,19 @@ PY
 # the analytics-specific comment so the Community build does not leak the
 # feature name.
 python3 - "$EXT/adapters/index.js" <<'PY'
-import sys
+import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
+# The Pro comment was translated to English (2026-09 refactor), so match
+# either language and neutralize the Pro-only analytics feature name.
+# Anchor on the `getCurrentRole` accessor + the analytics mention.
+src = re.sub(
+    r'\n\s*//[^\n]*analytics attribution[^\n]*\n',
+    '\n',
+    src,
+    count=1,
+)
+# Legacy Vietnamese wording (kept for safety if the Pro comment reverts).
 src = src.replace(
     '  // Dung cho analytics attribution: payload copy tu tab AI nao.\n',
     '  // Tra role hien tai cua adapter dang active (neu co).\n',
@@ -132,13 +142,13 @@ if m:
         '    contextText = AGENTCTX_CONTENT;\n'
         '    label = "Agentctx injected";\n'
         '    if (!contextText || contextText.trim() === "") {\n'
-        '      contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.\n\n'
-        'KHI CẦN TƯƠNG TÁC PROJECT:\n'
-        '- Dùng runctx payload (batch/edit/write)\n'
-        '- Không đoán file contents, imports, paths\n'
-        '- Luôn investigate trước khi implement\n'
-        '- Sau code block ghi "runctx"\n\n'
-        'Khi hoàn thành task:\n'
+        '      contextText = `You are an AI assistant. Help write code in a local project via the runctx workflow.\n\n'
+        'WHEN INTERACTING WITH THE PROJECT:\n'
+        '- Use runctx payload (batch/edit/write)\n'
+        '- Do not guess file contents, imports, paths\n'
+        '- Always investigate before implementing\n'
+        '- After the code block write "runctx"\n\n'
+        'When the task is complete:\n'
         '{\n  "type": "done"\n}`;\n'
         '      toastInTab("⚠️ AGENTCTX_CONTENT empty, using fallback", "warn");\n'
         '    }'

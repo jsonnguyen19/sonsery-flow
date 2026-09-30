@@ -58,6 +58,39 @@ for msg in (
     )
 
 # Drop the proxyBridgeJson() helper comment that referenced analytics.
+# The Pro comment was translated to English (2026-09 refactor), so match
+# either language; anchor the strip on the analytics feature name. The
+# English block is 3 lines: 'Wrapper ...' / '{ ok, status, data } ...
+# analytics' / 'handlers (ANALYTICS/ORIGIN/EXPORT/RESET) ...'. Match all
+# three so no residue (e.g. the ANALYTICS/ORIGIN/EXPORT/RESET line) leaks.
+src = re.sub(
+    r'\n// Wrapper:[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*?'
+    r'//[^\n]*analytics[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*?',
+    '\n',
+    src,
+    count=1,
+)
+# Fallback for the 2026-09 English wording: drop the 3-line block anchored
+# on 'Wrapper:' and ending at the 'avoid duplicated code.' line.
+src = re.sub(
+    r'\n// Wrapper:[^\n]*\n'
+    r'// \{ ok, status, data \}[^\n]*analytics[^\n]*\n'
+    r'// handlers \(ANALYTICS/ORIGIN/EXPORT/RESET\)[^\n]*\n',
+    '\n',
+    src,
+    count=1,
+)
+# Residual line from the 3-line English block above: '// handlers
+# (ANALYTICS/ORIGIN/EXPORT/RESET) to avoid duplicated code.'. Drop it
+# wherever it survives (language-independent, anchored on ANALYTICS).
+src = re.sub(
+    r'\n// handlers \(ANALYTICS/ORIGIN/EXPORT/RESET\)[^\n]*\n',
+    '\n',
+    src,
+)
+# Legacy Vietnamese wording (kept for safety if the Pro comment reverts).
 src = src.replace(
     '// Wrapper: goi proxyBridgeRequest + parse JSON + tra ve shape thong nhat\n'
     '// { ok, status, data } hoac { ok: false, error }. Dung cho cac handler\n'

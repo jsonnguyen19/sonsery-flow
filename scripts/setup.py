@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-End-user setup script cho Sonsery Flow.
+End-user setup script for Sonsery Flow.
 
-Cai dat:
+Installs:
 - venv/ (virtual environment)
-- Runtime dependencies (tu requirements.txt)
-- Wrapper scripts `run` / `sync` / `run-mobile` o project root
-- In huong dan cau hinh alias `watchctx` / `watchctx-sync` / `watchmobile`
-  (user TU cau hinh — setup KHONG tu ghi vao rc file)
-- Huong dan cai Chrome extension
+- Runtime dependencies (from requirements.txt)
+- Wrapper scripts `run` / `sync` / `run-mobile` at the project root
+- Prints instructions to configure aliases `watchctx` / `watchctx-sync` /
+  `watchmobile` (the user configures these — setup NEVER writes to rc files)
+- Instructions to install the Chrome extension
 
-Dev nen dung `pnpm setup:dev` (chay `scripts/setup-dev.sh`) de co day du
+Devs should use `pnpm setup:dev` (runs `scripts/setup-dev.sh`) to get the full
 tooling (pytest, ruff, basedpyright).
 
-Chay:
+Run:
     python3 scripts/setup.py
 """
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 class Setup:
     def __init__(self):
-        # scripts/setup.py -> project root = parent cua scripts/
+        # scripts/setup.py -> project root = parent of scripts/
         self.project_root = Path(__file__).resolve().parent.parent
         self.venv_dir = self.project_root / "venv"
         self.venv_bin = self.venv_dir / ("Scripts" if platform.system() == "Windows" else "bin")
@@ -37,7 +37,7 @@ class Setup:
         print(f"[{level}] {msg}")
 
     def run_cmd(self, cmd, cwd=None, env=None):
-        """Chay lenh va tra ve output."""
+        """Run a command and return its output."""
         try:
             result = subprocess.run(
                 cmd,
@@ -50,14 +50,14 @@ class Setup:
             )
             return result.stdout.strip()
         except subprocess.CalledProcessError as e:
-            self.log(f"Lenh that bai: {cmd}", "ERROR")
+            self.log(f"Command failed: {cmd}", "ERROR")
             self.log(f"Output: {e.stdout}", "ERROR")
-            self.log(f"Loi: {e.stderr}", "ERROR")
+            self.log(f"Error: {e.stderr}", "ERROR")
             raise
 
     def check_python(self) -> bool:
-        """Kiem tra Python 3.8+ co san khong (thu python3, roi python)."""
-        self.log("Kiem tra Python...")
+        """Check that Python 3.8+ is available (try python3, then python)."""
+        self.log("Checking Python...")
         for candidate in ("python3", "python"):
             try:
                 output = subprocess.check_output([candidate, "--version"], text=True)
@@ -71,46 +71,46 @@ class Setup:
                 continue
 
             if major < 3 or (major == 3 and minor < 8):
-                self.log(f"Can Python 3.8+, ban dang dung {version}", "ERROR")
+                self.log(f"Python 3.8+ required, you are running {version}", "ERROR")
                 return False
 
             self.log(f"Python {version} OK ({candidate})")
             return True
 
-        self.log("Khong tim thay Python. Can cai Python 3.8+", "ERROR")
+        self.log("Python not found. Install Python 3.8+", "ERROR")
         return False
 
     def create_venv(self) -> bool:
-        """Tao virtual environment neu chua co."""
+        """Create the virtual environment if it does not exist yet."""
         if self.venv_dir.exists():
-            self.log(f"Virtual env da ton tai tai {self.venv_dir}")
+            self.log(f"Virtual env already exists at {self.venv_dir}")
             return True
 
-        self.log("Tao virtual environment...")
+        self.log("Creating virtual environment...")
         try:
             venv.create(self.venv_dir, with_pip=True)
-            self.log(f"Virtual env da tao tai {self.venv_dir}")
+            self.log(f"Virtual env created at {self.venv_dir}")
             return True
         except Exception as e:
-            self.log(f"Loi tao virtual env: {e}", "ERROR")
+            self.log(f"Failed to create virtual env: {e}", "ERROR")
             return False
 
     def install_pip_deps(self) -> bool:
-        """Cai runtime deps tu requirements.txt."""
-        self.log("Cai dat dependencies Python...")
+        """Install runtime deps from requirements.txt."""
+        self.log("Installing Python dependencies...")
 
         req_file = self.project_root / "requirements.txt"
         if not req_file.exists():
-            self.log(f"Khong tim thay {req_file}", "ERROR")
+            self.log(f"Cannot find {req_file}", "ERROR")
             return False
 
         self.run_cmd(f'"{self.pip}" install -r "{req_file}"')
-        self.log("Dependencies da cai dat")
+        self.log("Dependencies installed")
         return True
 
     def setup_hooks(self) -> bool:
-        """Tao wrapper scripts `run` / `sync` / `run-mobile` o project root."""
-        self.log("Tao script run/sync/run-mobile...")
+        """Create the wrapper scripts `run` / `sync` / `run-mobile` at the project root."""
+        self.log("Creating run/sync/run-mobile scripts...")
 
         is_windows = platform.system() == "Windows"
 
@@ -160,7 +160,7 @@ class Setup:
                 '@echo off\ncd /d "%~dp0"\n"venv\\Scripts\\python.exe" sync-prompts.py %*\n'
             )
             mobile_script = self.project_root / "run-mobile.bat"
-            # Mac dinh: Cloudflare tunnel. Dung --local de chi chay LAN.
+            # Default: Cloudflare tunnel. Use --local to run LAN-only.
             mobile_content = (
                 "@echo off\n"
                 "setlocal enabledelayedexpansion\n"
@@ -168,33 +168,33 @@ class Setup:
                 'set "PY=%ROOT%venv\\Scripts\\python.exe"\n'
                 "set PYTHONUTF8=1\n"
                 'if not exist "%PY%" (\n'
-                "  echo [watchmobile] Chua co venv. Chay 'python scripts\\setup.py' truoc.\n"
+                "  echo [watchmobile] No venv yet. Run 'python scripts\\setup.py' first.\n"
                 "  exit /b 1\n"
                 ")\n"
                 'cd /d "%ROOT%"\n'
                 "\n"
-                "REM --local: chay LAN-only, khong tunnel\n"
+                "REM --local: run LAN-only, no tunnel\n"
                 'if "%~1"=="--local" (\n'
                 '  "%PY%" "%ROOT%mobile\\server.py"\n'
                 "  exit /b\n"
                 ")\n"
                 "\n"
-                "REM Tim cloudflared.exe: PATH truoc, roi shim dir\n"
+                "REM Find cloudflared.exe: PATH first, then shim dir\n"
                 'set "CLOUDFLARED="\n'
                 'for %%I in (cloudflared.exe) do if not "%%~$PATH:I"=="" set "CLOUDFLARED=%%~$PATH:I"\n'
                 'if not defined CLOUDFLARED if exist "%USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe" set "CLOUDFLARED=%USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe"\n'
                 "if not defined CLOUDFLARED (\n"
-                "  echo [watchmobile] cloudflared chua cai. Cai bang:\n"
-                "  echo   - Tai cloudflared.exe tu https://github.com/cloudflare/cloudflared/releases\n"
-                "  echo   - Dat vao %USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe\n"
-                "  echo   Hoac chay LAN-only: run-mobile.bat --local\n"
+                "  echo [watchmobile] cloudflared not installed. Install it via:\n"
+                "  echo   - Download cloudflared.exe from https://github.com/cloudflare/cloudflared/releases\n"
+                "  echo   - Place it at %USERPROFILE%\\.config\\sonsery\\bin\\cloudflared.exe\n"
+                "  echo   Or run LAN-only: run-mobile.bat --local\n"
                 "  exit /b 1\n"
                 ")\n"
                 "\n"
-                "echo [watchmobile] Dang khoi dong Cloudflare Tunnel...\n"
+                "echo [watchmobile] Starting Cloudflare Tunnel...\n"
                 'start /b "" "%CLOUDFLARED%" tunnel --url "http://localhost:8899" --no-autoupdate > "%TEMP%\\sf_tunnel.log" 2>&1\n'
                 "\n"
-                "REM Cho URL tunnel xuat hien (toi da 30s)\n"
+                "REM Wait for the tunnel URL to appear (up to 30s)\n"
                 'set "TUNNEL_URL="\n'
                 "for /l %%i in (1,1,60) do (\n"
                 "  if not defined TUNNEL_URL (\n"
@@ -206,8 +206,8 @@ class Setup:
                 ")\n"
                 "\n"
                 "if not defined TUNNEL_URL (\n"
-                "  echo [watchmobile] Khong lay duoc URL tunnel sau 30s.\n"
-                "  echo   Chay LAN-only: run-mobile.bat --local\n"
+                "  echo [watchmobile] Could not get the tunnel URL after 30s.\n"
+                "  echo   Run LAN-only: run-mobile.bat --local\n"
                 "  exit /b 1\n"
                 ")\n"
                 "\n"
@@ -217,16 +217,17 @@ class Setup:
                 '"%PY%" "%ROOT%mobile\\server.py"\n'
             )
         else:
-            # QUAN TRONG: KHONG `cd` vao project root.
-            # watchctx ghi `Path.cwd()` vao watchctx.pwd lam base root (PWD
-            # cua user). Neu wrapper cd thi tree/git/read/write luon resolve
-            # ve project root -> sai. Thay vao do: resolve project root bang
-            # dirname $0 (khong doi PWD), set PYTHONPATH de import runctx,
-            # roi exec python bang path tuyet doi.
+            # IMPORTANT: do NOT `cd` into the project root.
+            # watchctx writes `Path.cwd()` into watchctx.pwd as the base root
+            # (the user's PWD). If the wrapper cd'd, tree/git/read/write would
+            # always resolve back to the project root -> wrong. Instead:
+            # resolve the project root via dirname $0 (does not change PWD),
+            # set PYTHONPATH so runctx imports, then exec python by absolute
+            # path.
             run_script = self.project_root / "run"
             run_content = (
                 "#!/bin/bash\n"
-                "# KHONG cd: giu nguyen PWD cua user lam project root cho watchctx.\n"
+                "# Do NOT cd: keep the user's PWD as the project root for watchctx.\n"
                 'PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"\n'
                 'export PYTHONPATH="$PROJECT_ROOT${PYTHONPATH:+:$PYTHONPATH}"\n'
                 'exec "$PROJECT_ROOT/venv/bin/python" "$PROJECT_ROOT/watchctx.py" "$@"\n'
@@ -241,7 +242,7 @@ class Setup:
             mobile_script = self.project_root / "run-mobile"
             mobile_content = (
                 "#!/bin/bash\n"
-                "# Mac dinh: Cloudflare tunnel. Dung --local de chi chay LAN.\n"
+                "# Default: Cloudflare tunnel. Use --local to run LAN-only.\n"
                 'PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"\n'
                 'exec bash "$PROJECT_ROOT/mobile/run_with_tunnel.sh" "$@"\n'
             )
@@ -253,82 +254,83 @@ class Setup:
         )
         for path, content in wrappers:
             if is_windows and path.name == "run.bat" and path.exists():
-                self.log(f"  Giu nguyen wrapper co san: {path}")
+                self.log(f"  Keeping existing wrapper: {path}")
                 continue
             path.write_text(content, encoding="utf-8")
             if not is_windows:
                 os.chmod(path, 0o755)
-            self.log(f"  Tao wrapper: {path}")
+            self.log(f"  Created wrapper: {path}")
 
         return True
 
     def print_alias_hint(self) -> bool:
-        """In huong dan user TU cau hinh alias.
+        """Print instructions for the user to configure aliases themselves.
 
-        Setup KHONG tu ghi vao rc file hay tao shim/pointer. User tu chon
-        cach cau hinh phu hop (alias tro thang wrapper, hoac function goi
-        python3 truc tiep).
+        Setup NEVER writes to rc files nor creates shims/pointers. The user
+        picks whatever fits (an alias pointing at the wrapper, or a function
+        that calls python3 directly).
         """
         self.log("")
         self.log("=" * 60)
-        self.log("CAU HINH ALIAS (TU CHON)")
+        self.log("ALIAS CONFIGURATION (OPTIONAL)")
         self.log("=" * 60)
-        self.log("Setup KHONG tu ghi alias vao rc file. Ban tu cau hinh neu muon")
-        self.log("go 'watchctx' / 'watchctx-sync' / 'watchmobile' tu bat ky thu muc nao.")
+        self.log("Setup NEVER writes aliases to rc files. Configure them yourself")
+        self.log("if you want to run 'watchctx' / 'watchctx-sync' / 'watchmobile'")
+        self.log("from any directory.")
         self.log("")
 
         is_windows = platform.system() == "Windows"
         root = self.project_root
 
         if is_windows:
-            self.log("Windows (PowerShell) - them vao $PROFILE:")
+            self.log("Windows (PowerShell) - add to $PROFILE:")
             self.log(f'  function watchctx      {{ & "{root}\\run.bat" @args }}')
             self.log(f'  function watchctx-sync {{ & "{root}\\sync.bat" @args }}')
             self.log(f'  function watchmobile   {{ & "{root}\\run-mobile.bat" @args }}')
             self.log("")
-            self.log("Windows (cmd) - them vao AutoRun hoac go truc tiep trong project:")
+            self.log("Windows (cmd) - add to AutoRun or run directly inside the project:")
             self.log(f"  doskey watchctx={root}\\run.bat $*")
             self.log("")
-            self.log("Hoac chay truc tiep trong project:")
+            self.log("Or run directly inside the project:")
             self.log("  .\\run.bat")
             self.log("  .\\run-mobile.bat")
         else:
-            self.log("Linux/macOS/WSL (bash/zsh) - them vao ~/.bashrc hoac ~/.zshrc:")
+            self.log("Linux/macOS/WSL (bash/zsh) - add to ~/.bashrc or ~/.zshrc:")
             self.log(f"  alias watchctx='{root}/run'")
             self.log(f"  alias watchctx-sync='{root}/sync'")
             self.log(f"  alias watchmobile='{root}/run-mobile'")
             self.log("")
-            self.log("Hoac function (linh hoat hon, khong hard-code wrapper):")
+            self.log("Or a function (more flexible, no hard-coded wrapper):")
             self.log(f"  watchctx()      {{ python3 '{root}/watchctx.py' \"$@\"; }}")
             self.log(f"  watchctx-sync() {{ python3 '{root}/sync-prompts.py' \"$@\"; }}")
             self.log("")
-            self.log("Hoac chay truc tiep trong project:")
+            self.log("Or run directly inside the project:")
             self.log("  ./run")
             self.log("  ./run-mobile")
         self.log("")
-        self.log(">> Xem them vi du trong examples/ (zshrc, bashrc, profile.ps1, ...)")
-        self.log(">> Xem thong tin tool + lenh co san: pnpm about (hoac python3 scripts/about.py)")
+        self.log(">> See more examples in examples/ (zshrc, bashrc, profile.ps1, ...)")
+        self.log(">> See tool info + all commands: pnpm about (or python3 scripts/about.py)")
         self.log("=" * 60)
         return True
 
     def setup_chrome_extension(self) -> bool:
-        """In huong dan cai Chrome extension."""
+        """Print instructions to install the Chrome extension."""
         self.log("")
         self.log("=" * 60)
         self.log("CHROME EXTENSION")
         self.log("=" * 60)
-        self.log("De cai dat extension:")
-        self.log("1. Mo Chrome va vao chrome://extensions/")
-        self.log("2. Bat 'Developer mode'")
-        self.log("3. Chon 'Load unpacked' va chon thu muc runctx-extension/")
-        self.log("4. Extension se xuat hien voi ten 'Sonsery Flow'")
+        self.log("To install the extension:")
+        self.log("1. Open Chrome and go to chrome://extensions/")
+        self.log("2. Enable 'Developer mode'")
+        self.log("3. Click 'Load unpacked' and pick the runctx-extension/ folder")
+        self.log("4. The extension appears as 'Sonsery Flow'")
         self.log(f"   Path: {self.project_root / 'runctx-extension'}")
-        self.log("5. Shortcut mac dinh: Ctrl+Shift+Space")
+        self.log("5. Default shortcut: Ctrl+Shift+Space")
         self.log("=" * 60)
         return True
 
     def run(self):
-        """Chay toan bo setup."""
+        """Run the whole setup."""
         self.log("=" * 60)
         self.log("SONSERY FLOW - SETUP (end-user)")
         self.log("=" * 60)
@@ -348,34 +350,36 @@ class Setup:
 
         self.log("")
         self.log("=" * 60)
-        self.log("SETUP HOAN TAT!")
+        self.log("SETUP COMPLETE!")
         self.log("=" * 60)
         self.log("")
         is_windows = platform.system() == "Windows"
 
-        self.log("Da tao:")
+        self.log("Created:")
         if is_windows:
-            self.log(f"  - {self.project_root}\\run.bat          # Chay watchctx")
-            self.log(f"  - {self.project_root}\\sync.bat         # Dong bo prompts")
+            self.log(f"  - {self.project_root}\\run.bat          # Run watchctx")
+            self.log(f"  - {self.project_root}\\sync.bat         # Sync prompts")
             self.log(f"  - {self.project_root}\\run-mobile.bat   # Mobile remote server")
         else:
-            self.log(f"  - {self.project_root}/run          # Chay watchctx")
-            self.log(f"  - {self.project_root}/sync         # Dong bo prompts")
+            self.log(f"  - {self.project_root}/run          # Run watchctx")
+            self.log(f"  - {self.project_root}/sync         # Sync prompts")
             self.log(f"  - {self.project_root}/run-mobile   # Mobile remote server")
         self.log("")
-        self.log("Chay thu:")
+        self.log("Try it:")
         if is_windows:
             self.log("  .\\run.bat            # Clipboard watcher + bridge (127.0.0.1:8765)")
-            self.log("  .\\sync.bat           # Dong bo prompts vao extension")
+            self.log("  .\\sync.bat           # Sync prompts into the extension")
             self.log("  .\\run-mobile.bat     # Mobile remote server (0.0.0.0:8899)")
         else:
             self.log("  ./run                 # Clipboard watcher + bridge (127.0.0.1:8765)")
-            self.log("  ./sync                # Dong bo prompts vao extension")
+            self.log("  ./sync                # Sync prompts into the extension")
             self.log("  ./run-mobile          # Mobile remote server (0.0.0.0:8899)")
         self.log("")
-        self.log("Xem thong tin tool + tat ca lenh: pnpm about")
+        self.log("See tool info + all commands: pnpm about")
         self.log("")
-        self.log("Dev: dung `pnpm setup:dev` de cai day du tooling (pytest, ruff, basedpyright).")
+        self.log(
+            "Dev: use `pnpm setup:dev` to install the full tooling (pytest, ruff, basedpyright)."
+        )
         self.log("")
 
 

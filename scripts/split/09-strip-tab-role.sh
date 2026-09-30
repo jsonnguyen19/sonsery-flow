@@ -628,15 +628,15 @@ for fn in (
     "gitStashShow",
     "gitShow",
     "setGitRoot",
-    # Root Bar (chọn repo/workspace) is a Project-tab (Pro) feature.
+    # Root Bar (select repo/workspace) is a Project-tab (Pro) feature.
     "roots",
 ):
     src = drop_method(src, fn)
 
 # Drop the now-orphan Root Bar banner comment. The 2026-09 refactor
 # translated it to English, so match either the Vietnamese or English
-# wording (the parenthesis content may be '(chọn repo/workspace)' or
-# '(select repo/workspace)').
+# wording (the parenthesis content may be '(select repo/workspace)' or
+# '(chọn repo/workspace)').
 src = re.sub(
     r'\n\s*// =+ Root Bar \([^)]*\) =+\n',
     '\n',

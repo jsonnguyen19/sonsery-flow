@@ -2,7 +2,7 @@
   "name": "sonsery-flow",
   "version": "0.7.0",
   "private": true,
-  "description": "AI workflow automation: bridge AI chat voi terminal",
+  "description": "AI workflow automation: bridge AI chat with the terminal",
   "scripts": {
     "setup": "python3 scripts/setup.py",
     "setup:dev": "bash scripts/setup-dev.sh",
