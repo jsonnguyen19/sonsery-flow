@@ -1,8 +1,8 @@
 // ============================================================
-// SKILL EDITOR — modal CRUD cho user custom skills (toi gian)
+// SKILL EDITOR — modal CRUD for user custom skills (minimal)
 // ============================================================
-// Chi 2 field: Label + Content. Description suy ra tu 40 ky tu dau cua content.
-// Dung: SkillEditor.open({ mode: 'create'|'edit', skill?, onSaved? })
+// Only 2 fields: Label + Content. Description derived from first 40 chars of content.
+// Usage: SkillEditor.open({ mode: 'create'|'edit', skill?, onSaved? })
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -80,7 +80,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       const content = contentInput.value;
       const input = {
         label: labelInput.value,
-        // Description suy ra tu content (40 ky tu dau, 1 dong).
+        // Description derived from content (first 40 chars, single line).
         description: String(content || "")
           .replace(/\s+/g, " ")
           .trim()
