@@ -39,10 +39,6 @@
     "mobile/static/**/*.js": [
       "eslint"
     ],
-    "landing/**/*.{js,css}": [
-      "eslint",
-      "prettier --write"
-    ],
     "**/*.py": [
       ".venv-test/bin/ruff check --fix",
       ".venv-test/bin/ruff format"

@@ -143,32 +143,6 @@ export default [
     },
   },
   {
-    // Landing page (vanilla JS, no ES modules). Uses browser globals + the
-    // cross-file vars: ICONS (icons.js), setScrollbarVar (main.js).
-    files: ["landing/**/*.js"],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: "script",
-      globals: {
-        ...globals.browser,
-        ICONS: "readonly",
-      },
-    },
-    rules: {
-      "no-unused-vars": [
-        "warn",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
-      ],
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-cond-assign": "warn",
-      eqeqeq: ["warn", "smart"],
-      "no-var": "warn",
-      "prefer-const": "warn",
-      "no-redeclare": ["error", { builtinGlobals: false }],
-      "no-useless-assignment": "off",
-    },
-  },
-  {
     // Mobile remote web app (vanilla JS, no ES modules). Static assets are
     // served to the phone browser, so they use browser globals directly.
     files: ["mobile/static/**/*.js"],

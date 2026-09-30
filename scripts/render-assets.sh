@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Render SVG marketing assets -> PNG with brand fonts via Chrome headless.
-# Reuses landing/assets/*.svg (SVG has font-family declared, Chrome loads Google Fonts).
+# Reuses <landing-repo>/assets/*.svg (SVG has font-family declared, Chrome loads Google Fonts).
+# Landing repo (separate git repo):
+#   https://github.com/jsonnguyen19/sonsery-flow-landing
+# Override path via LANDING_DIR env if the repo lives elsewhere.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ASSETS="$ROOT/landing/assets"
+LANDING_DIR="${LANDING_DIR:-$ROOT/../sonsery-flow-landing}"
+ASSETS="$LANDING_DIR/assets"
 TMP="$ROOT/.state/render-assets"
 mkdir -p "$TMP"
 
