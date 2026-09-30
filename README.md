@@ -99,6 +99,73 @@ Install the extension from the `runctx-extension/` folder:
 - Load unpacked → select `runctx-extension/`
 - Shortcut: `Ctrl+Shift+Space`
 
+### Bonus: keep Chrome running in the background (recommended)
+
+By default Chrome throttles timers, freezes tabs, and sleeps background windows —
+this can pause the automation loop when the AI tab is not focused. Launch Chrome
+with the flags below so the loop keeps running even when you minimize or switch
+away.
+
+**Flags used (all Chrome/Edge-compatible):**
+
+| Flag | Purpose |
+|---|---|
+| `--user-data-dir="..."` | Use a separate profile so it doesn't conflict with your main Chrome |
+| `--disable-background-timer-throttling` | Don't slow down timers in background tabs |
+| `--disable-backgrounding-occluded-windows` | Don't deprioritize covered/occluded windows |
+| `--disable-renderer-backgrounding` | Don't lower renderer priority in the background |
+| `--intensive-wake-up-throttling-policy=disabled` | Disable the aggressive wake-up throttling policy |
+
+#### Windows (PowerShell) — create a dedicated shortcut
+
+Run in PowerShell (adjust `$ShortcutPath` to wherever you want the shortcut):
+
+```powershell
+$WshShell = New-Object -ComObject WScript.Shell
+$ShortcutPath = "$([Environment]::GetFolderPath('Desktop'))\Chrome Agent.lnk"
+$Shortcut = $WshShell.CreateShortcut($ShortcutPath)
+
+# Flags to stop Chrome from freezing / sleeping background tabs
+$Shortcut.TargetPath = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+$Shortcut.Arguments = '--user-data-dir="%LOCALAPPDATA%\Google\Chrome\User Data Agent" --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --intensive-wake-up-throttling-policy=disabled'
+
+$Shortcut.Save()
+Write-Host "Chrome Agent shortcut created successfully!" -ForegroundColor Green
+```
+
+Then launch Chrome from the shortcut and load the extension in that profile.
+
+#### macOS — launch from Terminal (or wrap in an app/alias)
+
+```bash
+open -na "Google Chrome" --args \
+  --user-data-dir="$HOME/Library/Application Support/Google/Chrome Agent" \
+  --disable-background-timer-throttling \
+  --disable-backgrounding-occluded-windows \
+  --disable-renderer-backgrounding \
+  --intensive-wake-up-throttling-policy=disabled
+```
+
+#### Linux — create a `.desktop` launcher
+
+Save as `~/.local/share/applications/chrome-agent.desktop`:
+
+```ini
+[Desktop Entry]
+Name=Chrome Agent
+Exec=/usr/bin/google-chrome --user-data-dir=%h/.config/google-chrome-agent --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --intensive-wake-up-throttling-policy=disabled
+Type=Application
+Terminal=false
+```
+
+> **Note:** These flags apply to Chrome. For Edge, replace the executable path
+> (`chrome.exe` → `msedge.exe`, `Google Chrome` → `Microsoft Edge`, etc.) — the
+> flag names are identical.
+
+> **Tip:** Using a separate `--user-data-dir` keeps your agent profile isolated
+> from your daily browser, so extension reloads and login state for the AI sites
+> stay separate.
+
 ## Structure
 
 - `watchctx.py` — entrypoint (facade): clipboard watcher + HTTP bridge
