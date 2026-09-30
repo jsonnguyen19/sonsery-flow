@@ -1,14 +1,15 @@
 """Cross-platform primitives.
 
-Tap trung MOI logic phan biet OS (platform.system(), ctypes Windows, /proc Linux,
-Posix signal vs taskkill). Caller chi goi ham, khong tu check platform nua.
+Centralizes ALL OS-specific logic (platform.system(), Windows ctypes, Linux
+/proc, POSIX signals vs taskkill). Callers just call functions; they never
+check the platform themselves.
 
 Modules:
-- system.py   : detect OS, process group flags, spawn kwargs.
+- system.py   : OS detection, process group flags, spawn kwargs.
 - process.py  : is_pid_alive, is_group_alive, terminate/kill pid/group.
-- zombie.py   : Linux /proc zombie detection (dung boi process.py).
+- zombie.py   : Linux /proc zombie detection (used by process.py).
 
-Public API (re-export o day de `from runctx.platform import X` cho gon):
+Public API (re-exported here so `from runctx.platform import X` works):
 - current_os / is_windows / is_linux / is_macos
 - spawn_kwargs / create_new_process_group_flag / get_pgid
 - is_pid_alive / is_group_alive

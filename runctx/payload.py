@@ -1,11 +1,11 @@
 """Payload parsing helpers.
 
-Chua 2 nhom ham KHAC NHAU ve hanh vi, giu nguyen:
-- `parse_runctx_payload` (tu watchctx): strict, return (data, err).
-- `load_payload` (tu runctx_core): sys.exit khi loi, return dict.
-- `invalid_result`: build error JSON.
+Two groups of functions with intentionally different behavior:
+- `parse_runctx_payload` (watchctx): strict, returns (data, err).
+- `load_payload` (runctx_core): sys.exit on error, returns dict.
+- `invalid_result`: build an error JSON.
 
-Dung dict dispatch cho per-tool validators (thay if-else chain).
+Uses dict dispatch for per-tool validators (instead of if-else chains).
 """
 
 import json
@@ -34,7 +34,7 @@ def invalid_result(reason: str, *, hint: str = "", payload_id=None) -> str:
 
 
 # ============ PER-TOOL VALIDATORS ============
-# Moi validator nhan `data` (dict) va tra ve None (OK) hoac error message (str).
+# Each validator takes `data` (dict) and returns None (OK) or an error message (str).
 
 Validator = Callable[[Dict[str, Any]], Optional[str]]
 
@@ -43,7 +43,7 @@ def _validate_shell(data: Dict[str, Any]) -> Optional[str]:
     commands = data.get("commands")
     if not isinstance(commands, list) or not commands:
         return "Shell tool must include a non-empty commands array"
-    # Field `mode` la optional. Chi accept 'sequential' (default) hoac 'parallel'.
+    # `mode` is optional. Only 'sequential' (default) or 'parallel' are accepted.
     mode = data.get("mode")
     if mode is not None and mode not in ("sequential", "parallel"):
         return f"Shell 'mode' must be 'sequential' or 'parallel' (got {mode!r})"

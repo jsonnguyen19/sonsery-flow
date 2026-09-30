@@ -12,17 +12,17 @@ from typing import Any
 
 from ._common import _run
 
-# Ref (hash/branch/tag) cho git show — chi cho ky tu an toan, khong bat dau bang
-# '-', khong chua '..' de tranh argument injection / path traversal.
+# Ref (hash/branch/tag) for git show — safe chars only, no leading '-',
+# no '..' to prevent argument injection / path traversal.
 _GIT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
 
-# Stash ref dang 'stash@{N}' — khong lot qua _GIT_REF_RE (co '{', '}', '@'),
-# nen can regex rieng, gioi han N de tranh argument injection.
+# Stash refs like 'stash@{N}' do not match _GIT_REF_RE (contains '{', '}', '@'),
+# so a separate regex is used, with N bounded to prevent argument injection.
 _STASH_REF_RE = re.compile(r"^stash@\{(\d{1,3})\}$")
 
 
 def _is_safe_git_ref(ref: str) -> bool:
-    """True neu ref an toan de truyen thang vao git CLI."""
+    """True if ref is safe to pass directly to the git CLI."""
     if not isinstance(ref, str):
         return False  # pyright: ignore[reportUnreachable]
     if ".." in ref:
@@ -31,7 +31,7 @@ def _is_safe_git_ref(ref: str) -> bool:
 
 
 def _is_safe_stash_ref(ref: str) -> bool:
-    """True neu ref la 'stash@{N}' hop le (N: 0..999)."""
+    """True if ref is a valid 'stash@{N}' (N: 0..999)."""
     if not isinstance(ref, str):
         return False  # pyright: ignore[reportUnreachable]
     return bool(_STASH_REF_RE.match(ref))
@@ -46,21 +46,21 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
     limit = int(params.get("limit", 20))
 
     if action == "status":
-        # -uall: liet ke TUNG file trong thu muc untracked (giong VSCode),
-        # khong de git gop ca thu muc thanh 1 dong "?? dir/".
+        # -uall: list each file inside untracked dirs (like VSCode),
+        # instead of collapsing the whole dir into "?? dir/".
         args = ["git", "status", "--porcelain=v1", "--branch", "-uall"]
     elif action == "diff":
         target_path = params.get("path")
         staged = bool(params.get("staged", False))
         head = bool(params.get("head", False))
         if head:
-            # HEAD <-> working tree (ca staged + unstaged)
+            # HEAD <-> working tree (staged + unstaged)
             args = ["git", "diff", "HEAD"]
         elif staged:
-            # HEAD <-> index (thay doi da add)
+            # HEAD <-> index (staged changes)
             args = ["git", "diff", "--cached"]
         else:
-            # index <-> working tree (thay doi chua add)
+            # index <-> working tree (unstaged changes)
             args = ["git", "diff"]
         if target_path:
             args.extend(["--", str(target_path)])
@@ -69,7 +69,7 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
     elif action == "branch":
         args = ["git", "branch", "--list"]
     elif action == "stash-list":
-        # Format gon, de parse: <ref>|<date>|<subject>
+        # Compact parseable format: <ref>|<date>|<subject>
         args = [
             "git",
             "stash",
@@ -85,7 +85,7 @@ def handle_git(params: dict[str, Any]) -> list[dict[str, Any]]:
         ref = str(params.get("ref", "")).strip()
         if not _is_safe_git_ref(ref):
             return [{"action": action, "success": False, "error": "invalid or missing 'ref'"}]
-        # --stat + --patch + message day du; --no-color de output sach.
+        # --stat + --patch + full message; --no-color for clean output.
         args = [
             "git",
             "show",
@@ -124,11 +124,11 @@ def _git_write_result(action: str, result: dict[str, Any], target: str) -> dict[
 
 
 def handle_git_write(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Git mutation (co kiem soat): stage, unstage, discard (+ *-all).
+    """Git mutations (controlled): stage, unstage, discard (+ *-all).
 
     params: {action, path?}
-    - stage / unstage / discard: can 'path'.
-    - stage-all / unstage-all / discard-all: KHONG can 'path', tac dong toan repo.
+    - stage / unstage / discard: require 'path'.
+    - stage-all / unstage-all / discard-all: no 'path', affect the whole repo.
       stage-all:   git add -A
       unstage-all: git restore --staged . (fallback git reset HEAD .)
       discard-all: git restore . (tracked); git clean -fd (untracked)

@@ -1,12 +1,12 @@
 """Console UI helpers: ANSI colors, banner, box drawing.
 
-Tu dong tat mau khi:
-- stdout khong phai TTY (bi pipe/redirect)
-- env NO_COLOR duoc set (https://no-color.org)
-- env TERM=dumb
+Colors are automatically disabled when:
+- stdout is not a TTY (piped/redirected)
+- NO_COLOR env is set (https://no-color.org)
+- TERM=dumb
 
-Moi ham print_* cung ghi 1 dong vao terminal log ring buffer (state.append_log)
-de popup/side panel xem duoc.
+Every print_* function also appends a line to the terminal log ring buffer
+(state.append_log) so the popup/side panel can display it.
 """
 
 import os
@@ -35,7 +35,7 @@ _COLOR = _supports_color()
 
 
 class _C:
-    """ANSI color codes. Rong neu khong ho tro mau."""
+    """ANSI color codes. Empty strings when color is unsupported."""
 
     RESET = "\033[0m" if _COLOR else ""
     BOLD = "\033[1m" if _COLOR else ""

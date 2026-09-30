@@ -1,7 +1,7 @@
 """PID/PGID alive check + kill/terminate (cross-platform).
 
 Pattern: public function = dispatcher thuan (lookup + goi private). Private
-function = `_<action>_<subject>_<platform>`. Caller khong can biet OS.
+function = `_<action>_<subject>_<platform>`. Caller is OS-agnostic.
 
 Windows: taskkill /F /PID (single) va /F /T /PID (tree).
 POSIX  : os.kill (single) va os.killpg (group).
@@ -16,15 +16,15 @@ import time
 from .system import is_linux, is_windows
 from .zombie import group_has_live_process, is_zombie
 
-# Windows kernel32 consts
+# Windows kernel32 constants
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _PROCESS_TERMINATE = 0x0001
 
-# POSIX signal numbers (dung so int de tranh import signal chi de lay const).
+# POSIX signal numbers as ints to avoid importing signal.
 SIGTERM = 15
 SIGKILL = 9
 
-# Timeout cho taskkill subprocess.
+# taskkill subprocess timeout.
 _TASKKILL_TIMEOUT = 5
 
 
@@ -32,7 +32,7 @@ _TASKKILL_TIMEOUT = 5
 
 
 def _open_handle_windows(pid: int, access: int):
-    """Mo handle Windows cho pid. Tra handle hoac None neu fail."""
+    """Open a Windows handle for pid. Returns the handle or None."""
     try:
         import ctypes
 
@@ -68,12 +68,12 @@ def _is_pid_alive_posix(pid: int) -> bool:
         os.kill(pid, 0)
     except Exception:
         return False
-    # Tren Linux: loai tru zombie.
+    # On Linux: exclude zombies.
     return not is_zombie(pid)
 
 
 def is_pid_alive(pid: int) -> bool:
-    """Check process con song THUC SU (khong tinh zombie). Cross-platform."""
+    """Check whether a process is TRULY alive (excluding zombies). Cross-platform."""
     if pid <= 0:
         return False
     if is_windows():
@@ -85,31 +85,31 @@ def is_pid_alive(pid: int) -> bool:
 
 
 def _is_group_alive_windows(pgid: int) -> bool:
-    """Windows khong co group -> fallback check pid goc."""
+    """Windows has no process groups -> check the original pid."""
     return is_pid_alive(pgid)
 
 
 def _is_group_alive_linux(pgid: int) -> bool:
-    """Linux: kiem tra group ton tai + scan /proc loai tru zombie."""
+    """Linux: check group exists + scan /proc excluding zombies."""
     try:
         os.killpg(pgid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
-        # Group ton tai nhung khong co quyen -> coi nhu con song.
+        # Group exists but permission denied -> treat as alive.
         return True
     except Exception:
         return False
-    # Group ton tai -> scan cac PID trong group, loai tru zombie.
+    # Group exists -> scan its PIDs, excluding zombies.
     result = group_has_live_process(pgid)
     if result is None:
-        # Khong doc duoc /proc -> fallback coi nhu con song (an toan).
+        # /proc unreadable -> treat as alive (safe fallback).
         return True
     return result
 
 
 def _is_group_alive_posix(pgid: int) -> bool:
-    """macOS / BSD: khong co /proc, fallback killpg 0."""
+    """macOS / BSD: no /proc, fallback to killpg 0."""
     try:
         os.killpg(pgid, 0)
     except ProcessLookupError:
@@ -122,11 +122,11 @@ def _is_group_alive_posix(pgid: int) -> bool:
 
 
 def is_group_alive(pgid: int) -> bool:
-    """Check con process nao trong group song THUC SU hay khong.
+    """Check whether any process in the group is TRULY alive.
 
-    Windows: fallback check pid goc.
-    Linux  : killpg(0) + scan /proc loai tru zombie.
-    macOS/BSD: killpg(0) (khong co /proc).
+    Windows: fall back to checking the original pid.
+    Linux  : killpg(0) + scan /proc excluding zombies.
+    macOS/BSD: killpg(0) (no /proc).
     """
     if pgid <= 0:
         return False
@@ -141,7 +141,7 @@ def is_group_alive(pgid: int) -> bool:
 
 
 def _kill_pid_windows(pid: int, sig: int) -> bool:
-    """Windows: taskkill /F /PID (sig bi bo qua — Windows khong ho tro signal)."""
+    """Windows: taskkill /F /PID (sig ignored — Windows has no signals)."""
     try:
         subprocess.run(
             ["taskkill", "/F", "/PID", str(pid)],
@@ -158,13 +158,13 @@ def _kill_pid_posix(pid: int, sig: int) -> bool:
         os.kill(pid, sig)
         return True
     except ProcessLookupError:
-        return True  # Da chet roi -> coi nhu thanh cong.
+        return True  # Already dead -> treat as success.
     except Exception:
         return False
 
 
 def kill_pid(pid: int, sig: int = SIGTERM) -> bool:
-    """Gui signal toi 1 PID. Windows: taskkill /F /PID. Tra True neu gui thanh cong."""
+    """Send a signal to a PID. Windows: taskkill /F /PID. True on success."""
     if pid <= 0:
         return False
     if is_windows():
@@ -176,7 +176,7 @@ def kill_pid(pid: int, sig: int = SIGTERM) -> bool:
 
 
 def _kill_group_windows(pgid: int, sig: int) -> bool:
-    """Windows: taskkill /F /T /PID kill ca cay (sig bi bo qua)."""
+    """Windows: taskkill /F /T /PID kills the whole tree (sig ignored)."""
     try:
         subprocess.run(
             ["taskkill", "/F", "/T", "/PID", str(pgid)],
@@ -193,15 +193,15 @@ def _kill_group_posix(pgid: int, sig: int) -> bool:
         os.killpg(pgid, sig)
         return True
     except ProcessLookupError:
-        return True  # Da chet roi -> coi nhu thanh cong.
+        return True  # Already dead -> treat as success.
     except Exception:
         return False
 
 
 def kill_group(pgid: int, sig: int = SIGTERM) -> bool:
-    """Gui signal cho ca process group. Windows: taskkill /F /T /PID.
+    """Send a signal to the whole process group. Windows: taskkill /F /T /PID.
 
-    Tra True neu gui thanh cong (hoac da chet roi).
+    True on success (or if already dead).
     """
     if pgid <= 0:
         return False
@@ -214,15 +214,13 @@ def kill_group(pgid: int, sig: int = SIGTERM) -> bool:
 
 
 def _terminate_pid_windows(pid: int) -> None:
-    """Terminate 1 process tren Windows (best-effort, taskkill fallback).
+    """Terminate a process on Windows (best-effort, taskkill fallback).
 
-    Giu NGUYEN hanh vi ban cu (OpenProcess / TerminateProcess / taskkill fallback):
     1. OpenProcess(PROCESS_TERMINATE) -> TerminateProcess -> CloseHandle
     2. sleep(0.5)
-    3. Neu con song -> taskkill /F /PID
-    4. print 'Successfully shut down old process (PID: ...)'
-    Fallback khi OpenProcess fail: taskkill /F /PID truc tiep.
-    Exception: print WARN + taskkill last resort.
+    3. Still alive -> taskkill /F /PID
+    4. Print success message
+    OpenProcess failure falls back to taskkill /F /PID.
     """
     try:
         import ctypes
@@ -261,18 +259,16 @@ def _terminate_pid_windows(pid: int) -> None:
 
 
 def terminate_pid(pid: int) -> None:
-    """Terminate 1 process (best-effort). Windows: OpenProcess/TerminateProcess
-    + taskkill fallback. Non-Windows: no-op (caller khong nen goi).
-    """
+    """Terminate a process (best-effort). Windows only; non-Windows is a no-op."""
     if is_windows():
         _terminate_pid_windows(pid)
 
 
 # ============ SHUTDOWN PID (dispatcher) ============
 #
-# Y nghia: tat 1 process da cu (vd watcher phien truoc). Windows dung
-# OpenProcess/TerminateProcess + taskkill fallback (giu nguyen hanh vi cu).
-# POSIX dung SIGTERM -> doi 0.5s -> SIGKILL neu con song.
+# Shut down a stale process (e.g. previous watcher session). Windows uses
+# OpenProcess/TerminateProcess + taskkill fallback. POSIX uses
+# SIGTERM -> wait 0.5s -> SIGKILL if still alive.
 
 
 _SIGTERM_GRACE_SECONDS = 0.5
@@ -293,9 +289,7 @@ def _shutdown_pid_posix(pid: int) -> None:
 
 
 def shutdown_pid(pid: int) -> None:
-    """Shutdown 1 process da cu (best-effort). Windows: _shutdown_pid_windows,
-    POSIX: _shutdown_pid_posix. Caller khong can biet OS.
-    """
+    """Shut down a stale process (best-effort). OS-agnostic for callers."""
     if is_windows():
         _shutdown_pid_windows(pid)
     else:

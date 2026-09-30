@@ -9,27 +9,27 @@ from .utils.fs import read_file_range, read_text, safe_path, write_text
 
 
 def _print_section(label: str) -> None:
-    """In dong phan cach section (vd: '===== READ: file.txt =====')."""
+    """Print a section separator line (e.g. '===== READ: file.txt =====')."""
     print(f"===== {label} =====")
 
 
 def _file_not_found(path) -> Dict[str, Any]:
-    """Build fail result cho truong hop file khong ton tai."""
+    """Build a failure result for a missing file."""
     return {"path": str(path), "success": False, "error": f"File not found: {path}"}
 
 
 def _ok(path, **extra: Any) -> Dict[str, Any]:
-    """Build success result voi path + extra fields."""
+    """Build a success result with path + extra fields."""
     return {"path": str(path), "success": True, **extra}
 
 
 def _fail(path, error: str, **extra: Any) -> Dict[str, Any]:
-    """Build fail result voi path + error + extra fields."""
+    """Build a failure result with path + error + extra fields."""
     return {"path": str(path), "success": False, "error": error, **extra}
 
 
 def _run_one_shell(cmd: str, index: int, payload_id: Optional[int], mode: str) -> Dict[str, Any]:
-    """Chay 1 shell command, dang ky sub-run neu co payload_id."""
+    """Run one shell command; register a sub-run if payload_id is set."""
     _print_section(f"SHELL: {cmd}")
     sub_id = subruns.make_sub_id(payload_id, index) if payload_id is not None else None
     code, output = run_shell(cmd, sub_id=sub_id, payload_id=payload_id, mode=mode)
@@ -44,11 +44,11 @@ def handle_shell(
 ) -> List[Dict[str, Any]]:
     """Execute shell commands.
 
-    mode='sequential' (default): chay tuan tu nhu cu.
-    mode='parallel': spawn tat ca cung luc, cho tat ca xong.
+    mode='sequential' (default): run one after another (old behavior).
+    mode='parallel': spawn all at once, wait for all to finish.
 
-    payload_id: neu co, moi command duoc dang ky vao subrun registry voi
-    sub_id = '<payload_id>:<index>' -> co the kill tu ben ngoai.
+    payload_id: when set, each command is registered in the subrun registry
+    with sub_id = '<payload_id>:<index>' -> can be killed externally.
     """
     if mode == "parallel":
         with ThreadPoolExecutor(max_workers=len(commands)) as executor:

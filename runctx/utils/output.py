@@ -4,10 +4,11 @@ from __future__ import annotations
 
 
 def normalize_output(text: str, limit: int | None = None) -> str:
-    """Tra nguyen output. Giu tham so `limit` chi de backward-compat voi cac
-    caller cu; neu limit=None (mac dinh) thi khong cat gi ca.
+    """Return the output unchanged. The `limit` param is kept only for
+    backward compat with old callers; when limit=None (default) nothing is
+    truncated.
 
-    Tool local: khong can cat output, cu tra het.
+    Local tool: no truncation needed, return everything.
     """
     if limit is None or len(text) <= limit:
         return text
@@ -19,40 +20,40 @@ def normalize_output(text: str, limit: int | None = None) -> str:
     )
 
 
-# Ky tu bao hieu day KHONG phai van xuoi (path, JSON, code, URL, ...).
-# Neu gap truoc chu cai dau -> khong ha chu thuong.
+# Chars signalling non-prose content (path, JSON, code, URL, ...).
+# If encountered before the first letter -> do not lowercase.
 _NON_PROSE_PREFIX = set("/\\.,={}[]()<>:;#@$%|&*,!?'`~^+")
 
 
 def lowercase_first(text: str) -> str:
-    r"""Ha chu cai dau cua 1 dong log van xuoi xuong chu thuong.
+    r"""Lowercase the first letter of a prose log line.
 
-    An toan voi:
-    - ANSI escape codes (bo qua, khong tinh la ky tu).
-    - Icon unicode / box drawing / khoang trang o dau dong (bo qua).
-    - Duong dan file (vd: `/home/File.txt`) -> giu nguyen.
-    - ACRONYM / identifier / file name (vd: README, RUNCTX, OK) -> giu nguyen.
-    - JSON / code / URL bat dau bang non-prose sat alpha (vd: `{a`, `[x`, `/path`) -> giu nguyen.
-    - Version string / prefix co so + dau cau roi space (vd: `v1.2.3 Release`) -> van ha chu.
+    Safe with:
+    - ANSI escape codes (skipped).
+    - Leading unicode icons / box drawing / whitespace (skipped).
+    - File paths (e.g. `/home/File.txt`) -> unchanged.
+    - ACRONYMS / identifiers / filenames (e.g. README, RUNCTX, OK) -> unchanged.
+    - JSON / code / URL starting with non-prose adjacent to alpha (e.g. `{a`, `[x`, `/path`) -> unchanged.
+    - Version strings / numeric prefixes + punctuation + space (e.g. `v1.2.3 Release`) -> still lowercased.
 
-    Chi ha khi:
-    1. Ky tu alpha dau tien la UPPERCASE.
-    2. Ky tu alpha thu hai (neu co) la lowercase -> la Capitalized word
-       (khong phai ACRONYM/identifier).
-    3. Ky tu ngay TRUOC alpha dau tien khong phai non-prose (khong co
-       path separator / dau cau dinh lien truoc alpha). Neu co space xen giua
-       thi van coi la van xuoi (vd: `- Release` -> ha).
+    Only lowercases when:
+    1. The first alpha char is UPPERCASE.
+    2. The second alpha char (if any) is lowercase (i.e. a Capitalized word,
+       not an ACRONYM/identifier).
+    3. The char immediately BEFORE the first alpha is not non-prose (no path
+       separator / punctuation glued to the alpha). A space in between still
+       counts as prose (e.g. `- Release` -> lowered).
     """
     if not text:
         return text
     i = 0
     n = len(text)
     first_alpha_idx: int | None = None
-    # True neu ky tu ngay truoc first alpha (khong ke ANSI) la non-prose.
+    # True if the char immediately before first alpha (ignoring ANSI) is non-prose.
     prev_non_prose_adjacent = False
     while i < n:
         c = text[i]
-        # Bo qua ANSI escape sequence: ESC [ ... <letter>
+        # Skip ANSI escape sequence: ESC [ ... <letter>
         if c == "\x1b":
             j = i + 1
             while j < n and not text[j].isalpha():
@@ -63,21 +64,21 @@ def lowercase_first(text: str) -> str:
             first_alpha_idx = i
             break
         if c.isspace():
-            # Space xen giua -> reset co "dinh lien".
+            # Space in between -> reset the "adjacent" flag.
             prev_non_prose_adjacent = False
         elif c in _NON_PROSE_PREFIX:
-            # Non-prose sat -> danh dau, nhung van tiep tuc scan;
-            # chi bail out khi gap alpha ngay sau do (khong co space).
+            # Non-prose adjacent -> mark, keep scanning; bail out only
+            # if an alpha follows immediately (no space in between).
             prev_non_prose_adjacent = True
         else:
-            # Ky tu khac (digit, emoji, box-drawing, ...) -> khong tinh la non-prose.
+            # Other chars (digit, emoji, box-drawing, ...) -> not non-prose.
             prev_non_prose_adjacent = False
         i += 1
 
     if first_alpha_idx is None:
         return text
 
-    # Neu non-prose nam NGAY TRUOC alpha (khong co space xen giua) -> bail out.
+    # If non-prose sits immediately BEFORE alpha (no space) -> bail out.
     if prev_non_prose_adjacent:
         return text
 
@@ -85,7 +86,7 @@ def lowercase_first(text: str) -> str:
     if not first.isupper():
         return text
 
-    # Tim ky tu alpha ke tiep (bo qua non-alpha, ANSI).
+    # Find the next alpha char (skipping non-alpha and ANSI).
     j = first_alpha_idx + 1
     while j < n:
         cj = text[j]
@@ -97,13 +98,13 @@ def lowercase_first(text: str) -> str:
             continue
         if cj.isalpha():
             if cj.islower():
-                # Capitalized word -> ha chu dau.
+                # Capitalized word -> lowercase the first char.
                 return text[:first_alpha_idx] + first.lower() + text[first_alpha_idx + 1 :]
-            # Upper theo sau upper -> ACRONYM -> giu nguyen.
+            # Upper followed by upper -> ACRONYM -> unchanged.
             return text
-        # Ky tu khong phai alpha xen giua -> khong phai 1 tu lien mach,
-        # coi nhu ACRONYM/identifier roi -> giu nguyen.
+        # Non-alpha char in between -> not a single contiguous word,
+        # treat as ACRONYM/identifier -> unchanged.
         return text
 
-    # Chi co 1 ky tu alpha duy nhat (vd: "A") -> khong chac la van xuoi, giu nguyen.
+    # Only one alpha char (e.g. "A") -> ambiguous, leave unchanged.
     return text

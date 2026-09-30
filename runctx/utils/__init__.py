@@ -1,1 +1,1 @@
-"""Utility helpers for runctx package."""
+"""Utility helpers for the runctx package."""

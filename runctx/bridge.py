@@ -85,7 +85,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 limit = int(params.get("limit", ["200"])[0])
             except (TypeError, ValueError):
                 limit = 200
-            # get_log_since clamps to <= 100; the clamp here is only to make the contract explicit.
+            # get_log_since clamps to <= 100; clamping here only makes the contract explicit.
             self.send_json(get_log_since(since, limit))
             return
 
@@ -299,11 +299,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def send_json(self, data: dict, status: int = 200) -> None:
-        # No truncation layer here anymore. Previously there was logic to cut the
-        # response to fit MAX_RPC_RESPONSE_CHARS, but it caused a bug: an item tree
-        # with 1000 long entries could not be shrunk under the threshold -> the
-        # bridge returned data: [] (frontend saw "nothing"). The backend already
-        # caps counts (MAX_TREE_ENTRIES, MAX_SEARCH_MATCHES), so the response is
+        # No truncation layer here anymore. Previously logic cut the response to
+        # fit MAX_RPC_RESPONSE_CHARS, but it caused a bug: an item tree with 1000
+        # long entries could not shrink under the threshold -> the bridge
+        # returned data: [] (frontend saw "nothing"). The backend already caps
+        # counts (MAX_TREE_ENTRIES, MAX_SEARCH_MATCHES), so the response is
         # always bounded.
         body = json.dumps(data, ensure_ascii=False)
         payload = body.encode("utf-8")

@@ -1,10 +1,10 @@
 """Cross-platform clipboard.
 
-Toan bo backend clipboard (Linux/macOS/Windows) + dispatch theo OS nam trong
-file nay. Caller CHI goi `get_clipboard()`, `set_clipboard(text)`,
-`start_clipboard_listener()`, `clipboard_event_queue` — khong can biet OS.
+All clipboard backends (Linux/macOS/Windows) + OS dispatch live in this file.
+Callers only use `get_clipboard()`, `set_clipboard(text)`,
+`start_clipboard_listener()`, `clipboard_event_queue` — OS-agnostic.
 
-Cac ham `_*` ben duoi la private, khong export ra ngoai.
+`_*` functions are private and not exported.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from .system import current_os, is_windows
 
 # ============ PUBLIC STATE ============
 
-# Queue nhan su kien clipboard tu Windows listener (event-driven mode).
+# Queue receiving clipboard events from the Windows listener (event-driven mode).
 clipboard_event_queue: queue.Queue[str] = queue.Queue()
 
 
@@ -126,7 +126,7 @@ def _set_clipboard_windows(text: str) -> bool:
 def _start_clipboard_listener_windows():
     """Windows-only event-driven listener (PowerShell + WinForms).
 
-    Tra ve Popen hoac None neu khong start duoc (caller se fallback polling).
+    Returns a Popen or None if startup fails (caller falls back to polling).
     """
     CLIPBOARD_LISTENER_PS1 = r"""
 $ErrorActionPreference = 'Stop'
@@ -287,7 +287,7 @@ try {
             pass
         return None
 
-    # Neu PowerShell bao loi tuong minh truoc khi ready -> fallback polling.
+    # If PowerShell reported an explicit error before ready -> fall back to polling.
     if listener_error:
         print("WARN: clipboard listener exited with error, falling back to polling")
         try:
@@ -299,11 +299,10 @@ try {
     return process
 
 
-# ============ PUBLIC API (dispatch theo OS) ============
+# ============ PUBLIC API (dispatch by OS) ============
 #
-# Dung dict dispatch thay if/elif chain — tuong duong "switch case" nhung
-# van chay duoc tren Python 3.8 (match/case chi co tu 3.10).
-# Fallback cho OS khong co trong bang la backend Linux (giong hanh vi cu).
+# Dict dispatch instead of if/elif chains — works on Python 3.8 (match/case
+# requires 3.10). Unknown OS falls back to the Linux backend.
 
 _GET_CLIPBOARD_BY_OS = {
     "Windows": _get_clipboard_windows,
@@ -317,13 +316,13 @@ _SET_CLIPBOARD_BY_OS = {
 
 
 def get_clipboard() -> str:
-    """Cross-platform clipboard getter. Caller khong can biet OS."""
+    """Cross-platform clipboard getter. Caller is OS-agnostic."""
     getter = _GET_CLIPBOARD_BY_OS.get(current_os(), _get_clipboard_linux)
     return getter()
 
 
 def set_clipboard(text: str) -> None:
-    """Cross-platform clipboard setter. Caller khong can biet OS."""
+    """Cross-platform clipboard setter. Caller is OS-agnostic."""
     setter = _SET_CLIPBOARD_BY_OS.get(current_os(), _set_clipboard_linux)
     setter(text)
 

@@ -1,10 +1,10 @@
 """Code fence extraction helpers.
 
-Hai ham duoc giu nguyen hanh vi (khac nhau co chu dinh):
-- `extract_code_fence` (tu watchctx): cat fence don gian, khong exit.
-- `strip_code_fence` (tu runctx_core): dung regex + sys.exit(1) khi gap RUNCTX_RESULT.
+Two functions with intentionally different behavior:
+- `extract_code_fence` (watchctx): simple fence strip, never exits.
+- `strip_code_fence` (runctx_core): regex + sys.exit(1) on RUNCTX_RESULT.
 
-Ca hai deu public (khong underscore) vi `watchctx.py` facade re-export chung.
+Both are public (no underscore) because the `watchctx.py` facade re-exports them.
 """
 
 import re

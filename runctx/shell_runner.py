@@ -1,17 +1,18 @@
 """Shell execution helpers (cross-platform).
 
-Moi lan spawn co the duoc dang ky vao subrun registry (neu caller truyen
-sub_id). Viec dang ky la OPTIONAL — khong truyen sub_id thi hanh vi y het
-ban cu (backward compat).
+Each spawn may be registered in the subrun registry (if the caller passes
+sub_id). Registration is OPTIONAL — omitting sub_id preserves the old behavior
+(backward compatible).
 
-Spawn luon tao process group rieng (POSIX: start_new_session, Windows:
-CREATE_NEW_PROCESS_GROUP) de co the kill ca cay sau nay — chi tiet trong
-runctx.platform.system.spawn_kwargs().
+Spawns always create a separate process group (POSIX: start_new_session,
+Windows: CREATE_NEW_PROCESS_GROUP) so the whole tree can be killed later —
+see runctx.platform.system.spawn_kwargs().
 
-Tren Linux: chi source NVM khi command thuc su can Node (npm/pnpm/yarn/node/...).
-Cac command khac chay truc tiep -> tranh overhead ~3s/lan load NVM.
+On Linux: NVM is sourced only when the command actually needs Node
+(npm/pnpm/yarn/node/...). Other commands run directly -> avoid the ~3s NVM
+load overhead per run.
 
-Xem docs/features-subrun-manager.md.
+See docs/features-subrun-manager.md.
 """
 
 import os
@@ -26,8 +27,8 @@ from .platform.system import is_windows
 from .utils import askpass
 from .utils.output import lowercase_first
 
-# Pattern nhan dien command can Node runtime. Neu match -> phai source NVM.
-# Word-boundary de tranh match nham (vd 'nodemon' cung match 'node' neu khong \b).
+# Pattern detecting commands that need the Node runtime. If matched -> source NVM.
+# Word boundaries prevent false matches (e.g. 'nodemon' would match 'node' without \b).
 _NODE_CMD_RE = re.compile(r"\b(npm|pnpm|yarn|npx|node|bun|deno)\b")
 
 
@@ -41,27 +42,28 @@ def _run_popen(
     display_command: Optional[str] = None,
     interactive_tty: bool = False,
 ) -> Tuple[int, str]:
-    """Spawn subprocess, stream stdout to console, return (exit_code, output).
+    """Spawn a subprocess, stream stdout to the console, return (exit_code, output).
 
-    Shared helper cho moi backend shell (zsh/bash/sh/Windows).
+    Shared helper for all shell backends (zsh/bash/sh/Windows).
 
-    Khi `sub_id` duoc truyen (khac None), process duoc dang ky vao subrun
-    registry de co the quan ly/kill tu ben ngoai. Khong truyen -> khong register
-    (giu nguyen hanh vi cu).
+    When `sub_id` is provided (not None), the process is registered in the
+    subrun registry so it can be managed/killed externally. Omit -> no
+    registration (old behavior).
 
-    `display_command`: command goc user viet (khong co prefix `source ~/.nvm/...`).
-    Dung lam label trong registry de UI hien thi dep. Fallback ve args[-1] neu None.
+    `display_command`: the user's original command (without the `source ~/.nvm/...`
+    prefix). Used as the registry label for clean UI rendering. Falls back to
+    args[-1] if None.
 
-    `interactive_tty=True` (POSIX): KHONG dung stdin=DEVNULL va KHONG
-    start_new_session -> process con ke thua controlling terminal cua watcher,
-    nho do ssh/git co the prompt user nhap passphrase truc tiep nhu terminal
-    binh thuong. Chi dung cho auth command khi KHONG co passphrase tu dong.
-    Khi bat interactive_tty, bo qua subrun register (khong the killpg an toan
-    vi process con dung chung pgid voi watcher).
+    `interactive_tty=True` (POSIX): does NOT use stdin=DEVNULL and does NOT
+    start_new_session -> the child inherits the watcher's controlling terminal,
+    so ssh/git can prompt the user for a passphrase like a normal terminal.
+    Only used for auth commands when no automatic passphrase is available.
+    When enabled, subrun registration is skipped (killpg is unsafe since the
+    child shares the watcher's pgid).
     """
     if interactive_tty and not is_windows():
-        # Inherit stdin (TTY that) + khong tao session moi -> giu controlling
-        # terminal. ssh se prompt user nhap passphrase truc tiep.
+        # Inherit stdin (real TTY) + do not create a new session -> keeps the
+        # controlling terminal. ssh then prompts the user directly.
         process = subprocess.Popen(
             args,
             text=True,
@@ -87,12 +89,12 @@ def _run_popen(
             **spawn_kwargs(),
         )
 
-    # Khi interactive_tty: bo qua register de tranh killpg nham vao pgid cua
-    # watcher (process con khong tao session rieng).
+    # With interactive_tty: skip registration to avoid killpg hitting the
+    # watcher's pgid (child did not create its own session).
     if interactive_tty and not is_windows():
         sub_id = None
 
-    # Dang ky sub-run (optional). Loi register khong duoc lam chet command.
+    # Sub-run registration (optional). Registration errors must not kill the command.
     if sub_id is not None:
         try:
             label = display_command or (args[-1] if args else " ".join(args))
@@ -113,8 +115,8 @@ def _run_popen(
     assert process.stdout is not None
     try:
         for line in process.stdout:
-            # Console: ha chu cai dau xuong chu thuong cho de doc.
-            # Giu nguyen `line` goc trong chunks -> khong pha du lieu tra ve.
+            # Console: lowercase the first char for readability.
+            # Keep the original `line` in chunks -> do not alter returned data.
             print(lowercase_first(line), end="")
             chunks.append(line)
     finally:
@@ -144,14 +146,14 @@ def run_shell(
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
 
-    # Lenh can auth (git push/fetch/pull/clone, ssh, scp, sftp):
-    # - Neu user DA setup passphrase tu dong (env/file/keyring) -> set SSH_ASKPASS
-    #   de ssh goi helper, push chay khong can hoi.
-    # - Neu CHUA co passphrase -> KHONG set SSH_ASKPASS; chay command voi TTY
-    #   ke thua tu watcher de ssh prompt user nhap passphrase truc tiep (nhu
-    #   terminal binh thuong). Tranh truong hop helper exit 1 lam ssh fail ngay
-    #   ma khong cho user co hoi nhap pass.
-    # Cac lenh khac khong dung den -> giu nguyen hanh vi cu.
+    # Auth commands (git push/fetch/pull/clone, ssh, scp, sftp):
+    # - If the user has an automatic passphrase (env/file/keyring) -> set SSH_ASKPASS
+    #   so ssh calls the helper and the command runs unattended.
+    # - If NO passphrase is available -> do NOT set SSH_ASKPASS; run the command
+    #   with a TTY inherited from the watcher so ssh can prompt the user
+    #   directly. Avoids the helper exiting 1 and failing ssh before the user
+    #   ever gets a chance to enter a passphrase.
+    # Other commands are unaffected -> old behavior preserved.
     interactive_tty = False
     if askpass.is_auth_command(cmd):
         if askpass.get_passphrase():
@@ -159,7 +161,7 @@ def run_shell(
         elif not is_windows():
             interactive_tty = True
 
-    # `display_command` = command goc user viet, truyen xuong de lam label dep.
+    # `display_command` = the user's original command, passed down as a clean label.
     common = {
         "sub_id": sub_id,
         "payload_id": payload_id,
@@ -168,20 +170,20 @@ def run_shell(
         "interactive_tty": interactive_tty,
     }
 
-    # Linux - source NVM chi khi command can Node runtime.
-    # Tranh overhead ~3s moi lan load NVM cho cac command khong lien quan.
+    # Linux - source NVM only when the command needs the Node runtime.
+    # Avoids the ~3s NVM load overhead for unrelated commands.
     needs_nvm = bool(_NODE_CMD_RE.search(cmd))
 
-    # Candidate shell argv cho OS hien tai. Windows/macOS: 1 candidate (khong
-    # fallback — giu nguyen hanh vi cu). Linux: zsh -> bash -> sh.
+    # Shell argv candidates for the current OS. Windows/macOS: 1 candidate
+    # (no fallback — old behavior). Linux: zsh -> bash -> sh.
     candidates = build_shell_candidates(cmd, needs_nvm)
 
     if len(candidates) == 1:
-        # Single candidate: goi truc tiep, khong catch FileNotFoundError
-        # (giu nguyen hanh vi cu tren Windows/macOS).
+        # Single candidate: call directly, do not catch FileNotFoundError
+        # (old behavior on Windows/macOS).
         return _run_popen(candidates[0], env=env, **common)
 
-    # Multi-candidate (Linux): fallback khi shell khong tim thay.
+    # Multi-candidate (Linux): fall back when a shell is not found.
     for argv in candidates:
         try:
             return _run_popen(argv, env=env, **common)

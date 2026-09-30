@@ -1,7 +1,7 @@
 """Process helpers: check pid running, shutdown previous watcher.
 
-Logic cross-platform da duoc day xuong runctx.platform.*; module nay chi
-goi ham (facade), khong tu check platform nua.
+Cross-platform logic is pushed down to runctx.platform.*; this module only
+calls functions (facade); it no longer checks the platform itself.
 """
 
 from __future__ import annotations
@@ -11,15 +11,15 @@ from pathlib import Path
 from ..platform import is_pid_alive
 from ..platform.process import shutdown_pid
 
-# Giu lai API cu de backward-compat (tests + watcher import).
+# Keep the old API for backward compat (tests + watcher import).
 is_process_running = is_pid_alive
 
 
 def shutdown_old_watchctx(pid_file: Path) -> None:
-    """Shutdown previous watchctx process if exists. Cross-platform.
+    """Shut down the previous watchctx process if present. Cross-platform.
 
-    Logic OS (Windows: OpenProcess/TerminateProcess + taskkill fallback,
-    POSIX: SIGTERM -> doi -> SIGKILL) nam o runctx.platform.process.shutdown_pid.
+    OS logic (Windows: OpenProcess/TerminateProcess + taskkill fallback,
+    POSIX: SIGTERM -> wait -> SIGKILL) lives in platform.process.shutdown_pid.
     """
     if not pid_file.exists():
         return

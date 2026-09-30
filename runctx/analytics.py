@@ -103,8 +103,8 @@ def _load_locked() -> list[dict[str, Any]]:
         if not isinstance(records, list):
             records = []
     except (OSError, json.JSONDecodeError):
-        # Corrupt file -> reset to empty AND overwrite right away (matching the
-        # "self-reset" spirit of doc §11), leaving no junk file behind. Best-effort.
+        # Corrupt file -> reset to empty AND overwrite right away, leaving no
+        # junk file behind. Best-effort.
         records = []
         try:
             _atomic_write([])
@@ -165,8 +165,8 @@ def append(
     role = str(ai_role or "").strip().lower()
     if role not in KNOWN_AI_ROLES:
         role = "unknown"
-    # error_type: None kept as-is (success); anything not in KNOWN is coerced to
-    # "unknown" (do not accept a free string from the caller — avoid writing junk).
+    # error_type: None kept as-is (success); unknown values coerced to
+    # "unknown" (do not accept free strings from the caller — avoid junk).
     if error_type is None:
         err: str | None = None
     elif error_type in KNOWN_ERROR_TYPES:

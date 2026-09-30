@@ -139,7 +139,7 @@ def _publish_result(wrapped_output: str) -> str:
 
 
 def main() -> int:
-    # `--about`: in thong tin tool roi thoat, khong khoi dong watcher.
+    # `--about`: print tool info and exit without starting the watcher.
     if "--about" in sys.argv or "-a" in sys.argv:
         try:
             from scripts.about import About
@@ -147,14 +147,15 @@ def main() -> int:
             About().run()
             return 0
         except Exception as exc:  # pragma: no cover - best effort
-            print(f"WARN: khong chay duoc about: {exc}")
+            print(f"WARN: could not run about: {exc}")
             return 1
 
     # Shutdown any previous watchctx process
     shutdown_old_watchctx(PID_FILE)
 
-    # Kill orphan sub-runs tu phien truoc (neu watcher crash / bi kill -9,
-    # finally khong chay duoc -> con process con song). Best-effort, khong raise.
+    # Kill orphan sub-runs from a previous session (if the watcher crashed or
+    # was kill -9'd, finally never ran -> child processes are still alive).
+    # Best-effort, never raises.
     try:
         from . import subruns as _subruns
 
@@ -270,7 +271,7 @@ def main() -> int:
                     wrapped_output = _build_output_obj(success, output, parsed_payload)
                     last_output_hash = _publish_result(wrapped_output)
 
-                    # Best-effort: ghi analytics, khong duoc lam crash watcher loop.
+                    # Best-effort: write analytics; must not crash the watcher loop.
                     try:
                         _tool_name_an = (
                             parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
@@ -294,7 +295,7 @@ def main() -> int:
                     except Exception as _an_exc:
                         print(f"WARN: analytics append failed: {_an_exc}")
 
-                    # Best-effort: ghi history, khong duoc lam crash watcher loop.
+                    # Best-effort: write history; must not crash the watcher loop.
                     try:
                         _tool_name = (
                             parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
@@ -327,8 +328,8 @@ def main() -> int:
                 print(f"WARN: watchctx loop error: {exc}")
                 time.sleep(_IDLE_SLEEP)
     finally:
-        # Kill sub-runs TRUOC khi shutdown bridge — dam bao khong de orphan.
-        # Best-effort: cleanup_all khong raise du co loi.
+        # Kill sub-runs BEFORE shutting down the bridge — avoids orphans.
+        # Best-effort: cleanup_all never raises even on error.
         try:
             from . import subruns as _subruns
 

@@ -1,7 +1,7 @@
 """OS detection + process-group helpers (cross-platform).
 
 Pattern: public function = dispatcher thuan (lookup + goi private). Private
-function = `_<action>_<subject>_<platform>`. Caller khong can biet OS.
+function = `_<action>_<subject>_<platform>`. Caller is OS-agnostic.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import subprocess
 
 
 def current_os() -> str:
-    """Tra ve 'Windows' | 'Darwin' | 'Linux' | <khac>. Mot diem duy nhat goi platform.system()."""
+    """Returns 'Windows' | 'Darwin' | 'Linux' | <other>. Single caller of platform.system()."""
     return platform.system()
 
 
@@ -32,12 +32,12 @@ def is_macos() -> bool:
 
 # ============ SPAWN KWARGS (dispatcher) ============
 #
-# Windows: creationflags=CREATE_NEW_PROCESS_GROUP (khong co killpg thuc su,
-# nhung co the gui CTRL_BREAK_EVENT va taskkill /T).
+# Windows: creationflags=CREATE_NEW_PROCESS_GROUP (no real killpg, but
+# CTRL_BREAK_EVENT and taskkill /T are available).
 # POSIX: start_new_session=True.
 #
-# Dung dict dispatch thay if/else (tuong duong "switch case", van chay duoc
-# tren Python 3.8). Fallback cho OS khac la nhanh POSIX (giong hanh vi cu).
+# Dict dispatch instead of if/else; works on Python 3.8. Unknown OS falls
+# back to the POSIX branch.
 
 
 def _create_new_process_group_flag_windows() -> int:
@@ -54,7 +54,7 @@ _CREATE_FLAG_BY_OS = {
 
 
 def create_new_process_group_flag() -> int:
-    """Windows creation flag de tao process group rieng. Non-Windows -> 0."""
+    """Windows creation flag for a separate process group. Non-Windows -> 0."""
     builder = _CREATE_FLAG_BY_OS.get(current_os(), _create_new_process_group_flag_posix)
     return builder()
 
@@ -73,7 +73,7 @@ _SPAWN_KWARGS_BY_OS = {
 
 
 def spawn_kwargs() -> dict:
-    """Kwargs chung cho Popen de tao process group rieng."""
+    """Common Popen kwargs to create a separate process group."""
     builder = _SPAWN_KWARGS_BY_OS.get(current_os(), _spawn_kwargs_posix)
     return builder()
 
@@ -82,7 +82,7 @@ def spawn_kwargs() -> dict:
 
 
 def _get_pgid_windows(pid: int) -> int:
-    """Windows khong co PGID -> fallback dung PID."""
+    """Windows has no PGID -> fall back to PID."""
     return pid
 
 
@@ -94,7 +94,7 @@ def _get_pgid_posix(pid: int) -> int:
 
 
 def get_pgid(pid: int) -> int:
-    """Lay PGID cua process. Windows -> pid, POSIX -> os.getpgid (fallback pid)."""
+    """Get the process PGID. Windows -> pid, POSIX -> os.getpgid (fallback pid)."""
     if is_windows():
         return _get_pgid_windows(pid)
     return _get_pgid_posix(pid)

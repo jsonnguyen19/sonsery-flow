@@ -1,7 +1,7 @@
 """Cross-platform advisory file lock.
 
 POSIX: fcntl.flock. Windows: msvcrt.locking. Caller chi goi `acquire_lock` /
-`release_lock` — khong tu import fcntl/msvcrt.
+`release_lock` — callers never import fcntl/msvcrt directly.
 
 Pattern: public = dispatcher, private = `_<action>_<subject>_<platform>`.
 """
@@ -24,9 +24,9 @@ def _acquire_lock_posix(fh) -> None:
 
 
 def acquire_lock(fh, *, windows: bool) -> None:
-    """Acquire non-blocking exclusive lock tren fh.
+    """Acquire a non-blocking exclusive lock on fh.
 
-    Caller truyen `windows=True` khi chay Windows. Raise OSError neu khong lay duoc.
+    Caller passes windows=True on Windows. Raises OSError if unavailable.
     """
     if windows:
         _acquire_lock_windows(fh)

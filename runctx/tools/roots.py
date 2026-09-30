@@ -18,16 +18,16 @@ from ._common import _run
 
 
 def _is_git_repo(path: Path) -> tuple[bool, str | None]:
-    """Kiem tra path co phai git repo root khong. Tra (is_git, branch?).
+    """Check whether path is a git repo root. Returns (is_git, branch?).
 
-    Ho tro 3 dang repo:
-    - Repo thuong: `.git` la directory.
-    - Worktree / submodule: `.git` la file chua 'gitdir: <path>'.
-    - Repo vua init chua co commit (unborn HEAD): git rev-parse fail nhung
-      van tinh la repo.
+    Supports 3 repo shapes:
+    - Normal repo: `.git` is a directory.
+    - Worktree / submodule: `.git` is a file containing 'gitdir: <path>'.
+    - Freshly initialized repo with no commits (unborn HEAD): git rev-parse
+      fails, but it is still a repo.
 
-    Voi `.git` file, validate gitdir target ton tai — neu file .git tro toi
-    gitdir khong hop le thi coi nhu khong phai repo.
+    For a `.git` file, the gitdir target is validated to exist — if the
+    target is missing, the path is treated as not a repo.
     """
     git_dir = path / ".git"
     if not git_dir.exists():
@@ -53,18 +53,18 @@ def _is_git_repo(path: Path) -> tuple[bool, str | None]:
     if result.get("code") == 0:
         branch = result.get("output", "").strip() or None
         return True, branch
-    # repo chua co commit (unborn HEAD) van la repo
+    # Unborn HEAD (no commits yet) is still a repo
     return True, None
 
 
 def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Liet ke cac root co the chon trong Root Bar.
+    """List selectable roots for the Root Bar.
 
-    Scan 1 cap con trong base root (PWD cua watchctx), tra ve:
-    - base root (workspace) lam option dau tien.
-    - moi folder con: is_git (co .git), branch neu co.
+    Scans one level under base root (watchctx PWD):
+    - base root (workspace) as the first option.
+    - each child dir: is_git (has .git), branch if any.
 
-    params: {depth?: int} — hien tai chi ho tro depth=1 (mac dinh).
+    params: {depth?: int} — only depth=1 (default) is supported.
     """
     from ..utils.fs import EXCLUDED_DIRS
 
@@ -74,7 +74,7 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
 
     roots: list[dict[str, Any]] = []
 
-    # Option dau: base root (workspace)
+    # First option: base root (workspace)
     base_is_git, base_branch = _is_git_repo(base)
     roots.append(
         {
@@ -96,15 +96,15 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         if not child.is_dir():
             continue
-        # Skip neu la symlink tro ra ngoai base
+        # Skip symlinks pointing outside base
         try:
             if not child.resolve().is_relative_to(base.resolve()):
                 continue
         except OSError:
             continue
         is_git, branch = _is_git_repo(child)
-        # Skip dot-dirs (vd .state, .github, .husky) tru khi chung la git repo
-        # — tranh dropdown Root Bar bi roi.
+        # Skip dot-dirs (e.g. .state, .github, .husky) unless they are git repos
+        # to avoid cluttering the Root Bar dropdown.
         if child.name.startswith(".") and not is_git:
             continue
         roots.append(
@@ -117,8 +117,8 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
             }
         )
 
-    # current = active root dang duoc dung (co the = base hoac sub-root).
-    # So sanh theo path relative de UI match duoc voi option value.
+    # current = active root (may equal base or a sub-root).
+    # Compare by relative path so the UI matches option values.
     current_root = _get_root(ROOT_PROJECT)
     current_rel = "."
     try:
@@ -131,11 +131,11 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Set active root (sub-repo/workspace) cho phien lam viec.
+    """Set the active root (sub-repo/workspace) for the session.
 
-    params: {path: str} — relative toi base root. "." = reset ve base root.
-    Validate: path phai nam trong base root (khong escape, khong ..).
-    Ghi vao active-root file de get_root(ROOT_PROJECT) doc sau nay.
+    params: {path: str} — relative to base root. "." resets to base root.
+    Validates: path must stay inside base root (no escape, no ..).
+    Writes to the active-root file for get_root(ROOT_PROJECT).
     """
     from ..utils.fs import EXCLUDED_DIRS
 
@@ -143,7 +143,7 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
     base = _get_root(ROOT_BASE)
 
     if rel in (".", ""):
-        # Reset ve base root: xoa active-root file
+        # Reset to base root: remove active-root file
         try:
             _set_active_root(None)
         except OSError as exc:
