@@ -95,13 +95,22 @@ python3 - "$EXT/services/payload-watcher.js" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
+# The Pro comment was translated to English (2026-09 refactor), so anchor
+# on the code (`RUNCTX_BRIDGE_ORIGIN` sendMessage) and consume any comment
+# lines above it, whatever the language.
 src = re.sub(
-    r'\n\s*// Analytics attribution: bao cho bridge biet payload nay copy tu AI nao\.\n'
+    r'\n\s*//[^\n]*Analytics attribution[^\n]*\n'
     r'(?:\s*//[^\n]*\n)*'
     r'\s*try \{\n'
     r'\s*const role = window\.__RUNCTX__\.AdapterRegistry\?\.getCurrentRole\?\.\(\) \|\| "unknown";\n'
     r'\s*chrome\.runtime\.sendMessage\(\{ type: "RUNCTX_BRIDGE_ORIGIN", role \}\);\n'
     r'\s*\} catch \{\}\n',
+    '\n',
+    src,
+)
+# Fallback: any leftover RUNCTX_BRIDGE_ORIGIN sendMessage line.
+src = re.sub(
+    r'\n[^\n]*chrome\.runtime\.sendMessage\(\{ type: "RUNCTX_BRIDGE_ORIGIN"[^\n]*\n',
     '\n',
     src,
 )
@@ -149,9 +158,15 @@ src = re.sub(
     flags=re.DOTALL,
 )
 
-# 2. Drop the trailing comment that only existed for mobile.
+# 2. Drop the trailing comment that only existed for mobile (both the
+# Vietnamese wording and the 2026-09 English wording).
 src = re.sub(
     r'\n// Message handler cho mobile-bridge[^\n]*\n(?:\s*//[^\n]*\n)*',
+    '\n',
+    src,
+)
+src = re.sub(
+    r'\n// Message handler for mobile-bridge[^\n]*\n(?:\s*//[^\n]*\n)*',
     '\n',
     src,
 )
@@ -164,6 +179,10 @@ src = src.replace(
     '// AUTOMATION TOGGLE — dùng chung cho hotkey + mobile-bridge',
     '// AUTOMATION TOGGLE — dùng chung cho hotkey + các action handler',
 )
+src = src.replace(
+    '// AUTOMATION TOGGLE — shared by hotkey + mobile-bridge',
+    '// AUTOMATION TOGGLE — shared by hotkey + action handlers',
+)
 src = re.sub(
     r'\n// \(message RUNCTX_TOGGLE_AUTOMATION\)[^\n]*',
     '',
@@ -173,6 +192,16 @@ src = src.replace(
     '// RUNCTX_SET_STATE tới mọi tab. Cả hotkey (chrome.commands) và mobile',
     '// RUNCTX_SET_STATE tới mọi tab. Cả hotkey (chrome.commands) và các action handler',
 )
+src = src.replace(
+    'RUNCTX_SET_STATE to every tab. Both the hotkey (chrome.commands) and mobile',
+    'RUNCTX_SET_STATE to every tab. Both the hotkey (chrome.commands) and the action handlers',
+)
+src = re.sub(
+    r'\n// \(message RUNCTX_TOGGLE_AUTOMATION\)[^\n]*',
+    '',
+    src,
+)
+src = re.sub(r'\n[^\n]*\bmobile\b[^\n]*\n', '\n', src, flags=re.IGNORECASE)
 
 # 4. Drop the pinned-tab comment that referenced mobile bridge.
 src = re.sub(
@@ -265,13 +294,24 @@ src = re.sub(r'\nconst CHAT_SCRAPE_[A-Z_]+[^\n]*\n', '\n', src)
 src = re.sub(r'\nconst CHAT_SANITIZE_[A-Z_]+[^\n]*(?:\n[ \t][^\n]*)*', '\n', src)
 
 # 4b. Remove stray comments that reference the scraped-chat helper outside
-#     the scraped section (e.g. the security note in the namespace-setup
-#     comment block that mentions `expose scrapeDeepSeekChat`).
+#     the scraped section. Two wordings have shipped:
+#       - legacy: '// expose scrapeDeepSeekChat ...'
+#       - 2026-09 refactor: the English SECURITY NOTE block that names
+#         'scrapeDeepSeekChat export MUST be re-reviewed'.
+#     Drop the legacy one-liner and the whole English SECURITY NOTE block
+#     (from the '// SECURITY NOTE:' line up to the closing '// the page).'
+#     line, inclusive), then any remaining line that still names the helper.
 src = re.sub(
     r'\n// expose scrapeDeepSeekChat[^\n]*',
     '',
     src,
 )
+src = re.sub(
+    r'\n// SECURITY NOTE:[\s\S]*?\n// the page\)\.\n',
+    '\n',
+    src,
+)
+src = re.sub(r'\n[^\n]*scrapeDeepSeekChat[^\n]*(?=\n)', '', src)
 # Also drop the CHAT SANITIZE allow-list block that survives the slice above
 # (it is only used by sanitizeChatHtml, which is removed).
 src = re.sub(
@@ -321,8 +361,23 @@ src = src.replace(
     '// Gắn scraper lên namespace để mobile-bridge.js gọi trực tiếp (cùng tab).\n',
     '',
 )
+# 2026-09 refactor: the same comments were translated to English and
+# reworded. Neutralize both the 'Exposed for mobile-bridge.js ... to reuse.'
+# header and the 'Attach the scraper to the namespace so mobile-bridge.js ...'
+# trailer, then drop any other line that still names mobile / mobile-bridge.
+src = src.replace(
+    '// Exposed for mobile-bridge.js (same content script context) to reuse.\n',
+    '// Exposed on the __RUNCTX__ namespace for other same-context modules.\n',
+)
+src = re.sub(
+    r'\n// Attach the scraper to the namespace so mobile-bridge\.js[^\n]*\n',
+    '\n',
+    src,
+)
 src = re.sub(r'[^\n]*\bcho mobile\b[^\n]*\n', '', src)
 src = re.sub(r'[^\n]*\bmobile app\.js\b[^\n]*\n', '', src)
+src = re.sub(r'[^\n]*\bmobile-bridge(?:\.js)?\b[^\n]*\n', '', src)
+src = re.sub(r'[^\n]*\bmobile\b[^\n]*\n', '', src, flags=re.IGNORECASE)
 # Catch any other stray 'mobile' / 'Mobile' word (comment or string).
 if re.search(r'\bmobile\b', src, flags=re.IGNORECASE):
     sys.stderr.write(

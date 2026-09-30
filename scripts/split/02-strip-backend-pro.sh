@@ -121,6 +121,10 @@ if n_an == 0:
     sys.stderr.write("constants.py: ANALYTICS section not found\n")
     sys.exit(1)
 src = src.replace(" (dung cho Root Bar / git_root)", "")
+src = src.replace(" (used by Root Bar / git_root)", "")
+# 'Root Bar' is a Pro-only feature name; neutralize remaining mentions.
+src = src.replace("Active root chosen from the Root Bar", "Active root chosen by the user")
+src = src.replace("active-root (used by Root Bar / git_root)", "active-root")
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -257,15 +261,39 @@ python3 - "$DEST/runctx/root.py" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
+# 2026-09 refactor translated the docstrings to English; neutralize both
+# the Vietnamese and English wordings, and every Pro name regardless of
+# language.
 src = src.replace("handle_git_root()", "active-root")
 src = src.replace("shared giữa rpc.py và runctx.tools.", "shared giữa các module backend.")
+src = src.replace(
+    "shared between rpc.py and runctx.tools.",
+    "shared between the backend modules.",
+)
+# 'Root Bar' is a Pro-only feature name; neutralize remaining mentions in
+# the shared root.py docstrings/comments.
+src = src.replace('choosing ". (workspace)" in the Root Bar', 'choosing ". (workspace)"')
+src = src.replace('active-root (chosen by the user via the Root Bar)', 'active-root (chosen by the user)')
 src = re.sub(
     r"2 chỗ \(rpc\.py cho path validation, runctx\.tools cho tool execution\)\.",
     "2 chỗ.",
     src,
 )
+src = re.sub(
+    r"copied in two places \(rpc\.py for path validation, runctx\.tools for tool\n"
+    r"execution\)\.",
+    "copied in two places.",
+    src,
+)
 src = src.replace(" (dung cho Root Bar / git_root)", "")
+src = src.replace(" (used by Root Bar / git_root)", "")
 src = src.replace("cac noi\n# dung (fs_read, rpc, ...)", "cac noi\n# dung (rpc, ...)")
+src = src.replace("consumers (fs_read, rpc, ...)", "consumers (rpc, ...)")
+# 'Root Bar' is a Pro-only feature name (Project tab). Neutralize any
+# remaining mention of it in the shared backend docstrings/comments.
+src = src.replace('choosing ". (workspace)" in the Root Bar', 'choosing ". (workspace)" as the active root')
+src = src.replace('active-root (chosen by the user via the Root Bar)', 'active-root (chosen by the user)')
+src = src.replace('active-root (chosen by the user via the Root Bar) ', 'active-root (chosen by the user) ')
 open(path, "w", encoding="utf-8").write(src)
 PY
 
@@ -277,9 +305,12 @@ path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
 # Drop the `if tool == "git_root":` branch inside _validate_params_paths.
+# The branch comment was translated to English, so match any comment lines
+# (or none) between the `if` and the `_resolve_within_root(... ROOT_BASE)`
+# call.
 src = re.sub(
     r'\n\s*if tool == "git_root":\n'
-    r'(?:\s*# [^\n]*\n)*'
+    r'(?:\s*#[^\n]*\n)*'
     r'(?:\s*if "path" in params:\n'
     r'\s*_resolve_within_root\(params\["path"\], base_root=_get_root\(ROOT_BASE\)\)\n)'
     r'\s*return\n',
@@ -288,10 +319,14 @@ src = re.sub(
 )
 
 # Neutralize the docstring mention of git_root/git_write/roots so grep
-# verification does not false-positive.
+# verification does not false-positive (both languages).
 src = src.replace(
     "deu ho tro param nay; git/git_write/roots/git_root thi khong (luon project).",
     "deu ho tro param nay; git thi khong (luon project).",
+)
+src = src.replace(
+    "support this param; git/git_write/roots/git_root do not (always project).",
+    "support this param; git does not (always project).",
 )
 src = src.replace(
     "    Voi tool git_root thi caller truyen base_root=get_root(ROOT_BASE) vi path duoc\n"
@@ -299,8 +334,17 @@ src = src.replace(
     "",
 )
 src = src.replace(
+    "    For the git_root tool, the caller passes base_root=get_root(ROOT_BASE) because\n"
+    "    the path is chosen BEFORE active-root is set.\n",
+    "",
+)
+src = src.replace(
     "PACKAGE_ROOT,\n    # git_root -> base_root). Day la contract cua caller.",
     "PACKAGE_ROOT).\n    # Day la contract cua caller.",
+)
+src = src.replace(
+    "    # git_root -> base_root). This is the caller's contract.",
+    "    # This is the caller's contract.",
 )
 # ROOT_BASE was only used by the stripped git_root branch -> unused import.
 src = src.replace(
@@ -325,22 +369,25 @@ src = re.sub(r'\nfrom \. import analytics as _analytics\n', '\n', src)
 # the ANALYTICS constants are dropped from constants.py, so drop the import too.
 src = re.sub(r'\n    CHARS_PER_TOKEN,', '', src)
 
-# Drop the origin snapshot comment + line.
+# Drop the origin snapshot comment + line. The Pro comment was
+# translated to English (2026-09 refactor), so match either language and
+# keep the regex anchored on the `_origin_role = _analytics.get_origin()`
+# code line (language-independent).
 src = re.sub(
-    r'\n\s*# Snapshot origin NGAY khi nhan payload[^\n]*\n'
+    r'\n\s*# [^\n]*(?:origin|NGAY khi nhan payload)[^\n]*\n'
     r'(?:\s*# [^\n]*\n)*'
     r'\s*_origin_role = _analytics\.get_origin\(\)\n',
     '\n',
     src,
 )
 
-# Drop the analytics append try/except block. Match from the
-# `# Best-effort: ghi analytics` comment through its `except Exception as
-# _an_exc:` handler close.
+# Drop the analytics append try/except block. Anchor on the code (the
+# `_analytics.append(` call + the `except Exception as _an_exc:` handler),
+# not on the comment language (the Pro comment was translated to English).
 src = re.sub(
-    r'\n\s*# Best-effort: ghi analytics[^\n]*\n'
+    r'\n\s*# [^\n]*\n'
     r'\s*try:\n'
-    r'(?:.*?\n)*?'
+    r'\s*_tool_name_an = [\s\S]*?'
     r'\s*except Exception as _an_exc:\n'
     r'\s*print\(f"WARN: analytics append failed: \{_an_exc\}"\)\n',
     '\n',

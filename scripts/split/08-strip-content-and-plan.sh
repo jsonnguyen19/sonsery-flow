@@ -168,11 +168,20 @@ python3 - "$EXT/popup/actions-inject.js" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
+# The 2026-09 refactor translated this comment to English, so match
+# either wording, plus the two-line English variant (the 'kept in sync'
+# note + the 'cannot import directly' continuation).
 src = re.sub(
     r'\n*// Mirror cua mention/id-injector\.js[^\n]*\n',
     '\n',
     src,
 )
+src = re.sub(
+    r'\n*// Mirror of mention/id-injector\.js[^\n]*\n(?:\s*//[^\n]*\n)*',
+    '\n',
+    src,
+)
+src = re.sub(r'\n[^\n]*mention/id-injector[^\n]*\n', '\n', src)
 open(path, "w", encoding="utf-8").write(src)
 PY
 

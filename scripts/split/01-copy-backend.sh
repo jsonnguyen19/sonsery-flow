@@ -54,13 +54,16 @@ if n1 == 0 or n2 == 0:
     sys.exit(1)
 
 # Neutralize the Pro-only docstring example so the module docstring does
-# not mention dev.txt / reviewer.txt in the Community build.
+# not mention dev.txt / reviewer.txt in the Community build. The 2026-09
+# refactor translated the Pro docstring to English ('Layout:' instead of
+# 'Cấu trúc:', 'Inherits from' instead of 'Kế thừa từ'), so match the
+# English wording (and keep the Vietnamese variant for safety).
 src = re.sub(
     r'"""Sync prompts from prompts/\*\.txt to runctx-extension/popup/prompts\.js\n\n'
-    r'Cấu trúc:\n'
+    r'(?:Cấu trúc|Layout):\n'
     r'- agentctx\.txt: Generic context \(base\)\n'
-    r'- dev\.txt: Kế thừa từ agentctx \+ Dev role\n'
-    r'- reviewer\.txt: Kế thừa từ agentctx \+ Reviewer role\n'
+    r'- dev\.txt: (?:Kế thừa từ|Inherits from) agentctx \+ Dev role\n'
+    r'- reviewer\.txt: (?:Kế thừa từ|Inherits from) agentctx \+ Reviewer role\n'
     r'"""',
     '"""Sync prompts from prompts/*.txt to runctx-extension/popup/prompts.js\n\n'
     'Each prompts/<name>.txt file is emitted as a JS const (<NAME>_CONTENT)\n'

@@ -139,5 +139,18 @@ src, n2 = pattern2.subn(replacement2, src, count=1)
 if n1 == 0 or n2 == 0:
     sys.stderr.write(f"helpers.js: pattern miss n1={n1} n2={n2}\n")
     sys.exit(1)
+
+# Neutralize stray comments that name Pro-only adapters (Qwen, etc.). The
+# verify pass greps for Pro adapter names case-insensitively, so a comment
+# mention is treated as a leak. Keep only the Community adapter names.
+src = src.replace(
+    "React controlled composers (Qwen, ChatGPT, Claude...).",
+    "React controlled composers (ChatGPT, Claude, Gemini, DeepSeek).",
+)
+src = src.replace(
+    "Prefer the current site's adapter (Qwen/Gemini/DeepSeek...).",
+    "Prefer the current site's adapter (ChatGPT/Claude/Gemini/DeepSeek).",
+)
+
 open(path, "w", encoding="utf-8").write(src)
 PY

@@ -331,18 +331,21 @@ src, n = re.subn(
     '', src, count=1,
 )
 
-# 3. Drop the project-tab activation hook.
+# 3. Drop the project-tab activation hook. Anchor on the code (the
+# `onProjectTabActivated` call) and match any comment language / wording.
 src = re.sub(
-    r'\n\n\s*// Auto-load project status when opening project tab\n'
+    r'\n\n\s*//[^\n]*\n'
     r'\s*if \(tabName === "project"\) \{\n'
     r'\s*window\.__RUNCTX_POPUP__\?\.onProjectTabActivated\?\.\(\);\n'
     r'\s*\}',
     '', src, count=1,
 )
 
-# 4. Drop the terminal-tab activation block (banner comment + call).
+# 4. Drop the terminal-tab activation block (banner comment + call). Anchor
+# on the `setTerminalTabActive(...)` call and consume the preceding comment
+# lines + the call, whatever the comment language.
 src = re.sub(
-    r'\n\n\s*// Terminal: polling LUON chay nen[^\n]*\n'
+    r'\n\n\s*// Terminal:[^\n]*\n'
     r'(?:\s*//[^\n]*\n)*'
     r'\s*window\.__RUNCTX_POPUP__\?\.setTerminalTabActive\?\.\(tabName === "terminal"\);',
     '', src, count=1,
@@ -423,7 +426,31 @@ src = re.sub(
 src = re.sub(r'[^\n]*\bQwen\b[^\n]*\n', lambda m: '' if '//' in m.group(0) else m.group(0), src)
 src = re.sub(r'[^\n]*\bKimi\b[^\n]*\n', lambda m: '' if '//' in m.group(0) else m.group(0), src)
 
-# 6. Sanity: no Pro adapter names may remain (case-insensitive).
+# 6. Neutralize the registerSpecialType comments that name the Pro
+# multi-agent workflow / the Community split tooling. The Community build
+# keeps the pluggable API but must not leak the Pro feature inventory or
+# the build tooling wording.
+src = src.replace(
+    '// Special payload types registered by feature modules (e.g. "switch" from\n'
+    '// the multi-agent workflow). Modules push their type here at load time, so\n'
+    '// detection is pluggable and the core detector does not need to know about\n'
+    '// specific Pro features. The Community split strips the module that\n'
+    '// registers "switch", leaving this list empty.\n',
+    '// Special payload types registered by feature modules at load time so\n'
+    '// detection is pluggable. The list is empty in this build.\n',
+)
+src = src.replace(
+    '  // Feature modules (e.g. the multi-agent switch workflow) call this at load\n'
+    '  // time to register their payload type so detection picks it up. The\n'
+    '  // Community split removes the caller, leaving the list empty.\n',
+    '  // Feature modules call this at load time to register their payload type\n'
+    '  // so detection picks it up.\n',
+)
+# Fallback: drop any remaining comment line that names the Pro workflow or
+# the split tooling.
+src = re.sub(r'[^\n]*//[^\n]*(?:multi-agent|Pro feature|Community split)[^\n]*\n', '', src)
+
+# 7. Sanity: no Pro adapter names may remain (case-insensitive).
 for name in (r'\bqwen\b', r'\bkimi\b', r'\bZ\.ai\b', r'\bDuck\.ai\b', r'\bArena\.ai\b', r'\bHuggingFace\b'):
     if re.search(name, src, flags=re.IGNORECASE):
         sys.stderr.write(
@@ -536,7 +563,7 @@ import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 pattern = re.compile(
-    r'\n[ \t]*// Check for switch payload.*?'
+    r'\n[ \t]*// Check for (?:a )?switch payload.*?'
     r'\n[ \t]*try \{\s*\n[ \t]*const parsed = JSON\.parse\(stablePayload\.payload\);.*?'
     r'\n[ \t]*\} catch \{\s*\n[ \t]*// Not JSON or invalid, proceed with normal copy\s*\n[ \t]*\}\n',
     re.DOTALL,
@@ -606,18 +633,29 @@ for fn in (
 ):
     src = drop_method(src, fn)
 
-# Drop the now-orphan Root Bar banner comment.
+# Drop the now-orphan Root Bar banner comment. The 2026-09 refactor
+# translated it to English, so match either the Vietnamese or English
+# wording (the parenthesis content may be '(chọn repo/workspace)' or
+# '(select repo/workspace)').
 src = re.sub(
-    r'\n\s*// =+ Root Bar \(chọn repo/workspace\) =+\n',
+    r'\n\s*// =+ Root Bar \([^)]*\) =+\n',
     '\n',
     src,
 )
 
+# The comment wrapper was translated to English too; drop the Pro tool
+# names (git) from it in either language.
 src = src.replace(
     "// Thin wrapper quanh HttpBridgeTransport.callRpc de goi tool doc\n"
     "// (git, stat, list, tree, search, grep) tu UI.\n",
     "// Thin wrapper quanh HttpBridgeTransport.callRpc de goi tool doc\n"
     "// (stat, list, tree, search, grep) tu UI.\n",
+)
+src = src.replace(
+    "// Thin wrapper around HttpBridgeTransport.callRpc to call read tools\n"
+    "// (git, stat, list, tree, search, grep) from the UI.\n",
+    "// Thin wrapper around HttpBridgeTransport.callRpc to call read tools\n"
+    "// (stat, list, tree, search, grep) from the UI.\n",
 )
 open(path, "w", encoding="utf-8").write(src)
 PY
