@@ -148,9 +148,9 @@ function setupManualControls() {
         }
       });
 
-      // 3. Clear result from watchctx via bridge API.
-      // Goi qua background service worker de no tu resolve port dong
-      // (bridge co the listen o port khac 8765 neu port goc bi chiem).
+      // 3. Clear result from watchctx via the bridge API.
+      // Go through the background service worker so it resolves the dynamic port
+      // (the bridge may listen on a port other than 8765 if the default is taken).
       try {
         const response = await new Promise((resolve) => {
           chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_CONSUME_RESULT" }, (res) =>
