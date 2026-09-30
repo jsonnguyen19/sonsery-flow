@@ -40,8 +40,8 @@ def _is_excluded_path(path: Path) -> bool:
 def safe_path(value: str) -> Path:
     """Validate path to prevent directory traversal and excluded dirs.
 
-    Mac dinh: chi cho phep relative path trong pwd, chan absolute, '..',
-    va cac excluded dirs (node_modules, venv, ...).
+    Default: only relative paths inside pwd are allowed; absolute paths, '..',
+    and excluded dirs (node_modules, venv, ...) are all blocked.
     """
     path = Path(value)
     if path.is_absolute():
