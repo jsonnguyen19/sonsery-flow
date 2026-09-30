@@ -1,270 +1,270 @@
-# FAQ — Câu hỏi thường gặp (góc nhìn khách hàng)
+# FAQ — Frequently Asked Questions (customer perspective)
 
-> Doc này tổng hợp câu hỏi từ góc nhìn khách hàng (đặt hàng vạn câu hỏi)
-> + câu trả lời chính thức. Dùng cho:
+> This doc compiles questions from the customer's perspective (pre-order questions)
+> + official answers. Used for:
 > - Landing page (public FAQ).
-> - Support template sau khi bán.
-> - Nội bộ: định hướng viết docs/onboarding.
+> - Support template after purchase.
+> - Internal: direction for writing docs/onboarding.
 >
-> Ngày tạo: 2026-09-20 · Phiên bản: v0.7.0
+> Created: 2026-09-20 · Version: v0.7.0
 
 ---
 
-## A. Về sản phẩm
+## A. About the product
 
-### A1. Sonsery Flow là gì?
+### A1. What is Sonsery Flow?
 
-Là cầu nối giữa AI Chat web (ChatGPT, Claude, Gemini, DeepSeek...) và terminal local. Bạn chat với AI như bình thường, AI sinh JSON payload, tool tự chạy lệnh trên máy bạn và trả kết quả lại cho AI — thành vòng lặp automation.
+It's a bridge between web AI Chat (ChatGPT, Claude, Gemini, DeepSeek...) and the local terminal. You chat with the AI as usual, the AI produces a JSON payload, the tool automatically runs the command on your machine and returns the result to the AI — forming an automation loop.
 
-### A2. Tool này khác gì Cursor / Claude Code?
+### A2. How is this different from Cursor / Claude Code?
 
-| Điểm khác | Cursor / Claude Code | Sonsery Flow |
+| Difference | Cursor / Claude Code | Sonsery Flow |
 |---|---|---|
-| Cần API key? | Có | **Không** |
-| Chi phí | $20/tháng | Free core / $39 one-time Pro |
-| Dùng AI web free? | Không | **Có** |
-| Multi-AI (ChatGPT + Claude + DS cùng lúc)? | Không | **Có** |
-| Multi-agent Dev ↔ Reviewer? | Không | **Có** (Pro) |
+| Need an API key? | Yes | **No** |
+| Cost | $20/month | Free core / $39 one-time Pro |
+| Use free web AI? | No | **Yes** |
+| Multi-AI (ChatGPT + Claude + DS simultaneously)? | No | **Yes** |
+| Multi-agent Dev ↔ Reviewer? | No | **Yes** (Pro) |
 
-**Tóm gọn:** Nếu bạn đã trả $20/tháng cho Cursor mà thấy ổn → không cần đổi. Nếu bạn muốn dùng AI web free mà vẫn có agent coding → Sonsery Flow là lựa chọn.
+**In short:** If you already pay $20/month for Cursor and it works fine → no need to switch. If you want to use free web AI and still have a coding agent → Sonsery Flow is a choice.
 
-### A3. Sao tôi phải dùng cái này thay vì tự copy-paste thủ công?
+### A3. Why use this instead of manually copy-pasting?
 
-Bạn copy payload → paste vào terminal → copy output → paste lại vào chat. Mỗi vòng 4 bước tay. Automation của Sonsery Flow làm hết 4 bước đó tự động, vòng lặp chạy liên tục. Tiết kiệm 80% thao tác.
+You copy the payload → paste into terminal → copy output → paste back into chat. Each round is 4 manual steps. Sonsery Flow's automation does all 4 steps automatically, running the loop continuously. Saves 80% of operations.
 
-### A4. Tôi dùng ChatGPT Plus / Claude Pro rồi, có cần tool này không?
+### A4. I use ChatGPT Plus / Claude Pro already, do I need this tool?
 
-Có. Plus/Pro chỉ là **bản AI mạnh hơn**, vẫn không chạy được lệnh trên máy bạn. Sonsery Flow bổ sung khả năng đó. Bạn trả $20/tháng cho AI + $39 one-time cho tool = tổng chi phí rẻ hơn Cursor nếu bạn dùng nhiều AI.
+Yes. Plus/Pro is just **a stronger AI edition**, it still can't run commands on your machine. Sonsery Flow adds that capability. You pay $20/month for the AI + $39 one-time for the tool = cheaper total cost than Cursor if you use many AIs.
 
 ---
 
-## B. Về giá & gói
+## B. About pricing & plans
 
-### B1. Free có bị giới hạn thời gian không? Có phải trial không?
+### B1. Is Free time-limited? Is it a trial?
 
-**Không.** Free là **open source, miễn phí vĩnh viễn**. Không trial, không watermark, không giới hạn ngày. Bạn chạy được luồng automation cốt lõi mãi mãi.
+**No.** Free is **open source, free forever**. No trial, no watermark, no day limit. You can run the core automation loop forever.
 
-### B2. Free thiếu gì so với Pro?
+### B2. What does Free lack compared to Pro?
 
-- **Free:** luồng automation đầy đủ (shell/read/replace/write) + Bridge RPC 10 tool đọc + 2 adapter (ChatGPT, Claude) + prompt `agentctx` + **tab Flow, Stats, Settings, History**.
-- **Pro ($39):** **tab Project, Terminal, Chat, Skills** + multi-agent Dev↔Reviewer + tất cả adapter (12, gồm cả Local LLM Ollama/LM Studio) + tất cả prompt skills + **diff preview** + **shell dry-run (safety net)** + **@mention file** + **Custom Skills** + **Payload Analytics UI** + **Adapter Health Monitor**.
+- **Free:** full automation flow (shell/read/replace/write) + Bridge RPC 10 read tools + 2 adapters (ChatGPT, Claude) + `agentctx` prompt + **Flow, Stats, Settings, History tabs**.
+- **Pro ($39):** **Project, Terminal, Chat, Skills tabs** + multi-agent Dev↔Reviewer + all adapters (12, including Local LLM Ollama/LM Studio) + all prompt skills + **diff preview** + **shell dry-run (safety net)** + **@mention file** + **Custom Skills** + **Payload Analytics UI** + **Adapter Health Monitor**.
 
-> **Nguyên tắc:** Free là **edition**, không phải trial. Luồng cốt lõi chạy vĩnh viễn, không gate, không quota.
+> **Principle:** Free is an **edition**, not a trial. The core flow runs forever, no gate, no quota.
 
-Chi tiết đầy đủ xem [`free-edition.md`](free-edition.md) — nguồn sự thật duy nhất cho bản Free. Bảng gói bán xem `pricing-strategy.md` §4–5.
+See [`free-edition.md`](free-edition.md) for full details — the single source of truth for the Free edition. For the sales plan table see `pricing-strategy.md` §4–5.
 
-### B3. Vì sao $39 one-time mà không phải subscription?
+### B3. Why $39 one-time instead of a subscription?
 
-Vì tool self-host trên máy bạn — mình không có server cost. Subscription cho tool local là vô lý. $39 one-time = bạn mua, dùng mãi. Nếu muốn update sau năm đầu → mua Maintenance ($15/năm, optional).
+Because the tool self-hosts on your machine — we have no server cost. A subscription for a local tool is nonsense. $39 one-time = you buy, use forever. If you want updates after the first year → buy Maintenance ($15/year, optional).
 
-### B4. Sau 1 năm, tool có bị khoá không?
+### B4. After 1 year, is the tool locked?
 
-**Không.** Bản Pro cũ vẫn chạy bình thường. Chỉ **không nhận update mới** (adapter fix khi web AI đổi DOM, tính năng mới). Muốn update → mua Maintenance $15/năm.
+**No.** The old Pro version still runs normally. It just **doesn't receive new updates** (adapter fixes when web AI changes DOM, new features). Want updates → buy Maintenance $15/year.
 
-### B5. Có bản dùng thử Pro không?
+### B5. Is there a Pro trial?
 
-Hiện chưa có trial tự động. Nhưng Free đủ mạnh để bạn thử toàn bộ luồng automation trước khi quyết định mua Pro. Nếu vẫn muốn trial Pro, liên hệ email support.
+No automatic trial yet. But Free is strong enough to try the entire automation flow before deciding to buy Pro. If you still want a Pro trial, contact support email.
 
 ### B6. Refund policy?
 
-Hoàn tiền 14 ngày nếu tool không chạy được trên máy bạn (do lỗi kỹ thuật phía tool). Không hoàn tiền nếu bạn đổi ý sau khi đã dùng.
+Refund within 14 days if the tool doesn't run on your machine (due to a technical fault on the tool side). No refund if you change your mind after using it.
 
 ---
 
-## C. Về kỹ thuật
+## C. Technical
 
-### C1. Yêu cầu hệ thống chi tiết?
+### C1. Detailed system requirements?
 
-| Thành phần | Yêu cầu |
+| Component | Requirement |
 |---|---|
-| OS | Windows 10+, macOS 11+, Linux (Ubuntu 20.04+ / tương đương) |
-| Python | 3.8 trở lên (khuyến nghị 3.11+) |
-| Trình duyệt | Chrome 100+ hoặc Edge 100+ |
-| RAM | 4GB (khuyến nghị 8GB) |
-| Dung lượng | ~200MB cho Python env + extension |
-| Mạng | Có (để mở AI web + check license Pro) |
-| Quyền | Quyền cài extension + chạy Python script trong terminal |
+| OS | Windows 10+, macOS 11+, Linux (Ubuntu 20.04+ / equivalent) |
+| Python | 3.8 or above (3.11+ recommended) |
+| Browser | Chrome 100+ or Edge 100+ |
+| RAM | 4GB (8GB recommended) |
+| Storage | ~200MB for Python env + extension |
+| Network | Yes (to open AI web + check Pro license) |
+| Permissions | Permission to install extension + run Python script in terminal |
 
-Không cần GPU, không cần Docker, không cần admin/root (trừ khi cài Python).
+No GPU, no Docker, no admin/root needed (except when installing Python).
 
-### C1b. Có hỗ trợ Firefox / Safari không?
+### C1b. Do you support Firefox / Safari?
 
-**Hiện tại: KHÔNG.** Extension chỉ có bản Chrome/Edge (Manifest V3).
+**Currently: NO.** The extension is Chrome/Edge only (Manifest V3).
 
-- **Firefox:** kỹ thuật khả thi (MV3 tương thích), nhưng Safari/Firefox khác API `chrome.*` → cần port + test riêng. Roadmap tương lai nếu đủ nhu cầu.
-- **Safari:** khó nhất (cần Apple Developer account, khác biệt lớn về extension API) → ưu tiên thấp.
-- **Workaround:** dùng Chrome/Edge cho extension + Firefox/Safari cho việc khác. Hoặc chạy terminal bridge (Python) độc lập — vẫn hoạt động với bất kỳ trình duyệt nào bạn copy/paste payload thủ công.
+- **Firefox:** technically feasible (MV3 compatible), but Safari/Firefox use different `chrome.*` APIs → needs a separate port + test. Future roadmap if there's enough demand.
+- **Safari:** hardest (needs Apple Developer account, big differences in extension API) → low priority.
+- **Workaround:** use Chrome/Edge for the extension + Firefox/Safari for other things. Or run the terminal bridge (Python) independently — it still works with any browser if you manually copy/paste payloads.
 
-### C1c. Có cần Docker không?
+### C1c. Do I need Docker?
 
-**Không.** Tool chạy trực tiếp trên máy bạn (Python + Chrome extension). Không cần Docker, không cần container, không cần WSL.
+**No.** The tool runs directly on your machine (Python + Chrome extension). No Docker, no container, no WSL.
 
-Nếu bạn muốn cô lập môi trường → tự bọc Python env bằng Docker/venv là tuỳ bạn, nhưng tool không yêu cầu.
+If you want to isolate the environment → wrapping the Python env in Docker/venv is up to you, but the tool doesn't require it.
 
-### C1d. Tool có hỗ trợ tiếng Việt không?
+### C1d. Does the tool support Vietnamese?
 
-**Có.** Tool không phụ thuộc ngôn ngữ:
+**Yes.** The tool is language-agnostic:
 
-- **Prompt AI:** bạn chat với AI bằng tiếng Việt bình thường — AI sinh payload đúng format. Prompt `agentctx` hiện tại là tiếng Việt, có thể dịch sang tiếng Anh nếu bạn muốn.
-- **UI extension:** hiện tại **tiếng Anh** (label, button, toast). Roadmap tương lai: i18n với tiếng Việt + tiếng Anh.
-- **Docs:** README + docs chính là tiếng Việt, có bản tiếng Anh cho open source community (roadmap).
-- **Support:** email/Discord hỗ trợ cả tiếng Việt và tiếng Anh.
+- **AI prompt:** you chat with the AI in Vietnamese as usual — the AI produces the correct payload format. The `agentctx` prompt is currently Vietnamese, can be translated to English if you want.
+- **Extension UI:** currently **English** (labels, buttons, toasts). Future roadmap: i18n with Vietnamese + English.
+- **Docs:** the main README + docs are Vietnamese, with an English version for the open-source community (roadmap).
+- **Support:** email/Discord supports both Vietnamese and English.
 
-### C2. Có cần API key OpenAI / Anthropic không?
+### C2. Do I need an OpenAI / Anthropic API key?
 
-**Không.** Tool dùng AI web qua browser, không gọi API. Bạn đăng nhập ChatGPT/Claude như bình thường.
+**No.** The tool uses web AI via the browser, no API calls. You log into ChatGPT/Claude as usual.
 
-### C3. Tool có gửi code của tôi lên server nào không?
+### C3. Does the tool send my code to any server?
 
-**Không.** Tool chạy hoàn toàn local. Bridge chỉ bind `127.0.0.1` (localhost). Code của bạn không rời khỏi máy.
+**No.** The tool runs entirely locally. The bridge only binds `127.0.0.1` (localhost). Your code never leaves your machine.
 
-### C4. Nếu DeepSeek (hoặc AI tôi dùng) limit / bị chặn thì sao?
+### C4. What if DeepSeek (or the AI I use) limits / blocks me?
 
-Bạn đổi adapter sang AI khác trong extension. Tool hỗ trợ nhiều AI (ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi). Nếu 1 AI limit → chuyển tab sang AI khác, tiếp tục workflow. Không mất context vì payload/result nằm ở clipboard.
+You switch the adapter to another AI in the extension. The tool supports many AIs (ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi). If 1 AI limits → switch to another tab, continue the workflow. No context lost because payload/result lives in the clipboard.
 
-### C5. Web AI đổi giao diện (DOM) thì tool có hỏng không?
+### C5. If web AI changes UI (DOM), will the tool break?
 
-Có thể hỏng adapter. Đây là lý do có Maintenance plan — mình fix adapter khi web AI đổi DOM. Trong 1 năm đầu tiên sau khi mua Pro, adapter fix miễn phí.
+May break the adapter. This is why there's a Maintenance plan — we fix adapters when web AI changes DOM. During the first year after buying Pro, adapter fixes are free.
 
-### C6. Tool có tự động sửa file của tôi không?
+### C6. Does the tool auto-modify my files?
 
-Có, nhưng có kiểm soát:
-- Tool `replace` chỉ match **đúng 1 lần** — nếu match nhiều hoặc không match, tool báo lỗi thay vì sửa bừa.
-- Tool `write` ghi đè file — cẩn thận.
-- **Diff preview** (Pro, roadmap) sẽ cho bạn duyệt trước khi apply.
+Yes, but controlled:
+- `replace` matches **exactly once** — if it matches multiple times or none, the tool errors instead of blindly editing.
+- `write` overwrites the file — be careful.
+- **Diff preview** (Pro, roadmap) lets you review before applying.
 
-### C7. Tôi có thể tự thêm tool mới không?
+### C7. Can I add new tools myself?
 
-**Core là open source (MIT)** → bạn có thể fork và thêm handler trong `runctx/handlers.py`. Custom tool UI (user tự định nghĩa qua giao diện) là roadmap tương lai.
+**The core is open source (MIT)** → you can fork and add handlers in `runctx/handlers.py`. Custom tool UI (users define their own via the interface) is a future roadmap item.
 
-Xem thêm E2 về license và quyền fork.
+See also E2 about license and fork rights.
 
-### C8. Multi-agent Dev/Reviewer hoạt động thế nào?
+### C8. How does multi-agent Dev/Reviewer work?
 
-Bạn mở 2 tab AI (vd ChatGPT + Claude), set 1 tab là Dev, 1 tab là Reviewer. Dev code xong → gửi payload `switch` → tool tự chuyển tab sang Reviewer + inject message. Reviewer review → gửi ngược lại Dev. Loop tự động. Chi tiết xem `docs/features-multi-agent.md`.
+You open 2 AI tabs (e.g. ChatGPT + Claude), set 1 tab as Dev, 1 as Reviewer. Dev finishes coding → sends a `switch` payload → the tool auto-switches to the Reviewer tab + injects the message. Reviewer reviews → sends back to Dev. The loop is automatic. See `docs/features-multi-agent.md` for details.
 
-### C9. Tôi dùng nhiều AI cùng lúc được không?
+### C9. Can I use multiple AIs at once?
 
-Được. Mở nhiều tab, mỗi tab 1 AI, tool detect payload từ tab đang active (pinned). Bạn có thể chuyển qua lại giữa các AI mà không mất workflow.
+Yes. Open multiple tabs, each with a different AI, the tool detects payloads from the active (pinned) tab. You can switch between AIs without losing the workflow.
 
-### C10. Tool có dùng được với AI local (Ollama, LM Studio) không?
+### C10. Does the tool work with local AI (Ollama, LM Studio)?
 
-Hiện chỉ hỗ trợ AI web. Local AI cần adapter riêng — roadmap tương lai nếu đủ nhu cầu.
+Currently only web AI is supported. Local AI needs its own adapter — future roadmap if there's enough demand.
 
 ---
 
-## D. Về vận hành & support
+## D. Operations & support
 
-### D1. Setup có khó không?
+### D1. Is setup difficult?
 
-Có setup script 1 lệnh: `bash setup.sh` — tự tạo Python env, cài deps, tạo wrapper. Video hướng dẫn 3 phút có timestamp từng bước.
+There's a one-command setup script: `bash setup.sh` — auto-creates the Python env, installs deps, creates wrappers. There's a 3-minute tutorial video with timestamps for each step.
 
-### D2. Tôi gặp lỗi thì hỏi ai?
+### D2. Who do I ask when I hit an error?
 
-- Free: cộng đồng (Discord/GitHub Issues).
-- Pro: email support (trong 1 năm đầu) hoặc Discord priority channel.
+- Free: community (Discord/GitHub Issues).
+- Pro: email support (during the first year) or priority Discord channel.
 - Maintenance: priority support.
 
-### D3. Có Discord/Telegram không?
+### D3. Is there a Discord/Telegram?
 
-Có. Link trong landing page + README. Free user vào chung, Pro user có channel riêng.
+Yes. Links in the landing page + README. Free users join together, Pro users have a private channel.
 
-### D4. Bao lâu có update mới?
+### D4. How often are updates released?
 
-Minor update (bug fix, adapter fix): 2–4 tuần/lần khi cần. Major update (tính năng lớn): 6–12 tháng.
+Minor updates (bug fixes, adapter fixes): every 2–4 weeks as needed. Major updates (big features): 6–12 months.
 
-### D5. Tôi mua Pro rồi, được dùng bao nhiêu máy?
+### D5. I bought Pro, how many machines can I use it on?
 
-License key cá nhân — dùng trên các máy của bạn (laptop + desktop OK). Không share cho người khác.
+Personal license key — usable on your machines (laptop + desktop OK). Don't share with others.
 
-### D6. Nếu tôi mất license key?
+### D6. What if I lose my license key?
 
-Liên hệ email support kèm proof of purchase → cấp lại.
-
----
-
-## E. Về open source
-
-### E1. Cái gì open source, cái gì không?
-
-- **Open source (MIT):** `watchctx.py`, `runctx/` (watcher, bridge, handlers), extension cơ bản (tab Flow/Stats/Settings + automation flow).
-- **Đóng (Pro):** tab Project/Terminal/Skills, multi-agent Dev↔Reviewer, tất cả adapter ngoài ChatGPT/Claude, prompt skills, diff preview.
-- Chi tiết ranh giới xem `pricing-strategy.md` §5.3.
-
-### E2. Tôi có thể fork và bán lại không?
-
-**License core: MIT** (đã chốt cho v1.0).
-
-- **Được phép:** fork, sửa, dùng thương mại, nhúng vào sản phẩm khác, phân phối lại — miễn giữ copyright notice gốc.
-- **Không được phép:** dùng tên "Sonsery Flow" cho bản fork của bạn (trademark), bán lại **extension Pro** (phần đóng) như sản phẩm của mình.
-- **Phần Pro (extension UI đầy đủ):** proprietary, không open source. Bạn có thể viết UI riêng dựa trên core MIT — hoàn toàn hợp pháp.
-
-**Vì sao MIT thay vì Apache 2.0?** MIT đơn giản hơn, phù hợp cho tool nhỏ; Apache 2.0 thêm patent grant nhưng không cần thiết ở scale này. Nếu cộng đồng yêu cầu, có thể chuyển sang Apache 2.0 ở v2.0 (tương thích ngược).
-
-### E3. Tôi có thể contribute không?
-
-Có. Pull request cho core (`watchctx.py` + `runctx/`) được welcome. Adapter mới cũng nhận nếu chất lượng tốt.
+Contact support email with proof of purchase → reissued.
 
 ---
 
-## F. Câu hỏi khó / phản đối (objection handling)
+## E. About open source
 
-### F1. "Sao tôi không dùng thẳng API ChatGPT rồi tự build?"
+### E1. What's open source, what isn't?
 
-Bạn có thể. Nhưng: (1) API tốn tiền theo token, (2) bạn phải tự viết bridge + UI + adapter cho từng AI, (3) phải tự maintain khi AI đổi. Sonsery Flow làm sẵn hết, $39 one-time rẻ hơn nhiều giờ code.
+- **Open source (MIT):** `watchctx.py`, `runctx/` (watcher, bridge, handlers), basic extension (Flow/Stats/Settings tabs + automation flow).
+- **Closed (Pro):** Project/Terminal/Skills tabs, multi-agent Dev↔Reviewer, all adapters except ChatGPT/Claude, prompt skills, diff preview.
+- For the boundary details see `pricing-strategy.md` §5.3.
 
-### F2. "Tool này có bị AI web phát hiện và ban không?"
+### E2. Can I fork and resell?
 
-Tool chạy như extension bình thường, không inject gì lạ vào trang AI. Rủi ro thấp, nhưng không bằng 0 — dùng có trách nhiệm.
+**Core license: MIT** (locked for v1.0).
 
-### F3. "$39 có đắt không?"
+- **Allowed:** fork, modify, commercial use, embed in other products, redistribute — as long as you keep the original copyright notice.
+- **Not allowed:** use the name "Sonsery Flow" for your fork (trademark), resell the **Pro extension** (closed part) as your own product.
+- **Pro part (full extension UI):** proprietary, not open source. You can write your own UI on top of the MIT core — completely legal.
 
-**ROI cụ thể:**
+**Why MIT instead of Apache 2.0?** MIT is simpler, suited to a small tool; Apache 2.0 adds a patent grant but isn't necessary at this scale. If the community requests it, we can switch to Apache 2.0 in v2.0 (backward compatible).
 
-- **So với Cursor:** $20/tháng × 12 = $240/năm. $39 one-time = **tiết kiệm $201 năm đầu**, $240/năm tiếp theo.
-- **So với thời gian của bạn:** nếu bạn tính lương $15/giờ (mức junior VN), $39 ≈ **2.6 giờ làm việc**. Nếu tool tiết kiệm 10 phút/ngày → **hoà vốn sau 16 ngày**.
-- **So với tự build:** bridge + adapter cho 2 AI + UI cơ bản ≈ 40–60 giờ code. Ở mức $15/giờ = $600–900. $39 = **1/15 chi phí**.
-- **So với API:** dùng API ChatGPT 4o cho 1000 request/ngày ≈ $10–30/tháng. Free web AI = $0.
+### E3. Can I contribute?
 
-Nếu bạn thấy Free đủ dùng → không cần mua, không sao cả. Đây là upgrade tự nguyện, không phải bắt buộc.
-
-### F4. "Nếu tool bị abandon thì sao?"
-
-Core là open source → cộng đồng có thể fork và tiếp tục. Bạn không bị lock-in.
-
-### F5. "Sao không làm SaaS cho dễ dùng?"
-
-Vì self-host rẻ hơn cho user (không trả server cost hàng tháng) và an toàn hơn cho code (không rời máy). SaaS là roadmap xa nếu đủ nhu cầu.
+Yes. Pull requests for the core (`watchctx.py` + `runctx/`) are welcome. New adapters are also accepted if quality is good.
 
 ---
 
-## G. Câu hỏi sau khi mua (support scenario)
+## F. Hard questions / objections (objection handling)
 
-### G1. Tôi cài Pro rồi nhưng tab Project không hiện
+### F1. "Why not use the ChatGPT API directly and build it myself?"
 
-Kiểm tra: (1) license key đã activate chưa, (2) extension đã reload chưa (`chrome://extensions/` → Reload), (3) bridge đang chạy chưa (`./run`). Nếu vẫn lỗi → gửi log Terminal tab cho support.
+You can. But: (1) API costs per token, (2) you have to write the bridge + UI + adapters for each AI yourself, (3) you have to maintain it when AI changes. Sonsery Flow does it all for you, $39 one-time is far cheaper than many hours of coding.
 
-### G2. Adapter DeepSeek không detect payload
+### F2. "Will web AI detect and ban this tool?"
 
-Có thể DeepSeek đổi DOM. Báo qua email/Discord kèm screenshot. Mình fix trong bản update kế tiếp (miễn phí trong 1 năm đầu).
+The tool runs as a normal extension, doesn't inject anything weird into the AI page. Low risk, but not zero — use responsibly.
 
-### G3. Tôi muốn chuyển license sang máy mới
+### F3. "Is $39 expensive?"
 
-Deactivate máy cũ (trong Settings), activate máy mới. Nếu không deactivate được → liên hệ support.
+**Concrete ROI:**
 
-### G4. Tôi muốn dùng Pro trên nhiều máy / cho team
+- **vs Cursor:** $20/month × 12 = $240/year. $39 one-time = **save $201 the first year**, $240/year afterward.
+- **vs your time:** if you value your time at $15/hour (junior VN rate), $39 ≈ **2.6 hours of work**. If the tool saves 10 minutes/day → **break-even after 16 days**.
+- **vs building it yourself:** bridge + adapter for 2 AIs + basic UI ≈ 40–60 hours of coding. At $15/hour = $600–900. $39 = **1/15 the cost**.
+- **vs API:** using the ChatGPT 4o API for 1000 requests/day ≈ $10–30/month. Free web AI = $0.
 
-**Cá nhân (mặc định):** 1 license Pro dùng được trên **tối đa 3 máy của bạn** (laptop + desktop + máy phụ). Deactivate máy cũ trước khi activate máy mới nếu vượt 3.
+If you find Free sufficient → no need to buy, no problem. This is a voluntary upgrade, not mandatory.
 
-**Team (từ 3 người trở lên):** hiện **chưa có gói team chính thức**. Liên hệ email support kèm số lượng + nhu cầu → mình cấp license team với giá thương lượng (dự kiến $99/máy one-time cho team ≥3, hoặc license site $299). Sẽ có gói team chính thức trong roadmap.
+### F4. "What if the tool is abandoned?"
 
-**Miễn phí chuyển máy:** không giới hạn số lần deactivate/activate, miễn không share key cho người ngoài.
+The core is open source → the community can fork and continue. You're not locked in.
+
+### F5. "Why not make it SaaS for easier use?"
+
+Because self-host is cheaper for users (no monthly server cost) and safer for code (never leaves the machine). SaaS is a future roadmap item if there's enough demand.
 
 ---
 
-## H. Ghi chú nội bộ
+## G. Post-purchase questions (support scenario)
 
-- FAQ này sẽ được rút gọn thành 10–15 câu cho landing page.
-- Các câu F1–F5 là **objection handling** — dùng trong sales copy + demo video.
-- Câu hỏi mới phát sinh sau khi bán → append vào mục G.
-- Link chéo: `free-edition.md` (nguồn sự thật cho Free) + `pricing-strategy.md` §5 cho ranh giới Free/Pro; `features-multi-agent.md` cho câu C8.
+### G1. I installed Pro but the Project tab doesn't show
+
+Check: (1) is the license key activated, (2) has the extension been reloaded (`chrome://extensions/` → Reload), (3) is the bridge running (`./run`). If it still fails → send the Terminal tab log to support.
+
+### G2. DeepSeek adapter doesn't detect payload
+
+DeepSeek may have changed its DOM. Report via email/Discord with a screenshot. We'll fix in the next update (free during the first year).
+
+### G3. I want to move my license to a new machine
+
+Deactivate the old machine (in Settings), activate the new one. If you can't deactivate → contact support.
+
+### G4. I want to use Pro on many machines / for a team
+
+**Personal (default):** 1 Pro license usable on **up to 3 of your machines** (laptop + desktop + backup). Deactivate the old machine before activating a new one if you exceed 3.
+
+**Team (3+ people):** currently **no official team plan**. Contact support email with the count + needs → we'll issue a team license at a negotiated price (expected $99/machine one-time for teams ≥3, or a site license $299). An official team plan will be in the roadmap.
+
+**Free machine transfers:** unlimited deactivate/activate, as long as you don't share the key with outsiders.
+
+---
+
+## H. Internal notes
+
+- This FAQ will be trimmed to 10–15 questions for the landing page.
+- Questions F1–F5 are **objection handling** — used in sales copy + demo videos.
+- New questions arising after purchase → append to section G.
+- Cross links: `free-edition.md` (source of truth for Free) + `pricing-strategy.md` §5 for the Free/Pro boundary; `features-multi-agent.md` for question C8.

@@ -1,10 +1,10 @@
-# UI — Tab Settings
+# UI — Settings tab
 
-> Settings theo nhóm, dùng select native style hoá. Bỏ emoji trong label option.
+> Settings grouped by category, using styled native selects. Drop emojis in option labels.
 
 ---
 
-## 1. Cấu trúc nhóm
+## 1. Group structure
 
 ```
 ┌──────────────────────────────────────────┐
@@ -22,49 +22,49 @@
 └──────────────────────────────────────────┘
 ```
 
-- Mỗi nhóm: section header uppercase `--fs-xs` `--text-mute`, cách nhau `--sp-4` bằng border-top.
-- Mỗi row: label (trái) + control (phải), `align-items: center`, gap `--sp-3`.
-- Sub text dưới label: `--fs-xs` `--text-mute` (giữ nếu cần, có thể bỏ để gọn).
+- Each group: `--fs-xs` `--text-mute` uppercase section header, separated by `--sp-4` with a border-top.
+- Each row: label (left) + control (right), `align-items: center`, gap `--sp-3`.
+- Sub text under label: `--fs-xs` `--text-mute` (keep if needed, can be dropped for compactness).
 
 ---
 
-## 2. Component
+## 2. Components
 
 ### 2.1 Switch `#showToasts`
 
-- Như switch Automation (track 34×20, thumb 16, ON `--accent`).
-- Không glow.
+- Like the Automation switch (track 34×20, thumb 16, ON `--accent`).
+- No glow.
 
-### 2.2 Select (5 cái)
+### 2.2 Select (5 of them)
 
-- Style chung:
-  - Nền `--bg-2`, border `--border`, radius `--r-md`.
-  - Padding 6px 10px, `--fs-sm`, text `--text`.
-  - Focus: ring `--accent`.
+- Shared style:
+  - `--bg-2` background, `--border` border, `--r-md` radius.
+  - Padding 6px 10px, `--fs-sm`, `--text` text.
+  - Focus: `--accent` ring.
   - `appearance: none` + custom arrow SVG (mono, `--text-mute`).
 - `#speedModeSelect`:
-  - Option label mới: `Slow` / `Normal` / `Fast` — **bỏ emoji 🐢⚡🚀**.
-  - Value giữ: `slow` / `normal` / `fast`.
-- `#shellSelect`: label `Auto-detect` / `Bash` / `Zsh` / `PowerShell` / `Cmd` / `Git Bash` — bỏ emoji 🔍.
+  - New option labels: `Slow` / `Normal` / `Fast` — **drop emojis 🐢⚡🚀**.
+  - Values unchanged: `slow` / `normal` / `fast`.
+- `#shellSelect`: labels `Auto-detect` / `Bash` / `Zsh` / `PowerShell` / `Cmd` / `Git Bash` — drop 🔍.
 - `#techStackSelect`: `Auto` / `Node` / `React` / `Vue` / `Angular` / `Python` / `.NET` / `Go` / `Rust` / `Java` / `PHP` / `Ruby` / `Other`.
 - `#pmSelect`: `Auto` / `npm` / `pnpm` / `yarn` / `pip` / `poetry` / `pipenv` / `.NET` / `Go` / `Cargo` / `Gradle` / `Maven` / `Composer` / `Bundler` / `Other`.
-- `#maxResponseLength`: `Unlimited` (value `0`) / `300` / `600` / `1000` — bỏ emoji ♾️.
+- `#maxResponseLength`: `Unlimited` (value `0`) / `300` / `600` / `1000` — drop ♾️.
 
-> ⚠️ **Value giữ nguyên tuyệt đối.** Chỉ đổi text hiển thị (bỏ emoji, chuẩn hoá hoa/thường).
-
----
-
-## 3. Ràng buộc giữ nguyên
-
-- ID: `showToasts`, `speedModeSelect`, `shellSelect`, `techStackSelect`, `pmSelect`, `maxResponseLength`.
-- Option value khớp map trong `settings.js` và `background.js`.
-- Auto-save on `change` — **không đổi** sang nút Save.
-- `envSettings` shape giữ nguyên; `buildEnvironmentContext()` không đổi.
+> ⚠️ **Values stay absolutely unchanged.** Only change display text (drop emojis, normalize case).
 
 ---
 
-## 4. Ghi chú thẩm mỹ
+## 3. Preserved constraints
 
-- Settings là nơi dễ "lỏ" nhất — nên **ít màu nhất**: chỉ switch dùng accent khi ON, select trung tính hoàn toàn.
-- Khoảng cách dọc giữa các nhóm nên rộng (`--sp-5`) để không bí.
-- Không dùng border trái màu, không dùng icon màu.
+- IDs: `showToasts`, `speedModeSelect`, `shellSelect`, `techStackSelect`, `pmSelect`, `maxResponseLength`.
+- Option values match the map in `settings.js` and `background.js`.
+- Auto-save on `change` — **don't change** to a Save button.
+- `envSettings` shape unchanged; `buildEnvironmentContext()` unchanged.
+
+---
+
+## 4. Aesthetic note
+
+- Settings is the easiest place to "look cheap" — use the **fewest colors**: only the switch uses accent when ON, selects are fully neutral.
+- Vertical spacing between groups should be generous (`--sp-5`) to avoid a cramped look.
+- No colored left borders, no colored icons.

@@ -1,37 +1,37 @@
-# 6. Workflow — cập nhật code chung & verify Community
+# 6. Workflow — update shared code & verify Community
 
-> **Cụm tài liệu:** `split-*`. File này mô tả workflow hằng ngày khi có cập nhật
-> code chung giữa Pro (`sonsery-flow`) và Community (`sonsery-flow-community`).
+> **Doc series:** `split-*`. This file describes the daily workflow when there's an update
+> to shared code between Pro (`sonsery-flow`) and Community (`sonsery-flow-community`).
 >
-> Đọc `split-0-overview.md` trước để hiểu bối cảnh.
+> Read `split-0-overview.md` first for context.
 
 ---
 
-## Khi nào dùng
+## When to use
 
-Khi sửa code **thuộc Community** ở Pro repo (backend Python, adapter
-chatgpt/claude/gemini/deepseek/fallback, popup Community, services, transports,
-utils, tests...) và cần đẩy sang Community repo.
+When editing **Community** code in the Pro repo (backend Python, adapter
+chatgpt/claude/gemini/deepseek/fallback, Community popup, services, transports,
+utils, tests...) and needing to push it to the Community repo.
 
 ---
 
 ## Workflow
 
-### 1. Fix ở Pro repo (chưa commit)
+### 1. Fix in the Pro repo (not yet committed)
 
-Sửa code + test ở Pro repo. Đây là nguồn sự thật duy nhất.
-**Chưa commit** — để nguyên working tree cho bước sync.
+Edit code + test in the Pro repo. This is the single source of truth.
+**Don't commit yet** — leave the working tree as-is for the sync step.
 
-### 2. Chạy split/sync sang Community
+### 2. Run split/sync to Community
 
 ```bash
 pnpm sync:community ../sonsery-flow-community
 ```
 
-Script sẽ rebuild Community tree từ Pro working tree (strip code Pro), rsync
-đè sang Community repo. Nhờ vậy Community nhận đúng bản Pro đang sửa dở.
+The script rebuilds the Community tree from the Pro working tree (strip Pro code), rsyncs
+over the Community repo. This way Community gets exactly the in-progress Pro edits.
 
-### 3. Qua Community repo — check changes
+### 3. In the Community repo — check changes
 
 ```bash
 cd ../sonsery-flow-community
@@ -39,54 +39,53 @@ git status --short
 git diff
 ```
 
-Đọc kỹ từng file thay đổi, đảm bảo:
+Read every changed file carefully, ensure:
 
-- File thay đổi **đúng như mong đợi** (chỉ file Community liên quan fix).
-- Không có file/dòng nào của Pro lọt vào (analytics, tools, mention,
-  adapters pro, license, mobile, diff-preview, terminal, skills...).
-- Nội dung sau strip đọc hợp lý, không vỡ cú pháp.
+- The changed files are **exactly as expected** (only Community files related to the fix).
+- No Pro file/line leaked in (analytics, tools, mention,
+  pro adapters, license, mobile, diff-preview, terminal, skills...).
+- The post-strip content reads sensibly, no syntax breakage.
 
-### 4. Chạy check ở Community repo
+### 4. Run the check in the Community repo
 
 ```bash
 pnpm check
 ```
 
-Pass hết (ruff, pytest, basedpyright, eslint, prettier, vitest) mới coi là xong.
+Everything passes (ruff, pytest, basedpyright, eslint, prettier, vitest) before considering done.
 
-### 5. Community OK → commit cả 2 repo
+### 5. Community OK → commit both repos
 
-Chỉ khi Community pass hết mới commit:
+Only commit when Community fully passes:
 
 ```bash
-# Ở Community repo
+# In the Community repo
 cd ../sonsery-flow-community
 git add -A
 git commit -m "..."
 
-# Ở Pro repo
+# In the Pro repo
 cd ../sonsery-flow
 git add -A
 git commit -m "..."
 ```
 
-Commit Pro **sau cùng** — để nếu Community fail thì sửa ở Pro rồi sync lại,
-không bị commit dở.
+Commit Pro **last** — so if Community fails, you can fix in Pro and re-sync, without a half-commit.
 
-### 6. Báo cáo
+### 6. Report
 
-Báo cáo lại: file nào đã đổi ở cả 2 repo, check pass chưa, có gì bất thường không.
+Report back: which files changed in both repos, whether checks passed, anything unusual.
 
 ---
 
-## Lưu ý
+## Notes
 
-- **Không sửa trực tiếp Community repo.** `sync-community.sh` dùng
-  `rsync --delete` → mọi fix tay sẽ bị ghi đè lần sync sau. Fix ở Pro rồi sync lại.
-- **Commit Pro sau cùng.** Chỉ commit Pro khi Community đã verify xong.
-- **Community = Pro trừ Pro files.** File chung phải giống hệt Pro (trừ block Pro
-  đã strip có chủ đích: `bridge.py`, `constants.py`, `manifest.json`, `popup.html`,
+- **Don't edit the Community repo directly.** `sync-community.sh` uses
+  `rsync --delete` → every manual fix will be overwritten at the next sync. Fix in Pro then re-sync.
+- **Commit Pro last.** Only commit Pro when Community is verified.
+- **Community = Pro minus Pro files.** Shared files must be identical to Pro (except for Pro blocks
+  stripped deliberately: `bridge.py`, `constants.py`, `manifest.json`, `popup.html`,
   `background.js`, `payload-detector.js`, `payload-watcher.js`, `rpc-client.js`,
   `actions*.js`, `content.js`, `adapters/gemini.js`, `adapters/deepseek.js`).
-- **Warning unused-var sau strip** là dấu vết cần dọn — fix ở Pro repo, không
-  sửa Community.
+- **Unused-var warnings after strip** are traces to clean up — fix in the Pro repo, not
+  by editing Community.

@@ -1,76 +1,76 @@
 # Scripts
 
-## `about.py` — Thong tin tool
+## `about.py` — Tool info
 
-In ra thong tin co ban cua tool: ten, version, mo ta, project root, va
-**duong dan tuyet doi cua extension** (copy vao `chrome://extensions/` ->
-Load unpacked), danh sach port HTTP bridge, va cac lenh co san.
+Prints basic information about the tool: name, version, description, project root, and
+the **absolute path of the extension** (copy into `chrome://extensions/` ->
+Load unpacked), the list of HTTP bridge ports, and the available commands.
 
 ```bash
 python3 scripts/about.py
 pnpm about
-./run --about     # hoac ./run -a
+./run --about     # or ./run -a
 ```
 
 ## Setup scripts
 
-Hai script setup cho 2 doi tuong khac nhau:
+Two setup scripts for 2 different audiences:
 
 ## `setup.py` — End-user setup
 
-Cai dat de **chay tool**:
-- Tao `venv/`
-- Cai runtime deps tu `requirements.txt` (pyyaml, requests)
-- Tao wrapper `run` / `sync` / `run-mobile` o project root
-- In **huong dan tu cau hinh alias** `watchctx` / `watchctx-sync` / `watchmobile`
-  (setup KHONG tu ghi vao rc file hay tao shim/pointer — user tu chon cach
-  cau hinh phu hop)
-- In huong dan Chrome extension
+Installs to **run the tool**:
+- Create `venv/`
+- Install runtime deps from `requirements.txt` (pyyaml, requests)
+- Create the `run` / `sync` / `run-mobile` wrappers at the project root
+- Print **instructions to configure the alias yourself** `watchctx` / `watchctx-sync` / `watchmobile`
+  (setup does NOT write to the rc file or create shims/pointers — the user chooses how
+  to configure it)
+- Print Chrome extension instructions
 
 ```bash
 python3 scripts/setup.py
 ```
 
-Sau do:
+Then:
 ```bash
-./run          # Chay watchctx (clipboard watcher + HTTP bridge)
-./sync         # Dong bo prompts vao extension
+./run          # Run watchctx (clipboard watcher + HTTP bridge)
+./sync         # Sync prompts into the extension
 ./run-mobile   # Mobile remote server
 ```
 
-Xem huong dan alias chi tiet trong `README.md` (section "Alias (tuỳ chọn)")
-va cac file mau trong `examples/`.
+See detailed alias instructions in `README.md` (section "Aliases (optional)")
+and the example files in `examples/`.
 
 ## `setup-dev.sh` — Dev setup
 
-Cai dat de **dev/test/lint**:
-- Tao `.venv-test/`
-- Cai day du dev deps tu `requirements-dev.txt` (pytest, ruff, basedpyright, pyyaml, requests)
+Installs to **dev/test/lint**:
+- Create `.venv-test/`
+- Install all dev deps from `requirements-dev.txt` (pytest, ruff, basedpyright, pyyaml, requests)
 
 ```bash
-pnpm setup:dev        # hoac
+pnpm setup:dev        # or
 bash scripts/setup-dev.sh
 ```
 
-**Mirror:** mac dinh dung Aliyun (nhanh hon PyPI goc o VN). Override bang env:
+**Mirror:** defaults to Aliyun (faster than the original PyPI in VN). Override with env:
 ```bash
-# Dung PyPI goc
+# Use the original PyPI
 PIP_INDEX_URL=https://pypi.org/simple/ bash scripts/setup-dev.sh
 
-# Tat mirror (tuong duong PyPI goc)
+# Turn off the mirror (equivalent to the original PyPI)
 PIP_INDEX_URL="" bash scripts/setup-dev.sh
 ```
 
-Sau do dung cac lenh trong `package.json`:
+Then use the commands in `package.json`:
 ```bash
 pnpm lint / pnpm format / pnpm typecheck / pnpm test / pnpm check
 ```
 
-## Khac biet
+## Differences
 
 | | `setup.py` | `setup-dev.sh` |
 |---|---|---|
-| Doi tuong | End-user | Dev |
+| Audience | End-user | Dev |
 | Venv | `venv/` | `.venv-test/` |
 | Deps | `requirements.txt` | `requirements-dev.txt` |
-| Wrapper `run`/`sync` | Co | Khong |
+| `run`/`sync` wrappers | Yes | No |

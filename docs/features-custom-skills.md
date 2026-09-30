@@ -1,42 +1,42 @@
-# Custom Skills — User tự định nghĩa skill
+# Custom Skills — Users define their own skills
 
-> Cho user thêm/sửa/xoá skill riêng, inject nhanh vào composer qua tab Skills + `@@<name>` trong mention. Ngày tạo: 2026-09-24 · Trạng thái: DESIGN (chưa code)
+> Let users add/edit/delete their own skills, quickly inject them into the composer via the Skills tab + `@@<name>` mention. Created: 2026-09-24 · Status: DESIGN (not coded yet)
 
 ---
 
-## 1. Vấn đề
+## 1. Problem
 
-Tab Skills hiện có 6 skill **hardcode** trong `runctx-extension/popup/skills.js`:
+The Skills tab currently has 6 skills **hard-coded** in `runctx-extension/popup/skills.js`:
 
 - `todo-task`, `dev-skill`, `reviewer-skill`, `payload-skill`, `e2e-crud-skill`, `e2e-switch-agents`.
 
-Content lấy từ biến global (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...) do `sync-prompts.py` bơm từ `prompts/*.txt`.
+Content comes from global variables (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...) injected by `sync-prompts.py` from `prompts/*.txt`.
 
-**Hệ quả:**
+**Consequences:**
 
-- Muốn thêm skill mới → phải sửa code `skills.js` + `sync-prompts.py` + `prompts/` → rebuild extension.
-- User không thể tự thêm prompt cá nhân (vd "quy ước code của team", "template PR description").
-- Không tái dùng được workflow đã refine.
-
----
-
-## 2. Mục tiêu
-
-1. **Cho user tự thêm skill** qua UI tab Skills (không cần đụng code).
-2. **Sửa / xoá / duplicate skill** dễ dàng.
-3. **Phân biệt rõ** skill built-in (không sửa được, có thể disable) vs skill user (sửa/xoá được).
-4. **Sync vào mention** — gõ `@@<skill-name>` chèn content, cùng cơ chế `@@prompt` hiện có.
-5. **Import / export** JSON để share giữa máy / với team.
+- Adding a new skill → must edit `skills.js` + `sync-prompts.py` + `prompts/` → rebuild extension.
+- Users can't add their own personal prompts (e.g. "team code conventions", "PR description template").
+- Can't reuse a refined workflow.
 
 ---
 
-## 3. Nguyên tắc thiết kế
+## 2. Goals
 
-1. **Backward compatible** — 6 skill built-in giữ nguyên, không mất.
-2. **Storage là single source** — user skill lưu trong `chrome.storage.local.customSkills` (array).
-3. **Additive** — thêm nút "+ New skill" và Edit/Delete trên item user; skill built-in không có nút Edit.
-4. **Không sync qua file** — dùng Chrome storage (extension đã có quyền). Không cần đụng `prompts/` folder.
-5. **ID ổn định** — user skill có `id: 'user:<slug>'`; slug từ label, dedup với built-in.
+1. **Let users add their own skill** via the Skills tab UI (no code changes).
+2. **Edit / delete / duplicate skills** easily.
+3. **Clearly distinguish** built-in skills (non-editable, can be disabled) vs user skills (editable/deletable).
+4. **Sync into mention** — typing `@@<skill-name>` inserts the content, using the same `@@prompt` mechanism.
+5. **Import / export** JSON to share between machines / with a team.
+
+---
+
+## 3. Design principles
+
+1. **Backward compatible** — the 6 built-in skills stay as-is, nothing lost.
+2. **Storage is the single source** — user skills stored in `chrome.storage.local.customSkills` (array).
+3. **Additive** — add a "+ New skill" button and Edit/Delete on user items; built-in skills have no Edit button.
+4. **No file sync** — use Chrome storage (the extension already has permission). No need to touch the `prompts/` folder.
+5. **Stable IDs** — user skills have `id: 'user:<slug>'`; slug from label, deduped against built-ins.
 
 ---
 
@@ -48,7 +48,7 @@ Content lấy từ biến global (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...)
   {
     "id": "user:team-conventions",
     "label": "Team Conventions",
-    "description": "Quy ước code của team X",
+    "description": "Code conventions of team X",
     "content": "# Team Conventions\n\n- ...",
     "source": "user",
     "createdAt": 1790208053903,
@@ -57,15 +57,15 @@ Content lấy từ biến global (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...)
 ]
 ```
 
-- `id`: luôn prefix `user:` để phân biệt với built-in.
-- `source`: `user` | `builtin` (builtin chỉ có trong code, không lưu storage).
-- `content`: markdown/text thuần, giới hạn 8KB (đồng bộ với mention file cap).
+- `id`: always prefixed with `user:` to distinguish from built-ins.
+- `source`: `user` | `builtin` (builtin only exists in code, not stored).
+- `content`: plain markdown/text, capped at 8KB (consistent with the mention file cap).
 
 ---
 
-## 5. UI — Tab Skills mở rộng
+## 5. UI — Extended Skills tab
 
-### 5.1 Layout mới
+### 5.1 New layout
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -80,8 +80,8 @@ Content lấy từ biến global (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...)
 │ └──────────────────────────────────────────┘ │
 │                                              │
 │ ┌─ My Skills ──────────────────────────────┐ │
-│ │ Team Conventions          INJECT →  ✎  ✕ │ │  ← có edit/delete
-│ │ Quy ước code của team X                  │ │
+│ │ Team Conventions          INJECT →  ✎  ✕ │ │  ← has edit/delete
+│ │ Code conventions of team X               │ │
 │ │                                          │ │
 │ │ (No custom skills yet)                   │ │  ← empty state
 │ └──────────────────────────────────────────┘ │
@@ -90,114 +90,114 @@ Content lấy từ biến global (`TODO_TASK_CONTENT`, `DEV_SKILL_CONTENT`, ...)
 └──────────────────────────────────────────────┘
 ```
 
-### 5.2 Chi tiết
+### 5.2 Details
 
-- Section `Built-in`: list cũ, không có nút Edit/Delete.
-- Section `My Skills`: list user skill, mỗi item hover hiện 2 nút icon `✎` (edit) + `✕` (delete).
-- Nút `[+ New skill]` → mở editor.
-- Editor = inline panel hoặc modal:
-  - Input: Label (max 40 char).
-  - Input: Description (max 120 char).
-  - Textarea: Content (max 8KB, đếm ký tự).
-  - Preview: render markdown đơn giản.
-  - Nút Save / Cancel.
-- Delete: confirm 2 bước inline ("Delete 'Team Conventions'? [Cancel] [Delete]").
-- Import JSON: chọn file → validate schema → merge (dedup theo id, hỏi overwrite nếu trùng).
+- `Built-in` section: the old list, no Edit/Delete buttons.
+- `My Skills` section: user skill list, each item shows 2 icon buttons on hover `✎` (edit) + `✕` (delete).
+- `[+ New skill]` button → opens the editor.
+- Editor = inline panel or modal:
+  - Input: Label (max 40 chars).
+  - Input: Description (max 120 chars).
+  - Textarea: Content (max 8KB, char counter).
+  - Preview: simple markdown rendering.
+  - Save / Cancel button.
+- Delete: 2-step inline confirmation ("Delete 'Team Conventions'? [Cancel] [Delete]").
+- Import JSON: choose file → validate schema → merge (dedup by id, ask to overwrite if duplicated).
 - Export JSON: download `sonsery-custom-skills-<date>.json`.
 
 ### 5.3 Style
 
-- Tuân theo `ui-3-skills.md` (row list, `.skill-item`).
-- Nút icon: 24×24, ghost, hover `--bg-3`.
-- Editor: card `--bg-2`, border `--border`, radius `--r-md`, padding `--sp-3`.
-- Tái dùng `.action-btn` cho Save/Cancel/Import/Export.
+- Follows `ui-3-skills.md` (row list, `.skill-item`).
+- Icon button: 24×24, ghost, hover `--bg-3`.
+- Editor: `--bg-2` card, `--border` border, `--r-md` radius, `--sp-3` padding.
+- Reuse `.action-btn` for Save/Cancel/Import/Export.
 
 ---
 
-## 6. Tích hợp với mention `@@`
+## 6. Integration with the `@@` mention
 
-Đã có cơ chế `@@prompt` (đọc `prompts/*.txt`). Mở rộng:
+The `@@prompt` mechanism already exists (reads `prompts/*.txt`). Extension:
 
-- `MentionPromptIndex` load thêm user skill từ `chrome.storage.local.customSkills`.
-- Item hiển thị trong dropdown khi gõ `@@`: gộp built-in prompt + user skill, phân nhóm "Prompts" / "My Skills".
-- Khi chọn:
+- `MentionPromptIndex` also loads user skills from `chrome.storage.local.customSkills`.
+- Items shown in the dropdown when typing `@@`: combines built-in prompts + user skills, grouped as "Prompts" / "My Skills".
+- When selected:
   - Built-in `@@dev` → RPC `read` file `prompts/dev.txt`.
-  - User skill `@@team-conventions` → đọc trực tiếp từ storage (không RPC).
-- Không bọc fence, chèn raw (giống `@@prompt`).
+  - User skill `@@team-conventions` → reads directly from storage (no RPC).
+- No fence wrapping, insert raw (same as `@@prompt`).
 
 ---
 
-## 7. Bất biến
+## 7. Invariants
 
-- Skill built-in luôn tồn tại, không xoá được, chỉ có thể ẩn (setting `hiddenSkills` optional — Phase 2).
-- Content không được rỗng (validate khi save).
-- Label phải unique trong scope user (không so với built-in để tránh confusion; nhưng khi hiển thị ghi rõ "(user)" nếu trùng label built-in).
-- Import không overwrite built-in.
-- Storage cap: max 50 user skill, tổng content ≤ 500KB (tránh phình storage).
-- `chrome.storage.local` sync giữa các tab cùng máy — không sync giữa máy (đó là scope Pro cloud sync, chưa làm).
+- Built-in skills always exist, can't be deleted, only hidden (setting `hiddenSkills` optional — Phase 2).
+- Content must not be empty (validate on save).
+- Label must be unique within the user scope (not compared against built-ins to avoid confusion; but when displayed, mark "(user)" if the label duplicates a built-in).
+- Import doesn't overwrite built-ins.
+- Storage cap: max 50 user skills, total content ≤ 500KB (avoid storage bloat).
+- `chrome.storage.local` syncs across tabs on the same machine — not across machines (that's the Pro cloud sync scope, not done yet).
 
 ---
 
-## 8. File sẽ chạm
+## 8. Files to touch
 
-| File | Thay đổi |
+| File | Change |
 |---|---|
-| `runctx-extension/popup/skills.js` | Load built-in + user; render section; handler Edit/Delete/New |
-| `runctx-extension/popup/skills.css` | Style section + icon buttons + editor |
-| `runctx-extension/popup/skill-editor.js` | **Mới** — modal/panel editor + validate |
-| `runctx-extension/popup/skills-io.js` | **Mới** — import/export JSON |
-| `runctx-extension/popup.html` | Thêm `<script>` cho 2 file mới + section header |
-| `runctx-extension/mention/core.js` | `MentionPromptIndex` load user skill |
-| `runctx-extension/manifest.json` | (không đổi nếu không dùng web_accessible) |
+| `runctx-extension/popup/skills.js` | Load built-in + user; render sections; handle Edit/Delete/New |
+| `runctx-extension/popup/skills.css` | Style sections + icon buttons + editor |
+| `runctx-extension/popup/skill-editor.js` | **New** — modal/panel editor + validate |
+| `runctx-extension/popup/skills-io.js` | **New** — import/export JSON |
+| `runctx-extension/popup.html` | Add `<script>` for the 2 new files + section header |
+| `runctx-extension/mention/core.js` | `MentionPromptIndex` loads user skills |
+| `runctx-extension/manifest.json` | (unchanged if web_accessible is not used) |
 
 ---
 
 ## 9. Test plan
 
 **UI:**
-- New skill → save → item xuất hiện trong "My Skills" → click inject đúng content.
-- Edit skill → content cũ giữ, content mới inject được.
-- Delete → confirm → item biến mất + xoá storage.
-- Import file hợp lệ → merge đúng.
-- Import file trùng id → hỏi overwrite.
-- Import file sai schema → toast error, không crash.
-- Export → download đúng format, import lại được.
+- New skill → save → item appears in "My Skills" → click injects the correct content.
+- Edit skill → old content preserved, new content injected.
+- Delete → confirm → item disappears + storage cleared.
+- Import valid file → merge correctly.
+- Import duplicate id → ask to overwrite.
+- Import invalid schema → toast error, doesn't crash.
+- Export → downloads correct format, re-importable.
 
 **Mention:**
-- Gõ `@@team` → dropdown hiện user skill khớp.
-- Chọn → chèn raw content.
-- Xung đột label với built-in → hiện cả 2, ghi rõ "(user)".
+- Type `@@team` → dropdown shows the matching user skill.
+- Select → insert raw content.
+- Label conflict with built-in → show both, mark "(user)".
 
 **Storage:**
-- Reload extension → user skill còn nguyên.
-- Vượt cap 50 skill → toast warn, không save.
-- Content > 8KB → reject khi save.
+- Reload extension → user skills intact.
+- Exceed 50-skill cap → toast warn, don't save.
+- Content > 8KB → reject on save.
 
 ---
 
-## 10. Việc cần làm
+## 10. To do
 
 - [ ] Data model + storage helper
-- [ ] UI section "My Skills" + editor
+- [ ] "My Skills" UI section + editor
 - [ ] Import/export
 - [ ] Sync mention index
 - [ ] Test + docs
 
 ---
 
-## 11. Không nằm trong scope (Phase 2+)
+## 11. Out of scope (Phase 2+)
 
-- Ẩn/hiện built-in skill.
+- Hide/show built-in skills.
 - Multi-user / team shared skill (cloud sync).
-- Version history skill.
-- Skill trigger tự động theo context (vd auto-inject khi mở file `.py`).
-- Template variable trong skill (`{{file}}`, `{{branch}}`).
+- Skill version history.
+- Automatic skill trigger by context (e.g. auto-inject when opening a `.py` file).
+- Template variables in skills (`{{file}}`, `{{branch}}`).
 
 ---
 
-## 12. Link chéo
+## 12. Cross links
 
-- `ui-3-skills.md` — UI tab Skills hiện tại.
+- `ui-3-skills.md` — current Skills tab UI.
 - `features-mention.md` §14 — `@@prompt` mechanism.
 - `prompts/*.txt` — built-in prompt source.
-- `sync-prompts.py` — build script (không đổi).
+- `sync-prompts.py` — build script (unchanged).

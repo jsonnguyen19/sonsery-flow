@@ -1,77 +1,77 @@
-# 4. Rules — tại sao tách được sạch
+# 4. Rules — why the split works cleanly
 
-> **Cụm tài liệu:** `split-*`. File này liệt kê các quy tắc kiến trúc mà
-> Pro repo phải tuân thủ để `split-community.sh` / `sync-community.sh`
-> hoạt động đúng.
+> **Doc series:** `split-*`. This file lists the architecture rules the
+> Pro repo must follow so `split-community.sh` / `sync-community.sh`
+> work correctly.
 >
-> Đọc `split-0-overview.md` trước để hiểu bối cảnh.
+> Read `split-0-overview.md` first for context.
 
 ---
 
-## Ghi chú kiến trúc
+## Architecture notes
 
-Để 2 script ở `split-3-workflow.md` hoạt động, repo Pro tuân thủ các quy tắc sau:
+For the 2 scripts in `split-3-workflow.md` to work, the Pro repo follows these rules:
 
-### 1. Mọi logic Pro nằm trong file riêng
+### 1. All Pro logic lives in separate files
 
-`background.js` (Community) không import subsystem Pro nào. Mọi module
-Pro (role/switch, license tương lai, mobile, analytics, chat-fetch) nằm ở
-file riêng và bị xoá hẳn khỏi Community build — script không phải strip
-`importScripts` khỏi `background.js` nữa (vì `background.js` ở Pro đã
-không còn dòng đó).
+`background.js` (Community) doesn't import any Pro subsystem. Every Pro module
+(role/switch, future license, mobile, analytics, chat-fetch) lives in
+separate files and is deleted entirely from the Community build — the script doesn't have to strip
+`importScripts` from `background.js` anymore (because `background.js` in Pro
+no longer has that line).
 
-### 2. `popup.html` (Community) chỉ reference file Pro qua `<link>`/`<script>` tag
+### 2. `popup.html` (Community) only references Pro files via `<link>`/`<script>` tags
 
-Không có code Pro inline trong HTML. `split-community.sh` xoá các tag đó
-(cả tab button Pro lẫn tab content Pro).
+No inline Pro code in the HTML. `split-community.sh` deletes those tags
+(both the Pro tab button and the Pro tab content).
 
-### 3. `manifest.json` (Pro) khai báo cả Pro host + adapter Pro
+### 3. `manifest.json` (Pro) declares both Pro hosts + Pro adapters
 
-Script lọc bỏ khi build Community — `pro_hosts`, `pro_js` set trong
+The script filters them out when building Community — `pro_hosts`, `pro_js` set in
 `split-community.sh`.
 
-### 4. Không có `#ifdef` / build-time macro
+### 4. No `#ifdef` / build-time macro
 
-Sự tách biệt Community/Pro được xử lý **hoàn toàn ở build time** bởi
-`scripts/split-community.sh`. Pro repo là bản Pro, chạy đầy đủ tính năng —
-**không có runtime plan gate**, không có `window.__RUNCTX_PLAN__`, không có
-`currentPlan` trong storage.
+The Community/Pro separation is handled **entirely at build time** by
+`scripts/split-community.sh`. The Pro repo is the Pro build, running all features —
+**no runtime plan gate**, no `window.__RUNCTX_PLAN__`, no
+`currentPlan` in storage.
 
-`popup/features.js` chỉ chứa `window.__RUNCTX_FLAGS__` — dev feature flags
-(vd `chatTab`) để unplug tạm một tính năng, độc lập với Community/Pro.
+`popup/features.js` only contains `window.__RUNCTX_FLAGS__` — dev feature flags
+(e.g. `chatTab`) to temporarily unplug a feature, independent of Community/Pro.
 
 ### 5. Feature flag ≠ plan gate
 
-Feature flag (`window.__RUNCTX_FLAGS__`) là công tắc dev-only, hardcode
-trong `popup/features.js`, không persist. Plan gate (Community/Pro) là
-ranh giới bản trả tiền — nhưng ranh giới đó được xử lý ở build time
-(split script), **không phải runtime**. Không dùng feature flag để gate
-plan, không dùng plan để gate feature flag.
+A feature flag (`window.__RUNCTX_FLAGS__`) is a dev-only switch, hard-coded
+in `popup/features.js`, not persisted. A plan gate (Community/Pro) is the
+paid-version boundary — but that boundary is handled at build time
+(split script), **not at runtime**. Don't use feature flags to gate
+plans, don't use plans to gate feature flags.
 
-### 6. Content script KHÔNG bị gate bởi bất cứ thứ gì
+### 6. Content script is NOT gated by anything
 
-Content script chạy trên tab AI (chatgpt.com, claude.ai, gemini.google.com,
-chat.deepseek.com, …) là automation core — nó không load bất kỳ UI flag
-nào. `adapters/index.js` phải expose toàn bộ adapter cho content script,
-không filter.
+The content script runs on AI tabs (chatgpt.com, claude.ai, gemini.google.com,
+chat.deepseek.com, …) as the automation core — it doesn't load any UI flag.
+`adapters/index.js` must expose all adapters to the content script,
+unfiltered.
 
-- Marker `window.__RUNCTX_IS_CONTENT_SCRIPT__ = true` được set bởi
-  **`content-marker.js`**, entry ĐẦU TIÊN của `content_scripts[0].js`
-  trong `manifest.json` — phải chạy trước mọi module khác để tránh race
-  khi adapter/watcher gọi `AdapterRegistry.getCurrentAdapter()` sớm.
-- Marker này vẫn hữu ích để phân biệt context (popup vs content script)
-  trong các đoạn code dùng chung, dù hiện tại không còn plan gate để bypass.
+- The marker `window.__RUNCTX_IS_CONTENT_SCRIPT__ = true` is set by
+  **`content-marker.js`**, the FIRST entry of `content_scripts[0].js`
+  in `manifest.json` — it must run before any other module to avoid a race
+  when an adapter/watcher calls `AdapterRegistry.getCurrentAdapter()` early.
+- This marker is still useful for distinguishing contexts (popup vs content script)
+  in shared code, even though there's no longer a plan gate to bypass.
 
-### 7. Split/sync script dùng regex whitespace-tolerant cho strip
+### 7. The split/sync script uses whitespace-tolerant regex for stripping
 
-Prettier reformat `popup.html` có thể đổi indent → exact-string marker sẽ
-miss. Regex phải dùng `[ \t]*` + `\s*` giữa các tag. Đồng thời khi strip
-section có depth-counter, `start` phải là `m.start()` của match bắt đầu
-bằng thẻ mở section-divider — KHÔNG dùng `src.rfind('<div', 0, idx + N)` vì
-có thể trỏ nhầm thẻ `<div` trong section liền trước.
+Prettier reformatting `popup.html` can change indentation → exact-string markers will
+miss. Regex must use `[ \t]*` + `\s*` between tags. Also, when stripping
+a section with a depth-counter, `start` must be the `m.start()` of the match beginning
+with the opening section-divider tag — do NOT use `src.rfind('<div', 0, idx + N)` because
+it can point to the wrong `<div` in the previous section.
 
 ---
 
-## Đọc tiếp
+## Read next
 
-→ `split-5-checklist.md` — checklist implement theo thứ tự.
+→ `split-5-checklist.md` — implementation checklist in order.

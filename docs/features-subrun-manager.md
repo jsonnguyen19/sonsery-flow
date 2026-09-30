@@ -1,94 +1,93 @@
-# Sub-run Manager — Thiết kế & Kế hoạch triển khai
+# Sub-run Manager — Design & Implementation Plan
 
-> Mục tiêu: quản lý các sub-process do tool `shell` sinh ra — xem đang chạy gì,
-> kill được từng cái, không để orphan khi watchctx tắt.
-> Ngày tạo: 2026-09-21 · Phiên bản: v0.7.0
+> Goal: manage sub-processes spawned by the `shell` tool — view what's running,
+> kill each one, don't leave orphans when watchctx shuts down.
+> Created: 2026-09-21 · Version: v0.7.0
 >
-> ✅ **TRẠNG THÁI THỰC TẾ (2026-09-24): ĐÃ IMPLEMENT.** Doc này ban đầu viết như
-> kế hoạch, nhưng code đã hoàn tất và đi trước doc. Grep xác nhận:
-> - `runctx/subruns.py` — registry + kill helpers (PID/PGID, `/proc` scan trên Linux)
+> ✅ **ACTUAL STATUS (2026-09-24): IMPLEMENTED.** This doc was originally written as
+> a plan, but the code is already complete and predates the doc. Grep confirms:
+> - `runctx/subruns.py` — registry + kill helpers (PID/PGID, `/proc` scan on Linux)
 > - `runctx/shell_runner.py::_spawn_kwargs` — `start_new_session=True` (POSIX)
 >   + `CREATE_NEW_PROCESS_GROUP` (Windows)
-> - `runctx/handlers.py::_run_one_shell` — register sub-run với `sub_id = '<payload_id>:<index>'`
-> - `runctx/bridge.py` — endpoint `GET /subruns` + `POST /subruns/kill`
-> - `runctx/watcher.py` — cleanup `subruns.cleanup_all()` trong `finally` +
->   `prune_stale()` khi start
-> - `runctx-extension/background.js` — handler `RUNCTX_BRIDGE_SUBRUNS` +
+> - `runctx/handlers.py::_run_one_shell` — registers a sub-run with `sub_id = '<payload_id>:<index>'`
+> - `runctx/bridge.py` — endpoints `GET /subruns` + `POST /subruns/kill`
+> - `runctx/watcher.py` — cleanup `subruns.cleanup_all()` in `finally` +
+>   `prune_stale()` on start
+> - `runctx-extension/background.js` — handlers `RUNCTX_BRIDGE_SUBRUNS` +
 >   `RUNCTX_BRIDGE_SUBRUNS_KILL`
-> - `runctx-extension/popup/terminal.js` — panel Sub-runs (poll, render,
->   kill, resize) — UI có empty state "No active sub-runs"
+> - `runctx-extension/popup/terminal.js` — Sub-runs panel (poll, render,
+>   kill, resize) — UI has an empty state "No active sub-runs"
 >
-> Các bước §8 dưới đây giữ lại làm reference lịch sử — coi như đã ✅ hết.
+> Steps §8 below are kept as a historical reference — treat them as all ✅.
 
 ---
 
-## 1. Vấn đề hiện tại
+## 1. Current problem
 
-Tool `shell` chạy command bằng `for-loop` tuần tự trong `runctx/handlers.py`.
-Mỗi command spawn qua `_run_popen` trong `runctx/shell_runner.py` — **không**
-tạo process group riêng, **không** lưu handle ra ngoài local scope.
+The `shell` tool runs commands with a sequential `for-loop` in `runctx/handlers.py`.
+Each command is spawned via `_run_popen` in `runctx/shell_runner.py` — it does **not**
+create its own process group and does **not** save the handle outside the local scope.
 
-**Hệ quả:**
+**Consequences:**
 
-- Payload `shell` có command long-running (`npm run dev`, `tail -f`, `serve`,
-  `watch`) → command đó **treo vĩnh viễn**, các command sau **không bao giờ chạy**.
-- Result **không bao giờ publish** → automation loop đứng hình.
-- `Ctrl+C` watchctx → `KeyboardInterrupt` → cleanup `finally` chỉ xoá state
-  file + shutdown bridge + terminate clipboard listener. **Không đụng gì tới
-  sub-process** → `runctx_core.py`, `zsh`, `npm`, `vite`, `esbuild` trở thành
-  **orphan**, phải `pkill` thủ công.
-- Không có cách nào kill sub-process từ bên ngoài (bridge không có endpoint,
-  clipboard flow không có cơ chế).
-- Không có registry → không biết đang có gì chạy, PID bao nhiêu, PGID nào.
+- A `shell` payload with a long-running command (`npm run dev`, `tail -f`, `serve`,
+  `watch`) → that command **hangs forever**, the following commands **never run**.
+- The result is **never published** → the automation loop freezes.
+- `Ctrl+C` watchctx → `KeyboardInterrupt` → the `finally` cleanup only deletes state
+  files + shuts down the bridge + terminates the clipboard listener. **Doesn't touch
+  sub-processes** → `runctx_core.py`, `zsh`, `npm`, `vite`, `esbuild` become
+  **orphans** that must be `pkill`ed manually.
+- No way to kill a sub-process from outside (the bridge has no endpoint,
+  the clipboard flow has no mechanism).
+- No registry → no idea what's running, what the PID is, what the PGID is.
 
-**Bằng chứng code:**
+**Code evidence:**
 
-- `runctx/shell_runner.py:16` — `Popen(...)` không có `start_new_session`,
-  `preexec_fn`, hay `creationflags`.
-- `runctx/runner.py:58` — `Popen(...)` cho `runctx_core.py` cũng không có.
-- Grep toàn repo: không có `killpg`, `setsid`, `terminate` nào áp cho sub-run
-  (chỉ có clipboard listener và shutdown_old_watchctx).
-- `docs/features-bridge-rpc.md:283` ghi rõ: *"Không generic thread-kill cho
-  execution timeout — chỉ subprocess timeout + limit"*.
-
----
-
-## 2. Mục tiêu
-
-1. **Xem được** đang có sub-process nào chạy, thuộc payload nào, command gì,
-   đã chạy bao lâu.
-2. **Kill được** từng sub-process (hoặc toàn bộ) từ UI/CLI, không cần Ctrl+C
-   watchctx.
-3. **Không để orphan** khi watchctx tắt — dù tắt bằng Ctrl+C, SIGTERM, hay crash.
-4. **Chạy song song** cho các command độc lập (opt-in qua field `mode`),
-   mặc định vẫn tuần tự như cũ.
-5. **Không phá vỡ** bất kỳ hành vi hiện tại nào. Payload cũ chạy y như trước.
+- `runctx/shell_runner.py:16` — `Popen(...)` has no `start_new_session`,
+  `preexec_fn`, or `creationflags`.
+- `runctx/runner.py:58` — the `Popen(...)` for `runctx_core.py` also lacks them.
+- Grep the whole repo: no `killpg`, `setsid`, `terminate` applied to sub-runs
+  (only the clipboard listener and shutdown_old_watchctx).
+- `docs/features-bridge-rpc.md:283` states clearly: *"No generic thread-kill for
+  execution timeout — only subprocess timeout + limit"*.
 
 ---
 
-## 3. Nguyên tắc thiết kế
+## 2. Goals
 
-1. **Backward compatible tuyệt đối.** Payload `shell` không có field mới →
-   hành vi y hệt v0.7.0. Test cũ pass 100%.
-2. **Opt-in.** Mode `parallel` chỉ bật khi payload khai báo rõ ràng.
-3. **Cross-platform ngay từ đầu.** Windows (đại ca đang dùng), Linux, macOS
-   đều phải chạy đúng. Không để nợ kỹ thuật.
-4. **Additive.** Thêm file/function mới, hạn chế sửa file cũ. Khi buộc phải sửa
-   thì sửa tối thiểu, có test kèm.
-5. **Registry là single source of truth.** Mọi thành phần (watcher, bridge, UI)
-   đọc/ghi qua registry file, không giữ state riêng.
-6. **Cleanup 3 lớp.** (a) trong `finally` watcher, (b) khi endpoint kill gọi,
-   (c) khi watcher khởi động lại — scan registry cũ dọn orphan.
+1. **View** which sub-processes are running, which payload they belong to, what command,
+   how long they've been running.
+2. **Kill** each sub-process (or all) from the UI/CLI, no need for Ctrl+C watchctx.
+3. **Don't leave orphans** when watchctx shuts down — whether via Ctrl+C, SIGTERM, or crash.
+4. **Run in parallel** for independent commands (opt-in via the `mode` field),
+   still sequential by default as before.
+5. **Don't break** any current behavior. Old payloads run exactly as before.
 
 ---
 
-## 4. Thiết kế
+## 3. Design principles
 
-### 4.1 Module mới — `runctx/subruns.py`
+1. **Absolutely backward compatible.** A `shell` payload without new fields →
+   behavior identical to v0.7.0. Old tests pass 100%.
+2. **Opt-in.** Mode `parallel` only activates when the payload declares it clearly.
+3. **Cross-platform from the start.** Windows (what the boss uses), Linux, macOS
+   must all run correctly. No technical debt.
+4. **Additive.** Add new files/functions, minimize editing old files. When edits are
+   necessary, do the minimum, with tests.
+5. **Registry is the single source of truth.** Every component (watcher, bridge, UI)
+   reads/writes through the registry file, doesn't hold separate state.
+6. **3-layer cleanup.** (a) in the watcher's `finally`, (b) when the kill endpoint is called,
+   (c) when the watcher restarts — scan the old registry and clean orphans.
 
-Chứa toàn bộ logic registry + kill, không đụng file cũ ở bước này.
+---
 
-**Cấu trúc registry file:** `.state/watchctx.subruns.json`
+## 4. Design
+
+### 4.1 New module — `runctx/subruns.py`
+
+Holds all registry + kill logic, doesn't touch old files at this step.
+
+**Registry file structure:** `.state/watchctx.subruns.json`
 
 ```json
 {
@@ -114,75 +113,73 @@ Chứa toàn bộ logic registry + kill, không đụng file cũ ở bước nà
 
 **Status enum:** `queued` · `running` · `killing` · `done` · `error` · `stuck`.
 
-**Hàm chính:**
+**Main functions:**
 
-- `register(sub_id, payload_id, tool, label, command, mode, pid, pgid)` — thêm
+- `register(sub_id, payload_id, tool, label, command, mode, pid, pgid)` — add an
   entry `running`.
-- `mark_status(sub_id, status, exit_code=None)` — cập nhật trạng thái.
-- `unregister(sub_id)` — xoá entry khi đã sạch.
-- `list_all()` — đọc registry, trả list (dùng cho endpoint `GET /subruns`).
-- `kill_one(sub_id)` — SIGTERM → 5s → SIGKILL. Trả `{ok, killed_pids}` hoặc
+- `mark_status(sub_id, status, exit_code=None)` — update status.
+- `unregister(sub_id)` — remove an entry when it's clean.
+- `list_all()` — read the registry, return the list (for `GET /subruns`).
+- `kill_one(sub_id)` — SIGTERM → 5s → SIGKILL. Return `{ok, killed_pids}` or
   `{ok: false, reason}`.
-- `kill_all()` — lặp kill song song qua thread pool.
-- `cleanup_all()` — dùng trong `finally` watcher, kill hết + đợi tối đa 10s.
-- `prune_stale()` — dùng khi watcher khởi động, xoá entry có PGID không còn sống.
+- `kill_all()` — kill in parallel via a thread pool.
+- `cleanup_all()` — used in the watcher's `finally`, kill all + wait max 10s.
+- `prune_stale()` — used when the watcher starts, remove entries whose PGID is no longer alive.
 
-**Atomic write:** ghi vào `.tmp` rồi `os.replace` để không corrupt khi đọc
-đồng thời.
+**Atomic write:** write to `.tmp` then `os.replace` so concurrent reads aren't corrupted.
 
-**File lock:** dùng `fcntl.flock` (POSIX) / `msvcrt.locking` (Windows) trên
-`.state/watchctx.subruns.lock` để tránh 2 watchctx ghi đè nhau.
+**File lock:** use `fcntl.flock` (POSIX) / `msvcrt.locking` (Windows) on
+`.state/watchctx.subruns.lock` to avoid 2 watchctx instances overwriting each other.
 
-### 4.2 Spawn với session riêng — `runctx/shell_runner.py`
+### 4.2 Spawn with its own session — `runctx/shell_runner.py`
 
-Sửa `_run_popen` thêm 2 thứ:
+Modify `_run_popen` to add 2 things:
 
-- **POSIX:** `start_new_session=True` → kernel gọi `setsid()`, tạo process
-  group + session mới. PGID = PID của shell wrapper.
+- **POSIX:** `start_new_session=True` → the kernel calls `setsid()`, creating a new process
+  group + session. PGID = PID of the shell wrapper.
 - **Windows:** `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP`.
 
-Sau khi `Popen` thành công:
+After a successful `Popen`:
 
-- Gọi `subruns.register(...)` với `pid=process.pid`, `pgid=os.getpgid(pid)`
-  (POSIX) hoặc `pgid=pid` (Windows — không có getpgid thật sự, dùng PID làm
-  handle kill qua `taskkill /T`).
+- Call `subruns.register(...)` with `pid=process.pid`, `pgid=os.getpgid(pid)`
+  (POSIX) or `pgid=pid` (Windows — no real getpgid, use PID as the kill handle
+  via `taskkill /T`).
 
-Khi process exit:
+When the process exits:
 
-- Gọi `subruns.mark_status(sub_id, 'done' | 'error', exit_code)`.
+- Call `subruns.mark_status(sub_id, 'done' | 'error', exit_code)`.
 
-**Lưu ý:** `_run_popen` hiện là helper chung cho `handle_shell` và `run_args`.
-Cần truyền `sub_id` xuống qua tham số optional — nếu không có thì bỏ qua
-register (giữ tương thích với caller cũ).
+**Note:** `_run_popen` is currently a shared helper for `handle_shell` and `run_args`.
+Pass `sub_id` down via an optional parameter — if absent, skip register (stay compatible
+with old callers).
 
-### 4.3 Mode cho payload shell — `runctx/handlers.py`
+### 4.3 Mode for the shell payload — `runctx/handlers.py`
 
-Payload `shell` hiện tại:
+Current `shell` payload:
 
 ```json
 { "id": 1, "tool": "shell", "commands": ["..."] }
 ```
 
-Thêm field optional:
+Add an optional field:
 
 ```json
 { "id": 1, "tool": "shell", "mode": "parallel", "commands": ["..."] }
 ```
 
-| `mode` | Hành vi | Default timeout |
+| `mode` | Behavior | Default timeout |
 |---|---|---|
-| `sequential` (default) | for-loop tuần tự như hiện tại | 300s/command |
-| `parallel` | spawn tất cả cùng lúc, chờ tất cả xong | 300s (áp cho cả batch) |
+| `sequential` (default) | sequential for-loop as before | 300s/command |
+| `parallel` | spawn all at once, wait for all to finish | 300s (applied to the whole batch) |
 
-Result trả về giữ nguyên format cũ. Với `parallel`, thứ tự `data` item khớp
-thứ tự `commands` (dùng index-based join sau khi tất cả thread xong).
+The result keeps the old format. With `parallel`, the order of `data` items matches the
+`commands` order (index-based join after all threads finish).
 
-**`detached` mode để dành Phase 4** — cần file lock + adopt logic nên chưa làm
-ngay.
+**`detached` mode is reserved for Phase 4** — needs file locks + adopt logic, not done yet.
 
-### 4.4 Endpoint bridge — `runctx/bridge.py`
+### 4.4 Bridge endpoints — `runctx/bridge.py`
 
-Thêm 2 endpoint, giữ nguyên endpoint cũ:
+Add 2 endpoints, keep the old ones:
 
 ```
 GET  /subruns
@@ -190,41 +187,41 @@ GET  /subruns
 
 POST /subruns/kill
      Request:  { "sub_id": "1760000000123:0" }   // kill 1
-            hoặc { "all": true }                 // kill hết
+            or { "all": true }                 // kill all
      Response: { "success": true, "data": { "killed": [...], "failed": [...] } }
 ```
 
 Validation:
-- `sub_id` không tồn tại → 404.
+- `sub_id` doesn't exist → 404.
 - Body malformed → 400.
-- Dùng `MAX_RPC_REQUEST_BYTES` có sẵn để giới hạn body.
+- Use the existing `MAX_RPC_REQUEST_BYTES` to limit the body.
 
 ### 4.5 Cleanup — `runctx/watcher.py`
 
-Trong `finally` của `main()`, **trước** khi shutdown bridge:
+In the `finally` of `main()`, **before** shutting down the bridge:
 
-1. Gọi `subruns.cleanup_all()` — kill hết sub-run, đợi tối đa 10s.
-2. Xoá `.state/watchctx.subruns.json`.
-3. Rồi mới tới các bước cleanup cũ (PID file, PWD file, active-root, ...).
+1. Call `subruns.cleanup_all()` — kill all sub-runs, wait max 10s.
+2. Delete `.state/watchctx.subruns.json`.
+3. Then the old cleanup steps (PID file, PWD file, active-root, ...).
 
-Khi khởi động (đầu `main()`), **sau** `shutdown_old_watchctx`:
+On startup (beginning of `main()`), **after** `shutdown_old_watchctx`:
 
-1. Gọi `subruns.prune_stale()` — scan registry cũ, kill PGID nào còn sống,
-   xoá entry rác.
+1. Call `subruns.prune_stale()` — scan the old registry, kill PGIDs still alive,
+   remove garbage entries.
 
-### 4.6 Log tách theo sub-run
+### 4.6 Logs split by sub-run
 
-Hiện `state.append_log()` ghi vào 1 ring buffer chung. Để UI filter theo sub-run
-cần thêm:
+Currently `state.append_log()` writes to 1 shared ring buffer. To filter by sub-run in the UI,
+add:
 
-- Log entry có field `sub_id` (optional, `null` cho log chung).
-- Endpoint `GET /log?sub_id=<id>` filter theo sub_id.
+- Log entries have a `sub_id` field (optional, `null` for general logs).
+- Endpoint `GET /log?sub_id=<id>` filters by sub_id.
 
-**Phase 4** — không làm ngay, vì ring buffer chung đã đủ dùng cho MVP.
+**Phase 4** — not done yet, because the shared ring buffer is enough for the MVP.
 
-### 4.7 UI Sub-run Manager — `runctx-extension/`
+### 4.7 Sub-run Manager UI — `runctx-extension/`
 
-**Vị trí:** panel nhỏ trên cùng tab Terminal, sticky top.
+**Location:** a small panel at the top of the Terminal tab, sticky top.
 
 **Layout:**
 
@@ -235,143 +232,143 @@ cần thêm:
 └───────────────────────────────────────────────────────┘
 ```
 
-**Field hiển thị:** status dot · label · elapsed · payload_id · action buttons.
+**Fields shown:** status dot · label · elapsed · payload_id · action buttons.
 
-**Action:**
+**Actions:**
 
-- `⏹` — kill sub-run (confirm inline 2 bước).
-- `📋` — copy command gốc.
-- `📜` — filter Terminal log theo sub_id (Phase 4; Phase 3 chỉ log warning
-  "chưa hỗ trợ").
-- `⏹ Kill all` trên header — kill hết, confirm 2 bước.
+- `⏹` — kill sub-run (2-step inline confirm).
+- `📋` — copy the original command.
+- `📜` — filter Terminal log by sub_id (Phase 4; Phase 3 only logs a warning
+  "not supported yet").
+- `⏹ Kill all` in the header — kill everything, 2-step confirm.
 
-**Update:** long-poll `GET /subruns?since=<ts>` mỗi 1s khi panel mở. SSE để Phase 4.
+**Update:** long-poll `GET /subruns?since=<ts>` every 1s while the panel is open. SSE in Phase 4.
 
-**File đụng vào:**
+**Files touched:**
 
-- `popup.html` — thêm `<div id="subrunPanel">` trong `#tab-terminal`.
-- `popup/terminal.js` — thêm module `initSubrunPanel()` + poll loop.
-- `popup/terminal.css` — style panel.
-- `background.js` — thêm handler `RUNCTX_BRIDGE_SUBRUNS` và
-  `RUNCTX_BRIDGE_SUBRUNS_KILL` (proxy qua `proxyBridgeRequest`).
+- `popup.html` — add `<div id="subrunPanel">` inside `#tab-terminal`.
+- `popup/terminal.js` — add a module `initSubrunPanel()` + poll loop.
+- `popup/terminal.css` — style the panel.
+- `background.js` — add handlers `RUNCTX_BRIDGE_SUBRUNS` and
+  `RUNCTX_BRIDGE_SUBRUNS_KILL` (proxy via `proxyBridgeRequest`).
 
 ---
 
-## 5. Luồng hoạt động
+## 5. Flow of operation
 
-### 5.1 Spawn (payload shell, mode parallel)
+### 5.1 Spawn (shell payload, mode parallel)
 
 ```
-1. AI sinh payload  →  clipboard  →  watcher.main() poll thấy
-2. parse_runctx_payload validate (accept mode field)
-3. run_runctx() spawn runctx_core.py (Popen với start_new_session)
+1. AI produces payload  →  clipboard  →  watcher.main() poll detects
+2. parse_runctx_payload validate (accept the mode field)
+3. run_runctx() spawn runctx_core.py (Popen with start_new_session)
 4. core_main → dispatcher → handle_shell(mode='parallel')
-5. handle_shell spawn N command song song, mỗi cái:
+5. handle_shell spawns N commands in parallel, each one:
    - _run_popen(cmd, sub_id='<payload_id>:<index>')
-   - Popen(start_new_session=True) → PGID riêng
+   - Popen(start_new_session=True) → its own PGID
    - subruns.register(...)
-6. Mỗi command xong → subruns.mark_status('done', exit_code)
-7. Tất cả xong → handle_shell return list kết quả
-8. core_main ghi output file → runner.py đọc → watcher publish result
-9. UI Terminal tab poll GET /subruns → render panel
+6. Each command finishes → subruns.mark_status('done', exit_code)
+7. All finished → handle_shell returns the result list
+8. core_main writes the output file → runner.py reads → watcher publishes result
+9. Terminal tab UI polls GET /subruns → render the panel
 ```
 
-### 5.2 Kill 1 sub-run (user bấm ⏹)
+### 5.2 Kill 1 sub-run (user clicks ⏹)
 
 ```
-1. UI gọi background → RUNCTX_BRIDGE_SUBRUNS_KILL { sub_id }
-2. background proxy POST /subruns/kill
+1. UI calls background → RUNCTX_BRIDGE_SUBRUNS_KILL { sub_id }
+2. background proxies POST /subruns/kill
 3. bridge → subruns.kill_one(sub_id):
    a. mark_status('killing')
    b. killpg(pgid, SIGTERM)
-   c. poll 200ms × 25 lần (5s) chờ group rỗng
-   d. nếu còn → killpg(pgid, SIGKILL), đợi thêm 1s
-   e. mark_status('done', exit_code=143 hoặc 137)
+   c. poll 200ms × 25 times (5s) waiting for the group to empty
+   d. if still alive → killpg(pgid, SIGKILL), wait another 1s
+   e. mark_status('done', exit_code=143 or 137)
 4. Response { success: true, killed: [...] }
-5. UI long-poll thấy status đổi → update row
+5. UI long-poll sees the status change → update the row
 6. Toast: "Killed npm run dev (exit 143)"
 ```
 
 ### 5.3 Ctrl+C watchctx
 
 ```
-1. User nhấn Ctrl+C trong terminal
+1. User presses Ctrl+C in the terminal
 2. watcher.main() KeyboardInterrupt → return 0
-3. finally block chạy:
-   a. subruns.cleanup_all()  ← MỚI: kill hết sub-run, đợi 10s
-   b. xoá .state/watchctx.subruns.json
-   c. xoá PID/PWD/bridge-port/active-root file
-   d. shutdown bridge server
-   e. terminate clipboard listener
-4. Không còn orphan process nào
+3. finally block runs:
+   a. subruns.cleanup_all()  ← NEW: kill all sub-runs, wait 10s
+   b. delete .state/watchctx.subruns.json
+   c. delete PID/PWD/bridge-port/active-root files
+   d. shutdown the bridge server
+   e. terminate the clipboard listener
+4. No orphan process remains
 ```
 
 ---
 
 ## 6. Cross-platform
 
-| Khía cạnh | POSIX (Linux/macOS) | Windows |
+| Aspect | POSIX (Linux/macOS) | Windows |
 |---|---|---|
-| Tạo group riêng | `start_new_session=True` (setsid) | `creationflags=CREATE_NEW_PROCESS_GROUP` |
-| Lấy PGID | `os.getpgid(pid)` | Không có → dùng `pid` làm handle |
-| Kill cây | `os.killpg(pgid, SIG)` | `taskkill /F /T /PID <pid>` |
-| Kiểm process sống | `os.kill(pid, 0)` | `OpenProcess` + `CloseHandle` (đã có trong `utils/process.py`) |
+| Create a separate group | `start_new_session=True` (setsid) | `creationflags=CREATE_NEW_PROCESS_GROUP` |
+| Get PGID | `os.getpgid(pid)` | None → use `pid` as the handle |
+| Kill the tree | `os.killpg(pgid, SIG)` | `taskkill /F /T /PID <pid>` |
+| Check if a process is alive | `os.kill(pid, 0)` | `OpenProcess` + `CloseHandle` (already in `utils/process.py`) |
 | File lock | `fcntl.flock` | `msvcrt.locking` |
 
 ---
 
-## 7. Rủi ro & đối sách
+## 7. Risks & countermeasures
 
-| Rủi ro | Mức | Đối sách |
+| Risk | Level | Countermeasure |
 |---|---|---|
-| PGID reuse — OS tái dùng PGID cho process khác sau khi process chết | Trung | Đọc `/proc/<pid>/stat` (Linux) để verify start time trước khi kill. Nếu không khớp → skip. |
-| Registry corrupt khi 2 process ghi | Thấp | Atomic write + file lock. |
-| Race khi kill lúc process đang exit | Thấp | `kill_one` idempotent — đã chết thì trả `{ok: true}`. |
-| Windows `taskkill /T` kill nhầm process ngoài cây | Thấp | Không có cách hoàn hảo — chấp nhận limitation, chỉ kill theo PID gốc đã register. |
-| Payload cũ vỡ do đổi `_run_popen` signature | Cao | Tham số `sub_id` là optional keyword-only, default `None` → không register. Test cũ phải pass. |
-| UI poll gây lag khi nhiều tab cùng mở | Thấp | Chỉ poll khi panel visible. |
+| PGID reuse — OS reuses a PGID for another process after the process dies | Medium | Read `/proc/<pid>/stat` (Linux) to verify the start time before killing. If mismatched → skip. |
+| Registry corrupt when 2 processes write | Low | Atomic write + file lock. |
+| Race when killing while the process is exiting | Low | `kill_one` is idempotent — if already dead, return `{ok: true}`. |
+| Windows `taskkill /T` kills an out-of-tree process | Low | No perfect way — accept the limitation, only kill by the originally registered PID. |
+| Old payloads break due to changing the `_run_popen` signature | High | The `sub_id` parameter is an optional keyword-only, default `None` → no register. Old tests must pass. |
+| UI poll causes lag when many tabs are open | Low | Only poll while the panel is visible. |
 
 ---
 
-## 8. Lộ trình triển khai
+## 8. Implementation roadmap
 
-> ✅ **ĐÃ XONG HẾT** (2026-09-24 verify bằng grep). Bảng dưới giữ lại làm reference lịch sử.
+> ✅ **ALL DONE** (verified 2026-09-24 by grep). The table below is kept as a historical reference.
 
-| Bước | Nội dung | File đụng vào | Trạng thái |
+| Step | Content | Files touched | Status |
 |---|---|---|---|
-| 1 | Đọc full context (`handlers.py`, `dispatcher.py`, `state.py`, `popup/terminal.js`) | — | ✅ |
-| 2 | Tạo `runctx/subruns.py` — registry + kill helpers | Mới | ✅ |
-| 3 | Spawn session riêng + register/unregister | `shell_runner.py` | ✅ |
-| 4 | Cleanup trong `watcher.main() finally` + `prune_stale` khi start | `watcher.py` | ✅ |
-| 5 | Endpoint `/subruns` + `/subruns/kill` | `bridge.py` | ✅ |
-| 6 | Field `mode` cho payload shell | `handlers.py`, `payload.py` | ✅ |
-| 7 | UI Sub-run Manager | `popup.html`, `terminal.js`, `terminal.css`, `background.js` | ✅ |
+| 1 | Read the full context (`handlers.py`, `dispatcher.py`, `state.py`, `popup/terminal.js`) | — | ✅ |
+| 2 | Create `runctx/subruns.py` — registry + kill helpers | New | ✅ |
+| 3 | Spawn its own session + register/unregister | `shell_runner.py` | ✅ |
+| 4 | Cleanup in `watcher.main() finally` + `prune_stale` on start | `watcher.py` | ✅ |
+| 5 | Endpoints `/subruns` + `/subruns/kill` | `bridge.py` | ✅ |
+| 6 | Field `mode` for the shell payload | `handlers.py`, `payload.py` | ✅ |
+| 7 | Sub-run Manager UI | `popup.html`, `terminal.js`, `terminal.css`, `background.js` | ✅ |
 
 ---
 
-## 9. Không nằm trong scope (Phase 4+)
+## 9. Out of scope (Phase 4+)
 
-- **`detached` mode** — sub-run sống độc lập với watchctx. Cần file lock +
-  adopt logic khi restart → để Phase 4.
+- **`detached` mode** — sub-runs that live independently of watchctx. Needs file locks +
+  adopt logic on restart → Phase 4.
 - **Log ring buffer per sub-run** — Phase 4.
-- **SSE realtime** — long-poll đủ cho MVP.
-- **Filter Terminal log theo sub-run** — Phase 4.
+- **SSE realtime** — long-poll is enough for the MVP.
+- **Filter Terminal log by sub-run** — Phase 4.
 - **Hotkey kill-all / context menu** — Phase 4.
-- **Adopt orphan sau restart** — chỉ prune, không adopt (an toàn hơn).
-- **PGID-reuse guard** — Phase 4, chỉ cần khi multi-tenant.
-- **Đổi contract result trả về extension** — không đổi.
-- **Expose kill qua RPC** (`/rpc` với tool `kill`) — giữ bridge RPC là read-only
-  theo thiết kế gốc. Kill đi qua endpoint riêng `/subruns/kill`.
+- **Adopt orphans after restart** — only prune, no adopt (safer).
+- **PGID-reuse guard** — Phase 4, only needed for multi-tenant.
+- **Change the result contract sent to the extension** — unchanged.
+- **Expose kill via RPC** (`/rpc` with the `kill` tool) — keep Bridge RPC read-only
+  as originally designed. Kill goes through a separate endpoint `/subruns/kill`.
 
 ---
 
-## 10. Định nghĩa "xong" (Definition of Done)
+## 10. Definition of Done
 
-- [x] Payload `shell` cũ (không có `mode`) chạy y như v0.7.0. Test cũ pass 100%.
-- [x] Payload `shell` có `mode: parallel` spawn đúng N process group riêng.
-- [x] `Ctrl+C` watchctx → không còn orphan sub-process (kiểm bằng `ps` / Task Manager).
-- [x] `curl localhost:8765/subruns` trả list đúng format.
-- [x] `curl -X POST localhost:8765/subruns/kill -d '{"all":true}'` kill sạch.
-- [x] UI Terminal tab hiện panel, kill được từng sub-run, kill all được.
-- [x] Windows + Linux + macOS đều pass smoke test.
-- [x] Docs cập nhật (`features-todo.md` mark ✅, doc này giữ nguyên làm reference).
+- [x] Old `shell` payloads (without `mode`) run exactly as v0.7.0. Old tests pass 100%.
+- [x] `shell` payloads with `mode: parallel` spawn the correct N process groups.
+- [x] `Ctrl+C` watchctx → no orphan sub-process remains (verified with `ps` / Task Manager).
+- [x] `curl localhost:8765/subruns` returns the list in the correct format.
+- [x] `curl -X POST localhost:8765/subruns/kill -d '{"all":true}'` kills everything cleanly.
+- [x] The Terminal tab UI shows the panel, can kill each sub-run, can kill all.
+- [x] Windows + Linux + macOS all pass the smoke test.
+- [x] Docs updated (`features-todo.md` marked ✅, this doc kept as a reference).

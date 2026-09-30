@@ -1,13 +1,13 @@
-# UI — Tab Terminal
+# UI — Terminal tab
 
-> Tab xem log (view-only) stdout/stderr của `watchctx` ngay trong side panel.
-> Tài liệu này mô tả **visual spec**; pipeline backend xem `ui-terminal-logs.md`.
+> A tab to view (view-only) `watchctx` stdout/stderr right in the side panel.
+> This doc describes the **visual spec**; for the backend pipeline see `ui-terminal-logs.md`.
 
 ---
 
-## 1. Vị trí trong panel
+## 1. Position in the panel
 
-Tab Terminal nằm giữa **Project** và **Skills**:
+The Terminal tab sits between **Project** and **Skills**:
 
 ```
 ┌───────────────────────────────────────────────────────┐
@@ -17,11 +17,11 @@ Tab Terminal nằm giữa **Project** và **Skills**:
 ```
 
 - `data-tab="terminal"`, content `#tab-terminal`.
-- Prefix class riêng: `.term-*` (không dùng global class ngoài `.action-btn`, `.section-header`).
+- Own class prefix: `.term-*` (no global classes other than `.action-btn`, `.section-header`).
 
 ---
 
-## 2. Cấu trúc thị giác (top → bottom)
+## 2. Visual structure (top → bottom)
 
 ```
 ┌────────────────────────────────────────┐
@@ -29,7 +29,7 @@ Tab Terminal nằm giữa **Project** và **Skills**:
 ├────────────────────────────────────────┤
 │ ┌────────────────────────────────────┐ │
 │ │ [INFO] payload received            │ │  ← .term-viewport
-│ │ [SUCCESS] shell exit 0             │ │     (nền --bg-0)
+│ │ [SUCCESS] shell exit 0             │ │     (--bg-0 background)
 │ │ [ERROR] read: file not found       │ │
 │ │ ...                                │ │
 │ └────────────────────────────────────┘ │
@@ -40,85 +40,85 @@ Tab Terminal nằm giữa **Project** và **Skills**:
 
 ---
 
-## 3. Chi tiết từng khối
+## 3. Details of each block
 
 ### 3.1 `#tab-terminal`
 
-- `padding: var(--sp-3)`, `gap: var(--sp-2)` (mật độ dày hơn tab Flow/Skills).
+- `padding: var(--sp-3)`, `gap: var(--sp-2)` (denser than Flow/Skills tabs).
 - `.active`: `display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden`.
 
 ### 3.2 `.term-header`
 
-- Row flex, space-between, `align-items: center`.
-- Trái: `.section-header` — text `LOGS` (uppercase, `--fs-xs`, `--text-mute`).
-- Phải: `.term-live` — indicator trạng thái:
-  - Font mono, `--fs-xs`, `--text-dim`.
-  - Text `LIVE` (khi đang poll) / `IDLE` (khi dừng).
-  - Dot 7px `.term-live-dot`:
+- Flex row, space-between, `align-items: center`.
+- Left: `.section-header` — text `LOGS` (uppercase, `--fs-xs`, `--text-mute`).
+- Right: `.term-live` — status indicator:
+  - Mono font, `--fs-xs`, `--text-dim`.
+  - Text `LIVE` (when polling) / `IDLE` (when stopped).
+  - 7px dot `.term-live-dot`:
     - `.on`: `background: var(--success)` + `box-shadow: 0 0 6px var(--success)`.
     - `.off`: `background: var(--text-mute)`.
 
-> ⚠️ **Ngoại lệ glow có kiểm soát.** `ui-0-checklist.md` §0 quy định "không glow". Nhưng `.term-live-dot.on` **được phép** glow nhẹ vì đây là **trạng thái sống (liveness indicator)** — ngữ nghĩa khác với "trang trí". Glow chỉ áp dụng cho dot này, KHÔNG lan sang thành phần khác.
+> ⚠️ **Controlled glow exception.** `ui-0-checklist.md` §0 says "no glow". But `.term-live-dot.on` is **allowed** a light glow because this is a **liveness indicator** — a different semantic from "decoration". The glow applies only to this dot, NOT spread to other components.
 
 ### 3.3 `.term-viewport`
 
 - `flex: 1`, `min-height: 0`, `overflow-y: auto`.
-- Nền `--bg-0` (tối hơn các tab khác — tạo cảm giác "terminal riêng", tách khỏi card `--bg-1`).
-- Border 1px `--border`, radius `--r-md`.
+- `--bg-0` background (darker than other tabs — creating a "separate terminal" feel, distinct from the `--bg-1` card).
+- 1px `--border` border, `--r-md` radius.
 - Padding `var(--sp-2) var(--sp-3)`.
 
 ### 3.4 `#termOutput`
 
-- `<pre>` (giữ whitespace gốc từ log).
-- Font mono `--font-mono`, `--fs-xs`, line-height 1.5.
-- Màu mặc định `--text-dim`.
+- `<pre>` (preserves whitespace from the log).
+- Mono font `--font-mono`, `--fs-xs`, line-height 1.5.
+- Default color `--text-dim`.
 - `white-space: pre-wrap`, `word-break: break-word`.
 
 ### 3.5 Semantic line classes
 
-Backend (`runctx/ui.py`) in sẵn prefix; `terminal.js` map prefix → class:
+The backend (`runctx/ui.py`) prints prefixes; `terminal.js` maps the prefix → class:
 
-| Class | Màu | Ý nghĩa |
+| Class | Color | Meaning |
 |---|---|---|
-| `.term-line-error` | `--danger` | dòng `[ERROR]` |
-| `.term-line-warn` | `--warning` | dòng `[WARN]` |
-| `.term-line-info` | `--info` | dòng `[INFO]` |
-| `.term-line-success` | `--success` | dòng `[SUCCESS]` |
-| `.term-line-box` | `--text-mute` | viền box ASCII |
-| `.term-line-payload` | `--accent` / weight 600 | dòng payload header |
+| `.term-line-error` | `--danger` | line `[ERROR]` |
+| `.term-line-warn` | `--warning` | line `[WARN]` |
+| `.term-line-info` | `--info` | line `[INFO]` |
+| `.term-line-success` | `--success` | line `[SUCCESS]` |
+| `.term-line-box` | `--text-mute` | ASCII box lines |
+| `.term-line-payload` | `--accent` / weight 600 | payload header line |
 | `.term-line-result-ok` | `--success` / weight 600 | result success header |
 | `.term-line-result-fail` | `--danger` / weight 600 | result fail header |
-| `.term-line-status` | `--text` | dòng status thường |
-| `.term-line-dropped` | `--warning` + italic | dòng thông báo bị ring buffer drop |
+| `.term-line-status` | `--text` | normal status line |
+| `.term-line-dropped` | `--warning` + italic | ring buffer drop notice line |
 
-- `#termEmpty`: `--text-mute`, italic, `--fs-xs`, căn giữa, padding `--sp-5` (khi chưa có log).
+- `#termEmpty`: `--text-mute`, italic, `--fs-xs`, centered, padding `--sp-5` (when no logs yet).
 
 ### 3.6 `.term-actions`
 
-- Row flex, gap `--sp-1`, `flex-shrink: 0`.
-- Chứa 2-3 `.action-btn` (Clear / Copy / Auto-scroll) — tất cả **secondary** (không primary vì không có action chính).
-- Mỗi `.action-btn`: `flex: 1`, padding 5px 10px, `--fs-xs`.
+- Flex row, gap `--sp-1`, `flex-shrink: 0`.
+- Contains 2-3 `.action-btn` (Clear / Copy / Auto-scroll) — all **secondary** (no primary since there's no main action).
+- Each `.action-btn`: `flex: 1`, padding 5px 10px, `--fs-xs`.
 
 ---
 
-## 4. Ràng buộc kỹ thuật
+## 4. Technical constraints
 
-- **View-only**: KHÔNG có input, KHÔNG Ctrl+C, KHÔNG gửi lệnh.
-- Poll qua `window.__RUNCTX__.startTerminalPolling()` / `.stopTerminalPolling()` (do `popup/terminal.js` expose).
-- CSS load order: `terminal.css` **sau** `project.css`.
-- JS load order: `terminal.js` **sau** `tabs.js`, **trước** `popup.js` (vì `tabs.js` cần gọi `startTerminalPolling`).
+- **View-only**: NO input, NO Ctrl+C, NO sending commands.
+- Poll via `window.__RUNCTX__.startTerminalPolling()` / `.stopTerminalPolling()` (exposed by `popup/terminal.js`).
+- CSS load order: `terminal.css` **after** `project.css`.
+- JS load order: `terminal.js` **after `tabs.js`, before `popup.js`** (because `tabs.js` needs to call `startTerminalPolling`).
 
 ---
 
-## 5. Files liên quan
+## 5. Related files
 
-| File | Vai trò |
+| File | Role |
 |---|---|
 | `popup.html` | `#tab-terminal`, `#termOutput`, `#termEmpty` |
-| `popup/terminal.js` | Poll `/log`, render line + class map |
+| `popup/terminal.js` | Poll `/log`, render lines + class map |
 | `popup/tabs.css` | `.tab-btn`, `.tab-content` |
-| `popup/terminal.css` | Toàn bộ visual `.term-*` |
-| `runctx/ui.py` | In log với prefix `[INFO]/[WARN]/[ERROR]/...` |
+| `popup/terminal.css` | All `.term-*` visuals |
+| `runctx/ui.py` | Prints logs with `[INFO]/[WARN]/[ERROR]/...` prefixes |
 | `runctx/state.py` | Ring buffer `append_log` / `get_log_since` |
 | `runctx/bridge.py` | `GET /log?since=N&limit=M` |
-| `docs/ui-terminal-logs.md` | Pipeline backend chi tiết |
+| `docs/ui-terminal-logs.md` | Detailed backend pipeline |

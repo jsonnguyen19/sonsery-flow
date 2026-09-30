@@ -1,13 +1,13 @@
-# UI — Tab Chat
+# UI — Chat tab
 
-> Tab mirror DOM chat của DeepSeek (view-only) trong side panel.
-> Cùng pipeline tinh thần với tab Terminal, nhưng render **HTML messages** thay vì log lines.
+> A tab mirroring the DeepSeek chat DOM (view-only) in the side panel.
+> Same pipeline spirit as the Terminal tab, but renders **HTML messages** instead of log lines.
 
 ---
 
-## 1. Vị trí trong panel
+## 1. Position in the panel
 
-Tab Chat nằm giữa **Terminal** và **Skills**:
+The Chat tab sits between **Terminal** and **Skills**:
 
 ```
 ┌───────────────────────────────────────────────────────┐
@@ -17,11 +17,11 @@ Tab Chat nằm giữa **Terminal** và **Skills**:
 ```
 
 - `data-tab="chat"`, content `#tab-chat`.
-- Prefix class riêng: `.chat-*` (không dùng global class ngoài `.action-btn`, `.section-header`).
+- Own class prefix: `.chat-*` (no global classes other than `.action-btn`, `.section-header`).
 
 ---
 
-## 2. Cấu trúc thị giác (top → bottom)
+## 2. Visual structure (top → bottom)
 
 ```
 ┌────────────────────────────────────────┐
@@ -29,7 +29,7 @@ Tab Chat nằm giữa **Terminal** và **Skills**:
 ├────────────────────────────────────────┤
 │ ┌────────────────────────────────────┐ │
 │ │ [You] user message bubble          │ │  ← .chat-viewport
-│ │ [DeepSeek] markdown response       │ │     (nền --bg-0)
+│ │ [DeepSeek] markdown response       │ │     (--bg-0 background)
 │ │ ...                                │ │
 │ └────────────────────────────────────┘ │
 ├────────────────────────────────────────┤
@@ -39,124 +39,124 @@ Tab Chat nằm giữa **Terminal** và **Skills**:
 
 ---
 
-## 3. Chi tiết khối
+## 3. Block details
 
 ### 3.1 `#tab-chat`
 
-- `padding: var(--sp-3)`, `gap: var(--sp-2)` — dày hơn tab Flow/Skills, đồng bộ Terminal.
+- `padding: var(--sp-3)`, `gap: var(--sp-2)` — denser than Flow/Skills tabs, synced with Terminal.
 - `.active`: `display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden`.
 
 ### 3.2 `.chat-header`
 
-- Row flex, space-between.
-- Trái: `.section-header` — text `DEEPSEEK CHAT` (uppercase, `--fs-xs`, `--text-mute`).
-- Phải: `.chat-live` — indicator:
-  - Font mono, `--fs-xs`, `--text-dim`.
+- Flex row, space-between.
+- Left: `.section-header` — text `DEEPSEEK CHAT` (uppercase, `--fs-xs`, `--text-mute`).
+- Right: `.chat-live` — indicator:
+  - Mono font, `--fs-xs`, `--text-dim`.
   - Text `LIVE` / `IDLE` / `OFFLINE`.
-  - Dot 7px `.chat-live-dot` — `.on` dùng `--success` + glow nhẹ (kế thừa ngoại lệ `.term-live-dot.on`; chỉ dùng cho tab Chat).
+  - 7px dot `.chat-live-dot` — `.on` uses `--success` + light glow (inherits the `.term-live-dot.on` exception; only used for the Chat tab).
 
 ### 3.3 `.chat-viewport`
 
 - `flex: 1`, `min-height: 0`, `overflow-y: auto`.
-- Nền `--bg-0` (tối hơn card `--bg-1`, đồng bộ Terminal — tạo "vùng viewer riêng").
-- Border 1px `--border`, radius `--r-md`.
+- `--bg-0` background (darker than the `--bg-1` card, synced with Terminal — creating a "separate viewer zone").
+- 1px `--border` border, `--r-md` radius.
 
 ### 3.4 `#chatOutput`
 
 - `flex column`, gap `--sp-3`, font `--fs-sm`, line-height 1.55.
-- Chứa các `.chat-msg` (bubble).
+- Contains `.chat-msg` items (bubbles).
 
 ### 3.5 Message bubble `.chat-msg`
 
-- `.user`: align phải, body bg `--accent-soft`, border `--accent`.
-- `.assistant`: align trái, body bg `--bg-2`, border `--border`.
-- `.chat-msg-role`: label nhỏ uppercase mono (`YOU` / `DEEPSEEK`).
-- `.chat-msg-body`: padding `--sp-2 --sp-3`, radius `--r-md`, chứa HTML đã sanitize.
+- `.user`: right-aligned, body bg `--accent-soft`, border `--accent`.
+- `.assistant`: left-aligned, body bg `--bg-2`, border `--border`.
+- `.chat-msg-role`: small uppercase mono label (`YOU` / `DEEPSEEK`).
+- `.chat-msg-body`: padding `--sp-2 --sp-3`, `--r-md` radius, contains sanitized HTML.
 
-### 3.6 Markdown elements bên trong bubble
+### 3.6 Markdown elements inside bubbles
 
-- `code`: mono, `--fs-xs`, bg `--code-num-bg`, radius `--r-sm`.
+- `code`: mono, `--fs-xs`, bg `--code-num-bg`, `--r-sm` radius.
 - `pre`: bg `--bg-0`, border `--border`, `overflow-x: auto`.
 - `ul/ol`: padding-left 20px.
 - `a`: `--accent-fg-soft`, underline.
 - `blockquote`: border-left 2px `--border-strong`, text `--text-dim`.
-- `table`: border 1px, `--fs-xs`, width 100%.
-- `img`: `max-width: 100%`, radius `--r-sm`.
+- `table`: 1px border, `--fs-xs`, width 100%.
+- `img`: `max-width: 100%`, `--r-sm` radius.
 
 ### 3.7 `.chat-actions`
 
-- Row flex, gap `--sp-1`, `flex-shrink: 0`.
-- 3 nút secondary: `Refresh`, `Bottom`, `Clear view`.
-- Đồng bộ style với `.term-actions`.
+- Flex row, gap `--sp-1`, `flex-shrink: 0`.
+- 3 secondary buttons: `Refresh`, `Bottom`, `Clear view`.
+- Style synced with `.term-actions`.
 
 ---
 
-## 4. Pipeline kỹ thuật
+## 4. Technical pipeline
 
 ```
 popup/chat.js
   └─ chrome.runtime.sendMessage({type: "RUNCTX_CHAT_FETCH"})
         │
         └─ background.js → findDeepSeekTab()
-             (pinnedTabId → active tab → bất kỳ tab DeepSeek cùng window)
+             (pinnedTabId → active tab → any DeepSeek tab in the same window)
                 │
                 └─ chrome.tabs.sendMessage(tabId, {type: "RUNCTX_SCRAPE_CHAT"})
                       │
                       └─ content.js → scrapeDeepSeekChat()
                            ├─ querySelectorAll('.ds-message')
-                           ├─ phân loại user vs assistant
-                           ├─ sanitizeChatHtml() (whitelist tag/attr)
-                           └─ hash nội dung để dedup
+                           ├─ classify user vs assistant
+                           ├─ sanitizeChatHtml() (whitelist tags/attrs)
+                           └─ hash content for dedup
 ```
 
-- **Polling LUÔN chạy nền** khi popup mở (giống Terminal).
-  - `POLL_INTERVAL_MS = 1200` khi tab Chat active.
-  - `POLL_INTERVAL_HIDDEN_MS = 2500` khi tab khác active.
-- Khi tab Chat ẩn: kết quả gom vào `pendingSnapshot` (1 snapshot mới nhất), không chạm DOM.
-- Quay lại tab: `flushPending()` render snapshot ngay + cuộn xuống đáy.
-- Dedup theo `hash` (`content.js` sinh từ role+html của mỗi message). Hash không đổi → bỏ qua render.
-- `Refresh` reset `lastHash` để bypass dedup, ép fetch lại.
-- `lastHash` persist qua `chrome.storage.local` (key `runctx_chat_last_hash`) để tránh flash lại khi reload extension.
+- **Polling ALWAYS runs in the background** while the popup is open (like Terminal).
+  - `POLL_INTERVAL_MS = 1200` when the Chat tab is active.
+  - `POLL_INTERVAL_HIDDEN_MS = 2500` when another tab is active.
+- When the Chat tab is hidden: results go into `pendingSnapshot` (1 latest snapshot), no DOM touch.
+- Returning to the tab: `flushPending()` renders the snapshot immediately + scrolls to the bottom.
+- Dedup by `hash` (`content.js` generates it from role+html of each message). Hash unchanged → skip render.
+- `Refresh` resets `lastHash` to bypass dedup, force a re-fetch.
+- `lastHash` persists via `chrome.storage.local` (key `runctx_chat_last_hash`) to avoid flashing again on extension reload.
 
 ---
 
-## 5. Selector DeepSeek (2026)
+## 5. DeepSeek selectors (2026)
 
-Dựa trên DOM thực tế:
+Based on the actual DOM:
 
-| Node | Selector | Vai trò |
+| Node | Selector | Role |
 |---|---|---|
-| Message wrapper | `.ds-message` | 1 turn (user hoặc assistant) |
-| Assistant body | `.ds-assistant-message-main-content` | Content markdown assistant |
-| Markdown container | `.ds-markdown` | Cả user và assistant |
-| Action bar | `.ds-flex._0a3d93b` | Nút copy/regenerate/like/share — **loại bỏ** |
+| Message wrapper | `.ds-message` | 1 turn (user or assistant) |
+| Assistant body | `.ds-assistant-message-main-content` | Assistant markdown content |
+| Markdown container | `.ds-markdown` | Both user and assistant |
+| Action bar | `.ds-flex._0a3d93b` | Copy/regenerate/like/share buttons — **removed** |
 
-Phân loại role: wrapper có `.ds-assistant-message-main-content` → **assistant**; ngược lại → **user**.
+Role classification: wrapper has `.ds-assistant-message-main-content` → **assistant**; otherwise → **user**.
 
-> ⚠️ DeepSeek có thể đổi class (React). Khi DOM đổi, chỉ cần cập nhật selector trong `scrapeDeepSeekChat()` — không đụng popup/background.
-
----
-
-## 6. Ràng buộc bảo mật
-
-- **Sanitize whitelist** ở content script trước khi gửi popup:
-  - Tags cho phép: `p, br, hr, strong/b, em/i, u, s/del/ins, mark, code, pre, ul/ol/li, blockquote, h1..h6, table/thead/tbody/tr/th/td, a, img, span, div`.
-  - Attrs cho phép: `a[href,title,target,rel]`, `img[src,alt,title,width,height]`. Còn lại **strip**.
-  - **Luôn loại** `script, style, iframe, svg, button, [role=button], [role=toolbar]` trước khi walk.
-  - `href` bị chặn nếu `javascript:`; `target=_blank` + `rel=noopener noreferrer` luôn được set cho link.
-  - `src` img chỉ cho `http(s):` hoặc `data:image/*`.
-- Popup render bằng `innerHTML` — **chấp nhận** vì HTML đã qua sanitize.
+> ⚠️ DeepSeek may change classes (React). When the DOM changes, only update the selector in `scrapeDeepSeekChat()` — no need to touch popup/background.
 
 ---
 
-## 7. Files liên quan
+## 6. Security constraints
 
-| File | Vai trò |
+- **Whitelist sanitize** in the content script before sending to the popup:
+  - Allowed tags: `p, br, hr, strong/b, em/i, u, s/del/ins, mark, code, pre, ul/ol/li, blockquote, h1..h6, table/thead/tbody/tr/th/td, a, img, span, div`.
+  - Allowed attrs: `a[href,title,target,rel]`, `img[src,alt,title,width,height]`. Everything else **stripped**.
+  - **Always remove** `script, style, iframe, svg, button, [role=button], [role=toolbar]` before walking.
+  - `href` is blocked if `javascript:`; `target=_blank` + `rel=noopener noreferrer` is always set for links.
+  - `src` img only allows `http(s):` or `data:image/*`.
+- The popup renders with `innerHTML` — **accepted** because the HTML is sanitized.
+
+---
+
+## 7. Related files
+
+| File | Role |
 |---|---|
-| `popup.html` | `#tab-chat`, `#chatOutput`, `#chatViewport`, `#chatEmpty`, nút actions |
-| `popup/chat.js` | Poll `RUNCTX_CHAT_FETCH`, render bubble, dedup hash |
-| `popup/chat.css` | Toàn bộ visual `.chat-*` |
-| `popup/tabs.js` | Gọi `setChatTabActive` khi đổi tab |
+| `popup.html` | `#tab-chat`, `#chatOutput`, `#chatViewport`, `#chatEmpty`, action buttons |
+| `popup/chat.js` | Poll `RUNCTX_CHAT_FETCH`, render bubbles, dedup hash |
+| `popup/chat.css` | All `.chat-*` visuals |
+| `popup/tabs.js` | Calls `setChatTabActive` when changing tabs |
 | `background.js` | `handleChatFetch()` + `findDeepSeekTab()` |
 | `content.js` | `scrapeDeepSeekChat()` + `sanitizeChatHtml()` |
-| `adapters/deepseek.js` | Adapter chung cho DeepSeek (mention, send, sidebar) |
+| `adapters/deepseek.js` | General adapter for DeepSeek (mention, send, sidebar) |

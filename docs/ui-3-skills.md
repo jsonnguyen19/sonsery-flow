@@ -1,23 +1,23 @@
-# UI — Tab Skills
+# UI — Skills tab
 
-> Danh sách skill chuyển từ "card rời" sang **row list phẳng**, cảm giác technical.
+> The skill list moves from "separate cards" to a **flat row list**, for a technical feel.
 
 ---
 
-## 1. Cấu trúc mới
+## 1. New structure
 
-- `#skillsList` giữ nguyên là container flex column, gap = 0.
-- **Bọc trong 1 khối** `--bg-2`, border `--border`, radius `--r-md`, `overflow: hidden`.
-- Mỗi `.skill-item` là **row** (không phải card):
+- `#skillsList` stays as a flex column container, gap = 0.
+- **Wrapped in 1 block** `--bg-2`, `--border` border, `--r-md` radius, `overflow: hidden`.
+- Each `.skill-item` is a **row** (not a card):
   - Padding: 10px 12px.
-  - `border-bottom: 1px solid var(--border)` — item cuối bỏ border.
-  - Radius: 0 (khối cha bo).
-  - Background: trong suốt → hover `--bg-3`.
-  - **Bỏ transition 160ms + hover do JS** → chuyển sang CSS thuần (`:hover`). Cần xoá event listener trong `skills.js` (optional).
+  - `border-bottom: 1px solid var(--border)` — remove the border on the last item.
+  - Radius: 0 (parent block rounds).
+  - Background: transparent → hover `--bg-3`.
+  - **Drop the 160ms transition + JS hover** → move to plain CSS (`:hover`). Remove the event listener in `skills.js` (optional).
 
 ---
 
-## 2. Bên trong mỗi item
+## 2. Inside each item
 
 ```
 ┌──────────────────────────────────────────┐
@@ -27,16 +27,16 @@
 ```
 
 - `.skill-label` (row, space-between):
-  - Left: tên skill — `--fs-sm` / 500 / `--text`. **Bỏ emoji** ở đầu.
-  - Right: `.skill-badge` — text `INJECT` (`--fs-xs`, uppercase, `--text-mute`, letter-spacing 0.06em). Opacity 1 (không mờ 0.5 như cũ). Khi hover item → badge chuyển `--accent`.
+  - Left: skill name — `--fs-sm` / 500 / `--text`. **Drop the leading emoji**.
+  - Right: `.skill-badge` — text `INJECT` (`--fs-xs`, uppercase, `--text-mute`, letter-spacing 0.06em). Opacity 1 (not the old 0.5). On item hover → badge switches to `--accent`.
 - `.skill-desc`: `--fs-xs`, `--text-mute`, line-height 1.4.
 
 ---
 
-## 3. Icon (tuỳ chọn)
+## 3. Icons (optional)
 
-- Nếu muốn giữ phân loại: dùng **icon đơn sắc 14px** bên trái tên (không emoji màu).
-- Icon theo skill:
+- If you want to keep categorization: use a **14px monochrome icon** on the left of the name (no colored emojis).
+- Icons per skill:
   - `dev-skill` → code icon
   - `reviewer-skill` → eye/search icon
   - `payload-skill` → box icon
@@ -44,15 +44,15 @@
   - `test-writing-skill` → flask icon
   - `refactor-skill` → refresh icon
   - `debugging-skill` → bug icon
-- Nếu không có icon set sẵn → bỏ hẳn, chỉ dùng text.
+- If there's no icon set available → drop it, use text only.
 
 ---
 
-## 4. Danh sách skill (giữ nguyên)
+## 4. Skill list (unchanged)
 
-7 skill; **label hiển thị đã bỏ emoji**:
+7 skills; **display labels have dropped emojis**:
 
-| ID | Label mới | Mô tả |
+| ID | New label | Description |
 |---|---|---|
 | `dev-skill` | Dev Agent | Switch to Dev mode — code implementation |
 | `reviewer-skill` | Reviewer Agent | Switch to Reviewer mode — code review |
@@ -62,13 +62,13 @@
 | `refactor-skill` | Refactor | Safe refactoring with scope analysis |
 | `debugging-skill` | Debugging | Debug with logs, read stack trace, fix errors |
 
-> ⚠️ Nếu đổi label trong `skills.js`, cần cập nhật cả nơi khác nếu có reference (thực tế label chỉ dùng để hiển thị + toast).
+> ⚠️ If you change labels in `skills.js`, update everywhere else that references them (in practice the label is only used for display + toasts).
 
 ---
 
-## 5. Ràng buộc giữ nguyên
+## 5. Preserved constraints
 
 - Container `#skillsList`.
-- Class `.skill-item`, `.skill-label`, `.skill-desc`, `.skill-badge`.
-- Render động — không hard-code trong HTML.
-- Hover: nếu chuyển sang CSS, phải xoá event `mouseenter/mouseleave` trong `skills.js` để tránh chồng.
+- Classes `.skill-item`, `.skill-label`, `.skill-desc`, `.skill-badge`.
+- Dynamically rendered — not hard-coded in HTML.
+- Hover: if moved to CSS, remove the `mouseenter/mouseleave` events in `skills.js` to avoid stacking.

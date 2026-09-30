@@ -1,22 +1,22 @@
 # Server Payload Response Format
 
-Tài liệu mô tả format response trả về từ `runctx_core` / `watchctx` cho mọi tool.
+Document describing the response format returned by `runctx_core` / `watchctx` for every tool.
 
-> **Lưu ý:** Tool-based format (`tool: shell|read|replace|write`) yêu cầu payload **phải có `id` (integer)**. Format cũ (`type: edit|write|batch`) không bắt buộc `id` (backward compat).
+> **Note:** The tool-based format (`tool: shell|read|replace|write`) requires the payload to **have an `id` (integer)**. The old format (`type: edit|write|batch`) doesn't require `id` (backward compat).
 
 ---
 
-## Format chung
+## Common format
 
-Response trả về **luôn** có dạng:
+The response **always** has the form:
 
 ```json
 {
     "success": true,
     "data": [
-        // Kết quả từng item trong array
+        // Result per item in the array
     ],
-    "error": "lỗi nếu có"
+    "error": "error if any"
 }
 ```
 
@@ -50,7 +50,7 @@ Response trả về **luôn** có dạng:
 }
 ```
 
-Khi file không tồn tại (top-level `success` = false, `error` có message):
+When the file doesn't exist (top-level `success` = false, `error` has the message):
 
 ```json
 {
@@ -66,7 +66,7 @@ Khi file không tồn tại (top-level `success` = false, `error` có message):
 
 ## 3. Replace response
 
-Thành công (search match đúng 1 lần):
+Success (search matches exactly once):
 
 ```json
 {
@@ -78,7 +78,7 @@ Thành công (search match đúng 1 lần):
 }
 ```
 
-Thất bại (match 0 hoặc >1 lần, hoặc file không tồn tại):
+Failure (matches 0 or >1 times, or the file doesn't exist):
 
 ```json
 {
@@ -113,9 +113,9 @@ Thất bại (match 0 hoặc >1 lần, hoặc file không tồn tại):
 
 ---
 
-## Lỗi nghiêm trọng
+## Critical errors
 
-Nếu có lỗi nghiêm trọng (timeout, connection, ...):
+If there's a critical error (timeout, connection, ...):
 
 ```json
 {

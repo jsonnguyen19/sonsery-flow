@@ -1,22 +1,22 @@
-# Diff Preview — Xem trước thay đổi trước khi apply
+# Diff Preview — Preview changes before applying
 
-> Tính năng cho phép user xem diff changes trước khi payload `replace` / `write` được ghi clipboard và chạy qua watchctx. Ngày tạo: 2026-09-20.
+> Feature that lets users see diff changes before a `replace` / `write` payload is written to the clipboard and run through watchctx. Created: 2026-09-20.
 
 ---
 
-## 1. Tổng quan
+## 1. Overview
 
-Trong luồng automation, khi AI sinh payload `replace` / `write`, extension sẽ:
+In the automation flow, when the AI produces a `replace` / `write` payload, the extension will:
 
-1. Detect payload (PayloadDetector).
-2. Chờ payload ổn định (PayloadStability).
-3. **MỚI**: Nếu tool là `replace` / `write` VÀ setting `diffPreviewMode = always`:
-   - Hiển thị modal preview diff.
-   - User chọn **Approve** hoặc **Reject** (kèm lý do tuỳ chọn).
-4. Nếu Approve → ghi clipboard → watchctx chạy như cũ.
-5. Nếu Reject → KHÔNG ghi clipboard. Payload vẫn được mark vào queue `processedPayloadKeys` (per-tab, FIFO 100) để không lặp lại.
+1. Detect the payload (PayloadDetector).
+2. Wait for the payload to stabilize (PayloadStability).
+3. **NEW**: If the tool is `replace` / `write` AND the setting `diffPreviewMode = always`:
+   - Show a diff preview modal.
+   - The user picks **Approve** or **Reject** (with an optional reason).
+4. If Approve → write clipboard → watchctx runs as before.
+5. If Reject → do NOT write the clipboard. The payload is still marked in the `processedPayloadKeys` queue (per-tab, FIFO 100) so it doesn't repeat.
 
-Các tool khác (`shell`, `read`, `switch`) **không** bị ảnh hưởng.
+Other tools (`shell`, `read`, `switch`) are **not** affected.
 
 ---
 
@@ -24,11 +24,11 @@ Các tool khác (`shell`, `read`, `switch`) **không** bị ảnh hưởng.
 
 **Storage key**: `diffPreviewMode` (top-level) + `envSettings.diffPreviewMode` (mirror).
 
-Giá trị:
-- `always` (default): luôn hiện modal cho `replace` / `write`.
-- `never`: bypass — ghi clipboard trực tiếp như hành vi cũ.
+Values:
+- `always` (default): always show the modal for `replace` / `write`.
+- `never`: bypass — write the clipboard directly as before.
 
-UI: switch **Diff Preview** trong tab Settings → section General.
+UI: a **Diff Preview** switch in the Settings tab → General section.
 
 ---
 
@@ -36,12 +36,12 @@ UI: switch **Diff Preview** trong tab Settings → section General.
 
 **File**: `services/diff-preview-modal.js`.
 
-Modal overlay hiển thị trên trang AI chat (cùng context content script):
+The modal overlay is displayed on the AI chat page (same content script context):
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ Xem trước thay đổi                         [REPLACE] │
-│ Kiểm tra diff trước khi apply vào project            │
+│ Preview changes                            [REPLACE] │
+│ Check the diff before applying it to the project     │
 ├──────────────────────────────────────────────────────┤
 │ ┌─ src/app.js ──────────────────────  +5  -2 ─────┐  │
 │ │  10  const x = 1;                              │  │
@@ -50,43 +50,43 @@ Modal overlay hiển thị trên trang AI chat (cùng context content script):
 │ │  12 +const z = 4;                              │  │
 │ └────────────────────────────────────────────────┘  │
 ├──────────────────────────────────────────────────────┤
-│ ESC = reject im lặng         [ Reject ]  [ Approve ] │
+│ ESC = silent reject         [ Reject ]  [ Approve ] │
 └──────────────────────────────────────────────────────┘
 ```
 
-- Mỗi dòng diff có số dòng gốc/mới, dấu `+`/`-`/space, nội dung.
-- Màu: add xanh (`--diff-add-bg`), del đỏ (`--diff-del-bg`), equal neutral.
-- File mới → badge `NEW FILE`.
-- Loading state khi đang tính diff (RPC read).
+- Each diff line has old/new line numbers, a `+`/`-`/space marker, and content.
+- Colors: add green (`--diff-add-bg`), del red (`--diff-del-bg`), equal neutral.
+- New file → badge `NEW FILE`.
+- Loading state while computing the diff (RPC read).
 
-### 3.1 Nút Reject
+### 3.1 Reject button
 
-Khi bấm **Reject** → hiện panel inline:
+When **Reject** is clicked → show an inline panel:
 
 ```
 ┌─────────────────────────────────────────────────┐
-│ Lý do từ chối (tuỳ chọn) — không nhập cũng được │
+│ Rejection reason (optional) — can be left empty │
 │ ┌─────────────────────────────────────────────┐ │
 │ │ (textarea)                                  │ │
 │ └─────────────────────────────────────────────┘ │
-│                     [ Quay lại ] [ Xác nhận ]   │
+│                           [ Back ] [ Confirm ]  │
 └─────────────────────────────────────────────────┘
 ```
 
-- **Không nhập lý do** → reject im lặng. Toast `🚫 Payload rejected`.
-- **Có nhập lý do** → toast `🚫 Payload rejected — <lý do>`.
-- Dù có hay không lý do → payload vẫn được **track hash** (không lặp lại).
-- `ESC` trong textarea = đóng panel reject (quay lại modal chính).
-- `Ctrl/Cmd + Enter` trong textarea = xác nhận từ chối.
+- **No reason entered** → silent reject. Toast `🚫 Payload rejected`.
+- **Reason entered** → toast `🚫 Payload rejected — <reason>`.
+- Whether or not there's a reason → the payload is still **hash-tracked** (no repeat).
+- `ESC` in the textarea = close the reject panel (back to the main modal).
+- `Ctrl/Cmd + Enter` in the textarea = confirm rejection.
 
-### 3.2 ESC ngoài panel
+### 3.2 ESC outside the panel
 
-- `ESC` khi panel reject đóng = reject im lặng (không hiện panel).
-- Nếu modal bị remove bên ngoài (context invalidated) → coi như reject im lặng.
+- `ESC` when the reject panel is closed = silent reject (panel not shown).
+- If the modal is removed externally (context invalidated) → treated as silent reject.
 
-### 3.3 Reject → gửi feedback cho AI
+### 3.3 Reject → send feedback to the AI
 
-Khi user reject (có hoặc không có lý do), extension **inject 1 message phản hồi vào composer** rồi **auto-send cho AI**. Đây là cách "nói" với AI rằng payload bị từ chối để nó revise thay vì gửi lại y nguyên.
+When the user rejects (with or without a reason), the extension **injects a response message into the composer** and then **auto-sends to the AI**. This is how to "tell" the AI that the payload was rejected so it revises instead of resending it verbatim.
 
 Message format:
 
@@ -97,74 +97,74 @@ Tool: replace
 Files: src/app.js, src/utils.js
 
 Reason from user:
-<lý do nếu có>
+<reason if any>
 
 Please REVISE your approach based on the reason above, then resubmit.
 Do NOT re-send the same payload unchanged.
 ```
 
-- Inject qua `DomTransport.inject` → fallback `AdapterRegistry.pasteTextToChat`.
-- Auto-send qua `AdapterRegistry.clickSendButtonWhenReady`.
-- Nếu inject/send fail → toast warn `🚫 Payload rejected (could not send feedback)`.
-- Nếu thành công → toast `🚫 Rejected — feedback sent to AI`.
+- Inject via `DomTransport.inject` → fallback `AdapterRegistry.pasteTextToChat`.
+- Auto-send via `AdapterRegistry.clickSendButtonWhenReady`.
+- If inject/send fails → toast warn `🚫 Payload rejected (could not send feedback)`.
+- If successful → toast `🚫 Rejected — feedback sent to AI`.
 
 ### 3.4 Context focusing (GitHub/VSCode-style)
 
-Với file lớn (vd 1000 dòng) chỉ edit vài dòng, modal **không hiển thị toàn bộ file** — chỉ focus vào thay đổi + N dòng context xung quanh.
+For a large file (e.g. 1000 lines) with only a few edits, the modal **does not show the entire file** — it focuses on the changes + N lines of context around them.
 
-- `CONTEXT_LINES = 3`: giữ 3 dòng equal trước + 3 dòng equal sau mỗi thay đổi.
-- Các khoảng equal xa thay đổi bị gộp thành **gap** — render thành **2 nút riêng ↑/↓** (giống GitHub):
-  - Nút **↑** toggle expand/collapse các dòng SÁT change TRÊN.
-  - Nút **↓** toggle expand/collapse các dòng SÁT change DƯỚI.
-  - Gap đầu file → chỉ có ↓. Gap cuối file → chỉ có ↑. Gap giữa → có cả 2.
-- Bấm expand → reveal thêm `GAP_EXPAND_STEP = 20` dòng (hoặc ít hơn nếu gần hết). Bấm lại → collapse phía đó.
-- Mỗi gap có state riêng (`_gapState = { up, down }`) — expand/collapse độc lập từng phía, không ảnh hưởng gap khác.
-- Ví dụ file 1000 dòng, edit 1 dòng ở giữa:
+- `CONTEXT_LINES = 3`: keep 3 equal lines before + 3 equal lines after each change.
+- Equal ranges far from changes are collapsed into a **gap** — rendered as **2 separate ↑/↓ buttons** (like GitHub):
+  - The **↑** button toggles expand/collapse of the lines CLOSEST ABOVE the change.
+  - The **↓** button toggles expand/collapse of the lines CLOSEST BELOW the change.
+  - Gap at the top of the file → only ↓. Gap at the bottom → only ↑. Gap in the middle → both.
+- Expand → reveal another `GAP_EXPAND_STEP = 20` lines (or fewer if near the end). Click again → collapse that side.
+- Each gap has its own state (`_gapState = { up, down }`) — independent expand/collapse per side, no cross-gap effect.
+- Example: 1000-line file, 1 edit in the middle:
   ```
   gap[1-496](496) | equal:3 | del:1 | add:1 | equal:3 | gap[504-1000](497)
   ```
-  → Chỉ hiển thị 8 dòng thực, còn lại là 2 nút expand.
+  → Only 8 real lines shown, the rest is 2 expand buttons.
 
-Hàm `groupHunks(hunks, contextLines)` trong `utils/diff.js` thực hiện việc gộp. Hunk type mới: `'gap'` (kèm `count`, `oldStart/oldEnd`, `newStart/newEnd`, `lines`).
+The `groupHunks(hunks, contextLines)` function in `utils/diff.js` performs the grouping. New hunk type: `'gap'` (with `count`, `oldStart/oldEnd`, `newStart/newEnd`, `lines`).
 
 ### 3.5 Expand/Collapse all
 
-- Summary bar có nút **toggle-all** (icon 2 chiều, khớp pattern tab Project).
-- Click → nếu TẤT CẢ file đang collapsed thì expand hết, ngược lại collapse hết.
-- Icon swap: expand-all khi files collapsed, collapse-all khi files expanded.
-- Mỗi file header có caret SVG xoay 90deg khi expanded, 0deg khi collapsed.
+The summary bar has a **toggle-all** button (2-direction icon, matching the Project tab pattern).
+- Click → if ALL files are collapsed, expand all; otherwise collapse all.
+- Icon swaps: expand-all when files are collapsed, collapse-all when files are expanded.
+- Each file header has a caret SVG that rotates 90deg when expanded, 0deg when collapsed.
 
 ---
 
-## 4. Tính diff
+## 4. Computing the diff
 
 **File**: `utils/diff.js`.
 
-- `diffLines(oldText, newText)` — LCS line-based, trả về mảng hunks `{type: equal|add|del, lines}`.
-- `diffStats(hunks)` — đếm số dòng add/del/equal.
-- Guard: file > 3000 dòng → fallback toàn bộ cũ = del, toàn bộ mới = add.
+- `diffLines(oldText, newText)` — line-based LCS, returns an array of hunks `{type: equal|add|del, lines}`.
+- `diffStats(hunks)` — counts add/del/equal lines.
+- Guard: file > 3000 lines → fallback to all old = del, all new = add.
 
-### 4.1 Đọc file gốc qua RPC
+### 4.1 Read the original file via RPC
 
-`readFileViaRpc(path)` → gọi `RpcClient.call("read", { path })` → backend `readonly.handle_read_file` đọc file trong project root.
+`readFileViaRpc(path)` → calls `RpcClient.call("read", { path })` → backend `readonly.handle_read_file` reads the file inside the project root.
 
-- File tồn tại → diff giữa content cũ và content mới.
-- File mới (hoặc RPC fail) → hiển thị toàn bộ nội dung mới như `add`, badge `NEW FILE` + note nếu RPC fail.
+- File exists → diff between old content and new content.
+- New file (or RPC fails) → show the entire new content as `add`, badge `NEW FILE` + a note if RPC failed.
 
 ---
 
-## 5. Luồng dữ liệu
+## 5. Data flow
 
 ```
 PayloadDetector.getLastPayloadBlock()
   │
   ▼
-PayloadStability.trackStablePayload()  (chờ ổn định)
+PayloadStability.trackStablePayload()  (wait for stabilization)
   │
   ▼
 PayloadWatcher.copyPayloadIfNeeded()
   │
-  ├─ switch? → onSwitch() (như cũ)
+  ├─ switch? → onSwitch() (as before)
   │
   ├─ replace/write + mode=always?
   │   │
@@ -172,27 +172,27 @@ PayloadWatcher.copyPayloadIfNeeded()
   │   │   │
   │   │   ├─ computeDiffForPayload() → RPC read → diff
   │   │   │
-  │   │   └─ render modal → user chọn
+  │   │   └─ render modal → user picks
   │   │
-  │   ├─ Approve → ghi clipboard → watchctx chạy
+  │   ├─ Approve → write clipboard → watchctx runs
   │   │
   │   └─ Reject → markProcessed(stableKey) + setState({ payloadCount })
   │              + toast + track log + resetPendingPayload
-  │              KHÔNG ghi clipboard
+  │              DO NOT write clipboard
   │
-  └─ tool khác → ghi clipboard (như cũ)
+  └─ other tools → write clipboard (as before)
 ```
 
 ---
 
-## 6. Bất biến
+## 6. Invariants
 
-- `shell`, `read`, `switch` **không** đi qua diff preview (giữ hành vi cũ).
-- `replace` / `write` khi mode = `never` → hành vi 100% như cũ.
-- Reject **không** ghi clipboard. Không có payload nào tới watchctx.
-- Reject **vẫn** mark key vào queue `processedPayloadKeys` → payload không lặp lại khi AI stream lại cùng nội dung.
-- Modal block tick (`payloadTickRunning` trong content.js) → không chạy chồng 2 modal.
-- Setting realtime sync qua `chrome.storage.onChanged` → toggle có hiệu lực ngay không cần reload.
+- `shell`, `read`, `switch` do **not** go through diff preview (keep old behavior).
+- `replace` / `write` when mode = `never` → behavior 100% as before.
+- Reject does **not** write the clipboard. No payload reaches watchctx.
+- Reject **still** marks the key in the `processedPayloadKeys` queue → the payload doesn't repeat when the AI streams the same content again.
+- Modal blocks the tick (`payloadTickRunning` in content.js) → no two modals running at once.
+- Setting syncs in real time via `chrome.storage.onChanged` → toggling takes effect immediately without reload.
 
 ---
 
@@ -202,16 +202,16 @@ PayloadWatcher.copyPayloadIfNeeded()
 |---|---|
 | Diff algorithm | `runctx-extension/utils/diff.js` |
 | Modal UI + compute | `runctx-extension/services/diff-preview-modal.js` |
-| Hook vào watcher | `runctx-extension/services/payload-watcher.js` |
+| Hook into watcher | `runctx-extension/services/payload-watcher.js` |
 | Setting toggle | `runctx-extension/popup.html` (`#diffPreviewToggle`), `popup/actions-inject.js` (`setupDiffPreviewToggle`, `loadDiffPreviewState`), `popup.js` (init) |
-| Load order | `runctx-extension/manifest.json` (utils/diff.js sau logger.js; services/diff-preview-modal.js sau payload-stability.js, trước payload-watcher.js) |
+| Load order | `runctx-extension/manifest.json` (utils/diff.js after logger.js; services/diff-preview-modal.js after payload-stability.js, before payload-watcher.js) |
 
 ---
 
 ## 8. Edge cases
 
-- **RPC fail (bridge chưa chạy)**: `readFileViaRpc` trả `{ok: false}` → modal hiển thị toàn bộ nội dung mới như `add` + note vàng cảnh báo. User vẫn Approve/Reject được.
-- **Replace match ≠ 1 lần**: `computeDiffForPayload` phát hiện → hiển thị error trong file block. User vẫn quyết định được (nhưng watchctx sẽ từ chối khi chạy).
-- **Payload lỗi parse**: gate `try/catch` → fallback ghi clipboard như cũ.
-- **Modal bị remove bên ngoài** (context invalidated): MutationObserver phát hiện → coi như reject im lặng, resolve promise.
-- **File mới hoàn toàn**: hiển thị toàn bộ `add` + badge `NEW FILE`.
+- **RPC fails (bridge not running)**: `readFileViaRpc` returns `{ok: false}` → the modal shows the entire new content as `add` + a yellow warning note. The user can still Approve/Reject.
+- **Replace matches ≠ 1 time**: `computeDiffForPayload` detects it → shows the error in the file block. The user can still decide (but watchctx will refuse at run time).
+- **Payload parse error**: gate with `try/catch` → fallback to writing the clipboard as before.
+- **Modal removed externally** (context invalidated): a MutationObserver detects it → treated as silent reject, resolves the promise.
+- **Completely new file**: show all as `add` + badge `NEW FILE`.
