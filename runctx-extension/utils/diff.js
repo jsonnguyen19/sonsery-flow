@@ -3,27 +3,27 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // ============================================================
 // DIFF UTILS
 // ============================================================
-// Line-based LCS diff để hiển thị preview changes trước khi apply
-// (tool `replace` / `write`).
+// Line-based LCS diff to preview changes before applying
+// (the `replace` / `write` tools).
 //
 // Output: array of hunks { type: 'equal'|'add'|'del', lines: [...] }
-// để render trong modal. Không cần unified diff header phức tạp — chỉ
-// cần đủ để user thấy thay đổi.
+// to render in a modal. No need for a complex unified diff header — just
+// enough for the user to see the changes.
 //
-// Đây là implementation đơn giản, đủ dùng cho file code thông thường
-// (< vài nghìn dòng). Với file lớn hơn, thuật toán vẫn chạy nhưng O(N*M)
-// memory có thể tăng — chấp nhận được cho preview UI (không block flow).
+// This is a simple implementation, sufficient for ordinary code files
+// (< a few thousand lines). For larger files the algorithm still runs, but
+// O(N*M) memory can grow — acceptable for a preview UI (does not block the flow).
 
 const MAX_DIFF_LINES = 3000;
 
 function splitLines(text) {
   if (!text) return [];
-  // Chuẩn hoá CRLF -> LF trước khi split để diff không bị nhiễu.
+  // Normalize CRLF -> LF before splitting so the diff is not noisy.
   return String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
 }
 
 // LCS table: dp[i][j] = length of LCS of a[i..] and b[j..]
-// Trả về mảng hunks đã gộp (equal / add / del).
+// Returns the merged hunks array (equal / add / del).
 function diffLines(oldText, newText) {
   const a = splitLines(oldText);
   const b = splitLines(newText);
@@ -33,7 +33,7 @@ function diffLines(oldText, newText) {
     return [{ type: "equal", lines: a.map((l) => ({ text: l })) }];
   }
 
-  // Guard: quá lớn -> fallback thô (toàn bộ cũ là del, toàn bộ mới là add)
+  // Guard: too large -> crude fallback (all old as del, all new as add)
   if (a.length > MAX_DIFF_LINES || b.length > MAX_DIFF_LINES) {
     return [
       { type: "del", lines: a.map((l) => ({ text: l })) },
@@ -44,7 +44,7 @@ function diffLines(oldText, newText) {
   const n = a.length;
   const m = b.length;
 
-  // dp[(n+1) x (m+1)] — dùng Uint32Array để tiết kiệm memory.
+  // dp[(n+1) x (m+1)] — use Uint32Array to save memory.
   const dp = new Uint32Array((n + 1) * (m + 1));
   const idx = (i, j) => i * (m + 1) + j;
 
@@ -98,21 +98,21 @@ function diffLines(oldText, newText) {
 // ============================================================
 // GROUP HUNKS (GitHub-style context grouping)
 // ============================================================
-// Từ danh sách hunks gốc (equal/add/del liên tục), gộp thành các hunk có
-// context N dòng quanh mỗi thay đổi. Các khoảng equal quá dài bị cắt và
-// đánh dấu bằng hunk { type: 'gap', count, oldStart, newStart } — UI sẽ
-// render thành nút expand để user load thêm context.
+// From the raw hunks (continuous equal/add/del), merge into hunks with N lines
+// of context around each change. Overly long equal runs are cut and marked with
+// a hunk { type: 'gap', count, oldStart, newStart } — the UI renders an expand
+// button so the user can load more context.
 //
-// Ví dụ file 1000 dòng, edit 2 dòng ở giữa, contextLines=3:
+// Example: a 1000-line file, 2 lines edited in the middle, contextLines=3:
 //   [gap 497] [equal 3] [add 1] [del 1] [add 1] [equal 3] [gap 498]
 //
-// Output: array hunks với type 'equal'|'add'|'del'|'gap'.
-// Giữ nguyên line number (oldNo/newNo) để UI hiển thị.
+// Output: hunks array with type 'equal'|'add'|'del'|'gap'.
+// Line numbers (oldNo/newNo) are preserved for the UI to display.
 function groupHunks(hunks, contextLines = 3) {
   if (!Array.isArray(hunks) || hunks.length === 0) return [];
 
-  // Bước 1: flatten thành mảng lines với type, để dễ slice.
-  // Mỗi entry: { type, text, oldNo, newNo }
+  // Step 1: flatten into a lines array with a type, for easy slicing.
+  // Each entry: { type, text, oldNo, newNo }
   const flat = [];
   for (const h of hunks) {
     for (const line of h.lines) {
@@ -125,14 +125,14 @@ function groupHunks(hunks, contextLines = 3) {
     }
   }
 
-  // Bước 2: tìm các index là thay đổi (add/del) và index lân cận cần giữ.
-  // keepSet: set các index của dòng SẼ ĐƯỢC HIỂN THỊ.
+  // Step 2: find the indices that are changes (add/del) and the neighboring indices to keep.
+  // keep: a set of indices of lines that WILL BE SHOWN.
   const total = flat.length;
   const keep = new Uint8Array(total);
   for (let i = 0; i < total; i++) {
     if (flat[i].type !== "equal") {
       keep[i] = 1;
-      // context trước/sau
+      // context before/after
       for (let k = 1; k <= contextLines; k++) {
         if (i - k >= 0) keep[i - k] = 1;
         if (i + k < total) keep[i + k] = 1;
@@ -140,12 +140,12 @@ function groupHunks(hunks, contextLines = 3) {
     }
   }
 
-  // Nếu không có thay đổi nào (toàn equal) -> trả về gap đầu/cuối tối giản,
-  // nhưng thực tế diffLines không trả về all-equal trừ khi file identical
-  // (fast path đã xử lý). Ở đây chỉ phòng thủ.
+  // If there are no changes (all equal) -> return a minimal leading/trailing gap,
+  // but in practice diffLines does not return all-equal unless the files are identical
+  // (handled by the fast path). This is just defensive.
 
-  // Bước 3: gộp các index liên tiếp được keep thành hunks, các vùng bỏ
-  // thành gap.
+  // Step 3: merge consecutive kept indices into hunks, and the dropped regions
+  // into gaps.
   const out = [];
   const pushHunk = (type, line) => {
     const last = out[out.length - 1];
@@ -167,7 +167,7 @@ function groupHunks(hunks, contextLines = 3) {
       });
       i++;
     } else {
-      // Bắt đầu vùng gap: đếm các dòng liên tiếp không keep.
+      // Start of a gap region: count consecutive non-kept lines.
       const start = i;
       while (i < total && !keep[i]) i++;
       const gapLines = flat.slice(start, i);
@@ -188,7 +188,7 @@ function groupHunks(hunks, contextLines = 3) {
   return out;
 }
 
-// Thống kê số dòng add/del/equal để hiển thị badge.
+// Count add/del/equal lines for the badge.
 function diffStats(hunks) {
   let add = 0;
   let del = 0;

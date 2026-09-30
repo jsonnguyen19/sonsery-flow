@@ -1,5 +1,5 @@
 /* Sonsery Flow — Mobile Remote UI.
- * SYNC tokens với runctx-extension/popup/base.css (xem tokens.css header). */
+ * SYNC tokens with runctx-extension/popup/base.css (see tokens.css header). */
 
 @import url("tokens.css");
 
@@ -22,23 +22,23 @@ body {
   background: var(--bg-0);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-  /* 100dvh để tránh iOS address bar che. Layout flex column: header - body - footer. */
+  /* 100dvh to avoid the iOS address bar overlapping. Flex column layout: header - body - footer. */
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  /* Chặn tràn ngang toàn cục — mọi phần tử con không được vượt viewport */
+  /* Block global horizontal overflow — children must not exceed the viewport */
   overflow-x: hidden;
 }
 
-/* Trên mobile khi keyboard mở, body có thể bị browser scroll.
-   Đảm bảo body không scroll (chỉ chat-viewport scroll). */
+/* On mobile, when the keyboard opens, the body may be scrolled by the browser.
+   Ensure the body does not scroll (only chat-viewport scrolls). */
 html,
 body {
   overscroll-behavior: none;
 }
 
 /* ============================================================
-   HEADER — gọn, icon-only, vibe tech (giống extension)
+   HEADER — compact, icon-only, tech vibe (matches the extension)
    ============================================================ */
 .app-header {
   flex: 0 0 auto;
@@ -46,8 +46,8 @@ body {
   align-items: center;
   gap: var(--sp-2);
   padding: 10px var(--sp-3);
-  /* Safe-area chỉ ảnh hưởng tai thỏ trên cùng của iPhone, KHÔNG cộng thêm
-     vào chiều cao cố định để tránh khoảng trống trên header. */
+  /* Safe-area only affects the top notch on iPhone; do NOT add it to the fixed
+     height to avoid leaving a gap on the header. */
   padding-top: max(10px, env(safe-area-inset-top));
   background: var(--bg-1);
   border-bottom: 1px solid var(--border);
@@ -55,7 +55,7 @@ body {
   overflow: hidden;
 }
 
-/* Nút icon chung: không border, chỉ icon — hover/active mới có nền nhẹ */
+/* Generic icon button: no border, just the icon — hover/active shows a subtle background */
 .icon-btn {
   flex: 0 0 auto;
   width: 36px;
@@ -130,7 +130,7 @@ body {
   line-height: 1.2;
 }
 
-/* Status dot — hitbox 36px như nút kế bên, chấm tròn bên trong đổi màu. */
+/* Status dot — 36px hitbox like the neighboring buttons, inner circle changes color. */
 .status-dot {
   flex: 0 0 auto;
   width: 36px;
@@ -175,7 +175,7 @@ body {
   box-shadow: 0 0 8px var(--danger);
 }
 
-/* Nút cuộn xuống cuối — fixed góc dưới phải, nổi trên footer. */
+/* Scroll-to-bottom button — fixed bottom-right, floating above the footer. */
 .scroll-bottom-btn {
   position: fixed;
   right: 16px;
@@ -212,7 +212,7 @@ body {
   display: block;
 }
 
-/* Automation toggle — đổi màu + gạch chéo khi OFF (kiểu mute icon). */
+/* Automation toggle — color change + diagonal slash when OFF (mute-icon style). */
 .automation-btn {
   position: relative;
 }
@@ -226,7 +226,7 @@ body {
   color: var(--text-mute);
 }
 
-/* Gạch chéo khi OFF — chồng lên icon, không cần sửa SVG. */
+/* Diagonal slash when OFF — overlays the icon, no need to edit the SVG. */
 .automation-btn.off::after {
   content: "";
   position: absolute;
@@ -249,7 +249,7 @@ body {
   opacity: 0.35;
 }
 
-/* Màn hình hẹp (<380px): ẩn subtitle để header gọn */
+/* Narrow screens (<380px): hide the subtitle to keep the header compact */
 @media (max-width: 380px) {
   .header-subtitle {
     display: none;
@@ -276,8 +276,8 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  /* Tắt scroll anchoring — ta tự bù scrollTop khi prepend history,
-     tránh browser tự điều chỉnh gây giật. */
+  /* Disable scroll anchoring — we adjust scrollTop ourselves when prepending
+     history, to avoid the browser's own adjustment causing jitter. */
   overflow-anchor: none;
   padding: var(--sp-4) var(--sp-3) var(--sp-2);
   display: flex;
@@ -285,8 +285,8 @@ body {
   gap: var(--sp-3);
 }
 
-/* #chatOutput phải là flex column thì align-self của .chat-msg mới có tác dụng
-   (bubble You căn phải, AI căn trái). */
+/* #chatOutput must be a flex column for .chat-msg align-self to work
+   (You bubble right-aligned, AI left-aligned). */
 #chatOutput {
   flex: 0 0 auto;
   min-width: 0;
@@ -329,7 +329,7 @@ body {
   line-height: 1.5;
   word-break: break-word;
   overflow-wrap: anywhere;
-  /* Chặn content rộng (code dài, URL) làm tràn bubble */
+  /* Prevent wide content (long code, URLs) from overflowing the bubble */
   min-width: 0;
   max-width: 100%;
 }
@@ -414,7 +414,7 @@ body {
 }
 
 /* ============================================================
-   LOAD MORE — nút tải tin cũ hơn ở đầu chat
+   LOAD MORE — load-older button at the top of the chat
    ============================================================ */
 .load-more-btn {
   align-self: center;
@@ -458,15 +458,15 @@ body {
 }
 
 /* ============================================================
-   HISTORY SPINNER — hiện đầu chat khi load tin cũ
+   HISTORY SPINNER — shown at the top of the chat while loading older messages
    ============================================================ */
 .history-spinner {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  /* Chiều cao cố định + visibility thay vì display -> không gây layout shift
-     khi ẩn/hiện (tránh giật scroll). */
+  /* Fixed height + visibility instead of display -> no layout shift when
+     toggled (avoids scroll jitter). */
   height: 32px;
   padding: 0;
   color: var(--text-mute);
@@ -477,7 +477,7 @@ body {
 }
 
 .history-spinner.hidden {
-  /* Ẩn nhưng VẪN giữ chỗ (visibility) -> không layout shift. */
+  /* Hidden but STILL occupies space (visibility) -> no layout shift. */
   visibility: hidden;
   opacity: 0;
 }
@@ -570,7 +570,7 @@ body {
 }
 
 /* ============================================================
-   FOOTER — INPUT + SEND (vibe tech: pill input, icon button)
+   FOOTER — INPUT + SEND (tech vibe: pill input, icon button)
    ============================================================ */
 .app-footer {
   flex: 0 0 auto;
@@ -585,13 +585,13 @@ body {
   transition: padding-bottom 0.15s ease-out;
 }
 
-/* Khi keyboard mở: đẩy footer lên 1 khoảng để input không dính keyboard.
-   Class do app.js set qua visualViewport. */
+/* When the keyboard is open: push the footer up so the input is not glued to the keyboard.
+   The class is set by app.js via visualViewport. */
 body.keyboard-open .app-footer {
   padding-bottom: 30px;
 }
 
-/* Bọc input + send trong 1 pill duy nhất để gọn và đẹp. */
+/* Wrap input + send in a single pill for a clean look. */
 .input-wrap {
   flex: 1 1 auto;
   min-width: 0;
@@ -622,7 +622,7 @@ body.keyboard-open .app-footer {
   color: var(--text);
   border: none;
   font-family: var(--font-sans);
-  font-size: 16px; /* tránh iOS auto-zoom */
+  font-size: 16px; /* avoid iOS auto-zoom */
   line-height: 1.35;
   resize: none;
   outline: none;
@@ -674,7 +674,7 @@ body.keyboard-open .app-footer {
   display: block;
 }
 
-/* Processing banner — hiện phía trên input, KHÔNG ẩn input. */
+/* Processing banner — shown above the input, does NOT hide the input. */
 .processing-banner {
   flex: 0 0 100%;
   width: 100%;
@@ -872,7 +872,7 @@ body.keyboard-open .app-footer {
    RESPONSIVE
    ============================================================ */
 
-/* Màn hình rất hẹp (<340px): giảm padding, thu nhỏ button */
+/* Very narrow screens (<340px): reduce padding, shrink buttons */
 @media (max-width: 340px) {
   .chat-viewport {
     padding-left: var(--sp-2);

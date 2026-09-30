@@ -1,10 +1,10 @@
-"""Payload Analytics — ring buffer metadata cho Tab Stats mở rộng.
+"""Payload Analytics — ring buffer metadata for the extended Stats tab.
 
-Pattern mirror history.py: in-memory list + file JSON persist, atomic write
-(tmp + os.replace), thread-safe qua threading.Lock. Rotate FIFO khi vượt cap.
+Mirrors history.py: in-memory list + JSON file persist, atomic write
+(tmp + os.replace), thread-safe via threading.Lock. Rotates FIFO when over cap.
 
 File: .state/analytics.json (object {version, records}).
-Cap: 5000 record cứng (không cấu hình — Phase 2 mới thêm setting).
+Cap: 5000 records hard-coded (not configurable — Phase 2 will add a setting).
 
 Record schema:
 {
@@ -19,8 +19,8 @@ Record schema:
   "error_type": str|None
 }
 
-KHÔNG lưu content command / output / file path — chỉ metadata.
-File corrupt -> tự reset về empty, không crash watcher.
+Does NOT store command content / output / file path — metadata only.
+Corrupt file -> self-reset to empty, does not crash the watcher.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ from .constants import (
 _lock = threading.Lock()
 _cache: list[dict[str, Any]] | None = None
 
-# last_origin: {role, ts} — set bởi POST /origin, đọc bởi watcher khi publish.
+# last_origin: {role, ts} — set by POST /origin, read by the watcher when publishing.
 _origin_lock = threading.Lock()
 _last_origin: dict[str, Any] = {"role": None, "ts": 0}
 
@@ -57,7 +57,7 @@ _last_origin: dict[str, Any] = {"role": None, "ts": 0}
 
 
 def _atomic_write(records: list[dict[str, Any]]) -> None:
-    """Ghi file an toàn: tmp + fsync + os.replace."""
+    """Write the file safely: tmp + fsync + os.replace."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = ANALYTICS_FILE.with_suffix(".json.tmp")
     payload = json.dumps(
@@ -77,15 +77,15 @@ def _write_locked(records: list[dict[str, Any]]) -> None:
     try:
         _atomic_write(records)
     except OSError:
-        # Best-effort: analytics không được phép làm watcher crash.
+        # Best-effort: analytics must never crash the watcher.
         pass
     _cache = records
 
 
 def _load_locked() -> list[dict[str, Any]]:
-    """Đọc file lần đầu (lazy). Caller đã giữ _lock.
+    """Read the file the first time (lazy). Caller already holds _lock.
 
-    File corrupt -> reset về [] (không crash).
+    Corrupt file -> reset to [] (no crash).
     """
     global _cache
     if _cache is not None:
@@ -96,15 +96,15 @@ def _load_locked() -> list[dict[str, Any]]:
         if isinstance(parsed, dict):
             records = parsed.get("records")
         elif isinstance(parsed, list):
-            # Legacy: file chỉ là array.
+            # Legacy: the file is just an array.
             records = parsed
         else:
             records = None
         if not isinstance(records, list):
             records = []
     except (OSError, json.JSONDecodeError):
-        # File corrupt -> reset ve empty VA ghi de ngay (dung tinh than
-        # "tu reset" cua doc §11), khong de file rac nam lai. Best-effort.
+        # Corrupt file -> reset to empty AND overwrite right away (matching the
+        # "self-reset" spirit of doc §11), leaving no junk file behind. Best-effort.
         records = []
         try:
             _atomic_write([])
@@ -118,16 +118,18 @@ def _load_locked() -> list[dict[str, Any]]:
 
 
 def classify_error(result_text: str, success: bool) -> str | None:
-    """Suy ra error_type từ result text. Best-effort, không đoán bừa.
+    """Infer error_type from the result text. Best-effort, no wild guessing.
 
-    Nhận chuỗi text (đã serialize) vì watcher chỉ có output string + cờ success.
+    Takes a text string (already serialized) because the watcher only has the
+    output string + success flag.
     """
     if success:
         return None
     if not result_text:
         return "unknown"
-    # Chi xet dong dau (scope hep, tranh false-positive khi output chua
-    # keyword trong noi dung file duoc doc — vd read README co chu "no match").
+    # Only check the first line (narrow scope, avoids false positives when the
+    # output contains the keyword in a read file's content — e.g. reading a README
+    # that contains the phrase "no match").
     first_line = result_text.strip().split("\n", 1)[0].lower()
     if "search matched 0 times" in first_line or "not found in file" in first_line:
         return "replace_no_match"
@@ -156,15 +158,15 @@ def append(
     ai_role: str | None,
     error_type: str | None,
 ) -> None:
-    """Thêm 1 record. Rotate FIFO khi vượt CAP.
+    """Add one record. FIFO rotate when over CAP.
 
-    Best-effort: mọi lỗi IO đều bị nuốt, không raise ra ngoài.
+    Best-effort: any IO error is swallowed, never raised outward.
     """
     role = str(ai_role or "").strip().lower()
     if role not in KNOWN_AI_ROLES:
         role = "unknown"
-    # error_type: None giu nguyen (success), ngoai KNOWN thi ep ve "unknown"
-    # (khong nhan string la tu caller — tranh ghi rac vao file).
+    # error_type: None kept as-is (success); anything not in KNOWN is coerced to
+    # "unknown" (do not accept a free string from the caller — avoid writing junk).
     if error_type is None:
         err: str | None = None
     elif error_type in KNOWN_ERROR_TYPES:
@@ -192,9 +194,9 @@ def append(
 
 
 def set_origin(role: str | None) -> dict[str, Any]:
-    """Lưu origin gần nhất (role + ts). Trả về state đã set.
+    """Save the most recent origin (role + ts). Returns the state that was set.
 
-    role=None hoặc không nhận diện -> "unknown".
+    role=None or unrecognized -> "unknown".
     """
     normalized = str(role or "").strip().lower()
     if normalized not in KNOWN_AI_ROLES:
@@ -207,7 +209,7 @@ def set_origin(role: str | None) -> dict[str, Any]:
 
 
 def get_origin(max_age_ms: int = ORIGIN_TTL_SECONDS * 1000) -> str:
-    """Trả role nếu origin còn trong TTL, ngược lại "unknown"."""
+    """Return the role if the origin is within TTL, otherwise "unknown"."""
     with _origin_lock:
         role = _last_origin.get("role")
         ts = int(_last_origin.get("ts") or 0)
@@ -222,7 +224,7 @@ def get_origin(max_age_ms: int = ORIGIN_TTL_SECONDS * 1000) -> str:
 
 
 def list_records(limit: int = 5000) -> list[dict[str, Any]]:
-    """Trả copy list records (mới nhất ở cuối — append order)."""
+    """Return a copy of the records list (newest at the end — append order)."""
     limit = max(1, min(int(limit), CAP))
     with _lock:
         records = list(_load_locked())
@@ -230,7 +232,7 @@ def list_records(limit: int = 5000) -> list[dict[str, Any]]:
 
 
 def aggregate() -> dict[str, Any]:
-    """Tổng hợp cho UI: by_tool, by_ai, failures, timeline 24h."""
+    """Aggregate for the UI: by_tool, by_ai, failures, 24h timeline."""
     with _lock:
         records = list(_load_locked())
 
@@ -291,7 +293,7 @@ def aggregate() -> dict[str, Any]:
         for k, v in sorted(failures.items(), key=lambda kv: kv[1], reverse=True)
     ]
 
-    # --- timeline 24h (mỗi cột = 1 giờ, có failed đỏ) ---
+    # --- 24h timeline (each column = 1 hour, failed in red) ---
     now_ms = int(time.time() * 1000)
     hour_ms = 3600 * 1000
     buckets: list[dict[str, int]] = [{"count": 0, "failed": 0} for _ in range(24)]
@@ -300,7 +302,7 @@ def aggregate() -> dict[str, Any]:
         delta = now_ms - ts
         if delta < 0 or delta >= 24 * hour_ms:
             continue
-        idx = 23 - (delta // hour_ms)  # 0 = 24h trước, 23 = giờ hiện tại
+        idx = 23 - (delta // hour_ms)  # 0 = 24h ago, 23 = current hour
         if 0 <= idx < 24:
             buckets[idx]["count"] += 1
             if not r.get("success"):
@@ -319,7 +321,7 @@ def aggregate() -> dict[str, Any]:
 
 
 def export_csv() -> str:
-    """Export CSV. Header cố định, escape dấu phẩy/quote/newline trong field."""
+    """Export CSV. Fixed header, escapes comma/quote/newline inside fields."""
     header = "ts,payload_id,tool,success,duration_ms,tokens_in,tokens_out,ai_role,error_type"
 
     def _esc(v: Any) -> str:
@@ -354,14 +356,14 @@ def export_csv() -> str:
 
 
 def export_json() -> str:
-    """Export pretty JSON nguyên file analytics."""
+    """Export pretty JSON of the whole analytics file."""
     with _lock:
         records = list(_load_locked())
     return json.dumps({"version": VERSION, "records": records}, ensure_ascii=False, indent=2)
 
 
 def reset() -> int:
-    """Xoá toàn bộ analytics. Trả số record đã xoá."""
+    """Clear all analytics. Returns the number of records removed."""
     with _lock:
         records = _load_locked()
         n = len(records)

@@ -1,5 +1,5 @@
 /* Sonsery Flow — Mobile Remote WS client.
- * Đọc README §4.1, §5, §11 để biết spec UI + protocol. */
+ * See README §4.1, §5, §11 for the UI + protocol spec. */
 
 (function () {
   "use strict";
@@ -47,8 +47,8 @@
     hasSnapshot: false,
     hasMoreHistory: true,
     loadingHistory: false,
-    hasFullHistory: false, // đã load full từ IDB chưa -> snapshot chỉ merge, không thay thế
-    oldestHash: null, // hash của message cũ nhất đang có (để dedup khi prepend)
+    hasFullHistory: false, // whether the full IDB history has loaded -> snapshot only merges, does not replace
+    oldestHash: null, // hash of the oldest message we have (for dedup on prepend)
     autoScroll: true,
     pendingPrompts: new Map(), // id -> { text, ts }
     reconnectDelay: 1000,
@@ -58,7 +58,7 @@
 
   const MAX_RECONNECT_DELAY = 30000;
 
-  // Session id của full history đã render (dùng cho session_changed + full_history).
+  // Session id of the currently rendered full history (used by session_changed + full_history).
   let lastFullHistorySession = null;
 
   // ============ Toast ============
@@ -76,21 +76,21 @@
 
   // ============ Status badge ============
   function renderStatus() {
-    // Chỉ đổi màu chấm tròn — không text (tránh header co giật).
+    // Only change the dot color — no text (avoid header jitter).
     let dotClass = "status-dot";
-    let title = "Đang kết nối…";
+    let title = "Connecting…";
     if (!state.connected) {
       dotClass = "status-dot offline";
-      title = "Mất kết nối server";
-      headerSubtitle.textContent = "Mất kết nối server";
+      title = "Lost connection to server";
+      headerSubtitle.textContent = "Lost connection to server";
     } else if (!state.bridgeConnected) {
       dotClass = "status-dot offline";
-      title = "Laptop chưa bật extension hoặc chưa ghim tab";
-      headerSubtitle.textContent = "Laptop chưa bật extension";
+      title = "Laptop extension off or no pinned tab";
+      headerSubtitle.textContent = "Laptop extension is off";
     } else if (state.pinnedTabId == null && !state.tabUrl) {
       dotClass = "status-dot notab";
-      title = "Chưa ghim tab nào";
-      headerSubtitle.textContent = "Chưa ghim tab nào";
+      title = "No pinned tab";
+      headerSubtitle.textContent = "No pinned tab";
     } else if (state.processing) {
       dotClass = "status-dot busy";
       title = state.processingMessage || "Processing...";
@@ -104,7 +104,7 @@
       statusDot.className = dotClass;
       statusDot.title = title;
     }
-    // Input mobile LUÔN dùng được khi bridge alive — processing KHÔNG chặn.
+    // Mobile input is ALWAYS usable when the bridge is alive — processing does NOT block.
     const canSend =
       state.connected && state.bridgeConnected && (state.pinnedTabId != null || state.tabUrl);
     const shouldDisable = !canSend;
@@ -112,7 +112,7 @@
     sendBtn.disabled = shouldDisable || !promptInput.value.trim();
     refreshBtn.disabled = !state.connected;
 
-    // Processing indicator — hiện banner ngay trên footer, KHÔNG ẩn input.
+    // Processing indicator — shows a banner right above the footer, does NOT hide the input.
     const showProcessing = state.processing && state.connected && state.bridgeConnected;
     appFooter.classList.toggle("processing", showProcessing);
     if (processingBanner) {
@@ -132,8 +132,8 @@
     automationBtn.classList.toggle("on", on);
     automationBtn.classList.toggle("off", !on);
     automationBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    automationBtn.title = on ? "Automation ON — bấm để tắt" : "Automation OFF — bấm để bật";
-    // Chỉ cho bấm khi bridge alive.
+    automationBtn.title = on ? "Automation ON — tap to turn off" : "Automation OFF — tap to turn on";
+    // Only allow toggling when the bridge is alive.
     const canToggle = state.connected && state.bridgeConnected;
     automationBtn.disabled = !canToggle;
   }
@@ -159,8 +159,8 @@
     }
     showEmpty(false);
 
-    // Nếu ĐÃ có full history (từ IDB) -> KHÔNG xoá, chỉ MERGE message MỚI
-    // (append những message chưa có vào cuối). Tránh mất scroll + mất lịch sử.
+    // If full history (from IDB) is already loaded -> do NOT clear, only MERGE new
+    // messages (append unseen ones at the end). Avoid losing scroll + history.
     if (state.hasFullHistory) {
       const existingKeys = new Set();
       chatOutput.querySelectorAll(".chat-msg").forEach((el) => {
@@ -179,7 +179,7 @@
       return;
     }
 
-    // Chưa có full history -> render như cũ (thay thế toàn bộ).
+    // No full history yet -> render as before (replace everything).
     chatOutput.textContent = "";
     const frag = document.createDocumentFragment();
     for (const msg of messages) {
@@ -187,22 +187,22 @@
     }
     chatOutput.appendChild(frag);
     state.hasSnapshot = true;
-    // Đánh dấu message cũ nhất để dedup khi prepend history batch.
+    // Mark the oldest message for dedup when prepending a history batch.
     if (messages.length) {
       state.oldestHash = messageKey(messages[0]);
     }
     if (wasNearBottom && state.autoScroll) {
       viewport.scrollTop = viewport.scrollHeight;
     }
-    // Cập nhật nút Load more (lần đầu).
+    // Update the Load more button (first time).
     updateHistorySpinner();
   }
 
-  // Tạo element cho 1 message (dùng chung render snapshot + history batch).
+  // Build an element for one message (shared by snapshot + history batch renders).
   function buildMsgEl(msg) {
     const wrap = document.createElement("div");
     wrap.className = "chat-msg " + (msg.role === "user" ? "user" : "assistant");
-    // Lưu key gốc để dedup chính xác (không phụ thuộc innerHTML sau sanitize).
+    // Store the raw key for exact dedup (independent of the sanitized innerHTML).
     wrap.dataset.msgKey = messageKey(msg);
 
     const role = document.createElement("div");
@@ -212,15 +212,15 @@
 
     const body = document.createElement("div");
     body.className = "chat-msg-body";
-    // Server đã sanitize ở content.js; lớp sanitize lần 2 ở client để defence-in-depth.
+    // The server already sanitized in content.js; sanitize a second time on the client for defence-in-depth.
     body.innerHTML = utils.sanitizeHtmlString(msg.html || "");
     wrap.appendChild(body);
     return wrap;
   }
 
-  // Key dedup: role + hash nội dung (djb2 đơn giản, ổn định).
-  // Dùng CẢ chuỗi html (đã sanitize ở content.js, mobile sanitize lại lần 2
-  // nhưng sanitize là idempotent -> kết quả giống nhau) để tránh trùng.
+  // Dedup key: role + content hash (simple, stable djb2).
+  // Uses the SAME html string (already sanitized in content.js, sanitized again
+  // here — sanitize is idempotent, so the result is identical) to avoid duplicates.
   function messageKey(msg) {
     const html = msg.html || "";
     let h = 5381;
@@ -230,12 +230,12 @@
     return `${msg.role}::${h}::${html.length}`;
   }
 
-  // Cùng công thức messageKey nhưng chạy trên extension (content.js) — phải
-  // khớp để oldestKey dedup đúng. Extension dùng cùng thuật toán djb2.
+  // Same formula as messageKey but runs on the extension (content.js) — must
+  // match so oldestKey dedup works. The extension uses the same djb2 algorithm.
 
-  // ============ Session change (New chat / đổi hội thoại) ============
+  // ============ Session change (New chat / conversation switch) ============
   function handleSessionChanged(sessionId) {
-    // Xoá chat cũ, reset state -> sẵn sàng nhận snapshot/session mới.
+    // Clear the old chat, reset state -> ready for the new snapshot/session.
     if (sessionId && sessionId === lastFullHistorySession) return;
     chatOutput.textContent = "";
     state.hasSnapshot = false;
@@ -249,14 +249,14 @@
     updateHistorySpinner();
   }
 
-  // ============ Full history (từ IndexedDB của DeepSeek) ============
+  // ============ Full history (from DeepSeek IndexedDB) ============
   //
-  // Extension đọc thẳng IndexedDB -> có TOÀN BỘ message (không giới hạn 5).
-  // Render đè lên chat hiện tại. Các snapshot DOM sau đó vẫn merge bình thường
-  // (dedup theo key) để cập nhật message mới.
+  // The extension reads IndexedDB directly -> gets ALL messages (not just 5).
+  // Renders over the current chat. Later DOM snapshots still merge normally
+  // (dedup by key) to update new messages.
   function renderFullHistory(messages, sessionId) {
     if (!messages.length) return;
-    // Tránh render lại cùng session nhiều lần.
+    // Avoid re-rendering the same session multiple times.
     if (sessionId && sessionId === lastFullHistorySession) return;
     lastFullHistorySession = sessionId || null;
 
@@ -271,9 +271,9 @@
     }
     chatOutput.appendChild(frag);
     state.hasSnapshot = true;
-    // Đánh dấu đã có full history -> snapshot sau chỉ merge, không thay thế.
+    // Mark that full history is loaded -> later snapshots only merge, do not replace.
     state.hasFullHistory = true;
-    // Full history rồi -> không cần load-more nữa.
+    // Full history is loaded -> no need to load-more.
     state.hasMoreHistory = false;
     updateHistorySpinner();
     if (wasNearBottom || state.autoScroll) {
@@ -281,7 +281,7 @@
     }
   }
 
-  // ============ History load (scroll lên đỉnh) ============
+  // ============ History load (scroll to top) ============
   function renderHistoryBatch(batch, hasMore) {
     const msgs = Array.isArray(batch) ? batch : [];
     state.hasMoreHistory = Boolean(hasMore);
@@ -292,7 +292,7 @@
       return;
     }
 
-    // Dedup bằng data-key đã lưu khi render -> khớp chính xác 100%.
+    // Dedup by the data-key stored at render time -> exact 100% match.
     const existingKeys = new Set();
     chatOutput.querySelectorAll(".chat-msg").forEach((el) => {
       if (el.dataset?.msgKey) existingKeys.add(el.dataset.msgKey);
@@ -305,7 +305,7 @@
       return;
     }
 
-    // Giữ scroll position: đo trước khi prepend.
+    // Preserve scroll position: measure before prepend.
     const prevHeight = viewport.scrollHeight;
     const prevTop = viewport.scrollTop;
 
@@ -315,12 +315,12 @@
     }
     chatOutput.insertBefore(frag, chatOutput.firstChild);
 
-    // Bù scroll trong CÙNG frame sau khi browser reflow xong.
-    // 1 rAF đảm bảo DOM đã layout, đo scrollHeight chính xác.
+    // Compensate scroll in the SAME frame after the browser finishes reflow.
+    // 1 rAF guarantees the DOM has laid out, so scrollHeight is accurate.
     requestAnimationFrame(() => {
       const newHeight = viewport.scrollHeight;
       viewport.scrollTop = prevTop + (newHeight - prevHeight);
-      // Ẩn spinner sau khi đã bù scroll (tránh layout shift do spinner biến mất).
+      // Hide the spinner after scroll compensation (avoid a layout shift from the spinner disappearing).
       state.loadingHistory = false;
       updateHistorySpinner();
     });
@@ -328,11 +328,11 @@
 
   function updateHistorySpinner() {
     if (historySpinner) {
-      // Dùng class thay vì display:none -> tránh layout shift khi ẩn/hiện.
+      // Use a class instead of display:none -> avoids layout shift when toggling.
       historySpinner.classList.toggle("hidden", !state.loadingHistory);
     }
     if (loadMoreBtn) {
-      // Nút chỉ hiện khi có tin cũ + không đang load.
+      // The button only shows when older messages exist + not currently loading.
       const show = state.hasMoreHistory && !state.loadingHistory && state.hasSnapshot;
       loadMoreBtn.style.display = show ? "" : "none";
       loadMoreBtn.disabled = state.loadingHistory;
@@ -345,8 +345,8 @@
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
     state.loadingHistory = true;
     updateHistorySpinner();
-    // Gửi kèm oldestKey (key của message cũ nhất đang có) -> ext chỉ trả về
-    // message CŨ HƠN key này, tránh duplicate.
+    // Send oldestKey (key of the oldest message we have) -> ext only returns
+    // messages OLDER than this key, avoiding duplicates.
     state.ws.send(
       JSON.stringify({
         type: "request_more_history",
@@ -370,7 +370,7 @@
     const text = promptInput.value.trim();
     if (!text) return;
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
-      toast("Mất kết nối server", "err");
+      toast("Lost connection to server", "err");
       return;
     }
     const id = uuid();
@@ -379,11 +379,11 @@
     promptInput.value = "";
     autoResizeInput();
     sendBtn.disabled = true;
-    // Timeout fallback: extension chờ nút Send tối đa 15s nên phone phải chờ lâu hơn.
+    // Timeout fallback: the extension waits up to 15s for the Send button, so the phone must wait longer.
     setTimeout(() => {
       if (state.pendingPrompts.has(id)) {
         state.pendingPrompts.delete(id);
-        toast("Không nhận phản hồi từ laptop", "err");
+        toast("No response from laptop", "err");
       }
     }, 25000);
   }
@@ -394,22 +394,22 @@
     const pending = state.pendingPrompts.get(id);
     state.pendingPrompts.delete(id);
     if (data.ok) {
-      toast("Đã gửi tới laptop ✓", "ok");
+      toast("Sent to laptop ✓", "ok");
     } else {
       const reason = data.reason || "unknown";
       const map = {
-        ext_offline: "Laptop chưa bật extension",
-        busy: "DeepSeek đang xử lý, thử lại sau",
-        bad_message: "Message không hợp lệ",
-        empty: "Prompt rỗng",
-        too_long: "Prompt quá dài (tối đa 10.000 ký tự)",
-        "not pinned tab": "Tab DeepSeek chưa được ghim",
-        "no chat input": "Không tìm thấy ô nhập trên DeepSeek",
-        "insert failed": "Không điền được prompt vào DeepSeek",
-        "send button not ready": "Nút Send trên DeepSeek chưa sẵn sàng",
+        ext_offline: "Laptop extension is off",
+        busy: "DeepSeek is working, try again later",
+        bad_message: "Invalid message",
+        empty: "Empty prompt",
+        too_long: "Prompt too long (max 10,000 characters)",
+        "not pinned tab": "DeepSeek tab is not pinned",
+        "no chat input": "Could not find the DeepSeek input box",
+        "insert failed": "Could not insert the prompt into DeepSeek",
+        "send button not ready": "DeepSeek Send button not ready",
       };
-      toast(map[reason] || `Gửi thất bại: ${reason}`, "err");
-      // Trả prompt về ô nhập để không phải gõ lại (chỉ khi ô đang trống).
+      toast(map[reason] || `Send failed: ${reason}`, "err");
+      // Return the prompt to the input so the user does not have to retype it (only when the input is empty).
       if (pending && !promptInput.value.trim()) {
         promptInput.value = pending.text;
         autoResizeInput();
@@ -465,36 +465,36 @@
       state.ws = null;
       renderStatus();
       if (ev.code === 4401) {
-        toast("Sai token — kiểm tra URL", "err");
+        toast("Invalid token — check the URL", "err");
         state.manuallyClosed = true;
         return;
       }
       if (ev.code === 4429) {
-        // Bị chặn tạm thời: vẫn reconnect (backoff) để tự hồi phục sau khi hết block.
-        toast("Thử sai quá nhiều — chờ 1 phút", "err");
+        // Temporarily blocked: still reconnect (backoff) so it self-heals once the block expires.
+        toast("Too many failed attempts — wait 1 minute", "err");
         scheduleReconnect();
         return;
       }
       if (ev.code === 4403) {
-        toast("Truy cập bị từ chối", "err");
+        toast("Access denied", "err");
         state.manuallyClosed = true;
         return;
       }
-      // websockets đóng bằng 1009 (message too big); giữ 4409 để tương thích spec cũ.
+      // websockets closes with 1009 (message too big); 4409 kept for old spec compatibility.
       if (ev.code === 1009 || ev.code === 4409) {
-        toast("Dữ liệu quá lớn", "err");
+        toast("Data too large", "err");
       }
       scheduleReconnect();
     });
 
     ws.addEventListener("error", () => {
-      /* close sẽ được gọi sau */
+      /* close will fire afterwards */
     });
   }
 
   function scheduleReconnect() {
     if (state.manuallyClosed) return;
-    if (document.hidden) return; // pause khi tab ẩn
+    if (document.hidden) return; // pause while the tab is hidden
     if (state.reconnectTimer) return;
     const delay = state.reconnectDelay;
     state.reconnectTimer = setTimeout(() => {
@@ -504,7 +504,7 @@
     }, delay);
   }
 
-  // Resume reconnect khi tab active trở lại
+  // Resume reconnect when the tab becomes active again
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !state.connected) {
       state.reconnectDelay = 1000;
@@ -570,9 +570,9 @@
         const code = data?.code || "internal";
         const text = data?.message || code;
         console.warn("[ws] error:", code, text);
-        if (code === "ext_offline") toast("Laptop chưa bật extension", "err");
-        else if (code === "busy") toast("DeepSeek đang xử lý", "err");
-        else toast(`Lỗi: ${code}`, "err");
+        if (code === "ext_offline") toast("Laptop extension is off", "err");
+        else if (code === "busy") toast("DeepSeek is working", "err");
+        else toast(`Error: ${code}`, "err");
         break;
       }
 
@@ -611,7 +611,7 @@
     updateScrollBottomBtn();
   });
 
-  // Nút cuộn xuống cuối: hiện khi user KHÔNG ở gần đáy.
+  // Scroll-to-bottom button: shown when the user is NOT near the bottom.
   function updateScrollBottomBtn() {
     if (!scrollBottomBtn) return;
     const show = !utils.isNearBottom(viewport, 120);
@@ -634,14 +634,14 @@
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
     state.lastHash = "";
     state.ws.send(JSON.stringify({ type: "request_snapshot" }));
-    toast("Đang làm mới…");
+    toast("Refreshing…");
   });
 
   if (automationBtn) {
     automationBtn.addEventListener("click", () => {
       if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
       if (!state.connected || !state.bridgeConnected) {
-        toast("Chưa kết nối extension", "err");
+        toast("Extension not connected", "err");
         return;
       }
       state.ws.send(JSON.stringify({ type: "toggle_automation" }));
@@ -676,9 +676,9 @@
 
   // ============ Keyboard handling ============
   //
-  // Đơn giản: khi keyboard mở, thêm class `keyboard-open` cho body để CSS đẩy
-  // footer lên 1 khoảng (padding-bottom ~200px) -> input cách đáy đủ xa, không
-  // dính keyboard. Khi đóng, bỏ class.
+  // Simple: when the keyboard is open, add the `keyboard-open` class to the body
+  // so CSS pushes the footer up (padding-bottom ~200px) -> the input is far enough
+  // from the bottom and not glued to the keyboard. Remove the class when closed.
   if (window.visualViewport) {
     const vv = window.visualViewport;
     let wasOpen = false;
@@ -699,10 +699,10 @@
 
   // ============ Boot ============
   if (!TOKEN) {
-    toast("Thiếu token trong URL", "err");
+    toast("Missing token in URL", "err");
     if (statusDot) {
       statusDot.className = "status-dot offline";
-      statusDot.title = "Thiếu token trong URL";
+      statusDot.title = "Missing token in URL";
     }
     return;
   }

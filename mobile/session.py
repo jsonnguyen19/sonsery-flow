@@ -1,10 +1,10 @@
-"""Quản lý phone sessions + token auth.
+"""Phone session + token auth management.
 
-Tách biệt hai loại token (README §6.2):
-- phone-token: dùng cho HTTP (phone mở web) và WS /ws.
-- ext-token:   dùng cho WS /ext (service worker của Chrome extension).
+Two token types are kept separate (README §6.2):
+- phone-token: used for HTTP (phone opens the web) and WS /ws.
+- ext-token:   used for WS /ext (the Chrome extension service worker).
 
-Cả hai token sinh random 32 hex (128 bit) khi server start, KHÔNG persist.
+Both tokens are randomly generated 32 hex chars (128 bit) at server start, NOT persisted.
 """
 
 from __future__ import annotations
@@ -20,15 +20,15 @@ log = logging.getLogger("mobile.session")
 
 
 def generate_token() -> str:
-    """Sinh token 32 hex (128 bit)."""
+    """Generate a 32 hex (128 bit) token."""
     return secrets.token_hex(16)
 
 
 @dataclass
 class AuthFailTracker:
-    """Skeleton rate-limit auth fail theo IP (README §6.2).
+    """Per-IP auth-failure rate-limit skeleton (README §6.2).
 
-    Ở Phase 1 chỉ track số lần sai trong window; Phase 7 sẽ dùng để block.
+    Phase 1 only tracks failures within the window; Phase 7 will use this to block.
     """
 
     _fails: dict[str, list[float]] = field(default_factory=dict)
@@ -60,7 +60,7 @@ class AuthFailTracker:
 
 
 class SessionManager:
-    """Giữ token + các tracker cần cho auth."""
+    """Holds tokens + the trackers needed for auth."""
 
     def __init__(self) -> None:
         self.phone_token: str = generate_token()

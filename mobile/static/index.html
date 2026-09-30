@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" data-theme="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -27,7 +27,7 @@
       </button>
       <div class="header-titles">
         <div class="header-title">Sonsery Flow</div>
-        <div class="header-subtitle" id="headerSubtitle">Đang kết nối…</div>
+        <div class="header-subtitle" id="headerSubtitle">Connecting…</div>
       </div>
       <button class="icon-btn" id="refreshBtn" aria-label="Refresh" disabled>
         <svg
@@ -61,7 +61,7 @@
           <line x1="12" y1="2" x2="12" y2="12" />
         </svg>
       </button>
-      <span class="status-dot offline" id="statusDot" title="Đang kết nối…"></span>
+      <span class="status-dot offline" id="statusDot" title="Connecting…"></span>
     </header>
 
     <!-- ============ BODY: CHAT MIRROR ============ -->
@@ -73,17 +73,17 @@
       </div>
       <div class="chat-empty" id="emptyView" style="display: none">
         <div class="icon">💬</div>
-        <div>No messages yet.<br />Mở DeepSeek trên laptop đi đại ca.</div>
+        <div>No messages yet.<br />Open DeepSeek on your laptop first.</div>
       </div>
       <button class="load-more-btn" id="loadMoreBtn" type="button" style="display: none">
         <span class="load-more-icon">⬆</span>
-        <span class="load-more-text">Tải tin cũ hơn</span>
+        <span class="load-more-text">Load older messages</span>
       </button>
       <div class="history-spinner hidden" id="historySpinner">
         <span class="spinner-dot"></span>
         <span class="spinner-dot"></span>
         <span class="spinner-dot"></span>
-        <span class="spinner-text">Đang tải tin cũ…</span>
+        <span class="spinner-text">Loading older messages…</span>
       </div>
       <div id="chatOutput"></div>
     </main>
@@ -92,7 +92,7 @@
       class="scroll-bottom-btn"
       id="scrollBottomBtn"
       type="button"
-      aria-label="Cuộn xuống cuối"
+      aria-label="Scroll to bottom"
       style="display: none"
     >
       <svg
@@ -116,7 +116,7 @@
           class="prompt-input"
           id="promptInput"
           rows="1"
-          placeholder="Gõ prompt..."
+          placeholder="Type a prompt..."
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"

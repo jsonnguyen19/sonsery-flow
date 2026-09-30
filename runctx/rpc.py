@@ -1,8 +1,8 @@
 """Bridge RPC handler: validate request -> flatten params -> dispatch.
 
-Khong dung luong clipboard. Khong dung state.py. Tra ket qua ngay.
+Does not use the clipboard. Does not use state.py. Returns the result immediately.
 
-Tach khoi bridge.py de de test doc lap va giu bridge.py mong.
+Separated from bridge.py to allow independent testing and to keep bridge.py thin.
 """
 
 from pathlib import Path
@@ -16,7 +16,7 @@ from .utils.fs import EXCLUDED_DIRS
 
 
 class RpcError(Exception):
-    """Loi RPC co HTTP status ro rang."""
+    """RPC error with a clear HTTP status."""
 
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
@@ -28,30 +28,30 @@ class RpcError(Exception):
 
 
 def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
-    # (base_root duoc caller truyen theo root_kind: package -> PACKAGE_ROOT)
-    """Validate + resolve path trong root. Trả ABSOLUTE path đã resolve.
+    # (base_root is passed by the caller per root_kind: package -> PACKAGE_ROOT)
+    """Validate + resolve a path inside the root. Returns the resolved ABSOLUTE path.
 
-    base_root: root de resolve (mac dinh = get_root(ROOT_PROJECT), tuc active root).
-    Voi tool git_root thi caller truyen base_root=get_root(ROOT_BASE) vi path duoc
-    chon TRUOC khi active-root duoc set.
+    base_root: the root to resolve against (default = get_root(ROOT_PROJECT), i.e. active root).
+    For the git_root tool, the caller passes base_root=get_root(ROOT_BASE) because
+    the path is chosen BEFORE active-root is set.
 
-    Validate:
-    - relative (khong absolute).
-    - khong co '..' trong path parts.
-    - sau resolve (bao gom symlink) phai nam trong root.
-    - khong chua EXCLUDED_DIRS.
+    Validation:
+    - relative (not absolute).
+    - no '..' in path parts.
+    - after resolve (including symlinks) the result must stay inside the root.
+    - must not contain EXCLUDED_DIRS.
 
-    Trả về path đã resolve (tuyệt đối, symlink đã follow) để caller dùng
-    nhất quán — tránh việc caller tự ghép root + raw rồi lệch nhau.
+    Returns the resolved path (absolute, symlinks followed) so callers use
+    it consistently — avoiding callers concatenating root + raw and drifting apart.
 
-    Khac safe_path() cua utils/fs.py (ham do sys.exit, khong dung cho server).
-    Raise RpcError(400) khi invalid.
+    Differs from safe_path() in utils/fs.py (that one calls sys.exit; not for the server).
+    Raises RpcError(400) when invalid.
     """
     if not isinstance(value, str) or not value:
         raise RpcError(400, "'path' must be a non-empty string")
 
-    # base_root duoc caller chi dinh ro (vd: root="package" -> PACKAGE_ROOT,
-    # git_root -> base_root). Day la contract cua caller.
+    # base_root is explicitly provided by the caller (e.g. root="package" -> PACKAGE_ROOT,
+    # git_root -> base_root). This is the caller's contract.
     if base_root is not None:
         raw = Path(value)
         if raw.is_absolute():
@@ -84,7 +84,7 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
     if not resolved.is_relative_to(root):
         raise RpcError(400, f"path escapes project root: {value}")
 
-    # Chan excluded dirs (giong safe_path) — tru khi caller cho phep
+    # Block excluded dirs (like safe_path) — unless the caller allows
     if any(part in EXCLUDED_DIRS for part in raw.parts):
         excluded = next(part for part in raw.parts if part in EXCLUDED_DIRS)
         raise RpcError(400, f"path contains excluded directory '{excluded}': {value}")
@@ -93,28 +93,28 @@ def _resolve_within_root(value: str, base_root: Optional[Path] = None) -> Path:
 
 
 def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
-    """Validate moi truong 'path' trong params theo tool.
+    """Validate every 'path' field in params, per tool.
 
-    root="package": validate boundary theo PACKAGE_ROOT (tool root), dung cho
-    tai nguyen cua tool nhu prompts/. Cac tool doc (read/list/tree/stat/search)
-    deu ho tro param nay; git/git_write/roots/git_root thi khong (luon project).
+    root="package": validate the boundary against PACKAGE_ROOT (the tool root),
+    used for tool resources like prompts/. All read tools (read/list/tree/stat/search)
+    support this param; git/git_write/roots/git_root do not (always project).
     """
     if tool == "git_root":
-        # git_root chon sub-root TRONG base root (chua ap active-root),
-        # nen validate phai resolve theo base root, khong theo active root.
+        # git_root picks a sub-root WITHIN the base root (before active-root is
+        # applied), so validation must resolve against the base root, not the active root.
         if "path" in params:
             _resolve_within_root(params["path"], base_root=_get_root(ROOT_BASE))
         return
-    # Cac tool khac dung truong 'path' — resolve theo active root (mac dinh),
-    # tru khi params['root'] == 'package' thi resolve theo PACKAGE_ROOT.
+    # Other tools use the 'path' field — resolved against the active root (default),
+    # unless params['root'] == 'package' then resolve against PACKAGE_ROOT.
     if "path" in params:
         kind = normalize_root_kind(params.get("root"))
         if kind == ROOT_PACKAGE:
             _resolve_within_root(params["path"], base_root=_get_root(kind))
         else:
             _resolve_within_root(params["path"])
-    # write/replace nhan mang 'files': [{path, content|search/replace}].
-    # Validate tung path trong mang theo active root.
+    # write/replace take a 'files' array: [{path, content|search/replace}].
+    # Validate each path in the array against the active root.
     if tool in ("write", "replace"):
         files = params.get("files")
         if not isinstance(files, list):
@@ -131,10 +131,10 @@ def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
 
 
 def _flatten_request(request: Any) -> Dict[str, Any]:
-    """Validate request, flatten params -> payload cho process_payload.
+    """Validate the request, flatten params -> payload for process_payload.
 
-    Payload shape: {id, tool, **params}. Cam params override id/tool.
-    Raise RpcError(400) khi invalid.
+    Payload shape: {id, tool, **params}. params cannot override id/tool.
+    Raises RpcError(400) when invalid.
     """
     if not isinstance(request, dict):
         raise RpcError(400, "request must be a JSON object")
@@ -153,7 +153,7 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
     if not isinstance(params, dict):
         raise RpcError(400, "'params' must be an object")
 
-    # Cam params override id/tool
+    # params cannot override id/tool
     if "id" in params:
         raise RpcError(400, "'params' must not contain 'id'")
     if "tool" in params:
@@ -161,10 +161,10 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
 
     # Whitelist check
     if tool not in RPC_TOOLS:
-        # Phan biet unknown vs disallowed (tool ghi) neu co the
+        # Distinguish unknown vs disallowed (write tool) when possible
         raise RpcError(403, f"tool not allowed over RPC: {tool}")
 
-    # Path validation theo tool
+    # Path validation per tool
     try:
         _validate_params_paths(tool, params)
     except RpcError:
@@ -181,12 +181,12 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
 
 
 def handle_rpc_request(request: Any) -> Tuple[int, Dict[str, Any]]:
-    """Entry cho bridge.py.
+    """Entry for bridge.py.
 
-    Tra (http_status, body_dict).
+    Returns (http_status, body_dict).
     - 400: malformed / override / invalid path
-    - 403: tool khong trong whitelist
-    - 200: thanh cong hoac tool fail (success=false)
+    - 403: tool not in the whitelist
+    - 200: success or the tool failed (success=false)
     """
     try:
         payload = _flatten_request(request)
@@ -216,7 +216,7 @@ def handle_rpc_request(request: Any) -> Tuple[int, Dict[str, Any]]:
 
 
 def validate_request_only(request: Any) -> Optional[str]:
-    """Helper cho test: tra error message hoac None neu request hop le."""
+    """Test helper: return an error message or None when the request is valid."""
     try:
         _flatten_request(request)
         return None

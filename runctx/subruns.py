@@ -1,9 +1,9 @@
 """Sub-run registry + kill helpers.
 
-Quan ly cac sub-process do tool `shell` sinh ra: xem dang chay gi, kill tung cai,
-khong de orphan khi watchctx tat.
+Manages the sub-processes spawned by the `shell` tool: see what is running,
+kill them individually, avoid orphans when watchctx exits.
 
-Xem docs/features-subrun-manager.md de biet thiet ke day du.
+See docs/features-subrun-manager.md for the full design.
 
 Public API:
 - register / mark_status / unregister
@@ -13,8 +13,8 @@ Public API:
 
 Registry file: .state/watchctx.subruns.json (atomic write + file lock).
 
-Cross-platform details (kill/pid-alive/process-group) da duoc day xuong
-runctx.platform.* — module nay chi orchestrate.
+Cross-platform details (kill/pid-alive/process-group) are pushed down to
+runctx.platform.* — this module only orchestrates.
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ from .platform.system import is_windows
 
 
 class _FileLock:
-    """Cross-platform advisory lock tren 1 file.
+    """Cross-platform advisory lock on a single file.
 
-    POSIX: fcntl.flock. Windows: msvcrt.locking (chi tiet trong
-    runctx.platform.lock). Khong re-entrant. Dung context manager.
+    POSIX: fcntl.flock. Windows: msvcrt.locking (details in
+    runctx.platform.lock). Not re-entrant. Use as a context manager.
     """
 
     def __init__(self, path: Path, timeout: float = 2.0):
@@ -66,8 +66,8 @@ class _FileLock:
                 return self
             except OSError:
                 if time.time() >= deadline:
-                    # Khong lay duoc lock trong timeout -> van tiep tuc (best-effort).
-                    # Ghi registry co the race nhung hiem khi xay ra.
+                    # Could not acquire the lock within the timeout -> proceed anyway (best-effort).
+                    # Registry writes may race, but that is rare.
                     return self
                 time.sleep(0.05)
 
@@ -101,7 +101,7 @@ def _empty_registry() -> dict[str, Any]:
 
 
 def read_registry() -> dict[str, Any]:
-    """Doc registry. Tra empty neu file khong ton tai / corrupt."""
+    """Read the registry. Returns empty when the file is missing / corrupt."""
     if not SUBUNS_FILE.exists():
         return _empty_registry()
     try:
@@ -117,9 +117,9 @@ def read_registry() -> dict[str, Any]:
 
 
 def write_registry(data: dict[str, Any]) -> None:
-    """Atomic write: ghi tmp -> os.replace.
+    """Atomic write: write tmp -> os.replace.
 
-    Caller phai giu _FileLock truoc khi goi (xem helper `_with_lock`).
+    The caller must hold _FileLock before calling (see the _with_lock helper).
     """
     data["version"] = REGISTRY_VERSION
     data["updated_at"] = int(time.time() * 1000)
@@ -131,7 +131,7 @@ def write_registry(data: dict[str, Any]) -> None:
 
 
 def _with_lock(fn):
-    """Decorator: chay fn trong _FileLock."""
+    """Decorator: run fn inside _FileLock."""
 
     def wrapper(*args, **kwargs):
         with _FileLock(SUBUNS_LOCK_FILE):
@@ -154,10 +154,10 @@ def register(
     pid: int,
     pgid: int,
 ) -> None:
-    """Them entry `running` vao registry."""
+    """Add a `running` entry to the registry."""
     with _FileLock(SUBUNS_LOCK_FILE):
         data = read_registry()
-        # Dedup: neu sub_id da ton tai (race/retry), update thay vi them moi.
+        # Dedup: if sub_id already exists (race/retry), update instead of adding a new one.
         data["subruns"] = [r for r in data["subruns"] if r.get("sub_id") != sub_id]
         data["subruns"].append(
             {
@@ -178,10 +178,10 @@ def register(
 
 
 def mark_status(sub_id: str, status: str, exit_code: int | None = None) -> None:
-    """Cap nhat status (va exit_code neu co) cua 1 sub-run.
+    """Update the status (and exit_code when provided) of a sub-run.
 
-    Khi status la 'done' / 'error' / 'stuck' -> ghi them finished_at (epoch ms)
-    de UI hien thi elapsed dung (dung yen, khong tang mai).
+    When the status is 'done' / 'error' / 'stuck' -> also write finished_at (epoch ms)
+    so the UI shows a correct elapsed time (frozen, does not keep growing).
     """
     with _FileLock(SUBUNS_LOCK_FILE):
         data = read_registry()
@@ -197,7 +197,7 @@ def mark_status(sub_id: str, status: str, exit_code: int | None = None) -> None:
 
 
 def unregister(sub_id: str) -> None:
-    """Xoa entry khoi registry."""
+    """Remove an entry from the registry."""
     with _FileLock(SUBUNS_LOCK_FILE):
         data = read_registry()
         before = len(data["subruns"])
@@ -207,11 +207,11 @@ def unregister(sub_id: str) -> None:
 
 
 def list_all() -> list[dict[str, Any]]:
-    """Tra list sub-run (khong lock doc — chi doc).
+    """Return the sub-run list (no read lock — read-only).
 
-    Sort on dinh theo (payload_id, index trong payload) de UI hien thi dung
-    thu tu command user viet. Parse tu sub_id format '<payload_id>:<index>'.
-    Fallback ve started_at neu sub_id khong dung format.
+    Stable sort by (payload_id, index within the payload) so the UI shows the
+    commands in the order the user wrote them. Parsed from the sub_id format
+    '<payload_id>:<index>'. Falls back to started_at when sub_id is not in that format.
     """
     data = read_registry()
     runs = list(data.get("subruns", []))
@@ -238,10 +238,10 @@ def get_one(sub_id: str) -> dict[str, Any] | None:
 
 
 def kill_one(sub_id: str) -> dict[str, Any]:
-    """Kill 1 sub-run: SIGTERM -> grace -> SIGKILL.
+    """Kill one sub-run: SIGTERM -> grace -> SIGKILL.
 
-    Idempotent: neu entry khong ton tai / da chet -> tra ok.
-    Tra {ok, sub_id, exit_code?, reason?}.
+    Idempotent: if the entry is missing / already dead -> return ok.
+    Returns {ok, sub_id, exit_code?, reason?}.
     """
     entry = get_one(sub_id)
     if entry is None:
@@ -255,7 +255,7 @@ def kill_one(sub_id: str) -> dict[str, Any]:
 
     mark_status(sub_id, "killing")
 
-    # Neu group da chet tu truoc -> mark done luon.
+    # If the group is already dead -> mark done immediately.
     if not is_group_alive(pgid):
         mark_status(sub_id, "done", exit_code=0)
         return {"ok": True, "sub_id": sub_id, "exit_code": 0}
@@ -277,15 +277,15 @@ def kill_one(sub_id: str) -> dict[str, Any]:
         mark_status(sub_id, "done", exit_code=137)  # 128 + 9
         return {"ok": True, "sub_id": sub_id, "exit_code": 137}
 
-    # Van con song -> danh dau stuck.
+    # Still alive -> mark stuck.
     mark_status(sub_id, "stuck")
     return {"ok": False, "sub_id": sub_id, "reason": "stuck (group still alive after SIGKILL)"}
 
 
 def kill_all() -> dict[str, Any]:
-    """Kill tat ca sub-run. Kill tuan tu (don gian, it khi > 10 cai).
+    """Kill every sub-run. Sequential kill (simple, rarely > 10 items).
 
-    Tra {ok, killed: [sub_id], failed: [{sub_id, reason}]}.
+    Returns {ok, killed: [sub_id], failed: [{sub_id, reason}]}.
     """
     killed: list[str] = []
     failed: list[dict[str, Any]] = []
@@ -304,9 +304,9 @@ def kill_all() -> dict[str, Any]:
 
 
 def cleanup_all(timeout: float = CLEANUP_TIMEOUT) -> None:
-    """Goi trong finally cua watcher: kill het sub-run, doi toi da `timeout`.
+    """Called in the watcher's finally: kill every sub-run, wait up to `timeout`.
 
-    Best-effort — khong raise du co loi. Xoa registry file khi xong.
+    Best-effort — never raises even on error. Deletes the registry file when done.
     """
     deadline = time.time() + timeout
     try:
@@ -321,7 +321,7 @@ def cleanup_all(timeout: float = CLEANUP_TIMEOUT) -> None:
             except Exception:
                 pass
     finally:
-        # Xoa registry file — tranh carry-over sang phien khac.
+        # Delete the registry file — avoid carry-over into another session.
         try:
             SUBUNS_FILE.unlink(missing_ok=True)
         except Exception:
@@ -333,9 +333,9 @@ def cleanup_all(timeout: float = CLEANUP_TIMEOUT) -> None:
 
 
 def prune_stale() -> dict[str, Any]:
-    """Khi watcher start: kill PGID con song trong registry cu, xoa file.
+    """On watcher start: kill live PGIDs from the old registry, delete the file.
 
-    Tra {killed: [...], pruned: N}.
+    Returns {killed: [...], pruned: N}.
     """
     killed: list[str] = []
     pruned = 0
@@ -366,6 +366,6 @@ def prune_stale() -> dict[str, Any]:
 
 
 def make_sub_id(payload_id: int | None, index: int) -> str:
-    """Format sub_id chuan: '<payload_id>:<index>'. Fallback 'x' neu khong co id."""
+    """Standard sub_id format: '<payload_id>:<index>'. Falls back to 'x' when no id."""
     pid_part = str(payload_id) if payload_id is not None else "x"
     return f"{pid_part}:{index}"

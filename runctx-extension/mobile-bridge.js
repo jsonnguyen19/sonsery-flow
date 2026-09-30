@@ -1,15 +1,15 @@
 /* Sonsery Flow — Mobile Bridge.
  *
- * Content script chạy trên DeepSeek (xem manifest.json content_scripts entry).
- * Kết nối WS tới mobile/server (`/ext`), relay:
+ * Content script running on DeepSeek (see the manifest.json content_scripts entry).
+ * Connects a WS to mobile/server (`/ext`), relays:
  *   - ext_send_prompt     -> adapter.getChatInput/insertText/getSendButton
- *   - ext_request_snapshot-> scrapeDeepSeekChat (dùng lại content.js)
+ *   - ext_request_snapshot-> scrapeDeepSeekChat (reuses content.js)
  *   - ext_ping            -> ext_pong
  *
- * KHÔNG sửa logic cũ — chỉ subscribe sự kiện + gọi hàm đã có sẵn.
- * Cần bật tab pinned: chỉ phản hồi khi tab hiện tại == pinnedTabId.
+ * Does NOT modify existing logic — only subscribes to events + calls existing functions.
+ * Requires a pinned tab: responds only when the current tab == pinnedTabId.
  *
- * Ext-token đọc từ chrome.storage.local key `mobile_ext_token` (README §6.1).
+ * Ext-token is read from chrome.storage.local key `mobile_ext_token` (README §6.1).
  */
 
 (function () {
@@ -28,10 +28,10 @@
   let extToken = "";
   let ownTabId = null;
 
-  // Instance lock: chống nhiều content script cùng mở WS /ext.
-  // Mỗi instance sinh UUID riêng khi load; khi F5, instance mới ghi UUID của nó
-  // vào chrome.storage.session -> instance cũ thấy UUID khác -> tự ngừng mở WS.
-  // Tránh loop 'ws open/close' khi nhiều tab hoặc F5 liên tục.
+  // Instance lock: prevents multiple content scripts from opening /ext at once.
+  // Each instance generates its own UUID on load; on F5, the new instance writes its UUID
+  // to chrome.storage.session -> the old instance sees a different UUID -> stops opening a WS.
+  // Avoids a 'ws open/close' loop with multiple tabs or rapid F5.
   const OWNER_KEY = "mobile_bridge_owner";
   const instanceId =
     (crypto && crypto.randomUUID && crypto.randomUUID()) ||
@@ -61,8 +61,8 @@
   }
 
   async function isThisPinnedTab() {
-    // v1 chỉ hỗ trợ DeepSeek (README §7). Manifest cho script này chạy trên mọi
-    // site AI, nên phải chặn ở đây kẻo tab ChatGPT/Claude được ghim cũng kết nối.
+    // v1 only supports DeepSeek (README §7). The manifest lets this script run on every
+    // AI site, so we must block here — otherwise a pinned ChatGPT/Claude tab would also connect.
     if (location.hostname !== "chat.deepseek.com") return false;
     const pinned = await getPinnedTabId();
     return pinned != null && pinned === ownTabId;
@@ -81,7 +81,7 @@
     });
   }
 
-  // ---------- Snapshot (gọi trực tiếp scraper của content.js) ----------
+  // ---------- Snapshot (calls content.js's scraper directly) ----------
   function requestLocalSnapshot() {
     try {
       const fn = window.__RUNCTX__?.scrapeDeepSeekChat;
@@ -92,9 +92,9 @@
     return null;
   }
 
-  // ---------- Snapshot payload (giới hạn kích thước) ----------
-  // SYNC với mobile/config.py (SNAPSHOT_MAX_MESSAGES, WS_MAX_SIZE = 1MB).
-  // Gửi nguyên chat dài -> frame > 1MB -> server đóng WS (1009) -> vòng lặp reconnect.
+  // ---------- Snapshot payload (size limits) ----------
+  // SYNC with mobile/config.py (SNAPSHOT_MAX_MESSAGES, WS_MAX_SIZE = 1MB).
+  // Sending a long chat as-is -> frame > 1MB -> server closes the WS (1009) -> reconnect loop.
   const SNAPSHOT_MAX_MESSAGES = 50;
   const SNAPSHOT_MAX_BYTES = 900 * 1024;
 
@@ -114,14 +114,14 @@
       messages.length > 1 &&
       encoder.encode(JSON.stringify({ type: "ext_snapshot", data })).length > SNAPSHOT_MAX_BYTES
     ) {
-      // Bỏ ~1/4 message cũ nhất mỗi vòng cho tới khi đủ nhỏ.
+      // Drop ~1/4 of the oldest messages each pass until small enough.
       messages = messages.slice(Math.max(1, Math.ceil(messages.length / 4)));
       data = make();
     }
     return data;
   }
 
-  // ---------- Prompt injection (dùng adapter registry có sẵn) ----------
+  // ---------- Prompt injection (uses the existing adapter registry) ----------
   async function injectPrompt(text) {
     const registry = window.__RUNCTX__?.AdapterRegistry;
     const adapter = registry?.getCurrentAdapter?.() || null;
@@ -144,7 +144,7 @@
 
     let inserted = false;
     if (typeof adapter.insertText === "function" && input.tagName === "TEXTAREA") {
-      // Xoá sạch trước khi insert để tránh nối vào draft cũ.
+      // Clear before inserting to avoid appending to an old draft.
       input.value = "";
       input.selectionStart = input.selectionEnd = 0;
       inserted = adapter.insertText(input, text);
@@ -154,7 +154,7 @@
     }
     if (!inserted) return { ok: false, error: "insert failed" };
 
-    // Chờ nút Send ready (adapter có busy detection).
+    // Wait for the Send button to be ready (the adapter has busy detection).
     const clicked = await registry.clickSendButtonWhenReady();
     if (!clicked) return { ok: false, error: "send button not ready" };
     return { ok: true };
@@ -188,17 +188,17 @@
       log("ws open");
       reconnectDelay = RECONNECT_MIN;
       startPingWatchdog();
-      // Kết nối mới: server có thể vừa restart (mất snapshot cache) -> ép đẩy lại
-      // snapshot + status ở tick kế tiếp thay vì chờ hash đổi.
+      // New connection: the server may have just restarted (lost its snapshot cache) -> force
+      // a fresh snapshot + status on the next tick instead of waiting for the hash to change.
       lastPushedHash = "";
       lastPinned = null;
-      // Re-emit processing state hiện tại (nếu đang processing) cho server mới.
+      // Re-emit the current processing state (if processing) for the new server.
       if (processingActive) emitProcessing(true, processingMessage);
-      // Re-emit automation state hiện tại.
+      // Re-emit the current automation state.
       emitAutomation(automationActive);
-      // KHÔNG reset lastFullHistorySession ở đây — server restart có thể khiến
-      // WS reconnect liên tục, reset sẽ làm pushFullHistory flood IDB.
-      // Session đổi thật thì getCurrentSessionId() trả id khác -> tự push lại.
+      // Do NOT reset lastFullHistorySession here — a server restart may cause repeated WS
+      // reconnects, and resetting would flood IDB with pushFullHistory calls.
+      // A real session change makes getCurrentSessionId() return a different id -> repush.
     });
 
     ws.addEventListener("message", (ev) => {
@@ -230,7 +230,7 @@
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX);
-      // Trước khi reconnect, kiểm tra vẫn còn là pinned tab không.
+      // Before reconnecting, check if we are still the pinned tab.
       shouldConnect()
         .then((want) => {
           if (want) connect();
@@ -287,9 +287,9 @@
     }
 
     if (type === "ext_request_snapshot") {
-      // Chỉ tab đang pinned mới đáp.
+      // Only the pinned tab answers.
       if (!(await isThisPinnedTab())) {
-        // Vẫn gửi status để server biết tab hiện tại không phải pinned.
+        // Still send status so the server knows this tab is not the pinned one.
         await pushStatus();
         return;
       }
@@ -300,20 +300,20 @@
           data: buildSnapshotData(snapshot),
         });
       }
-      // KHÔNG push full history ở đây — mobile bấm Refresh chỉ cần snapshot DOM mới.
-      // Full history chỉ gửi khi session đổi (pollTick phát hiện) hoặc lần đầu.
+      // Do NOT push full history here — a mobile Refresh only needs a fresh DOM snapshot.
+      // Full history is sent only when the session changes (detected by pollTick) or the first time.
       await pushStatus();
       return;
     }
 
     if (type === "ext_set_automation") {
-      // Phone yêu cầu toggle automation.
-      // Gửi qua background (không tự set storage) -> background dùng CHUNG
-      // logic với hotkey Ctrl+Shift+. -> mọi tab nhận RUNCTX_SET_STATE đúng.
-      // Content script không gọi chrome.tabs.sendMessage tới content script
-      // khác được (chỉ tới background), nên phải đi vòng qua background.
+      // Phone requests toggling automation.
+      // Send through background (do not set storage directly) -> background uses the SAME
+      // logic as the Ctrl+Shift+. hotkey -> every tab receives the correct RUNCTX_SET_STATE.
+      // A content script cannot call chrome.tabs.sendMessage to another content script
+      // (only to the background), so we must go through the background.
       if (!(await isThisPinnedTab())) {
-        // Chỉ tab pinned mới được toggle (tránh nhiều tab tranh nhau).
+        // Only the pinned tab may toggle (avoid multiple tabs fighting).
         return;
       }
       try {
@@ -332,7 +332,7 @@
     }
 
     if (type === "ext_load_more_history") {
-      // Phone xin load thêm message cũ. Chỉ tab pinned mới đáp.
+      // Phone asks to load older messages. Only the pinned tab answers.
       if (!(await isThisPinnedTab())) return;
       const batchSize = Number(msg?.data?.batchSize) || 10;
       const oldestKey = msg?.data?.oldestKey || null;
@@ -375,19 +375,19 @@
         error = String(e?.message || e);
       }
       send({ type: "ext_prompt_result", data: { id, ok, error } });
-      // Sau khi send xong, snapshot sẽ được đẩy theo polling phía dưới.
+      // After sending, the snapshot is pushed by the polling loop below.
       return;
     }
   }
 
   // ---------- Status push ----------
   //
-  // "Processing" = luồng cũ (payload-watcher) đang chuyển payload cho terminal.
-  // Được mirror từ sticky toast 'runctx-progress' của extension. KHÁC với
-  // busy DeepSeek (đang trả lời) — processing này KHÔNG chặn input mobile.
+  // "Processing" = the existing flow (payload-watcher) is handing a payload to the terminal.
+  // Mirrored from the extension's 'runctx-progress' sticky toast. DIFFERENT from
+  // DeepSeek busy (generating) — this processing does NOT block mobile input.
   //
-  // Observer chỉ ĐỌC lifecycle toast (gọi hàm gốc rồi bắn WS), không sửa
-  // behavior của toast gốc -> không side effect lên luồng watchctx.
+  // The observer only READS the toast lifecycle (calls the original function then sends WS),
+  // it does not modify the original toast behavior -> no side effects on the watchctx flow.
   let processingActive = false;
   let processingMessage = "";
   let automationActive = false;
@@ -409,7 +409,7 @@
     });
   }
 
-  // Đọc state automation lần đầu từ chrome.storage.local (cùng key luồng cũ).
+  // Read the initial automation state from chrome.storage.local (same key as the old flow).
   async function loadAutomationState() {
     try {
       const cur = await chrome.storage.local.get(["enabled"]);
@@ -419,8 +419,8 @@
     }
   }
 
-  // Watch storage: nếu user bật/tắt automation từ extension popup hoặc hotkey
-  // -> đồng bộ lên mobile.
+  // Watch storage: if the user toggles automation from the extension popup or the hotkey
+  // -> sync to mobile.
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local" || !changes.enabled) return;
@@ -451,23 +451,23 @@
     api.__mobileHooked = true;
   }
 
-  // Đọc full history từ IDB + gửi cho mobile. Chỉ chạy khi có session id.
+  // Read full history from IDB + send to mobile. Only runs when there is a session id.
   //
-  // Giới hạn: WS_MAX_SIZE = 1MB. Full history có thể > 1MB với session dài
-  // -> phải cắt bớt (lấy N message gần nhất) để không vượt size -> tránh
-  // server đóng WS code 4409 -> mobile reconnect loop.
+  // Limit: WS_MAX_SIZE = 1MB. Full history can exceed 1MB on a long session
+  // -> must trim (take the last N messages) so the size stays under the limit -> avoid the
+  // server closing the WS with code 4409 -> mobile reconnect loop.
   const FULL_HISTORY_MAX_MESSAGES = 200;
-  const FULL_HISTORY_MAX_BYTES = 700 * 1024; // 700KB, chừa margin cho JSON wrapper
+  const FULL_HISTORY_MAX_BYTES = 700 * 1024; // 700KB, leaving margin for the JSON wrapper
   let lastFullHistorySession = null;
   let lastSeenSessionId = null;
 
-  // Phát hiện session đổi (New chat, đổi hội thoại) -> báo mobile xoá chat.
-  // Chạy TRƯỚC pushFullHistory: session mới có thể chưa có record IDB.
+  // Detect a session change (New chat, conversation switch) -> tell mobile to clear the chat.
+  // Runs BEFORE pushFullHistory: a new session may not have an IDB record yet.
   function detectSessionChange() {
     const sessionId = window.__RUNCTX__?.getCurrentSessionId?.() || null;
     if (sessionId === lastSeenSessionId) return;
     lastSeenSessionId = sessionId;
-    // Reset cache full history -> session mới sẽ push lại (nếu có data).
+    // Reset the full-history cache -> a new session will repush (if there is data).
     lastFullHistorySession = null;
     send({
       type: "ext_session_changed",
@@ -479,19 +479,19 @@
     try {
       const sessionId = window.__RUNCTX__?.getCurrentSessionId?.();
       if (!sessionId) return;
-      // Cùng session đã gửi rồi -> bỏ qua (tránh spam IDB mỗi 1.5s).
+      // Already sent for the same session -> skip (avoid spamming IDB every 1.5s).
       if (sessionId === lastFullHistorySession) return;
       const reader = window.__RUNCTX__?.readFullHistoryFromIDB;
       if (typeof reader !== "function") return;
       const all = await reader(sessionId);
-      // Session mới (New chat) chưa có record IDB -> vẫn đánh dấu đã xử lý
-      // để không đọc lại mỗi poll tick. Nội dung sẽ tới qua chat_snapshot.
+      // A new session (New chat) has no IDB record yet -> still mark as handled
+      // so we do not re-read every poll tick. Content will arrive via chat_snapshot.
       if (!all || !all.length) {
         lastFullHistorySession = sessionId;
         return;
       }
 
-      // Cắt: ưu tiên N message gần nhất, đồng thời giới hạn byte.
+      // Trim: prefer the last N messages, also cap total bytes.
       let messages =
         all.length > FULL_HISTORY_MAX_MESSAGES ? all.slice(-FULL_HISTORY_MAX_MESSAGES) : all;
       const encoder = new TextEncoder();
@@ -529,7 +529,7 @@
     });
   }
 
-  // ---------- Periodic snapshot push (khi là tab pinned) ----------
+  // ---------- Periodic snapshot push (when this is the pinned tab) ----------
   const SNAPSHOT_POLL_MS = 1500;
   let lastPushedHash = "";
   let lastPinned = null;
@@ -539,7 +539,7 @@
     const pinned = await getPinnedTabId();
     const isPinned = pinned != null && pinned === ownTabId;
 
-    // Phát hiện thay đổi tab pinned.
+    // Detect a pinned-tab change.
     if (pinned !== lastPinned) {
       lastPinned = pinned;
       send({
@@ -553,19 +553,19 @@
 
     if (!isPinned) return;
 
-    // Phát hiện session đổi (New chat) -> báo mobile clear chat.
+    // Detect a session change (New chat) -> tell mobile to clear the chat.
     detectSessionChange();
 
-    // Full history từ IDB — chỉ gửi khi session đổi (cache bên trong).
+    // Full history from IDB — sent only when the session changes (cached inside).
     pushFullHistory().catch(() => {});
 
     // Snapshot.
     try {
       const snapshot = requestLocalSnapshot();
       if (snapshot && snapshot.hash && snapshot.hash !== lastPushedHash) {
-        // Re-check pinned NGAY trước send: cửa sổ race nhỏ giữa đầu tick và
-        // lúc scrape xong — nếu tab vừa bị bỏ pin, không đẩy snapshot cũ lên
-        // server (tránh broadcast nhầm từ tab không còn pinned).
+        // Re-check pinned RIGHT before send: small race window between the start of
+        // the tick and scrape finishing — if the tab was just unpinned, do not push
+        // a stale snapshot to the server (avoid broadcasting from an unpinned tab).
         if (!(await isThisPinnedTab())) return;
         lastPushedHash = snapshot.hash;
         send({
@@ -583,12 +583,12 @@
   }, SNAPSHOT_POLL_MS);
 
   // ---------- Storage bootstrap ----------
-  // Chỉ DUY NHẤT tab đang pinned mở WS /ext (server giữ 1 kết nối).
-  // Khi mất pin hoặc đổi pinned sang tab khác -> tab này đóng WS.
-  // Đăng ký instance này là owner.
-  // Owner cũ được coi là "chết" nếu heartbeat stale > OWNER_STALE_MS (F5 /
-  // tab cũ bị kill không kịp nhả). Nếu owner cũ còn sống (heartbeat mới),
-  // instance này nhường.
+  // ONLY the currently pinned tab opens /ext (the server holds one connection).
+  // When it is unpinned or the pinned tab changes -> this tab closes the WS.
+  // Register this instance as owner.
+  // An old owner is considered "dead" if its heartbeat is stale > OWNER_STALE_MS (F5 /
+  // an old tab killed without releasing in time). If the old owner is still alive
+  // (fresh heartbeat), this instance stands by.
   const OWNER_STALE_MS = 3000;
   const OWNER_HEARTBEAT_MS = 1500;
   let ownerHeartbeatTimer = null;
@@ -606,37 +606,37 @@
   async function writeOwner() {
     try {
       const area = chrome.storage.session || chrome.storage.local;
-      // `valid` = instance này thoả điều kiện làm owner (DeepSeek pinned).
-      // Chỉ claimOwnership() gọi writeOwner() sau khi đã kiểm tra canOwn,
-      // nên valid luôn true ở đây; field này để instance khác phân biệt
-      // owner "hợp lệ" với owner cũ do bản cũ / site khác ghi.
+      // `valid` = this instance qualifies as owner (DeepSeek pinned).
+      // Only claimOwnership() calls writeOwner() after checking canOwn,
+      // so valid is always true here; the field lets another instance distinguish
+      // a "valid" owner from an old owner written by a previous build / another site.
       await area.set({ [OWNER_KEY]: { id: instanceId, ts: Date.now(), valid: true } });
     } catch {
       /* noop */
     }
   }
 
-  // CHỈ instance trên DeepSeek pinned tab mới được claim ownership.
-  // Điều này chặn content-script của site AI khác (ChatGPT/Claude/...) chiếm
-  // OWNER_KEY, vốn là blocker: nếu tab khác claim trước, DeepSeek pinned
-  // không bao giờ mở được /ext.
+  // ONLY an instance on the pinned DeepSeek tab may claim ownership.
+  // This blocks content scripts from other AI sites (ChatGPT/Claude/...) from seizing
+  // OWNER_KEY, which was a blocker: if another tab claimed first, the pinned DeepSeek tab
+  // could never open /ext.
   //
-  // Cơ chế:
-  // - Nếu instance này KHÔNG phải DeepSeek pinned tab -> không ghi OWNER_KEY.
-  //   Nếu đang là owner (pinned vừa đổi khỏi tab này) -> nhả ownership.
-  // - Nếu là DeepSeek pinned tab -> claim khi: chưa có owner, owner là chính
-  //   mình, hoặc owner hiện tại không phải DeepSeek pinned (kiểm tra qua
-  //   ownerIsPinnedDeepSeek — xem shouldConnect để biết điều kiện hợp lệ),
-  //   hoặc owner stale.
+  // Mechanism:
+  // - If this instance is NOT the pinned DeepSeek tab -> do not write OWNER_KEY.
+  //   If it is currently the owner (pin moved away from this tab) -> release ownership.
+  // - If it is the pinned DeepSeek tab -> claim when: no owner, the owner is itself,
+  //   the current owner is not the pinned DeepSeek tab (checked via
+  //   ownerIsPinnedDeepSeek — see shouldConnect for the valid condition),
+  //   or the owner is stale.
   //
-  // `canOwn` được truyền vào để tránh phụ thuộc vòng với shouldConnect.
+  // `canOwn` is passed in to avoid a circular dependency with shouldConnect.
   async function claimOwnership(canOwn) {
     if (!canOwn) {
-      // Không đủ điều kiện sở hữu -> nếu đang giữ thì nhả VÀ xoá OWNER_KEY
-      // nếu chính mình là owner hiện tại. Nếu chỉ set isOwner=false mà không
-      // xoá storage, instance DeepSeek mới (khi pinned đổi sang nó) sẽ đọc
-      // thấy owner cũ (valid=true, ts mới) và "standing by" vĩnh viễn ->
-      // bridge chết cho tới khi owner cũ stale.
+      // Not eligible to own -> if currently owning, release AND delete OWNER_KEY
+      // if this instance is the current owner. If we merely set isOwner=false without
+      // clearing storage, the new DeepSeek instance (when the pin moves to it) would read
+      // the old owner (valid=true, fresh ts) and "stand by" forever ->
+      // bridge dead until the old owner goes stale.
       if (isOwner) {
         log("no longer eligible to own bridge — releasing");
         isOwner = false;
@@ -663,10 +663,10 @@
     const sameInstance = cur && cur.id === instanceId;
     const ownerForeign = cur && !sameInstance;
 
-    // Owner hiện tại là instance khác. Nếu owner đó KHÔNG còn hợp lệ
-    // (không phải DeepSeek pinned — ví dụ tab ChatGPT chiếm nhầm), ta được
-    // phép giành lại. Điều kiện hợp lệ được đánh dấu qua owner.valid cờ mà
-    // các instance ghi kèm khi writeOwner.
+    // The current owner is a different instance. If that owner is NO LONGER valid
+    // (not the pinned DeepSeek — e.g. a ChatGPT tab claimed by mistake), we may
+    // reclaim. Validity is marked via owner.valid, written by every instance when
+    // it calls writeOwner.
     const ownerValidFlag = cur && cur.valid === true;
 
     if (!cur || sameInstance) {
@@ -677,7 +677,7 @@
       await writeOwner();
       isOwner = true;
     } else if (ownerForeign && !ownerValidFlag) {
-      // Owner cũ không hợp lệ (không phải DeepSeek pinned) -> chiếm lại.
+      // The old owner is invalid (not the pinned DeepSeek) -> reclaim.
       log("previous owner not a valid DeepSeek pinned instance, taking over");
       await writeOwner();
       isOwner = true;
@@ -723,7 +723,7 @@
         const v = res?.[TOKEN_STORAGE_KEY];
         extToken = typeof v === "string" ? v : "";
         if (!extToken) {
-          log("ext token chưa set — vào chrome.storage.local đặt key", TOKEN_STORAGE_KEY);
+          log("ext token not set — set chrome.storage.local key", TOKEN_STORAGE_KEY);
           scheduleReconnect();
           return;
         }
@@ -735,7 +735,7 @@
     }
   }
 
-  // Theo dõi token đổi (user paste token mới) + pinned tab đổi.
+  // Watch token changes (user pastes a new token) + pinned-tab changes.
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
@@ -749,15 +749,15 @@
           } catch {
             /* noop */
           }
-          // Token mới -> thử kết nối lại (trước đây thiếu bước này).
+          // New token -> try to reconnect (this step was missing before).
           ensureConnectionState().catch(() => {});
         }
       }
 
       if (changes.pinnedTabId) {
-        // Pinned tab đổi -> trạng thái eligibility của instance này có thể
-        // vừa đổi (được ghim / bị bỏ ghim). Cập nhật ownership trước, rồi
-        // mới quyết định mở/đóng WS.
+        // Pinned tab changed -> this instance's eligibility may have just
+        // changed (pinned / unpinned). Update ownership first, then
+        // decide whether to open/close the WS.
         (async () => {
           const eligible = await isThisPinnedTab();
           await claimOwnership(eligible);
@@ -769,7 +769,7 @@
     /* noop */
   }
 
-  // Theo dõi owner đổi: nếu instance khác claim -> instance này nhường, đóng WS.
+  // Watch owner changes: if another instance claims -> this one stands by, closes the WS.
   try {
     const sessionArea = chrome.storage.session || chrome.storage.local;
     sessionArea.onChanged.addListener((changes, area) => {
@@ -791,13 +791,13 @@
         }
         return;
       }
-      // OWNER_KEY bị REMOVE (newValue == null): owner cũ vừa nhả.
-      // Trường hợp điển hình: pinnedTabId đổi từ DeepSeek tab A sang tab B.
-      // A chạy claimOwnership(false) -> remove OWNER_KEY; B có thể đã chạy
-      // claimOwnership(true) TRƯỚC khi A remove, thấy owner A còn valid nên
-      // standing by. Nếu không re-claim ở đây, B sẽ chết cho tới khi có
-      // pinnedTabId change lần nữa.
-      // -> Instance nào là DeepSeek pinned eligible thì giành lại ngay.
+      // OWNER_KEY was REMOVED (newValue == null): the old owner just released.
+      // Typical case: pinnedTabId changes from DeepSeek tab A to tab B.
+      // A runs claimOwnership(false) -> remove OWNER_KEY; B may have already run
+      // claimOwnership(true) BEFORE A removed, seen A as a valid owner, and
+      // stood by. Without re-claiming here, B would be dead until the next
+      // pinnedTabId change.
+      // -> Whichever instance is the eligible pinned DeepSeek reclaims immediately.
       if (next == null && !isOwner) {
         (async () => {
           const eligible = await isThisPinnedTab();
@@ -812,8 +812,8 @@
   }
 
   // Bootstrap.
-  // claimOwnership() chỉ chạy khi instance này là DeepSeek pinned tab — nhờ
-  // vậy content-script của ChatGPT/Claude/Qwen/... không thể chiếm OWNER_KEY.
+  // claimOwnership() only runs when this instance is the pinned DeepSeek tab —
+  // that way content scripts for ChatGPT/Claude/Qwen/... cannot seize OWNER_KEY.
   (async () => {
     ownTabId = await getOwnTabId();
     hookStickyToast();

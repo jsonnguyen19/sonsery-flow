@@ -1,9 +1,9 @@
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
-// Path trong extension → resolve thành chrome-extension://<id>/assets/sounds/ding.wav
+// Path inside the extension → resolves to chrome-extension://<id>/assets/sounds/ding.wav
 const RESULT_SOUND_PATH = "assets/sounds/ding.wav";
 
-// Cache 1 Audio instance để tránh tạo mới mỗi lần phát (giảm GC + cho phép replay).
+// Cache a single Audio instance to avoid creating a new one on every play (less GC + allows replay).
 let _resultAudio = null;
 
 function getResultAudio() {
@@ -32,13 +32,13 @@ window.__RUNCTX__.playResultSound = async function () {
     if (!(await window.__RUNCTX__.shouldPlayResultSound())) return;
     const audio = getResultAudio();
     if (!audio) return;
-    // Reset để phát lại được ngay cả khi đang phát dở.
+    // Reset so it can play again even while mid-play.
     audio.currentTime = 0;
     const p = audio.play();
     if (p && typeof p.catch === "function") {
       p.catch((err) => {
-        // AbortError là expected khi lần play() trước bị interrupt bởi
-        // lần play() mới (result về liên tiếp) -> bỏ qua, không warn.
+        // AbortError is expected when a previous play() was interrupted by a
+        // newer play() (results arriving back-to-back) -> skip, do not warn.
         if (err && err.name === "AbortError") return;
         console.warn("[sound] play rejected:", err);
       });

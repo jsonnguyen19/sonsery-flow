@@ -1,26 +1,26 @@
-"""Payload history ring buffer: luu toi da N payload da chay + ket qua.
+"""Payload history ring buffer: stores up to N executed payloads + results.
 
-Pattern: in-memory list + file JSON persist, atomic write (tmp + os.replace),
-thread-safe qua threading.Lock. Rotate FIFO khi vuot cap.
+Pattern: in-memory list + JSON file persist, atomic write (tmp + os.replace),
+thread-safe via threading.Lock. Rotate FIFO when over cap.
 
-File: .state/payload_history.json (mang JSON, newest first).
-Cap: configurable qua Settings (default 100, min 20, max 1000).
-Cap duoc luu trong .state/watchctx.history-cap (int as text).
+File: .state/payload_history.json (JSON array, newest first).
+Cap: configurable via Settings (default 100, min 20, max 1000).
+Cap stored in .state/watchctx.history-cap (int as text).
 
-Row schema (luu file):
+Row schema (stored to file):
 {
   "id": int (payload id),
-  "ts": int (unix ms khi ghi),
+  "ts": int (unix ms when written),
   "tool": str,
-  "payload": str (FULL payload, cap HISTORY_FULL_CHARS),
-  "result": str (FULL output, cap HISTORY_FULL_CHARS),
+  "payload": str (FULL payload, capped at HISTORY_FULL_CHARS),
+  "result": str (FULL output, capped at HISTORY_FULL_CHARS),
   "status": "success"|"error",
   "duration_ms": int,
 }
 
-- list_rows() tra ve preview 300 chars (truong 'summary' + 'result_preview')
-  de tranh response RPC > 100KB khi co nhieu row.
-- get_row() tra ve full (payload + result) cho detail view.
+- list_rows() returns a 300-char preview (fields 'summary' + 'result_preview')
+  to avoid an RPC response > 100KB when there are many rows.
+- get_row() returns the full content (payload + result) for the detail view.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _cache: list[dict[str, Any]] | None = None
 
 
 def _read_cap() -> int:
-    """Doc cap tu file. Fallback DEFAULT_CAP khi thieu/invalid."""
+    """Read the cap from file. Fallback DEFAULT_CAP when missing/invalid."""
     try:
         raw = HISTORY_CAP_FILE.read_text(encoding="utf-8").strip()
         val = int(raw)
@@ -60,9 +60,9 @@ def _read_cap() -> int:
 
 
 def set_cap(value: int) -> int:
-    """Set cap moi (clamp MIN..MAX). Persist file. Tra gia tri da clamp.
+    """Set a new cap (clamped MIN..MAX). Persist to file. Return the clamped value.
 
-    Neu cap giam xuong duoi so row hien tai, trim ngay.
+    If the cap decreases below the current row count, trim immediately.
     """
     clamped = max(MIN_CAP, min(MAX_CAP, int(value)))
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -83,7 +83,7 @@ def get_cap() -> int:
 
 
 def _atomic_write(data: list[dict[str, Any]]) -> None:
-    """Ghi file an toan: tmp + fsync + os.replace."""
+    """Write the file safely: tmp + fsync + os.replace."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = HISTORY_FILE.with_suffix(".json.tmp")
     payload = json.dumps(data, ensure_ascii=False, indent=None, separators=(",", ":"))
@@ -95,18 +95,18 @@ def _atomic_write(data: list[dict[str, Any]]) -> None:
 
 
 def _write_locked(data: list[dict[str, Any]]) -> None:
-    """Caller da giu _lock. Ghi file + cap nhat cache."""
+    """Caller already holds _lock. Writes the file + updates the cache."""
     global _cache
     try:
         _atomic_write(data)
     except OSError:
-        # Best-effort: history khong duoc phep lam watcher crash.
+        # Best-effort: history must never crash the watcher.
         pass
     _cache = data
 
 
 def _load_locked() -> list[dict[str, Any]]:
-    """Doc file lan dau (lazy). Caller da giu _lock."""
+    """Read the file the first time (lazy). Caller already holds _lock."""
     global _cache
     if _cache is not None:
         return _cache
@@ -133,12 +133,12 @@ def append(
     status: str,
     duration_ms: int,
 ) -> None:
-    """Them 1 row vao dau history (newest first). Rotate khi vuot cap.
+    """Add one row at the head of history (newest first). Rotate when over cap.
 
-    Luu FULL payload/result (cap HISTORY_FULL_CHARS moi field) vao file.
-    Preview cho list view duoc cat rieng khi tra qua list_rows().
+    Stores the FULL payload/result (each field capped at HISTORY_FULL_CHARS) to file.
+    Previews for the list view are truncated separately in list_rows().
 
-    Best-effort: moi loi IO deu bi nuot, khong raise ra ngoai.
+    Best-effort: any IO error is swallowed, never raised outward.
     """
     ts = int(time.time() * 1000)
     row: dict[str, Any] = {
@@ -154,8 +154,8 @@ def append(
     cap = _read_cap()
     with _lock:
         rows = _load_locked()
-        # Prepend newest (id co the trung neu caller gui 2 payload cung id — chap nhan duoc,
-        # UI se hien ca 2 dong).
+        # Prepend newest (id can repeat if the caller sends two payloads with the same id —
+        # acceptable, the UI will show both rows).
         new_rows = [row, *rows]
         if len(new_rows) > cap:
             new_rows = new_rows[:cap]
@@ -163,7 +163,7 @@ def append(
 
 
 def _to_preview_row(row: dict[str, Any]) -> dict[str, Any]:
-    """Chuyen row full -> preview row (cho list view). Cat ngan 2 field lon."""
+    """Convert a full row -> preview row (for the list view). Truncates the two big fields."""
     return {
         "id": row.get("id"),
         "ts": row.get("ts"),
@@ -176,10 +176,10 @@ def _to_preview_row(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def list_rows(limit: int = 50, offset: int = 0) -> dict[str, Any]:
-    """Tra ve list row preview (summary + result cat ngan 300 chars).
+    """Return a list of preview rows (summary + result truncated to 300 chars).
 
-    Khong tra full payload/result de tranh RPC response > 100KB.
-    limit clamp 1..200. offset >= 0.
+    Does not return full payload/result, avoiding an RPC response > 100KB.
+    limit clamped 1..200. offset >= 0.
     """
     limit = max(1, min(int(limit), 200))
     offset = max(0, int(offset))
@@ -198,9 +198,9 @@ def list_rows(limit: int = 50, offset: int = 0) -> dict[str, Any]:
 
 
 def get_row(payload_id: int, ts: int | None = None) -> dict[str, Any] | None:
-    """Tim 1 row theo (id, ts neu co). Tra FULL row (khong cat).
+    """Find a row by (id, ts when provided). Returns the FULL row (untruncated).
 
-    Neu ts duoc cung cap, khop ca 2 truong (tranh nham khi trung id).
+    When ts is provided, both fields must match (avoid confusion on id collision).
     """
     with _lock:
         rows = list(_load_locked())
@@ -209,13 +209,13 @@ def get_row(payload_id: int, ts: int | None = None) -> dict[str, Any] | None:
             continue
         if ts is not None and row.get("ts") != ts:
             continue
-        # Tra ve row full (payload + result day du). Khong cat.
+        # Return the full row (full payload + result). No truncation.
         return dict(row)
     return None
 
 
 def clear() -> int:
-    """Xoa toan bo history. Tra so row da xoa."""
+    """Clear all history. Returns the number of rows removed."""
     with _lock:
         rows = _load_locked()
         n = len(rows)

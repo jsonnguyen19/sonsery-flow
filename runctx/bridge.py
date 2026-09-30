@@ -20,13 +20,13 @@ from .constants import (
 from .rpc import handle_rpc_request
 from .state import consume_latest_result, get_latest_result_payload, get_log_since
 
-# Port thuc te ma bridge dang listen. Duoc set trong start_bridge_server().
-# Watcher + cac module khac doc bien nay de in/ghi dung port.
+# Actual port the bridge is listening on. Set inside start_bridge_server().
+# The watcher and other modules read this variable to print/write the correct port.
 active_bridge_port: int = 0
 
 
 def _read_root_file(path) -> "str | None":
-    """Doc file state root (pwd / active-root). Tra None neu chua co / invalid."""
+    """Read a root state file (pwd / active-root). Returns None if missing / invalid."""
     try:
         raw = path.read_text(encoding="utf-8").strip()
     except OSError:
@@ -35,10 +35,10 @@ def _read_root_file(path) -> "str | None":
 
 
 def _get_watch_state() -> dict:
-    """Snapshot trang thai watchctx cho popup header.
+    """Snapshot of the watchctx state for the popup header.
 
-    Bridge chi chay khi watchctx alive -> `running` luon True o day. Popup
-    phan biet watchctx song/chet bang cach fetch fail (khong co response).
+    The bridge only runs while watchctx is alive -> `running` is always True here.
+    The popup distinguishes alive/dead watchctx by a fetch failure (no response).
     """
     return {
         "success": True,
@@ -53,7 +53,7 @@ def _get_watch_state() -> dict:
 
 
 def _cors_headers() -> list:
-    """Headers CORS chuan cho moi response."""
+    """Standard CORS headers for every response."""
     return [
         ("Access-Control-Allow-Origin", "*"),
         ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
@@ -85,14 +85,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 limit = int(params.get("limit", ["200"])[0])
             except (TypeError, ValueError):
                 limit = 200
-            # get_log_since se clamp lai <= 100; clamp o day chi de ro rang contract.
+            # get_log_since clamps to <= 100; the clamp here is only to make the contract explicit.
             self.send_json(get_log_since(since, limit))
             return
 
         if path == "/subruns":
             from . import subruns as _subruns
 
-            # Convention giong /rpc: {success, data, error}.
+            # Same convention as /rpc: {success, data, error}.
             self.send_json({"success": True, "data": _subruns.list_all(), "error": None})
             return
 
@@ -145,9 +145,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._send_empty(404)
 
     def _read_json_body(self) -> tuple:
-        """Doc + parse JSON body. Tra (payload, None) hoac (None, error_msg).
+        """Read + parse the JSON body. Returns (payload, None) or (None, error_msg).
 
-        Caller chiu trach nhiem gui error response khi payload is None.
+        The caller is responsible for sending an error response when payload is None.
         """
         try:
             body = self._read_body()
@@ -162,7 +162,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         return payload, None
 
     def _handle_origin(self) -> None:
-        """POST /origin: luu last_origin {role}. Body: {role: "chatgpt"}."""
+        """POST /origin: store last_origin {role}. Body: {role: "chatgpt"}."""
         payload, err = self._read_json_body()
         if err is not None:
             self.send_json({"success": False, "data": None, "error": err}, status=400)
@@ -187,16 +187,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.send_json({"success": True, "data": {"format": fmt, "text": text}, "error": None})
 
     def _handle_analytics_reset(self) -> None:
-        """POST /analytics/reset: xoá toàn bộ analytics."""
+        """POST /analytics/reset: clear all analytics."""
         from . import analytics as _analytics
 
         n = _analytics.reset()
         self.send_json({"success": True, "data": {"removed": n}, "error": None}, status=200)
 
     def _handle_subruns_kill(self) -> None:
-        """POST /subruns/kill: kill 1 sub-run (sub_id) hoac tat ca (all=true).
+        """POST /subruns/kill: kill one sub-run (sub_id) or all (all=true).
 
-        Body: {"sub_id": "..."} hoac {"all": true}.
+        Body: {"sub_id": "..."} or {"all": true}.
         Response 200: {success: true, data: {killed, failed}}
         Response 400: {success: false, data: null, error: ...}
         Response 404: {success: false, data: null, error: ...}
@@ -245,9 +245,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         )
 
     def _handle_shutdown(self) -> None:
-        """POST /shutdown: tra 204 truoc, roi gui SIGTERM cho chinh process.
+        """POST /shutdown: reply 204 first, then send SIGTERM to this process.
 
-        Delay ngan de response kip flush ra client truoc khi process chet.
+        A short delay lets the response flush to the client before the process dies.
         """
         self._send_empty(204)
 
@@ -256,15 +256,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
             try:
                 os.kill(os.getpid(), signal.SIGTERM)
             except Exception:
-                # Fallback: thoat cung
+                # Fallback: hard exit
                 os._exit(0)
 
         threading.Thread(target=_kill, daemon=True).start()
 
     def _read_body(self) -> bytes:
-        """Doc request body voi gioi han kich thuoc.
+        """Read the request body with a size limit.
 
-        Raise ValueError neu thieu/qua lon Content-Length.
+        Raises ValueError if Content-Length is missing/too large.
         """
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -279,10 +279,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _handle_rpc(self) -> None:
-        """POST /rpc: validate -> dispatch -> tra ket qua ngay.
+        """POST /rpc: validate -> dispatch -> return the result immediately.
 
-        Khac cac handler khac, /rpc tra {error} (khong co success/data) khi
-        request sai — giu nguyen contract cu.
+        Unlike other handlers, /rpc returns {error} (without success/data) on a
+        bad request — preserving the old contract.
         """
         request, err = self._read_json_body()
         if err is not None:
@@ -299,11 +299,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def send_json(self, data: dict, status: int = 200) -> None:
-        # Khong con tang truncate o day. Truoc day co logic cat response cho
-        # vua MAX_RPC_RESPONSE_CHARS, nhung no gay bug: item tree chua 1000
-        # entries dai khong the cat nho hon nguong -> bridge tra data: []
-        # (frontend thay "khong co gi"). Backend da tu cap so luong
-        # (MAX_TREE_ENTRIES, MAX_SEARCH_MATCHES) nen response luon huu han.
+        # No truncation layer here anymore. Previously there was logic to cut the
+        # response to fit MAX_RPC_RESPONSE_CHARS, but it caused a bug: an item tree
+        # with 1000 long entries could not be shrunk under the threshold -> the
+        # bridge returned data: [] (frontend saw "nothing"). The backend already
+        # caps counts (MAX_TREE_ENTRIES, MAX_SEARCH_MATCHES), so the response is
+        # always bounded.
         body = json.dumps(data, ensure_ascii=False)
         payload = body.encode("utf-8")
         self.send_response(status)
@@ -319,7 +320,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
 
 def _try_bind(port: int):
-    """Thu bind 1 port. Tra ve server hoac None neu fail."""
+    """Try to bind one port. Returns the server or None on failure."""
     try:
         return ThreadingHTTPServer((BRIDGE_HOST, port), BridgeHandler)
     except OSError:
@@ -327,7 +328,7 @@ def _try_bind(port: int):
 
 
 def _write_port_file(port: int) -> None:
-    """Ghi port dang listen vao state file de extension/CLI doc duoc."""
+    """Write the listening port to the state file so the extension/CLI can read it."""
     try:
         BRIDGE_PORT_FILE.parent.mkdir(parents=True, exist_ok=True)
         BRIDGE_PORT_FILE.write_text(str(port), encoding="utf-8")
@@ -336,25 +337,25 @@ def _write_port_file(port: int) -> None:
 
 
 def start_bridge_server():
-    """Bind bridge server.
+    """Bind the bridge server.
 
-    Thu port co dinh (BRIDGE_PORT) truoc. Neu bi chiem/block (Windows
-    WinError 10013 vi Hyper-V/WSL reserved port range, hoac process khac
-    dang dung), fallback scan cac port lan can trong BRIDGE_PORT_SCAN_RANGE.
+    Tries the fixed port (BRIDGE_PORT) first. If it is taken/blocked (Windows
+    WinError 10013 due to a Hyper-V/WSL reserved port range, or another process
+    using it), fall back to scanning nearby ports in BRIDGE_PORT_SCAN_RANGE.
 
-    Port thuc te duoc ghi ra BRIDGE_PORT_FILE de extension/CLI doc duoc.
+    The actual port is written to BRIDGE_PORT_FILE so the extension/CLI can read it.
 
-    Tra ve server da start, hoac None neu tat ca port deu fail.
+    Returns the started server, or None if every port fails.
     """
     global active_bridge_port
 
     tried: list[int] = []
 
-    # Uu tien port co dinh
+    # Prefer the fixed port
     server = _try_bind(BRIDGE_PORT)
     if server is None:
         tried.append(BRIDGE_PORT)
-        # Fallback scan lan can
+        # Fallback scan of nearby ports
         for offset in range(1, BRIDGE_PORT_SCAN_RANGE + 1):
             port = BRIDGE_PORT + offset
             server = _try_bind(port)

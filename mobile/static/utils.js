@@ -1,6 +1,6 @@
-/* Pure helper — copy từ runctx-extension/content.js (sanitizeChatHtml).
- * KHÔNG phụ thuộc chrome.* — chạy được trên mobile browser.
- * SYNC khi content.js đổi whitelist. */
+/* Pure helper — copied from runctx-extension/content.js (sanitizeChatHtml).
+ * Does NOT depend on chrome.* — runs in the mobile browser.
+ * SYNC when content.js changes the whitelist. */
 
 (function (global) {
   "use strict";
@@ -48,7 +48,7 @@
   };
 
   /**
-   * Sanitize HTML string. Dùng DOMParser (an toàn, không execute script).
+   * Sanitize an HTML string. Uses DOMParser (safe, does not execute scripts).
    * @param {string} html
    * @returns {string}
    */
@@ -79,8 +79,8 @@
       }
       if (tag === "A" && el.hasAttribute("href")) {
         const href = el.getAttribute("href") || "";
-        // Allowlist scheme. Bỏ ký tự điều khiển/khoảng trắng trước khi test vì
-        // trình duyệt bỏ qua chúng trong scheme (vd "java\tscript:").
+        // Allowlist scheme. Strip control chars/whitespace before testing since
+        // browsers ignore them inside the scheme (e.g. "java\tscript:").
         // eslint-disable-next-line no-control-regex -- intentional: strip control chars from href scheme
         const norm = href.replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
         if (!/^(https?:|mailto:|#)/i.test(norm)) el.removeAttribute("href");
@@ -105,7 +105,7 @@
   }
 
   /**
-   * Kiểm tra viewport có đang gần đáy không (auto-scroll).
+   * Check whether the viewport is near the bottom (auto-scroll).
    * @param {HTMLElement} el
    * @param {number} [threshold=60]
    */

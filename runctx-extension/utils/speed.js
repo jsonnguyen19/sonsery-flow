@@ -7,8 +7,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // multiplier. normal keeps original timing. Live-updates when the
 // user changes the setting, so no tab reload is required.
 //
-// ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js
-// (nạp TRƯỚC file này). Không hardcode lại ở đây.
+// ⚠️ SPEED_FACTORS is defined ONLY in utils/speed-config.js
+// (loaded BEFORE this file). Do not hard-code it again here.
 
 const _SPEED_CFG = window.__RUNCTX_SPEED__;
 if (!_SPEED_CFG) {
@@ -33,7 +33,7 @@ async function loadSpeedFactor() {
   return currentSpeedFactor;
 }
 
-// Kick off initial load (fire-and-forget).
+// Kick off the initial load (fire-and-forget).
 loadSpeedFactor();
 
 // Live update on storage change.
@@ -51,9 +51,9 @@ if (chrome?.storage?.onChanged) {
 
 window.__RUNCTX__.Speed = {
   getFactor: () => currentSpeedFactor,
-  // scale(ms) với veryFast (factor 0) -> trả về 0 (bypass toàn bộ delay).
+  // scale(ms) with veryFast (factor 0) -> returns 0 (bypass every delay).
   scale: (ms) => Math.round(ms * currentSpeedFactor),
-  // True nếu mode hiện tại là bypass (delay = 0).
+  // True when the current mode is a bypass (delay = 0).
   isBypass: () => currentSpeedFactor === 0,
   normalizeSpeedMode,
   factorFromMode,
