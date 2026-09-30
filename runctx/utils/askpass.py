@@ -13,14 +13,14 @@ the passphrase. This module provides:
    - System keyring (Linux: secret-tool / macOS: security / Windows: None)
 
 OS-specific logic (keyring lookup, helper content, chmod, permission warning)
-da duoc day xuong `runctx.platform.askpass`. Module nay chi giu orchestration
-+ public API (backward-compat).
+has been moved down to `runctx.platform.askpass`. This module keeps only the
+orchestration + public API (backward-compat).
 
 Public API:
-- ensure_helper() -> Path | None    : tao helper neu chua co, tra path
-- get_passphrase() -> str | None    : lay passphrase tu cac nguon
+- ensure_helper() -> Path | None    : create the helper if missing, return its path
+- get_passphrase() -> str | None    : fetch the passphrase from the available sources
 - setup_env(env) -> None            : set SSH_ASKPASS + SSH_ASKPASS_REQUIRE
-- is_auth_command(cmd) -> bool      : doan lenh can auth (git push, ssh, ...)
+- is_auth_command(cmd) -> bool      : detect commands that need auth (git push, ssh, ...)
 """
 
 from __future__ import annotations
@@ -156,7 +156,7 @@ def setup_env(env: dict) -> None:
         env["DISPLAY"] = ":0"
 
 
-# ============ CLI (duoc goi boi helper script) ============
+# ============ CLI (invoked by the helper script) ============
 
 
 def _cli_main() -> int:
@@ -170,7 +170,7 @@ def _cli_main() -> int:
         print(val)
         return 0
     print(
-        "runctx askpass: chua co passphrase. Setup 1 trong cac cach sau:\n"
+        "runctx askpass: no passphrase found. Set it up using one of:\n"
         f"  1. chmod 600 va ghi passphrase vao {PASSPHRASE_FILE}\n"
         "  2. secret-tool store --label='github ssh' service ssh key github\n"
         "  3. export SONSSH_PASSPHRASE=<passphrase>\n",
