@@ -1,152 +1,152 @@
 # Sonsery — Brand Guide
 
-> Cập nhật: 2026-09-20 · Version 1.0
-> Đây là brand identity chính thức cho Sonsery (parent) và Sonsery Flow (sản phẩm đầu tiên).
+> Updated: 2026-09-20 · Version 1.0
+> This is the official brand identity for Sonsery (parent) and Sonsery Flow (the first product).
 
 ---
 
 ## 1. Logo — Icon mark
 
-**Hình dạng:** Hai nét gấp khúc (chevron) đối xứng gương qua trục dọc, giao nhau tại tâm tạo thành hình thoi (diamond) mở ở giữa.
+**Shape:** Two chevron strokes mirrored across the vertical axis, crossing at the center to form an open-centered diamond.
 
 ```
-   ╲ ╱        cyan:  ↘↙  (đi từ trên-trái → tâm → dưới-trái)
-    ╳         lime:  ↙↘  (đi từ trên-phải → tâm → dưới-phải)
+   ╲ ╱        cyan:  ↘↙  (top-left → center → bottom-left)
+    ╳         lime:  ↙↘  (top-right → center → bottom-right)
    ╱ ╲
 ```
 
-- **Path 1 (cyan `#06B6D4`):** `M11 8 → L21 16 → L11 24` — nét chevron mở sang trái.
-- **Path 2 (lime `#A3E635`, opacity 0.85):** `M21 8 → L11 16 → L21 24` — nét chevron mở sang phải.
+- **Path 1 (cyan `#06B6D4`):** `M11 8 → L21 16 → L11 24` — a chevron stroke opening to the left.
+- **Path 2 (lime `#A3E635`, opacity 0.85):** `M21 8 → L11 16 → L21 24` — a chevron stroke opening to the right.
 - **Stroke:** 2.6px, round linecap + round linejoin.
-- **ViewBox:** 32×32, không nền (trong suốt).
-- **Điểm giao:** (16, 16) — chính giữa.
+- **ViewBox:** 32×32, no background (transparent).
+- **Crossing point:** (16, 16) — dead center.
 
 ---
 
-## 2. Ý nghĩa
+## 2. Meaning
 
-### 2.1. Dòng chảy 2 chiều (AI ↔ Terminal)
-Hai nét gấp đi ngược chiều nhau, chạm tại tâm — tượng trưng cho luồng dữ liệu chạy qua lại giữa **AI Web** (ChatGPT, Claude, Gemini…) và **terminal** của dev. Đây chính là giá trị cốt lõi của Sonsery Flow: tự động hóa vòng lặp copy-paste 2 chiều.
+### 2.1. Two-way flow (AI ↔ Terminal)
+Two chevrons running in opposite directions, touching at the center — symbolizing data flowing back and forth between **AI Web** (ChatGPT, Claude, Gemini…) and the dev's **terminal**. This is the core value of Sonsery Flow: automating the two-way copy-paste loop.
 
-### 2.2. Vòng lặp mở (open loop)
-Hình thoi ở giữa **không khép kín** — 4 góc hở. Ẩn dụ: hệ thống luôn mở, có thể mở rộng, không bị đóng khung vào một workflow cố định. Dev tự do plug thêm adapter, thêm AI, thêm tool.
+### 2.2. Open loop
+The diamond at the center is **not closed** — all 4 corners are open. Metaphor: the system is always open, extensible, not boxed into a fixed workflow. Devs are free to plug in more adapters, more AI, more tools.
 
-### 2.3. Chữ X cách điệu (expandable mark)
-Khi nhìn tổng thể, hai nét giao nhau thành chữ **X** nghiêng. Đây là **anchor mark của brand mẹ Sonsery** — dùng chung cho mọi dòng sản phẩm sau này:
+### 2.3. Stylized X (expandable mark)
+Viewed as a whole, the two strokes cross into a tilted **X**. This is the **anchor mark of the parent brand Sonsery** — shared across all future product lines:
 
-- Sonsery **Flow** (sản phẩm đầu tiên)
-- Sonsery **X** (tương lai)
-- Sonsery **Y** (tương lai)
+- Sonsery **Flow** (first product)
+- Sonsery **X** (future)
+- Sonsery **Y** (future)
 
-Chỉ cần đổi wordmark suffix, giữ nguyên icon mark → brand consistency 100%.
+Just swap the wordmark suffix, keep the icon mark → 100% brand consistency.
 
-### 2.4. Tín hiệu duo-tone (cyan + lime)
-- **Cyan `#06B6D4`** = dòng chảy chính, năng lượng, công nghệ.
-- **Lime `#A3E635`** (opacity 0.85) = tín hiệu phụ, điểm nhấn, sự sống.
-- Kết hợp = "duo-tone signal" — vibe CLI/terminal hiện đại, không đại trà.
+### 2.4. Duo-tone signal (cyan + lime)
+- **Cyan `#06B6D4`** = primary flow, energy, technology.
+- **Lime `#A3E635`** (opacity 0.85) = secondary signal, emphasis, life.
+- Combined = "duo-tone signal" — a modern CLI/terminal vibe, not generic.
 
 ---
 
 ## 3. Palette
 
-| Token | Hex | Dùng cho |
+| Token | Hex | Used for |
 |---|---|---|
-| `--accent` | `#06B6D4` | Cyan chính — CTA, link, icon mark, heading nhấn |
-| `--accent-2` | `#A3E635` | Lime phụ — accent tiết chế (mark path 2, success highlight) |
-| `--accent-soft` | `rgba(6,182,212,0.14)` | Nền chip, hover, subtle bg |
-| Highlight | `#22D3EE` | Cyan sáng — text nhấn trên OG, dòng 3 headline |
-| `--bg-0` | `#0a0a0b` | Nền chính |
-| `--bg-1` | `#111113` | Nền card |
-| `--text` | `#f4f4f5` | Text chính |
-| `--text-dim` | `#a1a1aa` | Text phụ |
+| `--accent` | `#06B6D4` | Primary cyan — CTA, links, icon mark, accent headings |
+| `--accent-2` | `#A3E635` | Secondary lime — restrained accent (mark path 2, success highlight) |
+| `--accent-soft` | `rgba(6,182,212,0.14)` | Chip background, hover, subtle bg |
+| Highlight | `#22D3EE` | Bright cyan — emphasis text on OG, headline line 3 |
+| `--bg-0` | `#0a0a0b` | Main background |
+| `--bg-1` | `#111113` | Card background |
+| `--text` | `#f4f4f5` | Main text |
+| `--text-dim` | `#a1a1aa` | Secondary text |
 
-**Quy tắc:** Cyan là chủ đạo (60%), lime chỉ dùng điểm nhấn (10%), phần còn lại trung tính. **Không** dùng cả 2 màu cùng tỉ lệ 50/50 — mất phân cấp.
+**Rule:** Cyan is dominant (60%), lime is only used for accents (10%), the rest is neutral. **Don't** use both colors at a 50/50 ratio — loses hierarchy.
 
 ---
 
 ## 4. Typography
 
-| Vai trò | Font | Weight | Ghi chú |
+| Role | Font | Weight | Notes |
 |---|---|---|---|
-| Wordmark (sans) | **Space Grotesk** | 600 | Geometric sans — vibe SaaS hiện đại |
-| Wordmark (mono suffix) | **JetBrains Mono** | 500 | Chỉ dùng cho suffix 'flow', 'x', 'y' |
-| Body | **Inter** | 400/500/600 | Toàn bộ nội dung đọc |
-| Code / Terminal | **JetBrains Mono** | 400/500 | Chỉ trong code block, terminal mockup |
-| Heading (landing) | **Space Grotesk** | 700 | h1, h2 — nhấn vibe tech |
+| Wordmark (sans) | **Space Grotesk** | 600 | Geometric sans — modern SaaS vibe |
+| Wordmark (mono suffix) | **JetBrains Mono** | 500 | Only used for the suffix 'flow', 'x', 'y' |
+| Body | **Inter** | 400/500/600 | All reading content |
+| Code / Terminal | **JetBrains Mono** | 400/500 | Only in code blocks, terminal mockups |
+| Heading (landing) | **Space Grotesk** | 700 | h1, h2 — emphasizes the tech vibe |
 
-**Nguyên tắc:** Mono **chỉ** xuất hiện ở nơi thực sự là code/output. Không lạm dụng mono cho heading body → tránh vibe "generic terminal".
+**Principle:** Mono appears **only** where it's actually code/output. Don't overuse mono for headings/body → avoid a "generic terminal" vibe.
 
 ---
 
 ## 5. Wordmark
 
-- **Cấu trúc:** `sonsery` (Space Grotesk 600) + `flow` (JetBrains Mono 500, màu cyan)
-- **Viết thường toàn bộ** — thân thiện, không trang trọng kiểu enterprise.
-- **Khoảng cách:** giữa 'sonsery' và 'flow' cách 1 space, không dùng dấu chấm hay gạch.
-- **Trên header:** logo mark 28px + wordmark 16px, gap 8px.
-- **Trên OG:** logo mark 32px (scale 3.2×) + wordmark 30/26px, cùng baseline y=108.
+- **Structure:** `sonsery` (Space Grotesk 600) + `flow` (JetBrains Mono 500, cyan color)
+- **All lowercase** — friendly, not formal enterprise style.
+- **Spacing:** between 'sonsery' and 'flow' a 1-space gap, no dot or dash.
+- **On the header:** 28px logo mark + 16px wordmark, 8px gap.
+- **On OG:** 32px logo mark (3.2× scale) + 30/26px wordmark, same baseline y=108.
 
 ---
 
-## 6. Biến thể logo
+## 6. Logo variants
 
-| Biến thể | File | Dùng cho |
+| Variant | File | Used for |
 |---|---|---|
-| Icon mark (trong suốt) | `assets/logo.svg` | Header, footer, mọi nền |
-| Icon mark (nền đen bo góc) | `assets/favicon.svg` | Favicon browser tab |
+| Icon mark (transparent) | `assets/logo.svg` | Header, footer, any background |
+| Icon mark (black rounded bg) | `assets/favicon.svg` | Browser tab favicon |
 | Apple touch icon 180×180 | `assets/apple-touch-icon.png` | iOS home screen |
-| Icon + wordmark ngang | *(OG image)* | Social share |
-| Icon mark full màu | `assets/logo.svg` | Khi cần màu gốc |
+| Icon + horizontal wordmark | *(OG image)* | Social share |
+| Icon mark full color | `assets/logo.svg` | When the original color is needed |
 
-**Quy tắc:** Icon mark **luôn** trong suốt khi đặt trên UI. Chỉ favicon mới có nền (do browser cần nền cho tab).
+**Rule:** The icon mark is **always** transparent on UI. Only the favicon has a background (browsers need a background for the tab).
 
 ---
 
-## 7. Mở rộng thương hiệu
+## 7. Brand extension
 
-Cấu trúc brand mẹ → con:
+Parent → child brand structure:
 
 ```
 Sonsery (parent)
-├── Sonsery Flow      ← sản phẩm hiện tại (AI ↔ Terminal automation)
-├── Sonsery X         ← tương lai
-└── Sonsery Y         ← tương lai
+├── Sonsery Flow      ← current product (AI ↔ Terminal automation)
+├── Sonsery X         ← future
+└── Sonsery Y         ← future
 ```
 
-- **Icon mark** giữ nguyên cho **mọi** sản phẩm con.
-- **Suffix wordmark** đổi theo sản phẩm: `flow`, `x`, `y`.
-- **Palette** dùng chung toàn hệ sinh thái.
-- **Không** thiết kế icon riêng cho từng sản phẩm con → mất brand anchor.
+- The **icon mark** stays the same for **every** child product.
+- The **wordmark suffix** changes per product: `flow`, `x`, `y`.
+- The **palette** is shared across the ecosystem.
+- **Don't** design a separate icon for each child product → loses the brand anchor.
 
 ---
 
-## 8. Điều KHÔNG làm
+## 8. Things NOT to do
 
-- ❌ Đổi màu icon mark sang gradient cầu vồng.
-- ❌ Xoay icon mark quá 15° (mất trục đối xứng gương).
-- ❌ Thêm nền đen bo góc cho logo khi đặt trên UI (chỉ favicon mới có nền).
-- ❌ Dùng lime làm màu chủ đạo — lime chỉ là điểm nhấn.
-- ❌ Lạm dụng JetBrains Mono cho heading/body (chỉ code/terminal).
-- ❌ Vẽ icon mark bằng fill đặc thay vì stroke (mất tính line-art, khó animate).
-- ❌ Đặt wordmark và icon mark lệch baseline quá 4px (x-height Space Grotesk ≠ JetBrains Mono).
+- ❌ Change the icon mark color to a rainbow gradient.
+- ❌ Rotate the icon mark more than 15° (loses the mirrored symmetry axis).
+- ❌ Add a rounded black background to the logo when placed on UI (only the favicon has a background).
+- ❌ Use lime as the dominant color — lime is only an accent.
+- ❌ Overuse JetBrains Mono for headings/body (only code/terminal).
+- ❌ Draw the icon mark with a solid fill instead of stroke (loses the line-art feel, hard to animate).
+- ❌ Place the wordmark and icon mark more than 4px off baseline (Space Grotesk x-height ≠ JetBrains Mono).
 
 ---
 
-## 9. Files liên quan
+## 9. Related files
 
-- `landing/assets/logo.svg` — icon mark chính (trong suốt)
-- `landing/assets/favicon.svg` — favicon (nền đen)
-- `landing/assets/apple-touch-icon.png` — icon iOS 180×180
+- `landing/assets/logo.svg` — main icon mark (transparent)
+- `landing/assets/favicon.svg` — favicon (black bg)
+- `landing/assets/apple-touch-icon.png` — iOS icon 180×180
 - `landing/assets/og-image.svg` — OG image 1200×630 (source)
 - `landing/assets/og-image.png` — OG image export
-- `landing/assets/demo-poster.svg` — poster video demo (dùng cùng palette)
+- `landing/assets/demo-poster.svg` — demo video poster (same palette)
 - `landing/styles.css` — design tokens
 - `landing/index.html` — wordmark + meta tags
 
 ---
 
-## 10. Lịch sử
+## 10. History
 
-| Ngày | Version | Thay đổi |
+| Date | Version | Change |
 |---|---|---|
-| 2026-09-20 | 1.0 | Ra mắt brand mới — thay thế identity cũ bám vibe Cursor. Icon mark X-loop, palette cyan+lime, wordmark Space Grotesk. Reviewer verified DISTINCTIVE vs 20+ brand tech. |
+| 2026-09-20 | 1.0 | Launch the new brand — replacing the old identity based on a Cursor vibe. Icon mark X-loop, cyan+lime palette, Space Grotesk wordmark. Reviewer verified DISTINCTIVE vs 20+ tech brands. |

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tu dong tai cloudflared binary ve ~/.config/sonsery/bin/ (khong can sudo).
+# Auto-download the cloudflared binary to ~/.config/sonsery/bin/ (no sudo required).
 #
-# Ho tro: Linux (x86_64, arm64), macOS (x86_64, arm64)
+# Supported: Linux (x86_64, arm64), macOS (x86_64, arm64)
 #
-# Cach dung:
+# Usage:
 #   bash mobile/install_cloudflared.sh
 
 set -euo pipefail
@@ -13,14 +13,14 @@ DEST="$DEST_DIR/cloudflared"
 
 mkdir -p "$DEST_DIR"
 
-# Neu da co trong PATH thi thoi
+# Skip if already available in PATH
 if command -v cloudflared >/dev/null 2>&1; then
-  echo "✅ cloudflared da co san: $(command -v cloudflared)"
+  echo "✅ cloudflared already available: $(command -v cloudflared)"
   exit 0
 fi
 
 if [ -x "$DEST" ]; then
-  echo "✅ cloudflared da co san: $DEST"
+  echo "✅ cloudflared already available: $DEST"
   exit 0
 fi
 
@@ -32,25 +32,25 @@ case "$OS" in
     case "$ARCH" in
       x86_64|amd64) ASSET="cloudflared-linux-amd64" ;;
       aarch64|arm64) ASSET="cloudflared-linux-arm64" ;;
-      *) echo "❌ Kien truc Linux khong ho tro: $ARCH"; exit 1 ;;
+      *) echo "❌ Unsupported Linux architecture: $ARCH"; exit 1 ;;
     esac
     ;;
   Darwin)
     case "$ARCH" in
       x86_64) ASSET="cloudflared-darwin-amd64.tgz" ;;
       arm64) ASSET="cloudflared-darwin-arm64.tgz" ;;
-      *) echo "❌ Kien truc macOS khong ho tro: $ARCH"; exit 1 ;;
+      *) echo "❌ Unsupported macOS architecture: $ARCH"; exit 1 ;;
     esac
     ;;
   *)
-    echo "❌ He dieu hanh khong ho tro: $OS"
-    echo "   Windows: tai cloudflared.exe tu https://github.com/cloudflare/cloudflared/releases"
+    echo "❌ Unsupported OS: $OS"
+    echo "   Windows: download cloudflared.exe from https://github.com/cloudflare/cloudflared/releases"
     exit 1
     ;;
 esac
 
 URL="https://github.com/cloudflare/cloudflared/releases/latest/download/$ASSET"
-echo "⬇️  Dang tai cloudflared ($ASSET)..."
+echo "⬇️  Downloading cloudflared ($ASSET)..."
 echo "   $URL"
 
 echo "   -> $DEST"
@@ -69,10 +69,10 @@ fi
 chmod +x "$DEST"
 
 echo ""
-echo "✅ Da cai: $DEST"
+echo "✅ Installed: $DEST"
 echo ""
-echo "Them thu muc vao PATH (neu chua co):"
+echo "Add the directory to PATH (if not already):"
 echo "  export PATH=\"$DEST_DIR:\$PATH\""
 echo ""
-echo "Hoac chay truc tiep:"
+echo "Or run directly:"
 echo "  $DEST --version"

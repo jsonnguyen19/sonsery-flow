@@ -1,7 +1,7 @@
 /* Payload History tab — .hist-* prefix.
-   PA 1: Terminal Log Table Stream — bang du lieu gon, mono, cot cung.
-   Style theo ui-1-overview.md: near-black + indigo accent, khong emoji,
-   radius 8-12px, khong glow. */
+   PA 1: Terminal Log Table Stream — compact data table, mono, fixed columns.
+   Styled per ui-1-overview.md: near-black + indigo accent, no emoji,
+   radius 8-12px, no glow. */
 
 #tab-history.active {
   display: flex;
@@ -45,7 +45,7 @@
   position: relative;
 }
 
-/* Column header — sticky ở trên cùng, đóng vai trò table thead. */
+/* Column header — sticky at the top, acting as the table thead. */
 .hist-col-head {
   position: sticky;
   top: 0;
@@ -114,7 +114,7 @@
   color: var(--text);
 }
 
-/* Left accent bar cho row đang mở (giong selected node trong Project tree). */
+/* Left accent bar for the open row (like a selected node in the Project tree). */
 .hist-row.is-expanded::before {
   content: "";
   position: absolute;
@@ -125,7 +125,7 @@
   background: var(--accent);
 }
 
-/* Status dot — thay cho badge chip, bớt visual noise. */
+/* Status dot — replaces the badge chip, less visual noise. */
 .hist-dot {
   width: 7px;
   height: 7px;

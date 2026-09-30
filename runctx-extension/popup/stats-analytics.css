@@ -1,19 +1,19 @@
 /* ============================================================
    STATS ANALYTICS — sub-tab + bar chart + timeline + empty state
-   Style theo tinh thần Gemini: card bo mem, spacing rong, accent tinh te.
-   Load sau stats.css. Prefix .stats-* theo tab (xem ui-10).
+   Styled in the spirit of Gemini: soft-rounded cards, generous spacing,
+   subtle accent. Loaded after stats.css. Prefix .stats-* by tab (see ui-10).
    ============================================================ */
 
 /* ============ Tab Stats container ============ */
-/* Padding --sp-3 (12px) thay vi --sp-4 mac dinh cua .tab-content.
-   Gap --sp-3 giua cac section lon (subtabs ↔ panel, panel ↔ actions row). */
+/* Padding --sp-3 (12px) instead of the default --sp-4 of .tab-content.
+   Gap --sp-3 between major sections (subtabs ↔ panel, panel ↔ actions row). */
 #tab-stats {
   padding: var(--sp-3);
   gap: var(--sp-3);
 }
 
 /* ============ Sub-tabs ============ */
-/* Mirror .proj-subtabs: khong dung margin-bottom rieng. */
+/* Mirrors .proj-subtabs: no separate margin-bottom. */
 .stats-subtabs {
   display: flex;
   gap: 2px;
@@ -53,7 +53,7 @@
 }
 
 /* ============ Panels ============ */
-/* gap --sp-2 mirror .proj-panel — nhip spacing noi bo panel. */
+/* gap --sp-2 mirrors .proj-panel — internal panel spacing rhythm. */
 .stats-panel {
   display: none;
   flex-direction: column;
@@ -64,9 +64,9 @@
   display: flex;
 }
 
-/* Day nhe noi dung panel xuong, tranh dinh sat sub-tab bar (nhat la
-   panel By Tool mo dau bang summary strip gradient — trong sat hon
-   so voi panel mo dau bang section header text manh). */
+/* Nudge panel content down slightly to avoid hugging the sub-tab bar
+   (especially the By Tool panel, which starts with a gradient summary
+   strip — visually tighter than a panel starting with a bold text header). */
 .stats-panel.active > :first-child {
   margin-top: var(--sp-1);
 }
@@ -83,12 +83,12 @@
   color: var(--text-mute);
 }
 
-/* Khoang cach giua 2 section trong cung panel = --sp-2 (bang gap panel). */
+/* Spacing between two sections in the same panel = --sp-2 (same as panel gap). */
 .stats-section-header--mt {
   margin-top: var(--sp-2);
 }
 
-/* ============ Card (bao ngoai bar list / fail list / timeline) ============ */
+/* ============ Card (wrapper around bar list / fail list / timeline) ============ */
 .stats-card {
   padding: var(--sp-3) var(--sp-3);
   background: var(--bg-2);
@@ -267,7 +267,7 @@
   border-radius: var(--r-md);
 }
 
-/* ============ Empty state (dept, co icon) ============ */
+/* ============ Empty state (polished, with icon) ============ */
 .stats-empty {
   display: flex;
   flex-direction: column;
@@ -280,8 +280,8 @@
   box-sizing: border-box;
 }
 
-/* Timeline container la flex row align-end — khi chua empty state thi
-   cho no full width + center de khong bi don ve trai. */
+/* The timeline container is a flex row align-end — when it holds an empty
+   state, make it full width + centered so it does not bunch to the left. */
 .stats-timeline:has(.stats-empty) {
   display: block;
   height: auto;
@@ -312,9 +312,9 @@
   max-width: 220px;
 }
 
-/* ============ Timeline (24 cot) ============ */
-/* Container: column (bars row + axis row). Khong de axis chen vao flex row
-   cua bars — gay lech layout. */
+/* ============ Timeline (24 columns) ============ */
+/* Container: column (bars row + axis row). Do not let the axis join the
+   bars flex row — it skews the layout. */
 .stats-timeline {
   display: flex;
   flex-direction: column;
@@ -381,7 +381,7 @@
   color: var(--text-mute);
 }
 
-/* ============ Summary strip (dung o Overview neu can) ============ */
+/* ============ Summary strip (used in Overview if needed) ============ */
 .stats-summary-strip {
   display: flex;
   align-items: center;
@@ -416,8 +416,8 @@
   color: var(--text-mute);
 }
 
-/* Pill trang thai: mac dinh healthy (success). JS toggle class
-   .critical / .degraded / .idle thay vi set inline style. */
+/* Status pill: defaults to healthy (success). JS toggles the
+   .critical / .degraded / .idle classes instead of setting inline styles. */
 .stats-summary-pill {
   margin-left: auto;
   padding: 3px var(--sp-2);
@@ -449,7 +449,7 @@
 }
 
 /* ============ Actions row ============ */
-/* Khong margin-top: tab-content gap --sp-4 da lo khoang cach. */
+/* No margin-top: the tab-content gap --sp-4 already handles spacing. */
 .stats-actions {
   gap: var(--sp-2);
 }

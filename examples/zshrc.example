@@ -1,17 +1,17 @@
 # =========================
 # SONSERY FLOW - zsh config example
 # =========================
-# Copy cac dong duoi day vao ~/.zshrc (hoac noi dung tuong tu).
-# Thay /duong/dan/toi/sonsery-flow bang path thuc te cua project.
+# Copy the lines below into ~/.zshrc (or an equivalent file).
+# Replace /path/to/sonsery-flow with the actual project path.
 
-# Cach 1: Alias tro den wrapper `run` trong project (khuyen dung)
-alias watchctx='/duong/dan/toi/sonsery-flow/run'
-alias watchctx-sync='/duong/dan/toi/sonsery-flow/sync'
-alias watchmobile='/duong/dan/toi/sonsery-flow/run-mobile'
+# Option 1: Alias to the project `run` wrapper (recommended)
+alias watchctx='/path/to/sonsery-flow/run'
+alias watchctx-sync='/path/to/sonsery-flow/sync'
+alias watchmobile='/path/to/sonsery-flow/run-mobile'
 
-# Cach 2: Function goi truc tiep python (linh hoat hon, khong hard-code wrapper)
-# watchctx()      { python3 '/duong/dan/toi/sonsery-flow/watchctx.py' "$@"; }
-# watchctx-sync() { python3 '/duong/dan/toi/sonsery-flow/sync-prompts.py' "$@"; }
+# Option 2: Function calling python directly (more flexible, no hard-coded wrapper)
+# watchctx()      { python3 '/path/to/sonsery-flow/watchctx.py' "$@"; }
+# watchctx-sync() { python3 '/path/to/sonsery-flow/sync-prompts.py' "$@"; }
 
-# Cach 3: Chay truc tiep trong project (khong can alias)
+# Option 3: Run directly inside the project (no alias needed)
 #   ./run / ./sync / ./run-mobile

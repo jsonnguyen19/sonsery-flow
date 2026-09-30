@@ -1,18 +1,18 @@
-"""SSH askpass helper: cung cap passphrase cho ssh khi khong co TTY.
+"""SSH askpass helper: supplies a passphrase to ssh when there is no TTY.
 
-Van de: tool shell chay subprocess voi stdin=DEVNULL + start_new_session
-(khong TTY) -> ssh khong con cach nao hoi passphrase truc tiep. OpenSSH ho tro
-co che SSH_ASKPASS: khi khong co TTY, ssh goi 1 chuong trinh ben ngoai de lay
-passphrase. Module nay cung cap:
+Problem: the shell tool runs subprocesses with stdin=DEVNULL + start_new_session
+(no TTY), so ssh cannot prompt for a passphrase directly. OpenSSH supports the
+SSH_ASKPASS mechanism: without a TTY, ssh invokes an external program to fetch
+the passphrase. This module provides:
 
-1. Duong dan toi helper script (duoc tu sinh khi can).
-2. Helper script: in passphrase ra stdout khi ssh goi.
-3. Cac nguon passphrase theo thu tu uu tien (dynamic moi may):
-   - Bien moi truong SONSSH_PASSPHRASE
-   - File ~/.ssh/passphrase (chmod 600)
-   - Keyring he thong (Linux: secret-tool / macOS: security / Windows: None)
+1. Path to the helper script (generated on demand).
+2. Helper script: prints the passphrase to stdout when ssh invokes it.
+3. Passphrase sources in priority order (per-machine):
+   - SONSSH_PASSPHRASE env var
+   - ~/.ssh/passphrase file (chmod 600)
+   - System keyring (Linux: secret-tool / macOS: security / Windows: None)
 
-Logic phan biet OS (keyring lookup, helper content, chmod, permission warning)
+OS-specific logic (keyring lookup, helper content, chmod, permission warning)
 da duoc day xuong `runctx.platform.askpass`. Module nay chi giu orchestration
 + public API (backward-compat).
 
@@ -38,8 +38,8 @@ SSH_DIR = Path.home() / ".ssh"
 PASSPHRASE_FILE = SSH_DIR / "passphrase"
 HELPER_PATH = SSH_DIR / "askpass-helper"
 
-# Regex nhan dien lenh can auth tuong tac.
-# Chi match khi command that su goi ssh/git remote (khong match 'git status').
+# Regex detecting commands that need interactive auth.
+# Only matches real ssh/git-remote commands (not 'git status').
 _AUTH_CMD_RE = re.compile(
     r"(?:^|[;&|\n]\s*)"
     r"(?:"
@@ -58,10 +58,10 @@ _AUTH_CMD_RE = re.compile(
 
 
 def is_auth_command(cmd: str) -> bool:
-    """True neu command co kha nang can ssh passphrase.
+    """True if the command may need an SSH passphrase.
 
-    Conservative: chi match khi co 'git push/fetch/pull/clone' hoac 'ssh/scp/sftp'
-    o dau 1 segment. 'git status', 'git log', 'git diff' -> False.
+    Conservative: only matches 'git push/fetch/pull/clone' or 'ssh/scp/sftp'
+    at the start of a segment. 'git status', 'git log', 'git diff' -> False.
     """
     if not cmd or not isinstance(cmd, str):
         return False
@@ -77,14 +77,14 @@ def _from_env() -> str | None:
 
 
 def _from_file() -> str | None:
-    """Doc tu ~/.ssh/passphrase (dong dau tien, strip newline).
+    """Read from ~/.ssh/passphrase (first line, stripped).
 
-    Canh bao quyen file (POSIX) duoc delegate xuong platform.askpass.
+    Permission warning (POSIX) is delegated to platform.askpass.
     """
     try:
         if not PASSPHRASE_FILE.exists():
             return None
-        # Canh bao quyen file (POSIX). Windows: no-op.
+        # File permission warning (POSIX). Windows: no-op.
         _platform_askpass.warn_file_permission(PASSPHRASE_FILE)
         text = PASSPHRASE_FILE.read_text(encoding="utf-8", errors="replace")
         line = text.splitlines()[0] if text.strip() else ""
@@ -94,8 +94,8 @@ def _from_file() -> str | None:
 
 
 def get_passphrase() -> str | None:
-    """Lay passphrase theo thu tu uu tien. Tra None neu khong co nguon nao."""
-    # 1. Env var (override cao nhat, cho CI/dai ca muon custom).
+    """Get passphrase by priority order. None if no source is available."""
+    # 1. Env var (highest priority, for CI/custom setups).
     val = _from_env()
     if val:
         return val
@@ -105,7 +105,7 @@ def get_passphrase() -> str | None:
     if val:
         return val
 
-    # 3. Keyring he thong (logic OS nam o platform.askpass).
+    # 3. System keyring (OS logic in platform.askpass).
     return _platform_askpass.get_keyring()
 
 
@@ -113,11 +113,11 @@ def get_passphrase() -> str | None:
 
 
 def ensure_helper() -> Path | None:
-    """Tao (hoac cap nhat) helper script. Tra path hoac None neu khong tao duoc.
+    """Create (or update) the helper script. Returns path or None on failure.
 
-    Dynamic theo interpreter hien tai: neu file da ton tai nhung tro toi
-    python khac (vd doi venv), regenerate de helper luon goi dung module
-    `runctx.utils.askpass` trong moi truong dang chay tool.
+    Tied to the current interpreter: if the file exists but points to a
+    different python (e.g. venv change), regenerate so the helper always
+    calls `runctx.utils.askpass` in the current environment.
     """
     try:
         SSH_DIR.mkdir(parents=True, exist_ok=True)
@@ -137,11 +137,11 @@ def ensure_helper() -> Path | None:
 
 
 def setup_env(env: dict) -> None:
-    """Set SSH_ASKPASS + SSH_ASKPASS_REQUIRE vao env dict (in-place).
+    """Set SSH_ASKPASS + SSH_ASKPASS_REQUIRE in env (in-place).
 
-    Chi set neu chua co SSH_ASKPASS (khong ghi de cau hinh cua user).
-    SSH_ASKPASS_REQUIRE=force: bat ssh dung askpass ngay ca khi co DISPLAY
-    (tranh ssh co gang mo GUI askpass khong ton tai).
+    Only set if SSH_ASKPASS is not already present (do not override user config).
+    SSH_ASKPASS_REQUIRE=force makes ssh use askpass even with DISPLAY set,
+    avoiding attempts to open a nonexistent GUI askpass.
     """
     if env.get("SSH_ASKPASS"):
         return
@@ -150,8 +150,8 @@ def setup_env(env: dict) -> None:
         return
     env["SSH_ASKPASS"] = str(helper)
     env["SSH_ASKPASS_REQUIRE"] = "force"
-    # ssh can DISPLAY khac rong de kich hoat askpass tren 1 so phien ban.
-    # Tren Linux headless, dat gia tri gia de dam bao askpass duoc goi.
+    # Some ssh versions require a non-empty DISPLAY to enable askpass.
+    # On headless Linux, set a fake value to ensure askpass is invoked.
     if not env.get("DISPLAY"):
         env["DISPLAY"] = ":0"
 
@@ -160,10 +160,10 @@ def setup_env(env: dict) -> None:
 
 
 def _cli_main() -> int:
-    """Entry point khi ssh goi helper: in passphrase ra stdout.
+    """Entry point when ssh invokes the helper: print passphrase to stdout.
 
-    ssh se doc dong dau tien tu stdout lam passphrase.
-    Neu khong co passphrase -> in thong bao ra stderr, exit 1.
+    ssh reads the first stdout line as the passphrase.
+    If no passphrase is available -> print a message to stderr and exit 1.
     """
     val = get_passphrase()
     if val:

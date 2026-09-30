@@ -1,12 +1,12 @@
-# Shell Dry-run — Preview & confirm lệnh nguy hiểm
+# Shell Dry-run — Preview & confirm dangerous commands
 
-> Chặn payload `shell` có command nguy hiểm trước khi spawn, hiện modal confirm cho user duyệt. Ngày tạo: 2026-09-24 · Trạng thái: DESIGN (chưa code)
+> Block `shell` payloads containing dangerous commands before spawning, show a confirm modal for the user to approve. Created: 2026-09-24 · Status: DESIGN (not coded yet)
 
 ---
 
-## 1. Vấn đề
+## 1. Problem
 
-AI (đặc biệt là model yếu hoặc bị hallucination) có thể sinh payload `shell` chứa command phá hoại:
+The AI (especially weak or hallucinating models) may produce `shell` payloads containing destructive commands:
 
 - `rm -rf /`, `rm -rf ~`, `rm -rf ./*`
 - `git push --force`, `git reset --hard`, `git clean -fdx`
@@ -16,34 +16,34 @@ AI (đặc biệt là model yếu hoặc bị hallucination) có thể sinh payl
 - `curl ... | sh`, `wget ... | sh`
 - `chmod -R 777 /`, `chown -R ... /`
 
-Hiện tại `handle_shell` chạy thẳng → hậu quả không thể undo. Tab Terminal chỉ log **sau khi chạy**.
+Currently `handle_shell` runs it directly → the consequence is irreversible. The Terminal tab only logs **after** running.
 
 ---
 
-## 2. Mục tiêu
+## 2. Goals
 
-1. **Phát hiện** command match blacklist pattern cố định trước khi spawn.
-2. **Chặn** command đó, publish result fail với lý do rõ ràng.
-3. **Cho user confirm** qua extension → nếu OK, chạy lại với token xác nhận.
-4. **Không phá** payload `shell` bình thường — behavior cũ giữ 100%.
-
----
-
-## 3. Nguyên tắc thiết kế
-
-1. **Opt-out được** — setting `shellDryRunMode` = `off | warn | block` (mặc định `block`).
-2. **Additive** — không sửa `handle_shell` cũ; thêm lớp check trước khi gọi `run_shell`.
-3. **Stateless** — không lưu state confirm lâu dài; token TTL 60s trong `state.py`.
-4. **Backend là gate cuối** — kể cả extension bị bypass, backend vẫn chặn nếu không có token hợp lệ.
-5. **Không phải sandbox** — chỉ là safety net cho pattern rõ ràng. Ghi rõ limitation.
+1. **Detect** commands matching a fixed blacklist pattern before spawning.
+2. **Block** those commands, publish a fail result with a clear reason.
+3. **Let the user confirm** via the extension → if OK, re-run with a confirmation token.
+4. **Don't break** normal `shell` payloads — old behavior stays 100%.
 
 ---
 
-## 4. Thiết kế
+## 3. Design principles
 
-### 4.1 Blacklist pattern — `runctx/safety.py` (mới)
+1. **Opt-out** — setting `shellDryRunMode` = `off | warn | block` (default `block`).
+2. **Additive** — don't modify the old `handle_shell`; add a check layer before calling `run_shell`.
+3. **Stateless** — don't store confirm state long-term; token TTL 60s in `state.py`.
+4. **Backend is the final gate** — even if the extension is bypassed, the backend still blocks without a valid token.
+5. **Not a sandbox** — only a safety net for obvious patterns. Document the limitation clearly.
 
-Regex đơn giản, case-insensitive, không parse shell AST:
+---
+
+## 4. Design
+
+### 4.1 Blacklist pattern — `runctx/safety.py` (new)
+
+Simple regex, case-insensitive, no shell AST parsing:
 
 ```python
 DANGEROUS_PATTERNS = [
@@ -78,21 +78,21 @@ DANGEROUS_PATTERNS = [
 
 
 def check_command(cmd: str) -> Optional[str]:
-    """Tra ve reason neu command match pattern, None neu OK."""
+    """Return the reason if the command matches a pattern, None if OK."""
     for pattern, reason in DANGEROUS_PATTERNS:
         if re.search(pattern, cmd, re.IGNORECASE):
             return reason
     return None
 ```
 
-**Lưu ý:**
-- Regex là **heuristic**, không phải parser. Obfuscation (`r''m`, base64 pipe, `$IFS`, `eval`) sẽ bypass.
-- Windows path dùng `\\` cho backslash.
-- Không match command `rm file.txt` (chỉ match khi target là root/home/recursive wildcard).
+**Notes:**
+- Regex is a **heuristic**, not a parser. Obfuscation (`r''m`, base64 pipe, `$IFS`, `eval`) will bypass.
+- Windows paths use `\\` for backslash.
+- Doesn't match `rm file.txt` (only matches when the target is root/home/recursive wildcard).
 
-### 4.2 Hook vào `handle_shell`
+### 4.2 Hook into `handle_shell`
 
-Trong `runctx/handlers.py::_run_one_shell` (hoặc wrapper trước `handle_shell`):
+In `runctx/handlers.py::_run_one_shell` (or a wrapper before `handle_shell`):
 
 ```python
 from . import safety, state
@@ -101,8 +101,8 @@ from . import safety, state
 def _run_one_shell(cmd, index, payload_id, mode, confirm_token=None):
     reason = safety.check_command(cmd)
     if reason:
-        # Neu mode=warn: log warning, van chay.
-        # Neu mode=block: chan, tra fail.
+        # If mode=warn: log a warning, still run.
+        # If mode=block: block, return fail.
         if state.get_shell_dryrun_mode() == "block":
             if not state.consume_confirm_token(confirm_token, cmd, payload_id):
                 return {
@@ -113,36 +113,36 @@ def _run_one_shell(cmd, index, payload_id, mode, confirm_token=None):
                     "reason": reason,
                     "hint": "resubmit with 'confirm: true' and matching 'confirm_token'",
                 }
-    # ... chay nhu cu
+    # ... run as before
 ```
 
 ### 4.3 Confirm flow
 
-**Backend (khi block):**
-1. Sinh `confirm_token` = `sha256(cmd + id + secret_session)[:16]`.
-2. Lưu `{token, cmd, payload_id, expires_at: now+60s}` trong `state.pending_confirms` (dict in-memory).
-3. Publish result fail với `blocked: true`, `reason`, `confirm_token` (để extension dùng).
+**Backend (when blocking):**
+1. Generate `confirm_token` = `sha256(cmd + id + secret_session)[:16]`.
+2. Store `{token, cmd, payload_id, expires_at: now+60s}` in `state.pending_confirms` (in-memory dict).
+3. Publish a fail result with `blocked: true`, `reason`, `confirm_token` (for the extension to use).
 
-**Extension (khi nhận result blocked):**
-1. `result-watcher.js` phát hiện `data[].blocked === true`.
-2. Mở modal confirm (tái dùng `diff-preview-modal.js`, chế độ `shell-confirm`).
-3. Modal hiện: command gốc + reason + warning icon.
-4. Nếu user OK → build payload mới:
+**Extension (when receiving a blocked result):**
+1. `result-watcher.js` detects `data[].blocked === true`.
+2. Open the confirm modal (reuse `diff-preview-modal.js`, mode `shell-confirm`).
+3. The modal shows: original command + reason + warning icon.
+4. If the user OKs → build a new payload:
    ```json
    {
      "id": <new_unix_ms>,
      "tool": "shell",
-     "commands": ["<cmd gốc>"],
+     "commands": ["<original cmd>"],
      "confirm": true,
      "confirm_token": "<token>"
    }
    ```
-5. Copy payload vào clipboard → watcher (terminal) xử lý như bình thường.
-6. Backend verify token + cmd khớp + chưa expire + chưa dùng → chạy.
+5. Copy the payload to the clipboard → the watcher (terminal) handles it as usual.
+6. Backend verifies the token + cmd match + not expired + not used → run.
 
-**Reject:** user bấm Reject → modal đóng, mark payload processed, không gửi lại. Feedback cho AI (tùy chọn, dùng pattern diff-preview reject).
+**Reject:** the user clicks Reject → the modal closes, mark the payload processed, don't resend. Feedback to the AI (optional, using the diff-preview reject pattern).
 
-### 4.4 Payload schema mới
+### 4.4 New payload schema
 
 ```json
 {
@@ -154,59 +154,59 @@ def _run_one_shell(cmd, index, payload_id, mode, confirm_token=None):
 }
 ```
 
-- `confirm` + `confirm_token` là optional. Không có → apply check bình thường (block nếu match).
-- Validator trong `runctx/payload.py` chấp nhận 2 field mới cho tool `shell`.
-- **`confirm_token` chỉ dùng 1 lần** — backend pop khỏi `pending_confirms` sau khi consume.
+- `confirm` + `confirm_token` are optional. Without them → apply the check normally (block if matched).
+- The validator in `runctx/payload.py` accepts 2 new fields for the `shell` tool.
+- **`confirm_token` is single-use** — the backend pops it from `pending_confirms` after consuming.
 
 ### 4.5 Setting `shellDryRunMode`
 
-Tab Settings → section General:
+Settings tab → General section:
 
-| Value | Hành vi |
+| Value | Behavior |
 |---|---|
-| `off` | Không check, chạy như cũ |
-| `warn` | Check, log warning + vẫn chạy |
-| `block` (default) | Check, block, yêu cầu confirm |
+| `off` | No check, run as before |
+| `warn` | Check, log a warning + still run |
+| `block` (default) | Check, block, require confirm |
 
 Storage key: `shellDryRunMode` + mirror `envSettings.shellDryRunMode`.
 
-### 4.6 Bất biến
+### 4.6 Invariants
 
-- Payload `shell` bình thường (không match blacklist) → behavior 100% như cũ.
-- `mode: parallel` + 1 command bị block → command đó fail, các command khác vẫn chạy (index-based result giữ nguyên).
-- Token expire → block lại, không tự chạy.
-- Không log command bị block vào History như "đã chạy" — chỉ log như "blocked".
+- A normal `shell` payload (not matching the blacklist) → behavior 100% as before.
+- `mode: parallel` + 1 command blocked → that command fails, the others still run (index-based results preserved).
+- Expired token → block again, don't auto-run.
+- Don't log blocked commands in History as "already run" — only log as "blocked".
 
 ---
 
-## 5. Giới hạn (quan trọng — ghi rõ trong doc + UI warning)
+## 5. Limitations (important — state clearly in the doc + UI warning)
 
-- **Không phải sandbox.** Đây chỉ là safety net cho pattern rõ ràng.
-- **Bypass được** bằng obfuscation:
+- **Not a sandbox.** This is only a safety net for obvious patterns.
+- **Bypassable** via obfuscation:
   - `r''m -rf /`
   - `$(echo cm0gLXJmIC8= | base64 -d | sh)`
   - `eval "rm -rf /"`
   - `bash -c "$cmd"`
   - Alias, function, heredoc.
-- **Không cover Windows PowerShell alias** (`Remove-Item -Recurse -Force C:\`).
-- Giới hạn là **chấp nhận có chủ ý** — mục tiêu là bắt hallucination của AI, không phải attacker có ý thức.
+- **Doesn't cover Windows PowerShell aliases** (`Remove-Item -Recurse -Force C:\`).
+- The limitation is a **deliberate acceptance** — the goal is to catch AI hallucination, not a conscious attacker.
 
 ---
 
-## 6. File sẽ chạm
+## 6. Files to touch
 
-| File | Thay đổi |
+| File | Change |
 |---|---|
-| `runctx/safety.py` | **Mới** — pattern + `check_command` |
-| `runctx/handlers.py` | Sửa `_run_one_shell` để check trước khi chạy |
-| `runctx/payload.py` | Chấp nhận field `confirm`, `confirm_token` |
+| `runctx/safety.py` | **New** — pattern + `check_command` |
+| `runctx/handlers.py` | Modify `_run_one_shell` to check before running |
+| `runctx/payload.py` | Accept the `confirm`, `confirm_token` fields |
 | `runctx/state.py` | `pending_confirms` dict + `consume_confirm_token()` |
-| `runctx/bridge.py` | (không đổi) |
-| `runctx-extension/services/result-watcher.js` | Phát hiện `blocked` → gọi modal |
-| `runctx-extension/services/shell-confirm-modal.js` | **Mới** hoặc mở rộng `diff-preview-modal.js` |
-| `runctx-extension/popup.html` | Thêm toggle `#shellDryRunToggle` |
-| `runctx-extension/popup/actions-inject.js` | Wire toggle |
-| `runctx-extension/manifest.json` | Load `shell-confirm-modal.js` nếu tách file |
+| `runctx/bridge.py` | (unchanged) |
+| `runctx-extension/services/result-watcher.js` | Detect `blocked` → call the modal |
+| `runctx-extension/services/shell-confirm-modal.js` | **New** or extend `diff-preview-modal.js` |
+| `runctx-extension/popup.html` | Add toggle `#shellDryRunToggle` |
+| `runctx-extension/popup/actions-inject.js` | Wire the toggle |
+| `runctx-extension/manifest.json` | Load `shell-confirm-modal.js` if split into a separate file |
 
 ---
 
@@ -215,49 +215,49 @@ Storage key: `shellDryRunMode` + mirror `envSettings.shellDryRunMode`.
 **Unit:**
 - `check_command`:
   - Match: `rm -rf /`, `git push --force`, `sudo apt install`, `curl x | sh`, fork bomb.
-  - Không match: `rm file.txt`, `git push`, `sudo` (không space sau), `ls -la`.
+  - No match: `rm file.txt`, `git push`, `sudo` (no space after), `ls -la`.
 - Token:
-  - Sinh token với cùng input → cùng output (deterministic trong session).
-  - Consume token 1 lần → lần 2 fail.
-  - Token expire sau 60s → consume fail.
+  - Generate a token with the same input → same output (deterministic within a session).
+  - Consume a token once → second time fails.
+  - Token expires after 60s → consume fails.
 
 **Integration:**
-- Payload `shell` có `rm -rf /` → result `blocked: true`, không spawn.
-- Payload `shell` + `confirm: true` + token hợp lệ → chạy.
-- Payload `shell` + token của command khác → block.
-- Mode `off` → bỏ qua check hoàn toàn.
-- Mode `warn` → log warning nhưng vẫn chạy.
+- A `shell` payload with `rm -rf /` → result `blocked: true`, no spawn.
+- A `shell` payload + `confirm: true` + valid token → run.
+- A `shell` payload + token from another command → block.
+- Mode `off` → skip the check entirely.
+- Mode `warn` → log warning but still run.
 
 **E2E:**
-- AI sinh payload shell nguy hiểm → extension hiện modal → user OK → chạy.
-- User Reject → feedback gửi AI → AI revise.
+- AI produces a dangerous shell payload → extension shows a modal → user OKs → run.
+- User Rejects → feedback sent to the AI → AI revises.
 
 ---
 
-## 8. Việc cần làm
+## 8. To do
 
-- [ ] `runctx/safety.py` + test
+- [ ] `runctx/safety.py` + tests
 - [ ] Hook `handle_shell`
-- [ ] Schema payload + validator
-- [ ] Token trong `state.py`
-- [ ] Modal confirm ở extension
-- [ ] Toggle Settings
-- [ ] Docs cập nhật `features-todo.md`
+- [ ] Payload schema + validator
+- [ ] Token in `state.py`
+- [ ] Confirm modal in the extension
+- [ ] Settings toggle
+- [ ] Docs update `features-todo.md`
 
 ---
 
-## 9. Không nằm trong scope
+## 9. Out of scope
 
-- Sandbox thật (namespace, seccomp).
-- Parse shell AST (dùng `bashlex`, `tree-sitter-bash`).
-- Whitelist command thay vì blacklist.
-- Rollback command đã chạy.
-- Windows PowerShell pattern đầy đủ.
+- A real sandbox (namespace, seccomp).
+- Parsing the shell AST (use `bashlex`, `tree-sitter-bash`).
+- Command whitelist instead of blacklist.
+- Rolling back a command already run.
+- Full Windows PowerShell patterns.
 
 ---
 
-## 10. Link chéo
+## 10. Cross links
 
-- `features-diff-preview.md` — pattern modal + reject feedback.
+- `features-diff-preview.md` — modal pattern + reject feedback.
 - `features-subrun-manager.md` — spawn + kill sub-process.
-- `ui-5-settings.md` — thêm toggle.
+- `ui-5-settings.md` — add the toggle.

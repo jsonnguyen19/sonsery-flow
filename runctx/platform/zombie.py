@@ -1,12 +1,12 @@
 """Linux zombie detection.
 
-Zombie la process da chet nhung chua duoc reap boi cha. No van chiem PID slot
-nen os.kill(pid, 0) van thanh cong -> can loai tru de tranh detect sai la
-'con song'.
+A zombie is a process that has died but has not been reaped by its parent.
+It still holds a PID slot, so os.kill(pid, 0) succeeds -> it must be excluded
+to avoid detecting a dead process as alive.
 
-Pattern: public function = dispatcher thuan, private = `_<action>_<platform>`.
-Tren non-Linux, `_read_stat_*` va `group_has_live_process_*` deu tra None/False
-ngay (khong doc /proc).
+Pattern: public function = pure dispatcher, private = `_<action>_<platform>`.
+On non-Linux, `_read_stat_*` and `group_has_live_process_*` return None/False
+immediately (no /proc reads).
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ from .system import is_linux
 
 
 def _read_stat_linux(pid: int) -> tuple[str, int] | None:
-    """Doc /proc/<pid>/stat, tra (state, pgrp) hoac None neu khong doc duoc.
+    """Read /proc/<pid>/stat, returns (state, pgrp) or None on failure.
 
-    Format: `pid (comm) state ppid pgrp ...` -> state la ky tu don sau dau ) cuoi cung,
-    pgrp la field thu 3 trong phan con lai (0-indexed: 0=state, 1=ppid, 2=pgrp).
+    Format: `pid (comm) state ppid pgrp ...` -> state is the char after the last
+    ')' and pgrp is the 3rd field of the remainder (0-indexed: 0=state, 1=ppid, 2=pgrp).
     """
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
@@ -45,7 +45,7 @@ def _read_stat_linux(pid: int) -> tuple[str, int] | None:
 
 
 def _read_stat_non_linux(pid: int) -> tuple[str, int] | None:
-    """Non-Linux: khong co /proc -> luon None."""
+    """Non-Linux: no /proc -> always None."""
     return None
 
 
@@ -59,7 +59,7 @@ def _read_stat(pid: int) -> tuple[str, int] | None:
 
 
 def is_zombie(pid: int) -> bool:
-    """Tren Linux: True neu process la zombie. Non-Linux: False."""
+    """Linux: True if process is a zombie. Non-Linux: False."""
     if not is_linux():
         return False
     info = _read_stat_linux(pid)
@@ -67,14 +67,14 @@ def is_zombie(pid: int) -> bool:
 
 
 def group_has_live_process(pgid: int) -> bool | None:
-    """Scan /proc de tim process thuc su con song (khong tinh zombie) trong group.
+    """Scan /proc for a live (non-zombie) process in the group.
 
-    Tra:
-    - True  : co it nhat 1 process state != 'Z' trong group
-    - False : group chi con zombie (hoac khong co process nao)
-    - None  : khong doc duoc /proc (caller nen coi nhu 'con song' cho an toan)
+    Returns:
+    - True  : at least one process with state != 'Z' in the group
+    - False : group only has zombies (or no processes)
+    - None  : /proc unreadable (caller should treat as alive for safety)
 
-    Chi co y nghia tren Linux. Non-Linux -> None.
+    Linux-only. Non-Linux -> None.
     """
     if not is_linux():
         return None

@@ -1,28 +1,28 @@
 # Landing Page — Concept & Spec
 
-> Ngày tạo: 2026-09-20 · Phiên bản: v1.0 (concept chốt qua 3 round Dev ↔ Reviewer)
-> Đây là spec cho landing page. Mock UI + mô tả. Chưa code.
+> Created: 2026-09-20 · Version: v1.0 (concept locked through 3 rounds Dev ↔ Reviewer)
+> This is the spec for the landing page. Mock UI + description. Not coded yet.
 
 ---
 
-## 1. Concept chốt
+## 1. Locked concept
 
-| Hạng mục | Quyết định |
+| Item | Decision |
 |---|---|
-| Tech | HTML/CSS/JS thuần + CSS variables. Google Fonts. **Không build step, không npm.** |
-| Deploy | GitHub Pages (1 lệnh push). Backup: Netlify. |
+| Tech | Plain HTML/CSS/JS + CSS variables. Google Fonts. **No build step, no npm.** |
+| Deploy | GitHub Pages (1 push command). Backup: Netlify. |
 | Layout | Single-page scroll, 7 sections. |
-| Vibe | Dark mode (near-black + indigo accent), **monospace heading**, body Inter. |
-| Video | Hero = abstract terminal loop (desktop autoplay, mobile click-to-play). Section 3 = literal demo. Section 6 = YouTube embed dài. |
-| Pricing | 2 card (Free / Pro) + modal chi tiết khi bấm "Compare". |
-| CTA | Gumroad (Pro) + GitHub (Star) + Discord (Join). **Không newsletter.** |
-| Responsive | Mobile-first, breakpoint 768px + 1024px. |
+| Vibe | Dark mode (near-black + indigo accent), **monospace heading**, Inter body. |
+| Video | Hero = abstract terminal loop (desktop autoplay, mobile click-to-play). Section 3 = literal demo. Section 6 = long YouTube embed. |
+| Pricing | 2 cards (Free / Pro) + detail modal when clicking "Compare". |
+| CTA | Gumroad (Pro) + GitHub (Star) + Discord (Join). **No newsletter.** |
+| Responsive | Mobile-first, breakpoints 768px + 1024px. |
 
 ---
 
 ## 2. Design tokens
 
-Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
+Inherited from the extension for consistency (see `ui-0-checklist.md` §1):
 
 ```css
 :root {
@@ -47,11 +47,11 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 }
 ```
 
-**Ngoại lệ so với extension:** heading chính (h1, h2) dùng `--font-mono` thay `--font-sans`. Lý do: nhấn vibe developer tool.
+**Exception vs the extension:** main headings (h1, h2) use `--font-mono` instead of `--font-sans`. Reason: emphasize the developer tool vibe.
 
 ---
 
-## 3. Cấu trúc 7 sections
+## 3. 7-section structure
 
 ### 3.1 Section 1 — Hero
 
@@ -60,7 +60,7 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 │  [Logo] Sonsery Flow        [GitHub][Discord]│  ← sticky nav
 ├─────────────────────────────────────────────┤
 │                                             │
-│         (video loop bg mờ 20%)              │
+│         (video loop bg blurred 20%)         │
 │                                             │
 │    > Cursor without API keys.               │  ← h1 mono
 │                                             │
@@ -75,14 +75,14 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-**Mini trust text (dòng dưới CTA):** `▶ Demo · MIT core · 7+ AI sites` — 3 điểm nhấn ngắn, ngăn cách bằng `·`, font `--font-mono` size 12px, màu `--text-mute`. Mục đích: giảm do dự trước khi click CTA (user thấy free + open source + đa AI ngay).
+**Mini trust text (line under the CTA):** `▶ Demo · MIT core · 7+ AI sites` — 3 short points, separated by `·`, font `--font-mono` size 12px, color `--text-mute`. Purpose: reduce hesitation before clicking the CTA (the user immediately sees free + open source + multi AI).
 
-**Hero visual = CSS animation (không video):**
-- Khung terminal giả: `--bg-0`, border `--border`, radius `--r-md`, shadow nhẹ.
-- Nội dung: dòng `$ watchctx` gõ từng ký tự (typing effect, `@keyframes typing`, ~2s), sau đó output `✓ Running...` fade in, cursor `▋` nhấp nháy loop.
-- Toàn bộ CSS keyframes, không JS, không video. Loop vô hạn, im lặng.
-- Mobile: giữ nguyên animation (nhẹ hơn video, không tốn data).
-- **Glitch hover H1:** khi hover slogan lần đầu → 1 lần glitch (text-shadow đỏ/xanh lệch 1-2px, ~150ms), không loop. Chỉ desktop (mobile không hover).
+**Hero visual = CSS animation (no video):**
+- Fake terminal frame: `--bg-0`, border `--border`, radius `--r-md`, light shadow.
+- Content: line `$ watchctx` typed char by char (typing effect, `@keyframes typing`, ~2s), then output `✓ Running...` fade in, cursor `▋` blinking loop.
+- All CSS keyframes, no JS, no video. Infinite loop, silent.
+- Mobile: keep the animation (lighter than video, no data cost).
+- **H1 glitch hover:** first hover on the slogan → 1 glitch (red/blue offset text-shadow 1-2px, ~150ms), no loop. Desktop only (mobile has no hover).
 
 ---
 
@@ -104,13 +104,13 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-- 4 card nhỏ nối bằng mũi tên (desktop) / dọc (mobile).
-- Màu: card `--bg-2`, mũi tên `--text-mute`.
-- Không video ở đây — chỉ icon + text.
+- 4 small cards connected by arrows (desktop) / vertical (mobile).
+- Colors: card `--bg-2`, arrows `--text-mute`.
+- No video here — only icons + text.
 
 ---
 
-### 3.3 Section 3 — Solution (video demo literal)
+### 3.3 Section 3 — Solution (literal demo video)
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -127,15 +127,15 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 │  │              ▶ (play button)          │ │
 │  └───────────────────────────────────────┘ │
 │                                             │
-│  • No API key  • No subscription  • Local  │  ← 3 bullet
+│  • No API key  • No subscription  • Local  │  ← 3 bullets
 └─────────────────────────────────────────────┘
 ```
 
-**Video demo (M2):** demo thật lúc dùng tool. Không autoplay — user bấm play. Attribute: `controls`, `preload="none"`, `poster="assets/demo-poster.svg"`.
+**Demo video (M2):** a real demo when using the tool. No autoplay — the user clicks play. Attributes: `controls`, `preload="none"`, `poster="assets/demo-poster.svg"`.
 
-**Khung video:** CSS-only browser mockup (3 chấm đỏ/vàng/xanh ở top bar, radius `--r-lg`, border `--border`).
+**Video frame:** CSS-only browser mockup (red/yellow/green dots on the top bar, radius `--r-lg`, border `--border`).
 
-**Poster M2:** Dev tự tạo `assets/demo-poster.svg` — mockup terminal với text tĩnh (`$ watchctx` + `✓ Running`) đồng bộ với hero animation. Hiện khi video chưa load hoặc chưa click play.
+**Poster M2:** Dev creates `assets/demo-poster.svg` — a static terminal mockup with text (`$ watchctx` + `✓ Running`) synced with the hero animation. Shown when the video hasn't loaded or play hasn't been clicked.
 
 ---
 
@@ -159,11 +159,11 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-> ⚠️ **Mock UI ở trên chỉ minh họa layout** — placeholder `[icon]` là chỗ đặt SVG icon, KHÔNG phải emoji. Trong code thật: 6 icon SVG inline đơn sắc (Lucide: `unlock`, `plug`, `bot`, `server`, `folder-open`, `key-off`), stroke `--accent`, size 24px.
+> ⚠️ **The mock UI above only illustrates the layout** — the `[icon]` placeholder is where an SVG icon goes, NOT an emoji. In real code: 6 inline monochrome SVG icons (Lucide: `unlock`, `plug`, `bot`, `server`, `folder-open`, `key-off`), stroke `--accent`, size 24px.
 
-- 6 card, grid 3×2 (desktop) / 1×6 (mobile).
+- 6 cards, grid 3×2 (desktop) / 1×6 (mobile).
 - Card `--bg-1`, hover `--bg-2`.
-- **Không dùng emoji** trong code thật (kể cả heading, button, bullet). Chỉ SVG icon đơn sắc.
+- **No emoji** in real code (including headings, buttons, bullets). Only monochrome SVG icons.
 
 ---
 
@@ -199,36 +199,36 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-- 2 card, Pro card có border `--accent` + badge `[★] Most popular` (icon SVG, không emoji).
-- Nút "Compare →" mở **modal** chứa bảng so sánh đầy đủ.
+- 2 cards, the Pro card has a `--accent` border + badge `[★] Most popular` (SVG icon, no emoji).
+- The "Compare →" button opens a **modal** with the full comparison table.
 
-> **Nguồn dữ liệu cho card Free + modal Compare:** [`free-edition.md`](free-edition.md) — nguồn sự thật duy nhất. Không tự bịa nội dung; copy từ đó (bảng §0 + bảng Pro §4).
+> **Data source for the Free card + Compare modal:** [`free-edition.md`](free-edition.md) — the single source of truth. Don't make up content; copy from there (table §0 + Pro table §4).
 >
-> **Copy card Free (chốt):**
+> **Free card copy (locked):**
 > - Headline: `Free forever`
 > - Sub: `No key. No trial. Full automation.`
 > - Bullets: `Full automation flow`, `2 adapters (ChatGPT, Claude)`, `4 tabs (Flow/Stats/Settings/History)`, `MIT core`
 > - CTA: `Get Free` → GitHub repo
 >
-> **Copy card Pro (chốt):**
+> **Pro card copy (locked):**
 > - Headline: `Pro`
 > - Sub: `$39 one-time. Lifetime.`
 > - Bullets: `12 adapters`, `Project/Terminal/Chat/Skills`, `Multi-agent Dev↔Reviewer`, `Diff preview + Shell dry-run`, `@mention file`, `Custom Skills + Local LLM`
 > - CTA: `Get Pro — $39` → Gumroad
 >
-> **Modal Compare:** dùng bảng §0 của `free-edition.md`. Khi update ranh giới → update doc đó trước, sync sang đây.
+> **Compare modal:** uses the §0 table of `free-edition.md`. When the boundary changes → update that doc first, sync to here.
 
-**Modal interaction (chốt):**
-- Mở: click "Compare →" → thêm class `.is-open` vào `#pricingModal`.
-- Đóng: **3 cách** (đủ để không trap user):
-  1. Click nút X (góc phải trên).
-  2. Click overlay (vùng ngoài card).
-  3. Nhấn `Escape`.
-- Focus trap: khi mở, focus vào nút X; khi đóng, trả focus về nút "Compare →".
-- **Tab / Shift+Tab cycle:** JS query tất cả focusable elements trong modal (`a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])`) → giữ mảng `focusables`. Khi user nhấn Tab ở phần tử cuối → wrap về phần tử đầu; Shift+Tab ở phần tử đầu → wrap về phần tử cuối. Ngăn focus thoát ra overlay.
-- `aria-modal="true"` + `role="dialog"` + `aria-labelledby` trỏ tới heading modal.
-- Không dùng library — CSS-only (`:target` không đủ linh hoạt) + ~20 dòng JS thuần.
-- Backdrop `rgba(0,0,0,0.6)`, card `--bg-1`, radius `--r-lg`, max-width 720px, max-height 90vh, scroll bên trong.
+**Modal interaction (locked):**
+- Open: click "Compare →" → add the class `.is-open` to `#pricingModal`.
+- Close: **3 ways** (enough to not trap the user):
+  1. Click the X button (top-right).
+  2. Click the overlay (area outside the card).
+  3. Press `Escape`.
+- Focus trap: when open, focus the X button; when closed, return focus to the "Compare →" button.
+- **Tab / Shift+Tab cycle:** JS queries all focusable elements in the modal (`a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])`) → keeps a `focusables` array. When the user presses Tab on the last element → wrap to the first; Shift+Tab on the first → wrap to the last. Prevents focus from escaping the overlay.
+- `aria-modal="true"` + `role="dialog"` + `aria-labelledby` pointing to the modal heading.
+- No library — CSS-only (`:target` isn't flexible enough) + ~20 lines of plain JS.
+- Backdrop `rgba(0,0,0,0.6)`, card `--bg-1`, radius `--r-lg`, max-width 720px, max-height 90vh, scroll inside.
 
 ---
 
@@ -248,9 +248,9 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-- Lazy-load YouTube: chỉ load iframe khi user click poster (tránh nặng trang).
-- Poster = thumbnail YouTube.
-- Fallback: link "Watch on YouTube" nếu iframe bị block.
+- Lazy-load YouTube: only load the iframe when the user clicks the poster (avoid a heavy page).
+- Poster = YouTube thumbnail.
+- Fallback: a "Watch on YouTube" link if the iframe is blocked.
 
 ---
 
@@ -269,28 +269,28 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 └─────────────────────────────────────────────┘
 ```
 
-- Full-width, padding `--sp-12`.
-- Footer: 1 dòng copyright + 4 link.
+- Full width, padding `--sp-12`.
+- Footer: 1 copyright line + 4 links.
 
 ---
 
-## 4. Media inventory (theo tài nguyên thật)
+## 4. Media inventory (per actual resources)
 
-| # | Vị trí | Loại | Nguồn | Ghi chú |
+| # | Location | Type | Source | Notes |
 |---|---|---|---|---|
-| M1 | Hero bg | **CSS animation** (không phải video) | Dev tự làm | Terminal typing effect + cursor nhấp nháy, keyframes CSS, không video |
-| M2 | Section 3 | **Video 10 giây** | Đại ca cung cấp | Demo literal lúc dùng tool. Poster = SVG mockup terminal do Dev tạo |
-| M3 | Section 6 | **YouTube embed** | Đại ca cung cấp URL | Demo dài + hướng dẫn setup. Lazy-load khi user click poster |
-| M4 | Nav + Footer + Favicon | **Logo SVG** | Đại ca cung cấp | Scale tốt, dùng cho mọi kích thước |
-| M5 | OG image | **SVG design → export PNG** | Dev thiết kế SVG, đại ca export PNG 1 lần | 1200×630, logo + slogan + terminal mockup |
+| M1 | Hero bg | **CSS animation** (not a video) | Dev creates | Terminal typing effect + blinking cursor, CSS keyframes, no video |
+| M2 | Section 3 | **10-second video** | Boss provides | Literal demo when using the tool. Poster = SVG terminal mockup created by Dev |
+| M3 | Section 6 | **YouTube embed** | Boss provides URL | Long demo + setup guide. Lazy-load when the user clicks the poster |
+| M4 | Nav + Footer + Favicon | **Logo SVG** | Boss provides | Scales well, used at all sizes |
+| M5 | OG image | **SVG design → export PNG** | Dev designs SVG, boss exports PNG once | 1200×630, logo + slogan + terminal mockup |
 
-**Quyết định thay thế:**
-- **V1 hero video → CSS animation.** Lý do: nhẹ hơn, không bug autoplay Safari iOS, không cần quay, không cần nén. Vẫn đẹp + vibe tech nếu làm kỹ (typing effect + cursor nhấp nháy + scanline nhẹ).
-- **Poster M2 → SVG mockup terminal** do Dev tạo. Lý do: đại ca không cần extract frame, không cần FFmpeg, đồng bộ vibe với hero.
-- **OG image → SVG design 1 lần.** Lý do: không cần Puppeteer/headless browser, không phụ thuộc độ phân giải màn hình.
+**Replacement decisions:**
+- **V1 hero video → CSS animation.** Reason: lighter, no Safari iOS autoplay bug, no shooting, no compression. Still beautiful + tech vibe if done carefully (typing effect + blinking cursor + light scanline).
+- **Poster M2 → SVG terminal mockup** created by Dev. Reason: the boss doesn't need to extract a frame, no FFmpeg, consistent with the hero vibe.
+- **OG image → SVG design once.** Reason: no Puppeteer/headless browser, no screen resolution dependency.
 
-**Format video M2:** MP4 (H.264). Nếu đại ca có WebM thì tốt, không bắt buộc.
-**Dung lượng mục tiêu:** M2 < 3MB. Nếu vượt → dùng lazy-load attribute `preload="none"`.
+**Video format M2:** MP4 (H.264). If the boss has WebM that's better, not required.
+**Target size:** M2 < 3MB. If exceeded → use the `preload="none"` lazy-load attribute.
 
 ---
 
@@ -298,126 +298,126 @@ Kế thừa từ extension để nhất quán (xem `ui-0-checklist.md` §1):
 
 | Breakpoint | Layout |
 |---|---|
-| < 768px (mobile) | 1 cột, video hero = poster + play, features 1×6, pricing stack dọc |
-| 768-1024px (tablet) | 2 cột features, pricing 2 card cạnh nhau |
-| > 1024px (desktop) | Full 3 cột features, hero video autoplay, nav sticky |
+| < 768px (mobile) | 1 column, hero video = poster + play, features 1×6, pricing stacked vertically |
+| 768-1024px (tablet) | 2-column features, pricing 2 cards side by side |
+| > 1024px (desktop) | Full 3-column features, hero video autoplay, sticky nav |
 
-**Mobile-first CSS:** viết base cho mobile, dùng `@media (min-width: 768px)` để mở rộng.
+**Mobile-first CSS:** write the base for mobile, use `@media (min-width: 768px)` to expand.
 
 **Mobile-specific:**
-- **Nav:** hamburger menu. **Dùng JS đơn giản (~10 dòng)** thay vì CSS-only checkbox trick. Lý do: checkbox trick kém accessibility (không đóng được bằng Escape, screen reader khó hiểu), trong khi 10 dòng JS cho phép `aria-expanded`, `aria-controls`, đóng bằng Escape. Bug risk thấp hơn về lâu dài.
-  - Nút hamburger có `aria-label="Menu"` + `aria-expanded="true|false"`.
-  - Menu có `role="navigation"` + `aria-hidden` toggle theo trạng thái.
-  - Đóng menu khi click ngoài (1 listener trên `document`, check `event.target.closest('nav')`).
-  - ~10 dòng bao gồm: toggle class, toggle aria attributes, đóng khi Escape, đóng khi click ngoài.
-- Hero: bỏ video bg, thay bằng gradient `--bg-0` → `--bg-1`.
-- Pricing: 2 card stack dọc, Pro card highlight nhẹ.
+- **Nav:** hamburger menu. **Use simple JS (~10 lines)** instead of the CSS-only checkbox trick. Reason: the checkbox trick has poor accessibility (can't close with Escape, hard for screen readers), while 10 lines of JS allow `aria-expanded`, `aria-controls`, closing with Escape. Lower bug risk long-term.
+  - The hamburger button has `aria-label="Menu"` + `aria-expanded="true|false"`.
+  - The menu has `role="navigation"` + `aria-hidden` toggled by state.
+  - Close the menu on outside click (1 listener on `document`, check `event.target.closest('nav')`).
+  - ~10 lines including: toggle class, toggle aria attributes, close on Escape, close on outside click.
+- Hero: drop the video bg, replace with a gradient `--bg-0` → `--bg-1`.
+- Pricing: 2 cards stacked vertically, Pro card slightly highlighted.
 
 ---
 
 ## 6. Tech decisions
 
-| Quyết định | Lý do |
+| Decision | Reason |
 |---|---|
-| HTML thuần, không Vite | 1 trang, không cần build. Push GitHub Pages = deploy. |
-| CSS variables | Kế thừa extension, dễ đổi theme. |
-| Google Fonts (Inter + JetBrains Mono) | Miễn phí, preconnect, subset. |
-| Inline SVG icons | Không phụ thuộc Lucide CDN. Copy 6-10 icon cần dùng. |
-| Vanilla JS < 200 dòng | Chỉ dùng cho: modal pricing, lazy YouTube, mobile menu toggle. |
-| Icon quản lý tập trung | Tất cả SVG icon đặt trong `assets/icons/` (1 file `.svg`/icon) rồi inline qua build-time copy, HOẶC 1 file `icons.js` export object `{free: '<svg>...', multiAi: '<svg>...'}`. Chọn **cách 2** (`icons.js`): dễ copy, không cần build step, main.js import trực tiếp. |
-| icons.js an toàn | v1.0: icon là **static string** (không dynamic từ user input) → dùng `innerHTML` an toàn. Nếu sau này có dynamic content (vd user-generated icon) → phải sanitize qua `DOMPurify` hoặc `textContent` cho text node. Ghi chú trong `icons.js` header comment. |
-| Không framework CSS | Tailwind CDN được nhưng thêm dependency. CSS thuần 400-600 dòng kiểm soát tốt hơn. |
-| Không analytics ở v1.0 | Tránh GDPR, thêm sau nếu cần. |
+| Plain HTML, no Vite | 1 page, no build needed. Push GitHub Pages = deploy. |
+| CSS variables | Inherited from the extension, easy theme changes. |
+| Google Fonts (Inter + JetBrains Mono) | Free, preconnect, subset. |
+| Inline SVG icons | No Lucide CDN dependency. Copy the 6-10 icons needed. |
+| Vanilla JS < 200 lines | Only used for: pricing modal, lazy YouTube, mobile menu toggle. |
+| Central icon management | Put all SVG icons in `assets/icons/` (1 file per icon) then inline via build-time copy, OR 1 `icons.js` file exporting an object `{free: '<svg>...', multiAi: '<svg>...'}`. Choose **option 2** (`icons.js`): easy to copy, no build step, main.js imports directly. |
+| icons.js safe | v1.0: icons are **static strings** (not dynamic from user input) → using `innerHTML` is safe. If there's dynamic content later (e.g. user-generated icon) → must sanitize via `DOMPurify` or `textContent` for text nodes. Note in the `icons.js` header comment. |
+| No CSS framework | Tailwind CDN works but adds a dependency. Plain CSS 400-600 lines is easier to control. |
+| No analytics in v1.0 | Avoid GDPR, add later if needed. |
 
 **File structure:**
 
 ```
 landing/
-├── index.html          # ~400 dòng
-├── styles.css          # ~600 dòng
-├── main.js             # ~150 dòng
-├── icons.js            # ~80 dòng — export object SVG icon
+├── index.html          # ~400 lines
+├── styles.css          # ~600 lines
+├── main.js             # ~150 lines
+├── icons.js            # ~80 lines — exports SVG icon object
 ├── assets/
-│   ├── logo.svg        # A1 — đại ca cung cấp
-│   ├── demo.mp4        # A3 — đại ca cung cấp
-│   ├── demo-poster.svg # B2 — Dev tự tạo
-│   ├── og-image.svg    # B3 — Dev thiết kế
-│   ├── og-image.png    # export từ B3 (1 lần)
-│   └── favicon.svg     # B6 — Dev tạo từ logo
+│   ├── logo.svg        # A1 — boss provides
+│   ├── demo.mp4        # A3 — boss provides
+│   ├── demo-poster.svg # B2 — Dev creates
+│   ├── og-image.svg    # B3 — Dev designs
+│   ├── og-image.png    # export from B3 (once)
+│   └── favicon.svg     # B6 — Dev creates from logo
 ├── robots.txt          # B7
 ├── sitemap.xml         # B7
 ├── 404.html            # B7
-└── README.md           # hướng dẫn deploy
+└── README.md           # deploy guide
 ```
 
 ---
 
-## 7. Asset checklist (theo tài nguyên thật)
+## 7. Asset checklist (per actual resources)
 
-### 7.1 Đại ca cung cấp
+### 7.1 Boss provides
 
-| # | Asset | Format | Ghi chú |
+| # | Asset | Format | Notes |
 |---|---|---|---|
 | A1 | Logo SVG | `.svg` | Nav + footer + favicon |
 | A2 | Logo JPG | `.jpg` | Fallback + OG image backup |
-| A3 | Video demo | `.mp4` < 3MB | Section 3 |
-| A4 | URL YouTube | string | Section 6 |
+| A3 | Demo video | `.mp4` < 3MB | Section 3 |
+| A4 | YouTube URL | string | Section 6 |
 
-### 7.2 Dev (em) tự làm
+### 7.2 Dev (me) creates
 
-| # | Asset | Ghi chú |
+| # | Asset | Notes |
 |---|---|---|
-| B1 | Hero CSS animation | Keyframes typing + cursor + scanline, không video |
-| B2 | `assets/demo-poster.svg` | Mockup terminal tĩnh cho video M2 |
+| B1 | Hero CSS animation | Typing keyframes + cursor + scanline, no video |
+| B2 | `assets/demo-poster.svg` | Static terminal mockup for video M2 |
 | B3 | `assets/og-image.svg` | 1200×630, logo + slogan + terminal mockup |
-| B4 | Copy text | Em viết → đại ca approve trước khi đưa vào HTML |
-| B5 | `icons.js` | 6-10 SVG icon từ Lucide |
-| B6 | Favicon SVG | Từ A1 |
-| B7 | 404 page + robots.txt + sitemap.xml | Cơ bản |
+| B4 | Copy text | I write → boss approves before putting into HTML |
+| B5 | `icons.js` | 6-10 SVG icons from Lucide |
+| B6 | Favicon SVG | From A1 |
+| B7 | 404 page + robots.txt + sitemap.xml | Basic |
 
-### 7.3 Sau khi có asset
+### 7.3 After assets are ready
 
-- **OG image:** đại ca export `assets/og-image.svg` → PNG qua cloudconvert/svgomg (1 lần duy nhất), hoặc em hướng dẫn.
-- **Video M2:** đại ca để file vào `landing/assets/demo.mp4` (hoặc gửi link, em tự tải nếu được).
-- **Logo:** `landing/assets/logo.svg` (brand mới, transparent).
+- **OG image:** boss exports `assets/og-image.svg` → PNG via cloudconvert/svgomg (once), or I'll guide.
+- **Video M2:** boss puts the file in `landing/assets/demo.mp4` (or sends a link, I download if possible).
+- **Logo:** `landing/assets/logo.svg` (new brand, transparent).
 
 ---
 
-## 8. Việc KHÔNG làm ở v1.0
+## 8. Things NOT done in v1.0
 
-- ❌ Blog / changelog (chỉ link GitHub Releases).
+- ❌ Blog / changelog (only link to GitHub Releases).
 - ❌ Newsletter signup.
-- ❌ Multi-language (chỉ tiếng Anh ở v1.0, tiếng Việt sau).
-- ❌ Dark/light toggle (chỉ dark).
-- ❌ Animation phức tạp (scroll-triggered, parallax).
+- ❌ Multi-language (English only in v1.0, Vietnamese later).
+- ❌ Dark/light toggle (dark only).
+- ❌ Complex animations (scroll-triggered, parallax).
 - ❌ Analytics / tracking.
-- ❌ Cookie banner (không có cookie).
+- ❌ Cookie banner (no cookies).
 - ❌ Chat widget / support bubble.
 
 ---
 
-## 9. Checklist trước khi deploy
+## 9. Pre-deploy checklist
 
 - [ ] HTML valid (W3C validator).
-- [ ] Test trên Chrome / Firefox / Safari mobile + desktop.
-- [ ] **Test Safari iOS:** hero CSS animation chạy mượt (không giật). Video M2 hiện poster SVG đúng, nút play hoạt động.
-- [ ] **Test Safari macOS:** check `backdrop-filter` (nếu dùng cho nav sticky) có cần prefix `-webkit-` không.
+- [ ] Test on Chrome / Firefox / Safari mobile + desktop.
+- [ ] **Test Safari iOS:** hero CSS animation runs smoothly (no jank). Video M2 shows the correct SVG poster, play button works.
+- [ ] **Test Safari macOS:** check `backdrop-filter` (if used for sticky nav) needs the `-webkit-` prefix.
 - [ ] Lighthouse score: Performance ≥ 90, Accessibility ≥ 90.
 - [ ] Video M2 < 3MB.
-- [ ] Hero CSS animation không dùng `will-change` quá nhiều (tránh tốn GPU).
-- [ ] Glitch hover H1 chỉ chạy 1 lần (không loop).
-- [ ] Tất cả link CTA đúng (Gumroad, GitHub, Discord).
+- [ ] Hero CSS animation doesn't use too much `will-change` (avoid GPU overuse).
+- [ ] H1 glitch hover runs only once (no loop).
+- [ ] All CTA links correct (Gumroad, GitHub, Discord).
 - [ ] Meta tags: og:title, og:image, twitter:card.
 - [ ] Favicon.
-- [ ] 404 page redirect về index.
+- [ ] 404 page redirects to index.
 - [ ] `robots.txt` + `sitemap.xml`.
 
 ---
 
-## 10. Link chéo
+## 10. Cross links
 
-- `free-edition.md` — copy cho card Free + modal Compare (nguồn sự thật).
-- `pricing-strategy.md` §4 (bảng gói), §12 (so sánh đối thủ), §15 (slogan).
-- `business-decisions.md` §4 (slogan), §6 (quyết định).
-- `faq.md` §A-F (nội dung cho section FAQ nếu thêm).
+- `free-edition.md` — copy for the Free card + Compare modal (source of truth).
+- `pricing-strategy.md` §4 (plan table), §12 (competitor comparison), §15 (slogan).
+- `business-decisions.md` §4 (slogan), §6 (decisions).
+- `faq.md` §A-F (content for the FAQ section if added).
 - `ui-0-checklist.md` §1 (design tokens).

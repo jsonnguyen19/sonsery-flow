@@ -1,18 +1,18 @@
 # UI — Component Library (Style Guide)
 
-> Hướng dẫn viết CSS cho component trong side panel. Đây là **style guide thực hành** — mọi tab mới phải theo. Token định nghĩa ở `popup/base.css`, quy ước tổng ở `ui-0-checklist.md`.
+> Guide to writing CSS for components in the side panel. This is a **practical style guide** — every new tab must follow it. Tokens are defined in `popup/base.css`, general conventions in `ui-0-checklist.md`.
 
 ---
 
-## 1. Nguyên tắc chung
+## 1. General principles
 
-1. **Không hard-code hex** trong component. Luôn dùng token (`var(--accent)`, `var(--bg-2)`...).
-2. **Prefix class theo tab**: `.proj-*`, `.term-*`, `.skill-*`, `.stat-*`. Không thêm class global mới nếu không thực sự dùng ở ≥2 tab.
-3. **Radius**: input/button `--r-md`, item nhỏ trong container `--r-sm`, container `--r-md`, badge/dot `--r-full`. **Không vượt `--r-lg`** (12px) trừ card cha.
-4. **Border 1px** `--border` (mặc định) hoặc `--border-strong` (hover/emphasis). Không border 2px.
-5. **Transition 100–160ms ease**. Không dùng >200ms trừ animation đặc biệt.
-6. **Focus**: `border-color: var(--accent)` + `box-shadow: 0 0 0 1px var(--accent)`. Không dùng outline ngoài.
-7. **Không glow** (trừ ngoại lệ `.term-live-dot.on` — xem `ui-8-terminal-tab.md` §3.2).
+1. **No hard-coded hex** in components. Always use tokens (`var(--accent)`, `var(--bg-2)`...).
+2. **Prefix classes by tab**: `.proj-*`, `.term-*`, `.skill-*`, `.stat-*`. Don't add new global classes unless truly used in ≥2 tabs.
+3. **Radius**: input/button `--r-md`, small items inside a container `--r-sm`, container `--r-md`, badge/dot `--r-full`. **Never exceed `--r-lg`** (12px) except for parent cards.
+4. **1px border** `--border` (default) or `--border-strong` (hover/emphasis). No 2px borders.
+5. **Transition 100–160ms ease**. Don't use >200ms except for special animations.
+6. **Focus**: `border-color: var(--accent)` + `box-shadow: 0 0 0 1px var(--accent)`. Don't use external outline.
+7. **No glow** (except `.term-live-dot.on` — see `ui-8-terminal-tab.md` §3.2).
 
 ---
 
@@ -20,7 +20,7 @@
 
 ### 2.1 Row (label + control)
 
-Dùng cho mọi dòng "label bên trái, control bên phải".
+Used for every "label on the left, control on the right" line.
 
 ```css
 .row {
@@ -61,10 +61,10 @@ Dùng cho mọi dòng "label bên trái, control bên phải".
 }
 ```
 
-- Dùng `.section-divider` giữa các nhóm trong cùng tab content.
-- Nếu content tự có `gap` (grid/flex), `.section-header` đứng đầu nhóm là đủ.
+- Use `.section-divider` between groups in the same tab content.
+- If the content already has `gap` (grid/flex), a leading `.section-header` for the group is enough.
 
-### 2.3 Grid 2 cột / 3 cột
+### 2.3 2-column / 3-column grid
 
 ```css
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
@@ -75,7 +75,7 @@ Dùng cho mọi dòng "label bên trái, control bên phải".
 
 ## 3. Button variants (`.action-btn`)
 
-Base + modifier. **Chỉ 1 base class**, không tạo class mới.
+Base + modifier. **Only 1 base class**, don't create new classes.
 
 ```css
 .action-btn {
@@ -92,15 +92,15 @@ Base + modifier. **Chỉ 1 base class**, không tạo class mới.
 .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 ```
 
-| Variant | Khi dùng | Visual |
+| Variant | When to use | Visual |
 |---|---|---|
-| (mặc định) | Secondary — Copy, Paste, Pin, Refresh | `--bg-2` + border `--border` |
-| `.primary` | Primary action DUY NHẤT trong section — Inject, Save | nền `--accent`, text trắng |
-| `.danger` | Destructive — Clear, Reset, Discard | nền trong suốt, text + border `--danger` |
-| `.pinned` | Toggle state "đang ghim" (JS set) | nền `--accent-soft`, border `--accent` |
-| `.active` | Toggle state active (như tab) | nền `--bg-1`, border `--border-strong` |
+| (default) | Secondary — Copy, Paste, Pin, Refresh | `--bg-2` + border `--border` |
+| `.primary` | The ONLY primary action in a section — Inject, Save | `--accent` background, white text |
+| `.danger` | Destructive — Clear, Reset, Discard | Transparent background, `--danger` text + border |
+| `.pinned` | Toggle state "pinned" (set by JS) | `--accent-soft` background, `--accent` border |
+| `.active` | Toggle state active (like a tab) | `--bg-1` background, `--border-strong` border |
 
-**Quy tắc**: trong 1 hàng/section, chỉ **tối đa 1 nút `.primary`**. Nhiều primary → mất phân cấp.
+**Rule**: in 1 row/section, at most **1 `.primary` button**. Multiple primaries → loss of hierarchy.
 
 ### 3.1 Button group
 
@@ -109,15 +109,15 @@ Base + modifier. **Chỉ 1 base class**, không tạo class mới.
 .btn-group .action-btn { flex: 1; }
 ```
 
-Dùng cho 2-3 nút ngang hàng (Copy/Paste/Send).
+Used for 2-3 buttons at the same level (Copy/Paste/Send).
 
 ---
 
 ## 4. Segmented control
 
-Dùng khi chọn 1 trong N mode liên tục (Dev/Reviewer, Git/Tree/Search).
+Used when choosing 1 of N continuous modes (Dev/Reviewer, Git/Tree/Search).
 
-**KHÁC switch** (bật/tắt boolean), **KHÁC tabs** (điều hướng view).
+**DIFFERENT from a switch** (boolean on/off), **DIFFERENT from tabs** (view navigation).
 
 ```css
 .segmented {
@@ -148,14 +148,14 @@ Dùng khi chọn 1 trong N mode liên tục (Dev/Reviewer, Git/Tree/Search).
 }
 ```
 
-Các biến thể hiện có: `.role-buttons`, `.proj-subtabs`, `.proj-seg-control`.
-**Khi tạo mới**: tái dùng pattern (không copy 100%, nhưng giữ công thức: container `--bg-2` + padding 2px + `--r-md`; button transparent + `.active` → `--bg-1` + shadow).
+Existing variants: `.role-buttons`, `.proj-subtabs`, `.proj-seg-control`.
+**When creating a new one**: reuse the pattern (not a 100% copy, but keep the formula: container `--bg-2` + 2px padding + `--r-md`; button transparent + `.active` → `--bg-1` + shadow).
 
 ---
 
 ## 5. Switch (boolean toggle)
 
-Dùng cho ON/OFF đơn thuần.
+Used for plain ON/OFF.
 
 ```css
 .switch { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
@@ -202,7 +202,7 @@ select:hover { border-color: var(--border-strong); background: var(--bg-3); }
 select:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 ```
 
-**Quy tắc**: option value **KHÔNG đổi**, chỉ đổi text hiển thị. Xem `ui-5-settings.md` §2.2.
+**Rule**: option values **DO NOT change**, only the display text. See `ui-5-settings.md` §2.2.
 
 ### 6.2 Text input
 
@@ -222,7 +222,7 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 1px va
 
 ## 7. Card / Stat / Viewer
 
-### 7.1 Card cơ bản
+### 7.1 Basic card
 
 ```css
 .card-item {
@@ -233,19 +233,19 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 1px va
 }
 ```
 
-### 7.2 Stat card (Tab Stats)
+### 7.2 Stat card (Stats tab)
 
-Xem `stats.css`. Recipe:
-- Container `.stats-grid` (2 cột, gap `--sp-2`).
-- Ô `.stat`: nền `--bg-2`, border `--border`, radius `--r-md`, padding `--sp-3`.
+See `stats.css`. Recipe:
+- Container `.stats-grid` (2 columns, gap `--sp-2`).
+- `.stat` cell: `--bg-2` background, `--border` border, `--r-md` radius, padding `--sp-3`.
 - Label `.stat-title`: uppercase, `--fs-xs`, `--text-mute`.
-- Số `.stat-value`: mono, weight 600.
-- Ô rộng: thêm class `.wide` → `grid-column: span 2`, số `--fs-xl`.
+- Number `.stat-value`: mono, weight 600.
+- Wide cell: add class `.wide` → `grid-column: span 2`, number `--fs-xl`.
 - Bar `.stat-bar` height 4px + `.fill.input/.output/.zero`.
 
-### 7.3 Viewer card (Tab Project / Terminal)
+### 7.3 Viewer card (Project tab / Terminal)
 
-Dùng cho vùng nội dung có header + tools + body scroll.
+Used for a content area with a header + tools + scrollable body.
 
 ```css
 .viewer-card {
@@ -269,15 +269,15 @@ Dùng cho vùng nội dung có header + tools + body scroll.
 }
 ```
 
-Tool button trong header: `.viewer-tool-btn` — padding 2px 7px, `--fs-*` cỡ 10px, radius `--r-sm`, border `--border`, nền `--bg-3`. Active → `--accent-soft` + `--accent`.
+Tool button in the header: `.viewer-tool-btn` — padding 2px 7px, `--fs-*` around 10px, `--r-sm` radius, `--border` border, `--bg-3` background. Active → `--accent-soft` + `--accent`.
 
-Xem `project.css` (`.proj-viewer-*`) làm reference đầy đủ.
+See `project.css` (`.proj-viewer-*`) as the full reference.
 
 ---
 
 ## 8. Badge / Dot / Indicator
 
-### 8.1 Badge header (ON/OFF)
+### 8.1 Header badge (ON/OFF)
 
 ```css
 .badge {
@@ -305,15 +305,15 @@ Xem `project.css` (`.proj-viewer-*`) làm reference đầy đủ.
 .dot.none     { background: var(--text-mute); }
 ```
 
-### 8.3 Liveness dot (glow — ngoại lệ)
+### 8.3 Liveness dot (glow — exception)
 
-Chỉ `.term-live-dot.on`. Không dùng cho component khác.
+Only `.term-live-dot.on`. Don't use for other components.
 
 ---
 
 ## 9. Skill / List row
 
-Dùng cho danh sách row phẳng (không phải card rời).
+Used for a flat row list (not separate cards).
 
 ```css
 .list {
@@ -337,29 +337,29 @@ Reference: `skills.css` (`.skill-item`).
 
 ---
 
-## 10. Checklist khi thêm tab mới
+## 10. Checklist when adding a new tab
 
-1. Đặt `data-tab="<name>"`, content `id="tab-<name>"` trong `popup.html`.
-2. Tạo file `popup/<name>.css`, prefix `.name-*` cho mọi class riêng.
-3. Tạo file `popup/<name>.js`, expose `setup<Name>Tab()` vào `window.__RUNCTX_POPUP__`.
-4. Thêm `<link>` CSS **sau** `buttons.css` (theo thứ tự load hiện tại — xem `ui-0-checklist.md` §3).
-5. Thêm `<script>` JS **sau** `tabs.js`, **trước** `popup.js`.
-6. `popup.js` gọi `setup<Name>Tab()` với guard `if`.
-7. `tabs.js` đăng ký `#tab-<name>` (thường là generic — không cần sửa nếu đã loop qua `.tab-btn`).
-8. Viết doc `docs/ui-N-<name>.md` theo template `ui-2-flow.md`.
+1. Set `data-tab="<name>"`, content `id="tab-<name>"` in `popup.html`.
+2. Create a file `popup/<name>.css`, prefix `.name-*` for every tab-specific class.
+3. Create a file `popup/<name>.js`, expose `setup<Name>Tab()` on `window.__RUNCTX_POPUP__`.
+4. Add the `<link>` CSS **after** `buttons.css` (per the current load order — see `ui-0-checklist.md` §3).
+5. Add the `<script>` JS **after** `tabs.js`, **before** `popup.js`.
+6. `popup.js` calls `setup<Name>Tab()` with an `if` guard.
+7. `tabs.js` registers `#tab-<name>` (usually generic — no need to edit if it already loops over `.tab-btn`).
+8. Write doc `docs/ui-N-<name>.md` following the `ui-2-flow.md` template.
 9. Update `ui-0-checklist.md` §3 load order (CSS + JS).
 10. Test dark-only, width ~360–400px.
 
 ---
 
-## 11. Anti-patterns (KHÔNG làm)
+## 11. Anti-patterns (DON'T do)
 
-- ❌ Emoji rải rác trong heading/section (dùng text uppercase hoặc icon đơn sắc).
-- ❌ Nút primary với glow (`box-shadow` màu accent).
-- ❌ Border-left 4px màu (kiểu alert cũ).
-- ❌ Radius > `--r-lg` (12px) cho component.
-- ❌ Hard-code `#38bdf8` (cyan cũ) hoặc bất kỳ hex nào không qua token.
+- ❌ Scattered emojis in headings/sections (use uppercase text or monochrome icons).
+- ❌ Primary buttons with glow (`box-shadow` in the accent color).
+- ❌ 4px colored left borders (old alert style).
+- ❌ Radius > `--r-lg` (12px) for components.
+- ❌ Hard-coding `#38bdf8` (old cyan) or any hex not going through a token.
 - ❌ Font weight 700/800 (max 600).
-- ❌ Đổi option value `<select>` khi redesign.
-- ❌ Nhiều primary button trong 1 section.
-- ❌ Transition > 200ms cho hover.
+- ❌ Changing `<select>` option values during redesign.
+- ❌ Multiple primary buttons in 1 section.
+- ❌ Transition > 200ms for hover.

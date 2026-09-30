@@ -1,11 +1,13 @@
 """run_runctx: execute runctx_core as subprocess with progress bar.
 
-Giu nguyen hanh vi (progress bar, temp file, queue).
-Chi khac: base path tro ve project root (chua runctx_core.py facade) thay vi
-package dir, de khong doi CLI contract.
+Preserves behavior (progress bar, temp file, queue).
+Only difference: base path points to the project root (containing the
+runctx_core.py facade) instead of the package dir, so the CLI contract
+is unchanged.
 
-Moi line stdout doc tu subprocess duoc append vao terminal log ring buffer
-(sau khi filter \\r va skip progress bar), de popup/side panel xem duoc.
+Every stdout line read from the subprocess is appended to the terminal log
+ring buffer (after filtering \\r and skipping the progress bar) so the
+popup/side panel can display it.
 """
 
 import os
@@ -25,13 +27,13 @@ from .state import append_log
 from .utils import askpass
 from .utils.fence import extract_code_fence
 
-# Project root = parent cua package `runctx/`
+# Project root = parent of the `runctx/` package
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _RUNCTX_CORE_FACADE = _PROJECT_ROOT / "runctx_core.py"
 
 
 def _unlink_quiet(path: str) -> None:
-    """Xoa file, bo qua moi loi (file co the da bi xoa hoac khong ton tai)."""
+    """Delete a file, ignoring all errors (may already be gone)."""
     try:
         os.unlink(path)
     except OSError:
@@ -39,12 +41,12 @@ def _unlink_quiet(path: str) -> None:
 
 
 def _will_need_tty(payload: str) -> bool:
-    """True neu payload se chay shell auth command ma KHONG co passphrase
-    available -> process con se chay voi TTY (interactive_tty=True).
+    """True if the payload runs an auth shell command with no passphrase
+    available -> the child runs with a TTY (interactive_tty=True).
 
-    Khi do, ssh se chiem /dev/tty de prompt passphrase truc tiep. Progress bar
-    cua runner phai tat de tranh ghi de \\r len prompt cua ssh (khong di qua
-    stdout pipe nen runner khong the detect tu output).
+    ssh then grabs /dev/tty to prompt directly. The runner progress bar must
+    be disabled to avoid overwriting the ssh prompt with \\r (ssh does not go
+    through the stdout pipe, so the runner cannot detect it from output).
     """
     try:
         parsed = yaml.safe_load(extract_code_fence(payload))
@@ -59,16 +61,16 @@ def _will_need_tty(payload: str) -> bool:
         return False
     if not any(isinstance(c, str) and askpass.is_auth_command(c) for c in commands):
         return False
-    # Chi can TTY khi KHONG co passphrase tu dong (env/file/keyring).
+    # TTY is only needed when no passphrase is available (env/file/keyring).
     return askpass.get_passphrase() is None
 
 
 def run_runctx(payload: str) -> Tuple[int, str]:
     set_clipboard(payload)
 
-    # Khi payload la auth command va chua co passphrase tu dong -> process con
-    # se chay voi TTY (xem shell_runner.run_shell). ssh se prompt truc tiep
-    # tren /dev/tty; progress bar cua runner phai tat de khong de len prompt.
+    # When the payload is an auth command with no automatic passphrase, the
+    # child runs with a TTY (see shell_runner.run_shell). ssh prompts directly
+    # on /dev/tty; the runner progress bar must be disabled to not overlap.
     suppress_progress = _will_need_tty(payload)
 
     env = os.environ.copy()
@@ -76,7 +78,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
     env["LC_ALL"] = "C.UTF-8"
     env["PYTHONUNBUFFERED"] = "1"
 
-    # Write payload to temp file
+    # Write payload to a temp file
     with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(payload)
         input_file = f.name
@@ -87,7 +89,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
     output_file.close()
 
     try:
-        # Call runctx_core facade (project root) as subprocess
+        # Call the runctx_core facade (project root) as a subprocess
         runctx_core_path = str(_RUNCTX_CORE_FACADE)
         process = subprocess.Popen(
             [sys.executable, runctx_core_path, input_file, output_file.name],
@@ -105,7 +107,7 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         last_update = 0
         bar_length = 30
 
-        # Use a queue to pass output from thread to main
+        # Use a queue to pass output from the reader thread to the main thread
         output_queue: queue.Queue[str] = queue.Queue()
 
         def read_output() -> None:
@@ -113,11 +115,11 @@ def run_runctx(payload: str) -> Tuple[int, str]:
                 return
 
             for line in process.stdout:
-                # Terminal log: tach theo \\r, append TAT CA segment khong rong
-                # (khong chi segment cuoi) de tranh mat output xen giua progress bar.
-                # Skip segment khop prefix progress bar.
-                # Known limitation: neu subprocess ghi de len chinh dong do bang \\r
-                # (vd progress bar redraw), segment cu bi mat la dung y do.
+                # Terminal log: split on \\r, append ALL non-empty segments
+                # (not just the last) to avoid losing output interleaved with the
+                # progress bar. Skip segments matching the progress bar prefix.
+                # Known limitation: if the subprocess overwrites the same line via
+                # \\r (e.g. progress bar redraw), losing old segments is expected.
                 try:
                     segments = [s.strip() for s in line.split("\r")]
                     for seg in segments:
@@ -133,8 +135,8 @@ def run_runctx(payload: str) -> Tuple[int, str]:
         output_thread = threading.Thread(target=read_output, daemon=True)
         output_thread.start()
 
-        # Khi suppress_progress: khong in progress bar (tranh de len prompt
-        # passphrase cua ssh). Chi stream output binh thuong.
+        # When suppress_progress: no progress bar (avoid overlapping the ssh
+        # passphrase prompt). Only stream output normally.
         if suppress_progress:
             print("running runctx (interactive auth, waiting for input)...", flush=True)
 
@@ -142,12 +144,12 @@ def run_runctx(payload: str) -> Tuple[int, str]:
             now = time.time()
             elapsed = int(now - started_at)
 
-            # Clear progress bar line before printing output
+            # Clear the progress bar line before printing output
             if output_queue.qsize() > 0:
                 # Clear the entire line
                 print("\r" + " " * 80 + "\r", end="", flush=True)
 
-            # Read all available lines from queue
+            # Drain all available lines from the queue
             try:
                 while True:
                     line = output_queue.get_nowait()
@@ -156,8 +158,8 @@ def run_runctx(payload: str) -> Tuple[int, str]:
             except queue.Empty:
                 pass
 
-            # Update progress bar every 0.2s, but only if no output in queue
-            # VA khong phai auth command (tranh de len ssh prompt).
+            # Update progress bar every 0.2s, only when the queue is empty
+            # and it is not an auth command (avoid overlapping the ssh prompt).
             if not suppress_progress and now - last_update > 0.2 and output_queue.qsize() == 0:
                 # Progress bar: [████████░░░░░░] 10s
                 filled = int((elapsed % 60) / 60 * bar_length)
@@ -167,13 +169,12 @@ def run_runctx(payload: str) -> Tuple[int, str]:
 
             time.sleep(0.05)
 
-        # Clear progress bar line before final output (skip khi suppress vi
-        # khong co progress bar nao de clear, va tranh xoa dong prompt cuoi cua
-        # ssh neu user vua nhap xong).
+        # Clear the progress bar line before final output (skip when suppressed:
+        # nothing to clear, and avoid erasing ssh's last prompt line).
         if not suppress_progress:
             print("\r" + " " * 80 + "\r", end="", flush=True)
 
-        # Read any remaining output
+        # Drain any remaining output
         try:
             while True:
                 line = output_queue.get_nowait()

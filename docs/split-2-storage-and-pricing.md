@@ -1,20 +1,20 @@
 # 2. Storage, key format & pricing
 
-> **Cụm tài liệu:** `split-*`. File này mô tả storage shape (license),
-> key format và giá bán Pro.
+> **Doc series:** `split-*`. This file describes the storage shape (license),
+> key format, and Pro pricing.
 >
-> Đọc `split-0-overview.md` trước để hiểu bối cảnh.
+> Read `split-0-overview.md` first for context.
 
 ---
 
 ## 6. Storage shape
 
-> **Hiện trạng:** Pro repo **không có** runtime plan gate, nên storage
-> không còn `currentPlan`. License subsystem đang được để lại cho đợt
-> relaunch Pro (xem `split-5-checklist.md` P1).
+> **Current state:** The Pro repo has **no** runtime plan gate, so storage
+> no longer has `currentPlan`. The license subsystem is left for the Pro relaunch
+> (see `split-5-checklist.md` P1).
 >
-> Shape bên dưới là **dự kiến** cho license subsystem mới — sẽ được dùng
-> lại khi relaunch. Trong đợt này, Pro repo không đọc/ghi storage license.
+> The shape below is the **planned** form for the new license subsystem — it will be reused
+> at relaunch. During this round, the Pro repo doesn't read/write license storage.
 
 ```json
 {
@@ -28,39 +28,39 @@
 }
 ```
 
-| `status` | Ý nghĩa |
+| `status` | Meaning |
 |---|---|
-| `active` | Key hợp lệ, đang dùng |
-| `expired` | Maintenance hết hạn — vẫn dùng Pro cũ, disable auto-update |
-| `invalid` | Key sai / bị revoke → hiện warning (không downgrade gì cả vì Pro repo đã là Pro) |
+| `active` | Valid key, in use |
+| `expired` | Maintenance expired — old Pro still usable, auto-update disabled |
+| `invalid` | Wrong/revoked key → shows a warning (no downgrade since the Pro repo is already Pro) |
 
-> **Không còn `currentPlan`.** Pro repo luôn là Pro; Community repo là bản
-> build riêng. Không có switch plan runtime.
+> **No more `currentPlan`.** The Pro repo is always Pro; the Community repo is a
+> separate build. There is no runtime plan switch.
 
 ---
 
 ## 7. Key format
 
-| Prefix | Loại | Expire |
+| Prefix | Type | Expire |
 |---|---|---|
-| `SF-PR-` | Pro vĩnh viễn | Không |
-| `SF-MT-` | Maintenance (update sau năm 1) | 1 năm |
-| `SF-POC-` | Demo/test | 30–90 ngày |
+| `SF-PR-` | Pro lifetime | No |
+| `SF-MT-` | Maintenance (update after year 1) | 1 year |
+| `SF-POC-` | Demo/test | 30–90 days |
 
 ---
 
-## 8. Giá & bán hàng
+## 8. Pricing & sales
 
-- **Pro $39 one-time**, max 3 máy. Không subscription.
-- **Maintenance $15/năm** (optional) — minor update + adapter fix sau năm đầu.
-- **Major Upgrade $29** (optional) — lên v2.0.
-- Bản cũ không bao giờ bị brick khi hết maintenance.
-- Tăng lên $59 sau 1000 sales — early adopter giữ $39 trọn đời.
-- Bán qua **Gumroad** + license API **LemonSqueezy**.
-- Refund 14 ngày nếu lỗi kỹ thuật phía tool.
+- **Pro $39 one-time**, max 3 machines. No subscription.
+- **Maintenance $15/year** (optional) — minor updates + adapter fixes after the first year.
+- **Major Upgrade $29** (optional) — upgrade to v2.0.
+- Old versions are never bricked when maintenance expires.
+- Increase to $59 after 1000 sales — early adopters keep $39 forever.
+- Sold via **Gumroad** + license API **LemonSqueezy**.
+- 14-day refund if there's a technical fault on the tool side.
 
 ---
 
-## Đọc tiếp
+## Read next
 
-→ `split-3-workflow.md` — quy trình split/sync repo Community.
+→ `split-3-workflow.md` — Community repo split/sync process.

@@ -1,6 +1,6 @@
 /* SYNC with runctx-extension/popup/base.css (tokens-only extraction).
- * Copy thủ công — xem mobile/README.md §8.3.
- * Khi base.css đổi token, phải sync file này. */
+ * Copied manually — see mobile/README.md §8.3.
+ * When base.css tokens change, this file must be synced. */
 
 :root {
   /* Spacing */

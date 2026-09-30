@@ -1,12 +1,12 @@
 # Sonsery Flow - AI Workflow Automation
 
-Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi) và terminal.
+A tool that automates the workflow between AI Chat (ChatGPT, Claude, Gemini, DeepSeek, Qwen, Z.ai, Kimi) and the terminal.
 
-## Cách hoạt động
+## How it works
 
-1. Copy payload từ AI Chat vào clipboard
-2. `watchctx` tự động phát hiện, thực thi lệnh
-3. Kết quả được copy lại clipboard để dán vào AI Chat
+1. Copy the payload from AI Chat to the clipboard
+2. `watchctx` automatically detects it and executes the command
+3. The result is copied back to the clipboard to paste into AI Chat
 
 ## Setup (end-user)
 
@@ -14,101 +14,102 @@ Công cụ giúp tự động hóa workflow giữa AI Chat (ChatGPT, Claude, Gem
 python3 scripts/setup.py
 ```
 
-Script sẽ tạo `venv/`, cài runtime deps, tạo wrapper `run` / `sync` / `run-mobile`
-ở project root. Sau đó:
+The script will create `venv/`, install runtime deps, and create the `run` / `sync` / `run-mobile` wrappers
+at the project root. Then:
 
 ```bash
-./run             # Chạy watchctx (clipboard watcher + HTTP bridge)
-./sync            # Đồng bộ prompts vào extension
+./run             # Run watchctx (clipboard watcher + HTTP bridge)
+./sync            # Sync prompts into the extension
 ./run-mobile      # Mobile remote server
 ```
 
-### Alias (tuỳ chọn — user tự cấu hình)
+### Aliases (optional — user configures themselves)
 
-Setup **KHÔNG** tự ghi alias vào rc file. Bạn tự thêm alias/function vào
-shell config nếu muốn gõ `watchctx` từ bất kỳ thư mục nào.
+Setup does **NOT** write aliases into the rc file automatically. You add the
+alias/function to your shell config yourself if you want to type `watchctx` from
+any directory.
 
-**Linux/macOS/WSL (bash/zsh)** — thêm vào `~/.bashrc` hoặc `~/.zshrc`:
-
-```bash
-alias watchctx='/duong/dan/toi/sonsery-flow/run'
-alias watchctx-sync='/duong/dan/toi/sonsery-flow/sync'
-alias watchmobile='/duong/dan/toi/sonsery-flow/run-mobile'
-```
-
-Hoặc dạng function (linh hoạt hơn, không hard-code wrapper):
+**Linux/macOS/WSL (bash/zsh)** — add to `~/.bashrc` or `~/.zshrc`:
 
 ```bash
-watchctx()      { python3 '/duong/dan/toi/sonsery-flow/watchctx.py' "$@"; }
-watchctx-sync() { python3 '/duong/dan/toi/sonsery-flow/sync-prompts.py' "$@"; }
+alias watchctx='/path/to/sonsery-flow/run'
+alias watchctx-sync='/path/to/sonsery-flow/sync'
+alias watchmobile='/path/to/sonsery-flow/run-mobile'
 ```
 
-**Windows (PowerShell)** — thêm vào `$PROFILE`:
+Or as a function (more flexible, no hard-coded wrapper):
+
+```bash
+watchctx()      { python3 '/path/to/sonsery-flow/watchctx.py' "$@"; }
+watchctx-sync() { python3 '/path/to/sonsery-flow/sync-prompts.py' "$@"; }
+```
+
+**Windows (PowerShell)** — add to `$PROFILE`:
 
 ```powershell
-function watchctx      { & "C:\duong\dan\sonsery-flow\run.bat" @args }
-function watchctx-sync { & "C:\duong\dan\sonsery-flow\sync.bat" @args }
-function watchmobile   { & "C:\duong\dan\sonsery-flow\run-mobile.bat" @args }
+function watchctx      { & "C:\path\to\sonsery-flow\run.bat" @args }
+function watchctx-sync { & "C:\path\to\sonsery-flow\sync.bat" @args }
+function watchmobile   { & "C:\path\to\sonsery-flow\run-mobile.bat" @args }
 ```
 
-Xem thêm ví dụ trong [`examples/`](examples/) (`zshrc.example`, `bashrc.example`,
+See more examples in [`examples/`](examples/) (`zshrc.example`, `bashrc.example`,
 `profile.ps1.example`, `config.fish.example`, `cmdrc.example.bat`).
 
-> `watchmobile` cần `cloudflared` (tự cài: `bash mobile/install_cloudflared.sh`
-> hoặc `brew install cloudflared`). Chưa có thì dùng `watchmobile --local`.
+> `watchmobile` needs `cloudflared` (self-install: `bash mobile/install_cloudflared.sh`
+> or `brew install cloudflared`). If not installed, use `watchmobile --local`.
 
-> Sau khi thêm alias, **mở terminal mới** (hoặc `source ~/.zshrc` /
-> `. ~/.bashrc`) để nạp lại config.
+> After adding the alias, **open a new terminal** (or `source ~/.zshrc` /
+> `. ~/.bashrc`) to reload the config.
 
-## Thông tin tool
+## Tool info
 
 ```bash
-pnpm about                     # hoặc: python3 scripts/about.py
+pnpm about                     # or: python3 scripts/about.py
 ```
 
-In ra version, project root, đường dẫn extension để Load unpacked, ports HTTP
-bridge, và danh sách lệnh có sẵn.
+Prints version, project root, extension path for Load unpacked, HTTP
+bridge ports, and a list of available commands.
 
 ## Setup (dev)
 
 ```bash
-pnpm install       # Cài dev deps (husky pre-commit hook tự cài qua "prepare")
-pnpm setup:dev     # Tạo .venv-test/, cài requirements-dev.txt
+pnpm install       # Install dev deps (husky pre-commit hook auto-installs via "prepare")
+pnpm setup:dev     # Create .venv-test/, install requirements-dev.txt
 pnpm check         # lint + format check + typecheck + test
 ```
 
-End-user chỉ cần `pnpm setup` (hoặc `python3 scripts/setup.py`) như ở section
-trên. Pre-commit hook (husky + lint-staged) tự chạy ESLint + Prettier cho file JS/CSS/HTML
-thuộc `runctx-extension/`, và ruff check + format cho file `.py` được staged.
+End-users only need `pnpm setup` (or `python3 scripts/setup.py`) as in the section
+above. The pre-commit hook (husky + lint-staged) automatically runs ESLint + Prettier for JS/CSS/HTML files
+under `runctx-extension/`, and ruff check + format for staged `.py` files.
 
-Chi tiết xem [`scripts/README.md`](scripts/README.md).
+See [`scripts/README.md`](scripts/README.md) for details.
 
-## Sử dụng
+## Usage
 
 ```bash
-./run             # Chạy clipboard watcher + HTTP bridge
-./sync            # Đồng bộ prompts vào extension
+./run             # Run clipboard watcher + HTTP bridge
+./sync            # Sync prompts into the extension
 ```
 
 ## Chrome Extension
 
-Cài extension từ thư mục `runctx-extension/`:
-- Mở `chrome://extensions/`
-- Bật Developer mode
-- Load unpacked → chọn `runctx-extension/`
+Install the extension from the `runctx-extension/` folder:
+- Open `chrome://extensions/`
+- Enable Developer mode
+- Load unpacked → select `runctx-extension/`
 - Shortcut: `Ctrl+Shift+Space`
 
-## Cấu trúc
+## Structure
 
 - `watchctx.py` — entrypoint (facade): clipboard watcher + HTTP bridge
-- `runctx_core.py` — entrypoint (facade): xử lý payload
-- `runctx/` — package chính
+- `runctx_core.py` — entrypoint (facade): payload processing
+- `runctx/` — main package
 - `runctx-extension/` — Chrome extension
-- `scripts/` — setup scripts (xem `scripts/README.md`)
-- `prompts/` — template prompts
+- `scripts/` — setup scripts (see `scripts/README.md`)
+- `prompts/` — prompt templates
 - `tests/python/` — pytest test suite
 
-## Yêu cầu
+## Requirements
 
 - Python 3.8+
 - Chrome/Edge

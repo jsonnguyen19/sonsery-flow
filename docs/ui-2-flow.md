@@ -1,18 +1,18 @@
-# UI — Tab Flow
+# UI — Flow tab
 
-> Redesign tab mặc định. Logic/hành vi giữ nguyên theo `ui-2-flow.md` gốc.
+> Redesign of the default tab. Logic/behavior unchanged per the original `ui-2-flow.md`.
 
 ---
 
-## 1. Cấu trúc thị giác mới (top → bottom)
+## 1. New visual structure (top → bottom)
 
 ```
 ┌────────────────────────────────────────┐
 │ ⚙ AUTOMATION                           │
 │  Enable full automation        [ ● ]   │  ← switch
 ├────────────────────────────────────────┤
-│ QUICK ACTIONS   (chỉ hiện khi OFF)     │
-│  [ Copy ]  [ Paste ]  [ Send ]         │  ← 3 nút đều secondary
+│ QUICK ACTIONS   (only shown when OFF)  │
+│  [ Copy ]  [ Paste ]  [ Send ]         │  ← all 3 buttons secondary
 ├────────────────────────────────────────┤
 │ 🎯 TAB ROLE                            │
 │  [  Dev  ][ Reviewer ]                 │  ← segmented
@@ -29,74 +29,74 @@
 └────────────────────────────────────────┘
 ```
 
-**Sắp xếp lại hợp lý hơn bản cũ**: Automation lên đầu (vì nó là mode chính), role/inject/pin ở giữa theo mạch setup, Clear xuống cuối như "danger zone".
+**More logical reordering than the old version**: Automation at the top (it's the main mode), role/inject/pin in the middle following the setup flow, Clear at the bottom as a "danger zone".
 
 ---
 
-## 2. Chi tiết từng khối
+## 2. Details of each block
 
 ### 2.1 `#manualControls`
 
-- Wrapper có thể giữ `display` điều khiển bởi JS.
-- Bên trong: grid 3 cột, gap `--sp-2`.
-- `#copyBtn` / `#pasteBtn` / `#sendBtn`: **button secondary** thống nhất:
-  - Nền `--bg-2`, border `--border`, text `--text`, `--fs-sm` / 500.
+- Wrapper, `display` controlled by JS.
+- Inside: 3-column grid, gap `--sp-2`.
+- `#copyBtn` / `#pasteBtn` / `#sendBtn`: consistent **secondary button**:
+  - `--bg-2` background, `--border` border, `--text` text, `--fs-sm` / 500.
   - Hover: `--bg-3`, border `--border-strong`.
-  - **Bỏ icon emoji**, thay bằng text thuần: `Copy` / `Paste` / `Send`.
-  - Disabled: opacity 0.45, cursor not-allowed, không đổi màu.
-- Section label phía trên: `QUICK ACTIONS` (`--fs-xs` uppercase, `--text-mute`).
+  - **Drop emoji icons**, use plain text: `Copy` / `Paste` / `Send`.
+  - Disabled: opacity 0.45, cursor not-allowed, no color change.
+- Label above: `QUICK ACTIONS` (`--fs-xs` uppercase, `--text-mute`).
 
 ### 2.2 Automation
 
 - Row: label + switch.
   - Label: **Automation** (`--fs-md` / 500) + sub "Enable full automation" (`--fs-xs` `--text-mute`).
-  - Switch `#automation`: track 34×20px, thumb 16px, track OFF `--border-strong`, ON `--accent`. Không glow.
-- Khi ON: `#manualControls` ẩn, `#badge` chuyển trạng thái ON.
+  - Switch `#automation`: track 34×20px, thumb 16px, track OFF `--border-strong`, ON `--accent`. No glow.
+- When ON: `#manualControls` hidden, `#badge` switches to ON state.
 
 ### 2.3 Tab Role
 
 - Section header: `TAB ROLE` (uppercase).
-- `.role-buttons` → **segmented control**: 1 khối `--bg-2`, radius `--r-md`, padding 2px, 2 nút chia đều.
-  - `#setDevBtn`: text `Dev`, `.active` → nền `--bg-1`, text `--text`.
-  - `#setReviewerBtn`: text `Reviewer`, tương tự.
-  - Bỏ emoji 👨‍💻/🔍, bỏ màu xanh dương khác biệt — **cả 2 nút cùng hệ**, khác nhau chỉ ở trạng thái active.
+- `.role-buttons` → **segmented control**: 1 block `--bg-2`, `--r-md` radius, 2px padding, 2 buttons evenly divided.
+  - `#setDevBtn`: text `Dev`, `.active` → `--bg-1` background, `--text` text.
+  - `#setReviewerBtn`: text `Reviewer`, same.
+  - Drop emojis 👨‍💻/🔍, drop different blue color — **both buttons same system**, differing only in active state.
 - `#roleStatus`: mono `--fs-xs`, `--text-dim`.
   - `.role-indicator`: 8px dot.
     - `.dev` → `--accent`.
     - `.reviewer` → `--info`.
     - `.none` → `--text-mute`.
-- ID hiển thị trong ngoặc dùng **mono** để tăng cảm giác technical.
+- The ID shown in parentheses uses **mono** for a more technical feel.
 
 ### 2.4 Inject Context
 
 - Section header: `INJECT CONTEXT`.
-- Row flex: `#injectSelect` (flex 1) + `#injectBtn` (primary).
+- Flex row: `#injectSelect` (flex 1) + `#injectBtn` (primary).
 - `#injectSelect`:
-  - Nền `--bg-2`, border `--border`, radius `--r-md`, padding 6px 10px, text `--fs-sm`.
-  - Option value giữ nguyên: `agentctx` / `dev` / `reviewer`.
-  - Label hiển thị: `Agent` / `Dev` / `Reviewer` (bỏ emoji).
-- `#injectBtn`: button primary — nền `--accent`, text trắng, radius `--r-md`, padding 6px 14px, hover `--accent` sáng hơn 6%.
+  - `--bg-2` background, `--border` border, `--r-md` radius, padding 6px 10px, `--fs-sm` text.
+  - Option values unchanged: `agentctx` / `dev` / `reviewer`.
+  - Display labels: `Agent` / `Dev` / `Reviewer` (drop emojis).
+- `#injectBtn`: primary button — `--accent` background, white text, `--r-md` radius, padding 6px 14px, hover `--accent` 6% brighter.
 
 ### 2.5 Pin
 
-- `#pinTabBtn`: button secondary full width, text `Pin this tab` / `Unpin this tab`.
-- Pinned state (JS set inline) — **map lại màu**:
-  - Pinned: `background: var(--accent-soft)`, `border-color: var(--accent)`, text `--text`.
+- `#pinTabBtn`: secondary button full width, text `Pin this tab` / `Unpin this tab`.
+- Pinned state (set inline by JS) — **remap colors**:
+  - Pinned: `background: var(--accent-soft)`, `border-color: var(--accent)`, `--text` text.
   - Unpinned: `background: var(--bg-2)`, `border-color: var(--border)`.
-- Bỏ emoji 📌.
+- Drop the 📌 emoji.
 
 ### 2.6 Clear
 
-- Đặt cuối, section header `DANGER` (muted).
-- `#clearToolsBtn`: ghost danger — nền trong suốt, border `--border`, text `--danger`.
+- Placed at the bottom, section header `DANGER` (muted).
+- `#clearToolsBtn`: ghost danger — transparent background, `--border` border, `--danger` text.
 - Hover: `background: rgba(244,63,94,0.08)`, border `--danger`.
 - Text: `Clear clipboard & result`.
-- Trong lúc chạy: text `Clearing…`, disabled.
+- While running: text `Clearing…`, disabled.
 
 ---
 
-## 3. Ràng buộc giữ nguyên
+## 3. Preserved constraints
 
-Xem `ui-2-flow.md` §4. Tất cả ID giữ nguyên; class `.active`, `.danger`, `.primary` vẫn dùng nhưng **style mới**.
+See `ui-2-flow.md` §4. All IDs stay unchanged; classes `.active`, `.danger`, `.primary` are still used but with **new styles**.
 
-> ⚠️ Khi đổi text nút (bỏ emoji), cần rà soát nơi JS set `textContent` cho `#clearToolsBtn` (đang set "🧹 Clear" / "⏳ ...") để đổi cho đồng bộ.
+> ⚠️ When changing button text (dropping emojis), audit where JS sets `textContent` for `#clearToolsBtn` (currently sets "🧹 Clear" / "⏳ ...") to keep it consistent.

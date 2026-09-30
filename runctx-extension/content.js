@@ -10,20 +10,20 @@ let lastResultHash = "";
 // ============================================================
 // PROCESSED PAYLOAD QUEUE (per-tab, PERSISTED, FIFO)
 // ============================================================
-// Dedup theo id của payload (fallback hash content nếu không có id).
-// Lý do tồn tại: trước đây chỉ nhớ 1 hash cuối -> khi user đổi chat
-// (SPA route change) hoặc switch qua lại giữa các tab, payload CŨ trong DOM
-// sẽ không còn trùng hash cuối nữa và bị xử lý lại (switch loop).
+// Dedup by payload id (falls back to a content hash when id is missing).
+// Rationale: previously only the last hash was remembered -> when the user
+// switched chats (SPA route change) or moved between tabs, an OLD payload in
+// the DOM no longer matched the last hash and was reprocessed (switch loop).
 //
-// Queue lưu 100 key gần nhất, độc lập với thứ tự xem / tab khác.
+// The queue stores the last 100 keys, independent of view order / tab.
 //
-// PERSIST: queue được đồng bộ xuống `chrome.storage.local` theo key
-// `processedPayloadKeys_<tabId>` để sống qua:
-//   - F5 / reload tab
-//   - Đóng browser rồi mở lại
+// PERSIST: the queue is synced to `chrome.storage.local` under
+// `processedPayloadKeys_<tabId>` so it survives:
+//   - F5 / tab reload
+//   - Browser close & reopen
 //   - Extension reload (content script re-inject)
-// `background.js` xóa key này khi tab đóng (chrome.tabs.onRemoved) để tránh
-// leak storage + tránh va chạm nếu Chrome tái sử dụng tabId.
+// `background.js` removes this key when the tab closes (chrome.tabs.onRemoved)
+// to avoid leaking storage and to prevent collisions if Chrome reuses tabId.
 const PROCESSED_QUEUE_MAX = 100;
 const PROCESSED_QUEUE_KEY_PREFIX = "processedPayloadKeys_";
 let processedPayloadKeys = new Set();
@@ -62,8 +62,8 @@ function setRuntimeState(patch) {
     lastResultHash = String(patch.lastResultHash || "");
 }
 
-// Dedup key cho payload: ưu tiên id (unique, timestamp ms).
-// Fallback: hash nội dung payload nếu id thiếu / không hợp lệ.
+// Dedup key for a payload: prefer id (unique, timestamp ms).
+// Fallback: hash of the payload content if id is missing / invalid.
 function computePayloadKey(payload, id) {
   if (id !== null && id !== undefined && /^\d+$/.test(String(id))) {
     return "id:" + String(id);
@@ -78,8 +78,8 @@ function hasProcessedPayload(key) {
 function markPayloadProcessed(key) {
   if (!key) return;
   if (processedPayloadKeys.has(key)) {
-    // Refresh vị trí: xóa rồi add lại để nó thành "mới nhất" trong Set
-    // (Set giữ insertion order -> đảm bảo eviction FIFO đúng nghĩa "ít dùng gần đây").
+    // Refresh position: delete then re-add so it becomes the "newest" in the
+    // Set (Sets keep insertion order -> true LRU-style FIFO eviction).
     processedPayloadKeys.delete(key);
   }
   processedPayloadKeys.add(key);
@@ -90,23 +90,25 @@ function markPayloadProcessed(key) {
   persistProcessedQueue();
 }
 
-// Persist queue xuống storage.local. Fire-and-forget: KHÔNG await trong đường
-// tick để tránh nghẽn interval. Lỗi (context invalidated, quota, ...) chỉ log
-// — lần mark sau sẽ ghi đè trạng thái mới nhất.
+// Persist the queue to storage.local. Fire-and-forget: do NOT await on the
+// tick path to avoid blocking the interval. Errors (invalidated context,
+// quota, ...) are only logged — the next mark will overwrite with the latest
+// state.
 function persistProcessedQueue() {
   if (ownTabId === null || !processedPayloadKeysLoaded) return;
   const key = PROCESSED_QUEUE_KEY_PREFIX + String(ownTabId);
   try {
     chrome.storage.local.set({ [key]: Array.from(processedPayloadKeys) }).catch(() => {
-      // context invalidated / quota — bỏ qua, RAM vẫn giữ state đúng.
+      // context invalidated / quota — ignore, RAM still holds the correct state.
     });
   } catch {
     // chrome.storage undefined (context gone)
   }
 }
 
-// Load queue từ storage vào RAM. Gọi 1 lần khi content script init (sau khi
-// có ownTabId). Nếu chưa có ownTabId (background chưa trả lời), retry ngắn.
+// Load the queue from storage into RAM. Called once on content script init
+// (after ownTabId is known). If ownTabId is not yet available (background has
+// not replied), retry briefly.
 async function loadProcessedQueue() {
   if (processedPayloadKeysLoaded) return;
   if (ownTabId === null) return;
@@ -115,17 +117,17 @@ async function loadProcessedQueue() {
     const state = await chrome.storage.local.get([key]);
     const arr = state?.[key];
     if (Array.isArray(arr)) {
-      // Chỉ nhận string; bỏ entry rác nếu có.
+      // Only accept strings; drop junk entries if any.
       processedPayloadKeys = new Set(arr.filter((x) => typeof x === "string"));
     }
   } catch {
-    // storage fail — coi như queue rỗng (an toàn hơn là crash).
+    // storage failure — treat as an empty queue (safer than crashing).
   }
   processedPayloadKeysLoaded = true;
 }
 
 // Guard for the manual switch-retry (RUNCTX_REFRESH_SWITCH):
-// lấy payload switch cuối cùng trong chat rồi gửi sang tab bên kia.
+// grab the last switch payload in the chat and forward it to the other tab.
 let pendingSwitchTick = false;
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -149,7 +151,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     pendingSwitchTick = true;
     (async () => {
       try {
-        // Retry = lấy payload switch CUỐI CÙNG trong chat rồi gửi sang bên kia.
+        // Retry = grab the LAST switch payload in the chat and forward it.
         const payload = window.__RUNCTX__.PayloadDetector.getLastPayloadBlock();
         if (!payload) {
           sendResponse({ ok: false, error: "No payload found" });
@@ -184,27 +186,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 loadState();
 
-// Expose cho mobile-bridge.js (content script cùng context) tái sử dụng.
-// Không phá logic cũ — chỉ bổ sung tham chiếu trên namespace __RUNCTX__.
+// Exposed for mobile-bridge.js (same content script context) to reuse.
+// Does not break existing logic — only adds a reference on __RUNCTX__.
 //
-// LƯU Ý BẢO MẬT: content script chạy ở ISOLATED world (manifest không khai
-// báo world:'MAIN'), nên `window.__RUNCTX__` KHÔNG nhìn thấy từ page script.
-// Nếu sau này đổi bất kỳ script nào sang MAIN world, PHẢI review lại việc
-// expose scrapeDeepSeekChat ở đây (có thể leak nội dung chat ra page).
+// SECURITY NOTE: the content script runs in an ISOLATED world (manifest does
+// not set world:'MAIN'), so `window.__RUNCTX__` is NOT visible from page
+// scripts. If any script is later moved to the MAIN world, this
+// scrapeDeepSeekChat export MUST be re-reviewed (could leak chat content to
+// the page).
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
-// DEEPSEEK CHAT SCRAPER (cho tab Chat trong side panel)
+// DEEPSEEK CHAT SCRAPER (for the side panel Chat tab)
 // ============================================================
-// Lay snapshot DOM chat cua DeepSeek -> sanitize -> tra ve popup.
-// Selector dua tren DOM DeepSeek 2026 (da verify qua user cung cap):
+// Scrape a DOM snapshot of the DeepSeek chat -> sanitize -> return to popup.
+// Selectors based on DeepSeek's 2026 DOM (verified with user-provided data):
 //   - Message wrapper: .ds-message
 //   - Assistant body:  .ds-markdown.ds-assistant-message-main-content
-//   - Action bar:      .ds-flex._0a3d93b (nut copy/regenerate/...)
-//   - User text:       .ds-message khong chua assistant body
+//   - Action bar:      .ds-flex._0a3d93b (copy/regenerate/... buttons)
+//   - User text:       .ds-message not containing an assistant body
 //
-// Sanitize: whitelist tag + attr. Loai bo script/style/iframe/svg/button.
-// Tra ve {messages:[{role, html}], hash}.
+// Sanitize: tag + attr whitelist. Strips script/style/iframe/svg/button.
+// Returns {messages:[{role, html}], hash}.
 
 const CHAT_SCRAPE_MAX_MESSAGES = 200;
 const CHAT_SANITIZE_ALLOWED_TAGS = new Set([
@@ -246,21 +249,21 @@ const CHAT_SANITIZE_ALLOWED_TAGS = new Set([
 const CHAT_SANITIZE_ALLOWED_ATTRS = {
   A: ["href", "title", "target", "rel"],
   IMG: ["src", "alt", "title", "width", "height"],
-  // Tat ca cac tag khac: khong cho attr (tru class — se strip luon).
+  // All other tags: no attrs allowed (including class — stripped).
 };
 
 function sanitizeChatHtml(node) {
-  // Clone de khong pha DOM goc.
+  // Clone so the original DOM is untouched.
   const clone = node.cloneNode(true);
 
-  // 1) Remove cac node khong mong muon (selector-level).
+  // 1) Remove unwanted nodes (selector-level).
   clone
     .querySelectorAll(
       ".ds-flex._0a3d93b, svg, script, style, iframe, noscript, button, [role='button'], [role='toolbar']"
     )
     .forEach((el) => el.remove());
 
-  // 2) Walk tree: chi giu whitelist tag + attr, con lai unwrap.
+  // 2) Walk the tree: keep only whitelisted tags + attrs, unwrap the rest.
   const walker = document.createTreeWalker(clone, NodeFilter.SHOW_ELEMENT, null);
   const toUnwrap = [];
   while (walker.nextNode()) {
@@ -270,18 +273,18 @@ function sanitizeChatHtml(node) {
       toUnwrap.push(el);
       continue;
     }
-    // Strip attr ngoai whitelist.
+    // Strip attrs outside the whitelist.
     const allowed = CHAT_SANITIZE_ALLOWED_ATTRS[tag] || [];
     for (const attr of Array.from(el.attributes)) {
       if (!allowed.includes(attr.name)) {
         el.removeAttribute(attr.name);
       }
     }
-    // Guard href/src: chan javascript: va data: ngoai image.
+    // Guard href/src: block javascript: and data: outside images.
     if (tag === "A" && el.hasAttribute("href")) {
       const href = el.getAttribute("href") || "";
       if (/^\s*javascript:/i.test(href)) el.removeAttribute("href");
-      // Mo link ngoai tab moi an toan hon.
+      // Open links in a new tab for safety.
       if (el.hasAttribute("href")) {
         el.setAttribute("target", "_blank");
         el.setAttribute("rel", "noopener noreferrer");
@@ -292,7 +295,7 @@ function sanitizeChatHtml(node) {
       if (!/^(https?:|data:image\/)/i.test(src)) el.removeAttribute("src");
     }
   }
-  // Unwrap nguoc tu sau ve truoc (con truoc cha) de giu thu tu.
+  // Unwrap in reverse (children before parents) to preserve order.
   for (let i = toUnwrap.length - 1; i >= 0; i--) {
     const el = toUnwrap[i];
     const parent = el.parentNode;
@@ -309,21 +312,21 @@ function scrapeDeepSeekChat() {
 
   const messages = [];
   for (const wrap of limited) {
-    // Assistant body co class ds-assistant-message-main-content.
+    // Assistant body has class ds-assistant-message-main-content.
     const assistantBody = wrap.querySelector(".ds-assistant-message-main-content");
     const role = assistantBody ? "assistant" : "user";
 
-    // Body de scrape:
-    //  - assistant: .ds-markdown ben trong main-content (bo action bar).
-    //  - user: tim .ds-markdown khac, hoac fallback text trong wrapper.
+    // Body to scrape:
+    //  - assistant: .ds-markdown inside main-content (excluding the action bar).
+    //  - user: try another .ds-markdown, else fall back to wrapper text.
     let bodyEl = null;
     if (role === "assistant") {
       bodyEl =
         wrap.querySelector(".ds-assistant-message-main-content .ds-markdown") ||
         wrap.querySelector(".ds-assistant-message-main-content");
     } else {
-      // User message: thu .ds-markdown (mot so version co), neu khong co
-      // thi lay toan bo text cua wrapper tru khi cac node action.
+      // User message: try .ds-markdown (present in some versions); otherwise
+      // take the wrapper's full text minus action nodes.
       bodyEl = wrap.querySelector(".ds-markdown");
     }
 
@@ -331,7 +334,7 @@ function scrapeDeepSeekChat() {
     if (bodyEl) {
       html = sanitizeChatHtml(bodyEl);
     } else {
-      // Fallback: escape plain text cua wrapper.
+      // Fallback: escape the wrapper's plain text.
       const text = (wrap.textContent || "").trim();
       if (!text) continue;
       html = `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`;
@@ -341,8 +344,8 @@ function scrapeDeepSeekChat() {
     messages.push({ role, html });
   }
 
-  // Hash don gian tu noi dung messages de dedup o popup.
-  // Khong dung crypto: chi can detect thay doi.
+  // Simple hash of the messages content for popup-side dedup.
+  // Not crypto: only needs to detect changes.
   let hashInput = "";
   for (const m of messages) hashInput += m.role + "\u0001" + m.html + "\u0002";
   let h = 0;
@@ -354,19 +357,20 @@ function scrapeDeepSeekChat() {
   return { messages, hash };
 }
 
-// Gắn scraper lên namespace để mobile-bridge.js gọi trực tiếp (cùng tab).
+// Attach the scraper to the namespace so mobile-bridge.js can call it directly.
 window.__RUNCTX__.scrapeDeepSeekChat = scrapeDeepSeekChat;
 
 // ============================================================
-// LOAD HISTORY — cuộn ngầm để lấy message cũ hơn (cho mobile)
+// LOAD HISTORY — silent scroll to fetch older messages (for mobile)
 // ============================================================
 //
-// DeepSeek dùng virtual list (.ds-virtual-list) — chỉ render ~5-8 message
-// quanh viewport. Muốn lấy cũ hơn phải scroll container lên đầu, chờ render,
-// rồi scrape. Sau đó trả scroll về vị trí cũ để user laptop không thấy nhảy.
+// DeepSeek uses a virtual list (.ds-virtual-list) — it only renders ~5-8
+// messages around the viewport. To fetch older ones, scroll the container up,
+// wait for rendering, then scrape. Afterwards, restore the scroll position so
+// the laptop user does not see a jump.
 //
-// Trả về {messages, hasMore, scrolledToTop} hoặc null nếu fail.
-// Chỉ ĐỌC + scroll container — không sửa DOM message.
+// Returns {messages, hasMore, scrolledToTop} or null on failure.
+// READ + scroll only — never modifies the message DOM.
 function findScrollContainer() {
   const msg = document.querySelector(".ds-message");
   if (!msg) return null;
@@ -381,7 +385,7 @@ function findScrollContainer() {
     }
     el = el.parentElement;
   }
-  // Fallback: chính .ds-virtual-list.
+  // Fallback: the .ds-virtual-list itself.
   return document.querySelector(".ds-virtual-list");
 }
 
@@ -389,54 +393,54 @@ async function scrollAndScrapeOlder(batchSize = 10, oldestKey = null) {
   const container = findScrollContainer();
   if (!container) return null;
 
-  // Lưu vị trí hiện tại để trả về sau (không cho user thấy nhảy).
+  // Save the current position to restore later (no visible jump for the user).
   const beforeScrollTop = container.scrollTop;
 
-  // Nếu đã ở sát đỉnh rồi -> hết message cũ.
+  // Already near the top -> no more older messages.
   if (beforeScrollTop <= 2) {
     return { messages: [], hasMore: false, scrolledToTop: true };
   }
 
-  // Scroll LÊN 1 đoạn nhỏ (~1 viewport) để DeepSeek render message liền trước.
-  // KHÔNG nhảy về 0 (đó là message đầu tiên cả chat).
+  // Scroll UP by a small step (~1 viewport) so DeepSeek renders the preceding
+  // messages. Do NOT jump to 0 (that is the first message of the chat).
   const step = Math.max(200, Math.floor(container.clientHeight * 0.8));
   const targetTop = Math.max(0, beforeScrollTop - step);
   container.scrollTop = targetTop;
 
-  // Chờ render (virtual list cần vài trăm ms).
+  // Wait for render (a virtual list needs a few hundred ms).
   await new Promise((r) => setTimeout(r, 700));
 
-  // Scrape sau khi scroll -> có thêm message cũ hơn.
+  // Scrape after scrolling -> older messages are now available.
   const scraped = scrapeDeepSeekChat();
   const messages = scraped?.messages || [];
 
-  // Cắt batch: nếu có oldestKey (do phone gửi) -> lấy mọi message cũ hơn
-  // message đó (tức mọi message TRƯỚC vị trí oldestKey trong mảng).
-  // Nếu không -> fallback lấy batchSize message đầu.
+  // Batch slice: if oldestKey is provided (from the phone) -> take everything
+  // older than that message (i.e. everything BEFORE oldestKey in the array).
+  // Otherwise -> fall back to the first batchSize messages.
   let batch;
   if (oldestKey) {
     const idx = messages.findIndex((m) => msgKey(m) === oldestKey);
     if (idx > 0) {
-      // Message cũ hơn = mọi thứ trước idx. Lấy tối đa batchSize gần nhất.
+      // Older messages = everything before idx. Take up to batchSize closest.
       batch = messages.slice(Math.max(0, idx - batchSize), idx);
     } else {
-      // Không tìm thấy oldestKey (DeepSeek đã đổi DOM) -> lấy batch đầu.
+      // oldestKey not found (DeepSeek DOM changed) -> take the first batch.
       batch = messages.slice(0, batchSize);
     }
   } else {
     batch = messages.slice(0, batchSize);
   }
 
-  // Nếu batch rỗng (không có gì cũ hơn) -> coi như hết.
+  // Empty batch (nothing older) -> treat as exhausted.
   if (!batch.length) {
     container.scrollTop = beforeScrollTop;
     return { messages: [], hasMore: false, scrolledToTop: true };
   }
 
-  // Trả scroll về vị trí cũ (giữ nguyên cho user).
+  // Restore scroll to the previous position (keep it unchanged for the user).
   container.scrollTop = beforeScrollTop;
 
-  // Còn tin cũ nếu chưa chạm đỉnh container.
+  // More older messages remain if we have not reached the container top.
   const nowAtTop = targetTop <= 2;
   return {
     messages: batch,
@@ -445,8 +449,8 @@ async function scrollAndScrapeOlder(batchSize = 10, oldestKey = null) {
   };
 }
 
-// Key cho 1 message — PHẢI khớp công thức với mobile app.js (djb2 + role + length)
-// để oldestKey dedup chính xác giữa 2 bên.
+// Key for a message — MUST match the formula in mobile app.js (djb2 + role +
+// length) so oldestKey dedup is consistent between both sides.
 function msgKey(m) {
   const html = m.html || "";
   let h = 5381;
@@ -462,17 +466,17 @@ window.__RUNCTX__.scrollAndScrapeOlder = scrollAndScrapeOlder;
 // READ FULL HISTORY FROM INDEXEDDB
 // ============================================================
 //
-// DeepSeek lưu toàn bộ lịch sử chat trong IndexedDB:
+// DeepSeek stores full chat history in IndexedDB:
 //   DB:    deepseek-chat
 //   Store: history-message
-//   Key:   <session-id> (UUID, khớp với URL /a/chat/s/<uuid>)
+//   Key:   <session-id> (UUID, matches the URL /a/chat/s/<uuid>)
 //   Value: { data: { chat_session, chat_messages: [...] } }
 //
-// Mỗi message: { message_id, parent_id, role: USER|ASSISTANT, fragments: [...] }
-// Content nằm ở fragments[].content với type REQUEST (user) / RESPONSE (assistant).
+// Each message: { message_id, parent_id, role: USER|ASSISTANT, fragments: [...] }
+// Content lives in fragments[].content with type REQUEST (user) / RESPONSE (assistant).
 //
-// Trả về mảng [{ role: 'user'|'assistant', html }] theo thứ tự message_id tăng dần,
-// hoặc null nếu fail.
+// Returns an array of [{ role: 'user'|'assistant', html }] sorted by ascending
+// message_id, or null on failure.
 function escapeHtml(s) {
   return String(s || "")
     .replace(/&/g, "&amp;")
@@ -481,8 +485,8 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-// Render markdown đơn giản: escape + giữ xuống dòng + code fence.
-// Không full markdown (tránh phụ thuộc lib), nhưng đủ cho chat.
+// Simple markdown render: escape + preserve newlines + code fences.
+// Not full markdown (avoids library deps), but sufficient for chat.
 function renderMarkdownSimple(md) {
   if (!md) return "";
   const escaped = escapeHtml(md);
@@ -491,10 +495,10 @@ function renderMarkdownSimple(md) {
   let out = "";
   for (let i = 0; i < parts.length; i++) {
     if (i % 2 === 1) {
-      // Trong code block
+      // Inside a code block
       out += `<pre><code>${parts[i].trim()}</code></pre>`;
     } else {
-      // Ngoài code: xuống dòng -> <br>, đoạn -> <p>
+      // Outside code: newlines -> <br>, paragraphs -> <p>
       const text = parts[i]
         .split(/\n\n+/)
         .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
@@ -545,7 +549,7 @@ function readFullHistoryFromIDB(sessionId) {
           return;
         }
         const raw = record.data.chat_messages;
-        // Sort theo message_id tăng dần (thứ tự thời gian).
+        // Sort by ascending message_id (chronological order).
         const sorted = [...raw].sort((a, b) => (a.message_id || 0) - (b.message_id || 0));
         const messages = [];
         for (const m of sorted) {
@@ -566,7 +570,7 @@ function readFullHistoryFromIDB(sessionId) {
 
 window.__RUNCTX__.readFullHistoryFromIDB = readFullHistoryFromIDB;
 
-// Lấy session id từ URL hiện tại.
+// Get the session id from the current URL.
 function getCurrentSessionId() {
   const m = location.pathname.match(/\/s\/([a-f0-9-]+)/i);
   return m ? m[1] : null;
@@ -585,8 +589,9 @@ try {
     // the orphaned script will be torn down by handleContextInvalidated().
     void chrome.runtime.lastError;
     ownTabId = res?.tabId ?? null;
-    // Sau khi có tabId -> load queue đã persist (nếu có) từ storage.
-    // Queue phải sẵn sàng TRƯỚC tick đầu tiên để tránh re-fire payload cũ.
+    // Once tabId is known -> load the persisted queue (if any) from storage.
+    // The queue must be ready BEFORE the first tick to avoid re-firing an
+    // old payload.
     if (ownTabId !== null) {
       await loadProcessedQueue();
     }
@@ -595,7 +600,7 @@ try {
   // chrome.runtime already gone — nothing to do here.
 }
 
-// Constants (base values, scaled at runtime by Speed factor)
+// Constants (base values, scaled at runtime by the speed factor)
 const PAYLOAD_INTERVAL_MS = 700;
 const RESULT_INTERVAL_MS = 1000;
 
@@ -665,9 +670,10 @@ function startPayloadInterval() {
       return;
     }
     if (payloadTickRunning) return;
-    // Chờ queue load xong trước tick đầu tiên. Nếu ownTabId chưa có (background
-    // chậm trả lời), tick này bị skip — tick sau sẽ chạy khi queue sẵn sàng.
-    // Tránh race: tick chạy trước khi hydrate -> tưởng payload mới -> re-fire.
+    // Wait for the queue to load before the first tick. If ownTabId is not yet
+    // available (background replied late), this tick is skipped — the next one
+    // runs once the queue is ready. Avoids the race: tick before hydration ->
+    // thinks a payload is new -> re-fires it.
     if (!processedPayloadKeysLoaded) {
       if (ownTabId !== null) {
         await loadProcessedQueue();
@@ -756,10 +762,10 @@ async function handleSwitchPayload(payload) {
     const showToastsState = await chrome.storage.local.get(["showToasts"]);
     const showToasts = showToastsState.showToasts !== false;
 
-    // Delay nhẹ trước khi switch tab để toast "📦 Payload detected" (do
-    // payload-watcher phát ngay trước đó) kịp render ở tab hiện tại.
-    // Không có delay này, chrome.tabs.update(active) đổi tab quá nhanh
-    // khiến user không kịp thấy toast detect payload.
+    // Small delay before switching tabs so the "📦 Payload detected" toast
+    // (emitted by payload-watcher just before) renders on the current tab.
+    // Without it, chrome.tabs.update(active) switches too fast for the user
+    // to notice the detect toast.
     await new Promise((r) => setTimeout(r, 500));
 
     const result = await new Promise((resolve, reject) => {
@@ -783,8 +789,9 @@ async function handleSwitchPayload(payload) {
       if (showToasts) {
         window.__RUNCTX__.showToast(`✅ Switched to ${target}`, "success");
       }
-      // Đánh dấu key đã xử lý (theo id, fallback hash content) để lần tick sau
-      // không bắt lại payload này — kể cả khi user đổi chat / switch qua lại.
+      // Mark the key as processed (by id, falling back to content hash) so the
+      // next tick does not re-catch this payload — even across chat changes or
+      // tab switches.
       let key;
       try {
         key = computePayloadKey(payload, parsed.id);
@@ -826,9 +833,9 @@ if (chrome?.storage?.onChanged) {
 // ============================================================
 // @MENTION — init + SPA lifecycle
 // ============================================================
-// Bind mention khi DOM ready KHONG du cho SPA (ChatGPT/DeepSeek... composer
-// bi REPLACE khi doi chat). MutationObserver watch body, debounce 200ms,
-// composer moi -> destroy + re-init.
+// Binding mention on DOM ready is NOT enough for SPAs (ChatGPT/DeepSeek...
+// replace the composer on chat change). MutationObserver watches body,
+// debounced 200ms; a new composer triggers destroy + re-init.
 
 (function initMention() {
   let mentionController = null;
@@ -877,7 +884,7 @@ if (chrome?.storage?.onChanged) {
       teardownMention();
       return;
     }
-    // Composer chua doi -> khong lam gi.
+    // Composer unchanged -> nothing to do.
     if (mentionController && boundComposer === composer) return;
 
     teardownMention();
@@ -895,8 +902,8 @@ if (chrome?.storage?.onChanged) {
     });
   }
 
-  // Cho mention/core.js doc user custom skill tu chrome.storage.local.
-  // Content script co permission "storage" -> goi truc tiep duoc.
+  // Let mention/core.js read user custom skills from chrome.storage.local.
+  // The content script has the "storage" permission -> can call directly.
   window.__RUNCTX__.getCustomSkills = async function () {
     try {
       const data = await chrome.storage.local.get(["customSkills"]);

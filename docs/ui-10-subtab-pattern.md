@@ -1,49 +1,49 @@
 # UI — Sub-tab Pattern
 
-> Khi nào cần sub-tab, khi nào không. Áp dụng cho tab có nhiều "mode" hiển thị khác nhau (Tab Project: Git/Tree/Search).
+> When to use sub-tabs, when not to. Applies to a tab with multiple display "modes" (Project tab: Git/Tree/Search).
 
 ---
 
-## 1. Phân biệt 3 tầng điều hướng
+## 1. Distinguishing the 3 navigation layers
 
-| Tầng | Component | Khi nào dùng | Ví dụ |
+| Layer | Component | When to use | Example |
 |---|---|---|---|
-| **Tab chính** | `.tabs` + `.tab-btn` | Điều hướng **view cấp cao**, thay đổi toàn bộ nội dung panel | Flow / Project / Terminal / Skills / Stats / Settings |
-| **Sub-tab** | `.proj-subtabs` + `.proj-subtab-btn` | Chia **mode trong 1 tab**, mỗi mode là 1 panel riêng | Git / Tree / Search (trong Tab Project) |
-| **Segmented** | `.proj-seg-control` / `.role-buttons` | Chọn **option nhỏ trong 1 panel**, không đổi panel | Depth L1/L2/L3/All; Staged/Unstaged; Dev/Reviewer |
+| **Main tab** | `.tabs` + `.tab-btn` | Navigate **high-level views**, changes the entire panel content | Flow / Project / Terminal / Skills / Stats / Settings |
+| **Sub-tab** | `.proj-subtabs` + `.proj-subtab-btn` | Split **modes within 1 tab**, each mode is a separate panel | Git / Tree / Search (in the Project tab) |
+| **Segmented** | `.proj-seg-control` / `.role-buttons` | Choose a **small option within 1 panel**, doesn't change the panel | Depth L1/L2/L3/All; Staged/Unstaged; Dev/Reviewer |
 
-**Quy tắc:**
-- Nếu đổi sub-tab → **toàn bộ panel nội dung thay đổi** → dùng sub-tab.
-- Nếu đổi segmented → **panel giữ nguyên, chỉ đổi filter/view nhỏ** → dùng segmented.
-- Nếu tab chỉ có 1 chế độ hiển thị → **không cần sub-tab**.
+**Rule:**
+- If changing the sub-tab → **the entire content panel changes** → use a sub-tab.
+- If changing the segmented → **the panel stays, only a small filter/view changes** → use segmented.
+- If the tab has only 1 display mode → **no sub-tab needed**.
 
 ---
 
-## 2. Cấu trúc visual
+## 2. Visual structure
 
-### 2.1 Tab chính (`.tabs`)
+### 2.1 Main tab (`.tabs`)
 
-- Container: `margin: var(--sp-3) var(--sp-4) 0`, padding 3px, nền `--bg-2`, border `--border`, radius `--r-md`.
+- Container: `margin: var(--sp-3) var(--sp-4) 0`, 3px padding, `--bg-2` background, `--border` border, `--r-md` radius.
 - Button: padding 6px 8px, `--fs-sm`, weight 500.
-- Active: nền `--bg-1`, text `--text`, shadow `--shadow-1`.
+- Active: `--bg-1` background, `--text` text, `--shadow-1` shadow.
 
 ### 2.2 Sub-tab (`.proj-subtabs`)
 
-**Khác biệt có chủ đích:**
+**Deliberate differences:**
 
-| Thuộc tính | Tab chính | Sub-tab |
+| Property | Main tab | Sub-tab |
 |---|---|---|
-| Radius container | `--r-md` (8px) | `--r-md` |
-| Radius button | `--r-sm` (6px) | `--r-sm` |
-| Font size button | `--fs-sm` (12px) | `--fs-xs` (11px) |
-| Padding button | 6px 8px | 5px 8px |
-| Gap container | 2px | 2px |
-| Padding container | 3px | 2px |
-| Margin ngoài | `var(--sp-3) var(--sp-4) 0` | 0 (nằm trong tab content) |
-| Weight active | (không set, 500) | 600 |
-| Gap giữa icon + text | — | 4px |
+| Container radius | `--r-md` (8px) | `--r-md` |
+| Button radius | `--r-sm` (6px) | `--r-sm` |
+| Button font size | `--fs-sm` (12px) | `--fs-xs` (11px) |
+| Button padding | 6px 8px | 5px 8px |
+| Container gap | 2px | 2px |
+| Container padding | 3px | 2px |
+| Outer margin | `var(--sp-3) var(--sp-4) 0` | 0 (inside the tab content) |
+| Active weight | (not set, 500) | 600 |
+| Gap between icon + text | — | 4px |
 
-→ Sub-tab **nhỏ hơn** tab chính 1 bậc để tạo phân cấp thị giác rõ ràng.
+→ Sub-tab is **1 step smaller** than the main tab to create a clear visual hierarchy.
 
 ### 2.3 CSS recipe
 
@@ -82,49 +82,49 @@
 }
 ```
 
-### 2.4 Panel tương ứng
+### 2.4 Corresponding panel
 
 ```css
 .proj-panel { display: none; flex-direction: column; gap: var(--sp-2); }
 .proj-panel.active { display: flex; flex-shrink: 0; }
 ```
 
-- Mỗi panel có `id="proj-panel-<name>"`.
-- Chỉ panel của sub-tab đang active có `.active`.
-- Panel **không scroll riêng** — scroll nằm ở viewer card bên dưới (nếu có).
+- Each panel has `id="proj-panel-<name>"`.
+- Only the panel of the active sub-tab has `.active`.
+- The panel **doesn't scroll independently** — scrolling lives in the viewer card below (if any).
 
 ---
 
-## 3. Khi nào KHÔNG cần sub-tab
+## 3. When a sub-tab is NOT needed
 
-- Tab chỉ có 1 chế độ (Tab Flow, Skills, Stats, Settings) → không cần.
-- Tab có 2-3 nút hành động độc lập (không phải mode) → dùng `.btn-group`.
-- Tab có option nhỏ (filter, sort, depth) → dùng `.proj-seg-control`.
+- The tab has only 1 mode (Flow, Skills, Stats, Settings tabs) → no sub-tab needed.
+- The tab has 2-3 independent action buttons (not modes) → use a `.btn-group`.
+- The tab has a small option (filter, sort, depth) → use `.proj-seg-control`.
 
-**Ví dụ:** Tab Terminal chỉ có **một** chế độ xem log → không có sub-tab. Các action (Clear/Copy/Auto-scroll) là `.term-actions` — row button, không phải mode.
+**Example:** The Terminal tab has only **one** log view mode → no sub-tabs. The actions (Clear/Copy/Auto-scroll) are `.term-actions` — a button row, not a mode.
 
 ---
 
 ## 4. State management
 
-- JS dùng **cùng pattern** như tab chính: event delegation trên container sub-tabs, toggle `.active` cho button + panel.
-- Xem `popup/project.js` để reference (`switchSubtab(name)`).
-- **Không** lưu state sub-tab vào storage — khi mở lại panel, mặc định sub-tab đầu tiên.
-- Khi đổi tab chính, sub-tab **giữ nguyên** state cũ (không reset) — tránh mất context user.
+- JS uses the **same pattern** as the main tabs: event delegation on the sub-tabs container, toggle `.active` for the button + panel.
+- See `popup/project.js` for reference (`switchSubtab(name)`).
+- **Don't** persist the sub-tab state to storage — when reopening the panel, default to the first sub-tab.
+- When changing the main tab, the sub-tab **keeps its old state** (doesn't reset) — avoid losing user context.
 
 ---
 
-## 5. Ràng buộc
+## 5. Constraints
 
-- Sub-tab **luôn nằm trong** `#tab-<name>` (không ra ngoài card chính).
-- Prefix class theo tab (`.proj-subtab-*`, không dùng `.subtab-*` global).
-- Không dùng emoji trong sub-tab label (giống tab chính).
-- Nếu sub-tab ≥5 cái → cân nhắc lại kiến trúc (nên tách thành tab chính).
+- A sub-tab **always sits inside** `#tab-<name>` (not outside the main card).
+- Prefix classes by tab (`.proj-subtab-*`, not a global `.subtab-*`).
+- Don't use emojis in sub-tab labels (like main tabs).
+- If sub-tabs ≥5 → reconsider the architecture (should split into main tabs).
 
 ---
 
-## 6. Reference thực tế
+## 6. Real-world reference
 
-- `popup/project.css` §"Sub-tabs / mode switcher" — pattern đầy đủ.
-- `popup/project.js` — logic `switchSubtab`, `switchGitView` (segmented trong Git).
-- `docs/ui-7-project.md` §3 — cấu trúc tab Project.
+- `popup/project.css` §"Sub-tabs / mode switcher" — the full pattern.
+- `popup/project.js` — `switchSubtab`, `switchGitView` logic (segmented inside Git).
+- `docs/ui-7-project.md` §3 — Project tab structure.

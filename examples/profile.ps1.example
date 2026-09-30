@@ -1,20 +1,20 @@
 # =========================
 # SONSERY FLOW - PowerShell profile example
 # =========================
-# Copy cac dong duoi day vao $PROFILE
+# Copy the lines below into $PROFILE
 #   - Windows PowerShell: $HOME\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1
 #   - PowerShell 7+:      $HOME\Documents\PowerShell\Microsoft.PowerShell_profile.ps1
 #
-# Thay C:\duong\dan\sonsery-flow bang path thuc te cua project.
+# Replace C:\path\to\sonsery-flow with the actual project path.
 
-# Cach 1: Function tro den wrapper trong project (khuyen dung)
-function watchctx      { & "C:\duong\dan\sonsery-flow\run.bat" @args }
-function watchctx-sync { & "C:\duong\dan\sonsery-flow\sync.bat" @args }
-function watchmobile   { & "C:\duong\dan\sonsery-flow\run-mobile.bat" @args }
+# Option 1: Function pointing to the project wrapper (recommended)
+function watchctx      { & "C:\path\to\sonsery-flow\run.bat" @args }
+function watchctx-sync { & "C:\path\to\sonsery-flow\sync.bat" @args }
+function watchmobile   { & "C:\path\to\sonsery-flow\run-mobile.bat" @args }
 
-# Cach 2: Goi truc tiep python (linh hoat hon)
-# function watchctx      { python "C:\duong\dan\sonsery-flow\watchctx.py" @args }
-# function watchctx-sync { python "C:\duong\dan\sonsery-flow\sync-prompts.py" @args }
+# Option 2: Call python directly (more flexible)
+# function watchctx      { python "C:\path\to\sonsery-flow\watchctx.py" @args }
+# function watchctx-sync { python "C:\path\to\sonsery-flow\sync-prompts.py" @args }
 
-# Cach 3: Chay truc tiep trong project (khong can alias)
+# Option 3: Run directly inside the project (no alias needed)
 #   .\run.bat / .\sync.bat / .\run-mobile.bat

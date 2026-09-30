@@ -16,9 +16,8 @@ from ..root import get_root as _get_root
 from ..root import resolve_tool_path as _resolve_tool_path
 from ._common import _root_kind, _run
 
-# Gioi han traversal cho tree: chi giu depth de tranh symlink loop / dir
-# long nhau vo han. Khong cap so entries/matches vi day la tool local, response
-# to bao nhieu cung duoc (frontend da render streaming).
+# Tree traversal depth limit to avoid symlink loops / infinitely nested dirs.
+# No entry/match cap since this is a local tool; the frontend streams results.
 MAX_TREE_DEPTH = 8
 
 
@@ -124,11 +123,11 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def handle_search(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Tim file theo ten (glob) hoac noi dung (grep).
+    """Find files by name (glob) or content (grep).
 
     params: {query: str, path?: str, mode?: "name"|"content"}
-    - mode="name"    -> tim file theo ten (glob, khong phan biet hoa/thuong)
-    - mode="content" -> grep noi dung bang rg (fallback grep)
+    - mode="name"    -> find files by name (glob, case-insensitive)
+    - mode="content" -> grep content using rg (fallback grep)
     """
     query = params.get("query")
     if not isinstance(query, str) or not query:
@@ -165,7 +164,7 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
             rel_path = path.relative_to(display_root)
             rel_path_str = rel_path.as_posix()
         except ValueError:
-            # Path nam ngoai display_root (vd: symlink) → dung absolute path lam key.
+            # Path outside display_root (e.g. symlink) -> use absolute path as key.
             rel_path = path
             rel_path_str = path.as_posix()
         parts = rel_path.parts
@@ -188,7 +187,7 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
     """Grep noi dung bang rg, fallback grep. Tra het match (tool local)."""
     target = rel if rel != "." else "."
 
-    # Thu rg truoc
+    # Try rg first
     result = _run(
         [
             "rg",
@@ -202,7 +201,7 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
     )
 
     if result.get("error") and "command not found" in str(result.get("error", "")):
-        # Fallback grep
+        # Fallback to grep
         result = _run(
             [
                 "grep",
@@ -216,7 +215,7 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
     if result.get("error"):
         return [{"query": query, "mode": "content", "success": False, "error": result["error"]}]
 
-    # rg/grep exit 1 = khong co match (khong phai loi)
+    # rg/grep exit 1 = no match (not an error)
     code = result["code"]
     lines = [line for line in result["output"].splitlines() if line.strip()]
 
@@ -232,7 +231,7 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
 
 
 def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Doc noi dung 1 file cho Bridge RPC (an toan, khong print console).
+    """Read a file's content for Bridge RPC (safe, no console output).
 
     params: {path: str, start?: int, end?: int}
     """

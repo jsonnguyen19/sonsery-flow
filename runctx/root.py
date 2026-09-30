@@ -1,17 +1,17 @@
-"""Project root resolution — shared giữa rpc.py và runctx.tools.
+"""Project root resolution — shared between rpc.py and runctx.tools.
 
-Lý do tồn tại: trước đây logic đọc watchctx.pwd + active-root bị copy
-2 chỗ (rpc.py cho path validation, runctx.tools cho tool execution).
-Nếu 2 bên lệch nhau → security hole (rpc validate theo root X nhưng
-tool đọc theo root Y).
+Why this exists: previously the logic reading watchctx.pwd + active-root was
+copied in two places (rpc.py for path validation, runctx.tools for tool
+execution). If the two drifted apart → security hole (rpc validates against
+root X but the tool reads against root Y).
 
-Module này là single source of truth cho:
-- Đường dẫn các state file (pwd, active-root).
-- Logic đọc + validate active root (phải nằm trong base root).
-- Root factory: get_root(kind) trả về root theo loại (project/package/base).
+This module is the single source of truth for:
+- Paths of the state files (pwd, active-root).
+- Logic to read + validate the active root (must live inside the base root).
+- Root factory: get_root(kind) returns the root for a kind (project/package/base).
 
-Caller KHÔNG nên tự đọc PWD_FILE / ACTIVE_ROOT_FILE và KHÔNG tự if/else theo
-root kind; luôn dùng get_root(kind) để đảm bảo consistent.
+Callers should NOT read PWD_FILE / ACTIVE_ROOT_FILE directly and should NOT
+if/else on root kind; always use get_root(kind) to keep things consistent.
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ from .constants import (
     STATE_DIR,
 )
 
-# Fallback khi watchctx chưa ghi PWD file (vd: chạy test, chạy lần đầu).
+# Fallback when watchctx has not yet written the PWD file (e.g. tests, first run).
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _read_root_file(path: Path) -> Path | None:
-    """Đọc 1 dòng absolute path từ file. Trả None nếu file thiếu/empty/invalid."""
+    """Read a single absolute-path line from a file. Returns None if missing/empty/invalid."""
     try:
         raw = path.read_text(encoding="utf-8").strip()
     except OSError:
@@ -47,31 +47,32 @@ def _read_root_file(path: Path) -> Path | None:
 
 
 def _resolve_base() -> Path:
-    """Root gốc = PWD của watchctx đang chạy (không tính active-root).
+    """Base root = the PWD of the running watchctx (ignoring active-root).
 
-    Internal resolver cho ROOT_BASE. Caller ngoài module LUÔN dùng
-    get_root(ROOT_BASE) — không import trực tiếp hàm này.
+    Internal resolver for ROOT_BASE. Callers outside this module ALWAYS use
+    get_root(ROOT_BASE) — do not import this function directly.
 
-    Fallback về PACKAGE_ROOT nếu watchctx.pwd chưa có / invalid.
-    Đây là root mà user thấy khi chọn ". (workspace)" trong Root Bar.
+    Falls back to PACKAGE_ROOT if watchctx.pwd is missing / invalid.
+    This is the root the user sees when choosing ". (workspace)" in the Root Bar.
     """
     pwd_root = _read_root_file(PWD_FILE)
     return pwd_root if pwd_root is not None else PACKAGE_ROOT
 
 
 def _resolve_project() -> Path:
-    """Project root hiện hành cho mọi thao tác file/git/tree/search.
+    """Current project root for all file/git/tree/search operations.
 
-    Internal resolver cho ROOT_PROJECT. Caller ngoài module LUÔN dùng
-    get_root(ROOT_PROJECT) — không import trực tiếp hàm này.
+    Internal resolver for ROOT_PROJECT. Callers outside this module ALWAYS use
+    get_root(ROOT_PROJECT) — do not import this function directly.
 
-    Ưu tiên:
-    1. active-root (user chọn từ Root Bar) — CHỈ nếu nằm trong base root.
-    2. base root (PWD của watchctx).
+    Priority:
+    1. active-root (chosen by the user via the Root Bar) — ONLY if it is inside the base root.
+    2. base root (the PWD of watchctx).
 
-    Việc check active-root phải nằm trong base root là defense-in-depth:
-    dù handle_git_root() đã validate trước khi ghi, nhưng nếu file bị sửa
-    tay hoặc base root đổi (watchctx restart ở chỗ khác) thì vẫn không escape.
+    The check that active-root is inside the base root is defense-in-depth:
+    even though handle_git_root() validates before writing, if the file is
+    edited by hand or the base root changes (watchctx restart elsewhere), we
+    still cannot escape.
     """
     base = _resolve_base()
     active = _read_root_file(ACTIVE_ROOT_FILE)
@@ -86,10 +87,10 @@ def _resolve_project() -> Path:
 
 
 def set_active_root(target: Path | None) -> None:
-    """Ghi active-root file. `None` = reset về base root (xoá file).
+    """Write the active-root file. `None` = reset to base root (delete the file).
 
-    Caller phải validate target nằm trong base root TRƯỚC khi gọi.
-    Hàm này không validate — chỉ ghi/xoá.
+    The caller must validate that target is inside the base root BEFORE calling.
+    This function does not validate — it only writes/deletes.
     """
     if target is None:
         ACTIVE_ROOT_FILE.unlink(missing_ok=True)
@@ -99,7 +100,7 @@ def set_active_root(target: Path | None) -> None:
 
 
 def clear_active_root() -> None:
-    """Xoá active-root file (dùng khi watchctx exit). Best-effort."""
+    """Delete the active-root file (used when watchctx exits). Best-effort."""
     try:
         ACTIVE_ROOT_FILE.unlink(missing_ok=True)
     except OSError:
@@ -107,25 +108,25 @@ def clear_active_root() -> None:
 
 
 def _resolve_package() -> Path:
-    """Root cua chinh package tool (noi chua runctx/, prompts/, ...).
+    """Root of the tool package itself (where runctx/, prompts/, ... live).
 
-    Internal resolver cho ROOT_PACKAGE. Caller ngoài module LUÔN dùng
-    get_root(ROOT_PACKAGE) — không import trực tiếp hàm này.
+    Internal resolver for ROOT_PACKAGE. Callers outside this module ALWAYS use
+    get_root(ROOT_PACKAGE) — do not import this function directly.
 
-    Khac project root: KHONG phu thuoc watchctx.pwd hay active-root.
-    Dung cho cac tai nguyen thuoc ve ban than tool (vd: prompts/ templates),
-    phai luon lay tu tool root du watchctx dang chay o pwd nao.
+    Differs from project root: does NOT depend on watchctx.pwd or active-root.
+    Used for resources that belong to the tool itself (e.g. prompts/ templates),
+    which must always come from the tool root regardless of where watchctx runs.
     """
     return PACKAGE_ROOT
 
 
 # ============ ROOT FACTORY ============
-# 3 loai root, moi loai 1 resolver. Them loai moi = them 1 dong o day, cac noi
-# dung (fs_read, rpc, ...) khong can sua if/else.
+# 3 root kinds, one resolver each. Adding a new kind = adding one line here; the
+# consumers (fs_read, rpc, ...) do not need to change any if/else.
 #
-# - project: pwd/active-root cua watchctx (mac dinh cho moi tool doc/ghi/git).
-# - package: tool root (prompts/ mention @@) — KHONG phu thuoc pwd.
-# - base:    pwd cua watchctx, bo qua active-root (dung cho Root Bar / git_root).
+# - project: watchctx pwd/active-root (default for any read/write/git tool).
+# - package: tool root (prompts/ mention @@) — does NOT depend on pwd.
+# - base:    watchctx pwd, ignoring active-root (used by Root Bar / git_root).
 _ROOT_RESOLVERS: dict[str, Callable[[], Path]] = {
     ROOT_PROJECT: _resolve_project,
     ROOT_PACKAGE: _resolve_package,
@@ -135,16 +136,17 @@ ROOT_KINDS = tuple(_ROOT_RESOLVERS)
 
 
 def normalize_root_kind(value: object) -> str:
-    """Chuan hoa param 'root' tu client → 'package' hoac 'project'.
+    """Normalize the client 'root' param → 'package' or 'project'.
 
-    Chi 'package' duoc chon tu client. Gia tri la (ke ca 'base') → 'project'
-    (backward-compat). 'base' la root noi bo, client khong duoc chon.
+    Only 'package' is selectable from the client. Any other value (including
+    'base') → 'project' (backward-compat). 'base' is internal-only; the client
+    cannot select it.
     """
     return ROOT_PACKAGE if value == ROOT_PACKAGE else ROOT_PROJECT
 
 
 def get_root(kind: str = ROOT_PROJECT) -> Path:
-    """Factory: tra ve root theo loai. Raise ValueError neu kind khong hop le."""
+    """Factory: return the root for a kind. Raises ValueError for an unknown kind."""
     resolver = _ROOT_RESOLVERS.get(kind)
     if resolver is None:
         raise ValueError(f"unknown root kind: {kind!r}")
@@ -152,20 +154,20 @@ def get_root(kind: str = ROOT_PROJECT) -> Path:
 
 
 def resolve_tool_path(value: str, root_kind: str = ROOT_PROJECT) -> Path:
-    """Resolve path cho tool file (stat/read/list/tree/search).
+    """Resolve a path for a file tool (stat/read/list/tree/search).
 
     root_kind:
-    - "project" (mac dinh): resolve theo project root (pwd/active-root).
-    - "package": resolve theo PACKAGE_ROOT (tool root), KHONG phu thuoc pwd.
-      Dung cho tai nguyen cua tool (vd: prompts/).
-    Gia tri la → coi nhu "project".
+    - "project" (default): resolve against the project root (pwd/active-root).
+    - "package": resolve against PACKAGE_ROOT (the tool root), NOT tied to pwd.
+      Used for tool resources (e.g. prompts/).
+    Any other value → treated as "project".
 
-    Ghep path vao root tuong ung → path relative trong root.
-    Absolute/'..' se bi caller (safe_path / _resolve_within_root) chan.
+    Joins the path to the matching root → path relative inside the root.
+    Absolute/'..' will be blocked by the caller (safe_path / _resolve_within_root).
 
-    Luu y ve error handling: ham nay CO THE raise OSError tu resolve() khi
-    path invalid hoac permission denied. Caller (handle_stat, handle_read_file,
-    handle_list, handle_search) da catch OSError/Exception va tra dict
-    {success: False, error: ...} cho client → khong can wrap them o day.
+    Note on error handling: this function CAN raise OSError from resolve() when
+    the path is invalid or permission is denied. Callers (handle_stat,
+    handle_read_file, handle_list, handle_search) already catch OSError/Exception
+    and return {success: False, error: ...} to the client → no wrapping needed here.
     """
     return get_root(normalize_root_kind(root_kind)) / value

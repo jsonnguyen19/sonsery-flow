@@ -2,13 +2,13 @@
 REM =========================
 REM SONSERY FLOW - cmd config example
 REM =========================
-REM Copy cac dong duoi day vao file .bat roi tro AutoRun cua cmd (qua registry)
-REM hoac chay truc tiep trong project.
-REM Thay C:\duong\dan\sonsery-flow bang path thuc te cua project.
+REM Copy the lines below into a .bat file, then point cmd AutoRun to it (via registry),
+REM or run directly inside the project.
+REM Replace C:\path\to\sonsery-flow with the actual project path.
 
-doskey watchctx=C:\duong\dan\sonsery-flow\run.bat $*
-doskey watchctx-sync=C:\duong\dan\sonsery-flow\sync.bat $*
-doskey watchmobile=C:\duong\dan\sonsery-flow\run-mobile.bat $*
+doskey watchctx=C:\path\to\sonsery-flow\run.bat $*
+doskey watchctx-sync=C:\path\to\sonsery-flow\sync.bat $*
+doskey watchmobile=C:\path\to\sonsery-flow\run-mobile.bat $*
 
-REM Cach khac: chay truc tiep trong project (khong can alias)
+REM Alternative: run directly inside the project (no alias needed)
 REM   run.bat / sync.bat / run-mobile.bat

@@ -1,110 +1,110 @@
-# Danh sách Web AI hỗ trợ (adapters)
+# List of supported Web AI (adapters)
 
-Tổng hợp từ `runctx-extension/adapters/`. Mỗi adapter tương ứng 1 web AI có thể paste prompt + bấm gửi tự động.
+Compiled from `runctx-extension/adapters/`. Each adapter corresponds to a Web AI that can paste a prompt + auto-click send.
 
-## Danh sách adapter
+## Adapter list
 
-| # | Adapter | Host / URL | Ghi chú |
+| # | Adapter | Host / URL | Notes |
 |---|---------|-----------|---------|
-| 1 | `chatgpt` | chatgpt.com | Ổn định, selector rõ |
-| 2 | `claude` | claude.ai | Contenteditable, cần click focus |
+| 1 | `chatgpt` | chatgpt.com | Stable, clear selectors |
+| 2 | `claude` | claude.ai | Contenteditable, needs click to focus |
 | 3 | `gemini` | gemini.google.com | Quill editor |
-| 4 | `aistudio` | aistudio.google.com | Angular, nhiều model free |
-| 5 | `deepseek` | chat.deepseek.com | Có collapse sidebar |
-| 6 | `qwen` | chat.qwen.ai | Có collapse sidebar |
+| 4 | `aistudio` | aistudio.google.com | Angular, many free models |
+| 5 | `deepseek` | chat.deepseek.com | Has collapse sidebar |
+| 6 | `qwen` | chat.qwen.ai | Has collapse sidebar |
 | 7 | `kimi` | kimi.ai / kimi.com | Lexical editor |
 | 8 | `zai` | chat.z.ai | GLM |
-| 9 | `duck` | duck.ai | Free, ẩn danh |
-| 10 | `arena` | arena.ai | So sánh model |
-| 11 | `huggingface` | huggingface.co | Nhiều model open |
-| 12 | `ptero` | ptero.pro | Selector theo id, khá chắc |
-| 13 | `fallback` | mọi host khác | Chỉ dùng khi không match |
+| 9 | `duck` | duck.ai | Free, anonymous |
+| 10 | `arena` | arena.ai | Model comparison |
+| 11 | `huggingface` | huggingface.co | Many open models |
+| 12 | `ptero` | ptero.pro | Selectors by id, quite solid |
+| 13 | `fallback` | any other host | Only used when nothing matches |
 
-## Xếp hạng ưu tiên theo nhu cầu
+## Priority ranking by need
 
-### 1. Code hằng ngày (general coding, script, bug nhỏ)
-1. **ChatGPT** — ổn định nhất, context tốt, ít lỗi format.
-2. **Claude** — code sạch, reasoning tốt, hay dùng cho refactor.
-3. **DeepSeek** — mạnh code, miễn phí, tốc độ tốt.
-4. **Qwen** — backup ổn khi hết quota.
-5. **Gemini** — backup, đôi khi chậm.
+### 1. Daily coding (general coding, scripts, small bugs)
+1. **ChatGPT** — most stable, good context, few formatting errors.
+2. **Claude** — clean code, good reasoning, often used for refactoring.
+3. **DeepSeek** — strong at code, free, good speed.
+4. **Qwen** — decent backup when out of quota.
+5. **Gemini** — backup, sometimes slow.
 
-### 2. Code frontend (React/Vue/CSS/UI)
-1. **Claude** — viết component, style, refactor JSX rất tốt.
-2. **ChatGPT** — mạnh UI copy, giải thích layout.
-3. **Gemini** — tốt khi cần vision (ảnh design → code).
+### 2. Frontend code (React/Vue/CSS/UI)
+1. **Claude** — great at writing components, styles, refactoring JSX.
+2. **ChatGPT** — strong UI copy, explaining layouts.
+3. **Gemini** — good when vision is needed (design image → code).
 4. **Qwen** — backup.
-5. **Kimi** — backup khi cần context dài.
+5. **Kimi** — backup when long context is needed.
 
-### 3. Code backend (API, DB, system, logic nặng)
-1. **DeepSeek** — mạnh thuật toán, backend logic, giá rẻ.
-2. **ChatGPT** — ổn định đa ngôn ngữ.
-3. **Claude** — tốt cho refactor kiến trúc lớn.
+### 3. Backend code (API, DB, system, heavy logic)
+1. **DeepSeek** — strong at algorithms, backend logic, cheap.
+2. **ChatGPT** — stable across languages.
+3. **Claude** — good for large architecture refactors.
 4. **Qwen** — backup.
-5. **Z.ai (GLM)** — backup, đôi khi reasoning ngon.
+5. **Z.ai (GLM)** — backup, sometimes good reasoning.
 
-### 4. Review code / audit
-1. **Claude** — review kỹ, bắt bug tinh tế, comment rõ.
-2. **ChatGPT** — review nhanh, tổng quát.
-3. **DeepSeek** — review logic, edge case.
-4. **Gemini** — review tổng thể, đôi khi hời hợt.
-5. **Kimi** — review file dài.
+### 4. Code review / audit
+1. **Claude** — thorough review, catches subtle bugs, clear comments.
+2. **ChatGPT** — fast review, general.
+3. **DeepSeek** — logic review, edge cases.
+4. **Gemini** — overall review, sometimes shallow.
+5. **Kimi** — long file review.
 
-### 5. Debug / tìm nguyên nhân lỗi
-1. **DeepSeek** — suy luận logic tốt.
-2. **ChatGPT** — debug nhanh, gợi ý log.
-3. **Claude** — đọc stack trace kỹ.
+### 5. Debug / root cause
+1. **DeepSeek** — good logical reasoning.
+2. **ChatGPT** — fast debug, suggests logs.
+3. **Claude** — reads stack traces carefully.
 4. **Qwen** — backup.
 5. **Z.ai** — backup.
 
-### 6. Hỏi đáp nhanh / tra cứu (không cần code nặng)
-1. **Duck.ai** — nhanh, ẩn danh, free.
-2. **ChatGPT** — chuẩn.
-3. **Gemini** — tốt khi cần search.
-4. **Kimi** — tốt khi cần đọc link dài.
-5. **Arena** — khi muốn so 2 model cùng lúc.
+### 6. Quick Q&A / lookup (no heavy code)
+1. **Duck.ai** — fast, anonymous, free.
+2. **ChatGPT** — standard.
+3. **Gemini** — good when search is needed.
+4. **Kimi** — good at reading long links.
+5. **Arena** — when comparing 2 models at once.
 
-### 7. So sánh model / test prompt
-1. **Arena** — chuyên so sánh side-by-side.
-2. **AI Studio** — nhiều model Google free.
-3. **HuggingFace** — model open source.
+### 7. Model comparison / prompt testing
+1. **Arena** — side-by-side comparison specialist.
+2. **AI Studio** — many free Google models.
+3. **HuggingFace** — open-source models.
 4. **ChatGPT** — baseline.
 5. **Claude** — baseline.
 
-### 8. Context siêu dài (file lớn, repo nhiều)
-1. **Kimi** — context dài, đọc link tốt.
-2. **Gemini** — context lớn (1M+).
-3. **Claude** — context lớn, chất lượng cao.
-4. **Qwen** — khá ổn.
-5. **DeepSeek** — trung bình.
+### 8. Extra-long context (large files, many repos)
+1. **Kimi** — long context, good at reading links.
+2. **Gemini** — large context (1M+).
+3. **Claude** — large context, high quality.
+4. **Qwen** — fairly good.
+5. **DeepSeek** — average.
 
-### 9. Free / tiết kiệm quota
-1. **Duck.ai** — free, ẩn danh.
-2. **DeepSeek** — rẻ, mạnh code.
-3. **Qwen** — free tier tốt.
+### 9. Free / save quota
+1. **Duck.ai** — free, anonymous.
+2. **DeepSeek** — cheap, strong at code.
+3. **Qwen** — good free tier.
 4. **Z.ai** — free tier.
-5. **AI Studio** — free tier Google.
+5. **AI Studio** — Google free tier.
 
-### 10. Khi web chính bị lỗi / adapter fail
-Thứ tự fallback đề xuất:
+### 10. When the main site is broken / adapter fails
+Suggested fallback order:
 `ChatGPT → Claude → DeepSeek → Qwen → Gemini → Kimi → Z.ai → Duck → HuggingFace → Ptero → Arena → AI Studio`
 
-## Bảng tóm tắt nhanh
+## Quick summary table
 
-| Nhu cầu | Ưu tiên 1 | Ưu tiên 2 | Ưu tiên 3 |
-|---------|-----------|-----------|-----------|
-| Code hằng ngày | ChatGPT | Claude | DeepSeek |
+| Need | Priority 1 | Priority 2 | Priority 3 |
+|------|------------|------------|------------|
+| Daily coding | ChatGPT | Claude | DeepSeek |
 | Frontend | Claude | ChatGPT | Gemini |
 | Backend | DeepSeek | ChatGPT | Claude |
-| Review code | Claude | ChatGPT | DeepSeek |
+| Code review | Claude | ChatGPT | DeepSeek |
 | Debug | DeepSeek | ChatGPT | Claude |
-| Hỏi nhanh | Duck.ai | ChatGPT | Gemini |
-| So sánh model | Arena | AI Studio | HuggingFace |
-| Context dài | Kimi | Gemini | Claude |
-| Tiết kiệm quota | Duck.ai | DeepSeek | Qwen |
+| Quick Q&A | Duck.ai | ChatGPT | Gemini |
+| Model comparison | Arena | AI Studio | HuggingFace |
+| Long context | Kimi | Gemini | Claude |
+| Save quota | Duck.ai | DeepSeek | Qwen |
 
-## Lưu ý
-- `fallback` chỉ chạy khi không host nào match — không chủ động chọn.
-- `deepseek` và `qwen` có `collapseSidebar` — dùng khi muốn gọn UI.
-- `claude` cần click focus contenteditable trước khi paste (đã xử lý trong `index.js`).
-- Các adapter không có `collapseSidebar` sẽ trả `false` — không lỗi.
+## Notes
+- `fallback` only runs when no host matches — never selected actively.
+- `deepseek` and `qwen` have `collapseSidebar` — use when you want a compact UI.
+- `claude` needs a focus click on contenteditable before pasting (already handled in `index.js`).
+- Adapters without `collapseSidebar` return `false` — no error.

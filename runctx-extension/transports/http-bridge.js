@@ -68,11 +68,11 @@ window.__RUNCTX__.HttpBridgeTransport = {
   },
 
   /**
-   * Goi Bridge RPC: hoi backend truc tiep, nhan ket qua ngay.
-   * Tra { ok, status, data } hoac { error } neu transport loi.
+   * Call a Bridge RPC: ask the backend directly and get the result.
+   * Returns { ok, status, data } or { error } on transport failure.
    *
-   * @param {string} tool  - vd "git", "stat", "list", "tree", "search", "grep"
-   * @param {object} params - tham so tool (relative path, query, action...)
+   * @param {string} tool  - e.g. "git", "stat", "list", "tree", "search", "grep"
+   * @param {object} params - tool params (relative path, query, action...)
    */
   async callRpc(tool, params = {}) {
     const logger = window.__RUNCTX__.Logger;

@@ -1,19 +1,19 @@
 # Result Sound
 
-Thả file âm thanh thông báo "result received" vào thư mục này.
+Drop the "result received" notification sound file into this folder.
 
-## Quy ước
-- Tên file bắt buộc: `ding.wav`
-- Định dạng: `.wav`
-- Độ dài gợi ý: 0.3s – 1s
-- Kích thước gợi ý: < 500KB
+## Convention
+- Required filename: `ding.wav`
+- Format: `.wav`
+- Suggested length: 0.3s – 1s
+- Suggested size: < 500KB
 
-## Đổi âm thanh
-Chỉ cần thay file `ding.wav` bằng file khác CÙNG TÊN. Không cần sửa code.
+## Changing the sound
+Just replace the `ding.wav` file with another one with the SAME NAME. No code change needed.
 
-> Lưu ý: code trỏ cứng vào `assets/sounds/ding.wav` (xem `utils/sound.js`).
-> Nếu muốn dùng định dạng khác (mp3/ogg), phải sửa `RESULT_SOUND_PATH` trong `utils/sound.js`
-> và cập nhật `web_accessible_resources` trong `manifest.json` cho khớp.
+> Note: the code hard-codes `assets/sounds/ding.wav` (see `utils/sound.js`).
+> If you want to use another format (mp3/ogg), you must edit `RESULT_SOUND_PATH` in `utils/sound.js`
+> and update `web_accessible_resources` in `manifest.json` to match.
 
-## Sau khi thêm/xóa file
-- Reload extension tại `chrome://extensions` (nút Reload) để manifest cập nhật web_accessible_resources.
+## After adding/removing files
+- Reload the extension at `chrome://extensions` (Reload button) so the manifest updates web_accessible_resources.

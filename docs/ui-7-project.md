@@ -1,43 +1,43 @@
-# UI — Tab Project
+# UI — Project tab
 
-> Tab tính năng, thêm trong Sprint 1 (Bridge RPC). Là UI consume
-> Bridge RPC để đọc dữ liệu project (git, file tree, search).
-> Tài liệu này mô tả **diện mạo + hành vi** của tab.
+> Feature tab, added in Sprint 1 (Bridge RPC). It is the UI that consumes
+> Bridge RPC to read project data (git, file tree, search).
+> This doc describes the **appearance + behavior** of the tab.
 >
-> ✅ **Trạng thái thực tế (2026-09-17, v0.7.0):** tab đã hoàn thiện vượt
-> skeleton gốc. Có:
-> - Sub-navigation Git / Tree / Search (`.proj-subtabs`, `.proj-panel`).
-> - **Visual viewer** thay cho JSON thô: Git status parse staged/unstaged/
->   untracked + branch badge; Diff viewer có tô màu add/del/hunk + line number;
->   File tree collapsible + depth control (L1/L2/L3/All); Search 2 mode
+> ✅ **Actual status (2026-09-17, v0.7.0):** the tab is more complete than the
+> original skeleton. It has:
+> - Git / Tree / Search sub-navigation (`.proj-subtabs`, `.proj-panel`).
+> - A **visual viewer** instead of raw JSON: Git status parses staged/unstaged/
+>   untracked + branch badge; Diff viewer with add/del/hunk coloring + line numbers;
+>   File tree collapsible + depth control (L1/L2/L3/All); Search 2 modes
 >   (Name / Grep).
-> - **History stack** (back/forward) giữa các view.
-> - **Raw toggle** (`{ }`) để xem JSON gốc khi cần debug.
-> - Copy output, Refresh view, click file → xem nội dung (dùng RPC `read`).
+> - A **history stack** (back/forward) between views.
+> - A **Raw toggle** (`{ }`) to view raw JSON when debugging.
+> - Copy output, Refresh view, click a file → view content (via the RPC `read`).
 >
-> Mục 1–8 dưới đây mô tả trạng thái hiện tại (đã cập nhật lại).
-> Mục 9 giữ lại làm roadmap cho các tính năng **chưa** làm (diff preview,
-> structured output mở rộng, @mention wiring — xem `features-todo.md`).
+> Sections 1–8 below describe the current status (already updated).
+> Section 9 is kept as a roadmap for features **not yet done** (diff preview,
+> extended structured output, @mention wiring — see `features-todo.md`).
 
 ---
 
-## 1. Mục đích
+## 1. Purpose
 
-Cho user xem nhanh trạng thái project ngay trong side panel, không cần
-switch về code editor:
+Let users quickly view project state right in the side panel, without
+switching back to a code editor:
 
 - Git status / log.
-- Cây file (tree) + thông tin 1 file (stat).
-- Tìm kiếm theo tên hoặc nội dung.
+- File tree (tree) + info on 1 file (stat).
+- Search by name or content.
 
-Tất cả đi qua **Bridge RPC** (`RpcClient`), không dùng clipboard, không đụng
-luồng automation.
+All via the **Bridge RPC** (`RpcClient`), no clipboard, doesn't touch the
+automation flow.
 
 ---
 
-## 2. Vị trí trong panel
+## 2. Position in the panel
 
-Tab Project nằm giữa **Flow** và **Skills**:
+The Project tab sits between **Flow** and **Skills**:
 
 ```
 ┌──────────────────────────────────────────────────┐
@@ -47,18 +47,18 @@ Tab Project nằm giữa **Flow** và **Skills**:
 ```
 
 - `data-tab="project"`, content `#tab-project`.
-- Active state giống các tab khác (accent-soft + text sáng).
-- Không có badge / dot riêng.
+- Active state like other tabs (accent-soft + brighter text).
+- No separate badge / dot.
 
 ---
 
-## 3. Cấu trúc thị giác hiện tại (top → bottom)
+## 3. Current visual structure (top → bottom)
 
 ```
 ┌────────────────────────────────────────┐
 │ [ 🌿 Git ][ 📁 Tree ][ 🔍 Search ]     │  ← sub-tabs (.proj-subtabs)
 ├────────────────────────────────────────┤
-│ (panel theo sub-tab đang chọn)         │
+│ (panel per selected sub-tab)           │
 │                                        │
 │ Git panel:                             │
 │   [ Status ][ Diff ][ Log ][ Branch ]  │
@@ -73,79 +73,79 @@ Tab Project nằm giữa **Flow** và **Skills**:
 │ Viewer card (.proj-viewer-card)        │
 │  [← →] Title                 [↻ ⎘ { }] │  ← history + tools
 │ ┌────────────────────────────────────┐ │
-│ │ #projVisualView — nội dung có cấu  │ │
-│ │ trúc (git status/diff/tree/search/ │ │
-│ │ file content)                      │ │
+│ │ #projVisualView — structured       │ │
+│ │ content (git status/diff/tree/     │ │
+│ │ search/file content)               │ │
 │ │                                    │ │
-│ │ #projOutput — JSON raw (ẩn mặc định│ │
-│ │ khi bấm nút { } mới hiện)          │ │
+│ │ #projOutput — raw JSON (hidden by  │ │
+│ │ default, shown when clicking { }   │ │
 │ └────────────────────────────────────┘ │
 └────────────────────────────────────────┘
 ```
 
-> Viewer **không còn dump JSON thô**. `#projOutput` chỉ là fallback/debug,
-> hiện khi user chủ động bấm nút `{ }` trên header viewer. Mọi nút đều render
-> HTML có cấu trúc vào `#projVisualView`.
+> The viewer **no longer dumps raw JSON**. `#projOutput` is only a fallback/debug,
+> shown when the user actively clicks the `{ }` button in the viewer header. Every button renders
+> structured HTML into `#projVisualView`.
 
 ---
 
-## 4. Chi tiết từng khối (hiện có)
+## 4. Details of each block (current)
 
 ### 4.1 Git
 
 - Section header: `GIT` (uppercase, `--fs-xs`, `--text-mute`).
-- Grid 2 cột, gap `--sp-2`:
+- 2-column grid, gap `--sp-2`:
   - `#projGitStatusBtn` — text `Status`.
   - `#projGitLogBtn` — text `Log`.
-- Cả hai là **button secondary** (`--bg-2`, `--border`, text `--text`, `--fs-sm`/500).
+- Both are **secondary buttons** (`--bg-2`, `--border`, `--text` text, `--fs-sm`/500).
 - Hover: `--bg-3`, border `--border-strong`.
-- **Lưu ý:** `Status`/`Log` chỉ là demo end-to-end cho Bridge RPC, không phải
-  tính năng. Xem 9.1 để biết Git panel thật cần gì.
+- **Note:** `Status`/`Log` are just an end-to-end demo for Bridge RPC, not a
+  feature. See 9.1 for what a real Git panel needs.
 
 ### 4.2 Files
 
 - Section header: `FILES`.
-- Row flex: `#projPathInput` (flex 1) + `#projTreeBtn` (inline, padding 6px 12px).
-  - `#projPathInput`: `type="text"`, placeholder `path (default .)`, value mặc định `.`.
+- Flex row: `#projPathInput` (flex 1) + `#projTreeBtn` (inline, padding 6px 12px).
+  - `#projPathInput`: `type="text"`, placeholder `path (default .)`, default value `.`.
   - `#projTreeBtn`: text `Tree`.
-- Dưới đó: `#projStatBtn` — button secondary full width, text `Stat this path`.
-- Path rỗng → JS fallback về `.`.
-- **Lưu ý:** `Tree` hiện chỉ dump JSON tree dạng text, **không click được**.
-  Xem 9.2 để biết file tree viewer thật cần gì.
+- Below: `#projStatBtn` — secondary button full width, text `Stat this path`.
+- Empty path → JS falls back to `.`.
+- **Note:** `Tree` currently just dumps the JSON tree as text, **not clickable**.
+  See 9.2 for what a real file tree viewer needs.
 
 ### 4.3 Search
 
 - Section header: `SEARCH`.
-- Row flex: `#projSearchInput` (flex 1) + `#projSearchBtn` (inline).
+- Flex row: `#projSearchInput` (flex 1) + `#projSearchBtn` (inline).
   - `#projSearchInput`: `type="text"`, placeholder `query`.
   - `#projSearchBtn`: text `Search`.
-- Query rỗng → JS hiện `Search: enter a query first.` vào output, không gọi RPC.
-- Search hiện dùng `mode="content"` (grep nội dung). Mode `name` chưa có nút riêng.
-- **Lưu ý:** đây là grep thô, không phải quick file search kiểu fuzzy.
-  Xem 9.3 để biết quick search thật cần gì.
+- Empty query → JS shows `Search: enter a query first.` in the output, no RPC call.
+- Search currently uses `mode="content"` (content grep). Mode `name` has no separate button.
+- **Note:** this is a raw grep, not a fuzzy quick file search.
+  See 9.3 for what a real quick search needs.
 
 ### 4.4 Output
 
-- `#projOutput`: khối `.proj-output`.
+- `#projOutput`: block `.proj-output`.
   - Font: `ui-monospace, SFMono-Regular, Menlo, monospace`, `--fs-xs`.
-  - Nền `--bg-2`, border `--border`, radius `--r-md`, padding `--sp-2`.
+  - `--bg-2` background, `--border` border, `--r-md` radius, padding `--sp-2`.
   - `max-height: 240px`, `overflow: auto`.
   - `white-space: pre-wrap`, `word-break: break-word`.
-- Trạng thái ban đầu: `No output yet.`
-- Trong lúc gọi: hiện `<label>...` (vd `git status...`).
-- Kết quả: JSON pretty (`JSON.stringify(res, null, 2)`).
-- Lỗi: `<label> error: <message>`.
-- **Lưu ý:** dump JSON thô chỉ để debug. Tính năng thật phải render có cấu trúc
-  (xem 9.4).
+- Initial state: `No output yet.`
+- During a call: show `<label>...` (e.g. `git status...`).
+- Result: pretty JSON (`JSON.stringify(res, null, 2)`).
+- Error: `<label> error: <message>`.
+- **Note:** raw JSON dump is only for debugging. Real features must render structured
+  (see 9.4).
 
 ---
 
-## 5. Hành vi (skeleton hiện tại)
+## 5. Behavior (current skeleton)
 
-### 5.1 Luồng gọi
+### 5.1 Call flow
 
-Mọi nút gọi qua `window.__RUNCTX__.RpcClient`, KHÔNG gọi
-`chrome.runtime.sendMessage` hay `/rpc` trực tiếp:
+Every button calls via `window.__RUNCTX__.RpcClient`, NOT
+`chrome.runtime.sendMessage` or `/rpc` directly:
 
 ```
 UI (project.js)
@@ -156,15 +156,15 @@ UI (project.js)
           → backend dispatcher → tool
 ```
 
-### 5.2 Mapping nút → RPC
+### 5.2 Button → RPC mapping
 
-| Nút | Gọi |
+| Button | Call |
 |---|---|
 | Status | `RpcClient.gitStatus()` |
 | Diff (staged file) | `RpcClient.gitDiff(path, { staged: true })` → `git diff --cached -- <path>` |
 | Diff (unstaged file) | `RpcClient.gitDiff(path, { staged: false })` → `git diff -- <path>` |
 | Tick (unstaged/untracked) | `RpcClient.gitStage(path)` → `git add -- <path>` |
-| Tick (staged, bỏ tick) | `RpcClient.gitUnstage(path)` → `git restore --staged -- <path>` |
+| Tick (staged, untick) | `RpcClient.gitUnstage(path)` → `git restore --staged -- <path>` |
 | Discard `↺` | `RpcClient.gitDiscard(path)` → `git restore -- <path>` (untracked: `git clean -f -- <path>`) |
 | Log | `RpcClient.gitLog(20)` |
 | Commit detail (click commit) | `RpcClient.gitShow(ref)` → `git show --stat --patch --format=fuller <ref>` |
@@ -172,182 +172,181 @@ UI (project.js)
 | Stat this path | `RpcClient.stat(path)` |
 | Search | `RpcClient.search(query, { path, mode: "content" })` |
 
-### 5.3 Xử lý lỗi
+### 5.3 Error handling
 
-- Lỗi transport (bridge unavailable) → `RpcClient` trả `{ ok:false, status:0, error }`.
-- UI vẫn render JSON của response, không crash.
-- Path traversal / tool bị cấm → backend trả 400/403, UI hiện JSON lỗi.
+- Transport error (bridge unavailable) → `RpcClient` returns `{ ok:false, status:0, error }`.
+- UI still renders the response JSON, no crash.
+- Path traversal / forbidden tool → backend returns 400/403, UI shows the error JSON.
 
 ---
 
 ### 4.5 Root Bar (v0.8.0)
 
-Cho user chọn repo/workspace đang thao tác khi watchctx khởi động ở
-workspace cha (chứa nhiều repo con).
+Lets the user pick the repo/workspace they're working on when watchctx starts in a
+parent workspace (containing multiple sub-repos).
 
 - Layout: `ROOT` label + `#projRootSelect` (select, flex 1) + `#projRootRefreshBtn`
   (icon `↻`, 24×24).
 - Option format:
-  - `● . (workspace)` — base root, nếu không phải git repo.
-  - `● . (repo)` — nếu chính base root là git repo (hiển thị `🌿`).
-  - `🌿 <name>` — folder con là git repo.
-  - `📁 <name> (not a repo)` — folder con không phải git.
-- Đổi select → gọi RPC `git_root { path }` → backend ghi `.state/watchctx.active-root`
-  → `_get_project_root()` ưu tiên active-root (nếu nằm trong base) → mọi RPC
-  git/tree/search/read sau đó scope theo root mới.
-- Nút `↻` → gọi RPC `roots` → re-scan 1 cấp con trong base root.
-- Khi git command fail, UI phân loại thành 2 empty-state thân thiện thay vì
-  hiện lỗi thô `⚠️ git command failed`:
-  - **Not a repo** (error hoặc stderr chứa `not a git repository`) →
-    "No Git repository here" + hint chọn repo con từ Root Bar.
-  - **Generic failure** (backend chỉ trả `git command failed` mà không có
-    stderr cụ thể, hoặc lỗi rỗng) → "Git is unavailable here" + hint git chưa
-    cài / thư mục không phải repo.
-  - Lỗi có message cụ thể khác → hiện error như cũ.
-  - Logic nằm trong `isNotARepoError()` (nhận cả `error` lẫn `item.output`),
-    `showNotARepoState()`, `showGitUnavailableState()` và `showGitError()`
-    trong `popup/project.js`. Mọi git view (status/diff/log/branch/stash/
-    commit/stash-show) đều đi qua `showGitError(u.error, u.item?.output)`.
-- Server là source of truth: response `roots` trả `current` (path relative của
-  active root) → UI sync `state.activeRoot` theo `current`, không tự track.
+  - `● . (workspace)` — base root, if not a git repo.
+  - `● . (repo)` — if the base root itself is a git repo (shows `🌿`).
+  - `🌿 <name>` — a sub-folder that is a git repo.
+  - `📁 <name> (not a repo)` — a sub-folder that is not git.
+- Changing the select → calls RPC `git_root { path }` → backend writes `.state/watchctx.active-root`
+  → `_get_project_root()` prioritizes active-root (if inside base) → all subsequent
+  git/tree/search/read RPCs scope to the new root.
+- `↻` button → calls RPC `roots` → re-scan 1 sub-level inside the base root.
+- When a git command fails, the UI categorizes into 2 friendly empty-states instead of
+  showing a raw `⚠️ git command failed` error:
+  - **Not a repo** (error or stderr containing `not a git repository`) →
+    "No Git repository here" + hint to pick a sub-repo from the Root Bar.
+  - **Generic failure** (backend only returns `git command failed` with no specific
+    stderr, or an empty error) → "Git is unavailable here" + hint that git isn't
+    installed / the folder isn't a repo.
+  - Other specific error messages → show the error as before.
+  - Logic in `isNotARepoError()` (accepts both `error` and `item.output`),
+    `showNotARepoState()`, `showGitUnavailableState()` and `showGitError()`
+    in `popup/project.js`. All git views (status/diff/log/branch/stash/
+    commit/stash-show) go through `showGitError(u.error, u.item?.output)`.
+- The server is the source of truth: the `roots` response returns `current` (relative path of the
+  active root) → the UI syncs `state.activeRoot` to `current`, doesn't track on its own.
 
-**RPC mới:**
+**New RPC:**
 
-| Tool | Params | Trả về |
+| Tool | Params | Returns |
 |---|---|---|
 | `roots` | `{}` | `[{success, base, current, roots: [{path, name, kind, is_git, branch}]}]` |
 | `git_root` | `{path: str}` | `[{path, success, root, is_git?, branch?}]` |
 
-`git_root` validate `path` theo **base root** (không phải active root) — vì path
-được chọn TRƯỚC khi active-root set. Các tool khác validate theo active root.
+`git_root` validates `path` against the **base root** (not the active root) — because the path
+is chosen BEFORE the active-root is set. Other tools validate against the active root.
 
-## 6. Ràng buộc giữ nguyên
+## 6. Preserved constraints
 
-- **Không đụng legacy result flow**: `GET /result`, `POST /result/consume`,
-  payload-watcher, result-watcher — tab Project không liên quan.
-- **Không gọi sendMessage/rpc trực tiếp** từ UI — chỉ qua `RpcClient`.
-- **Tool ghi git có kiểm soát**: tab Project được phép `git_write` (action
-  `stage` / `unstage` / `discard`) — whitelist riêng trong `RPC_TOOLS`,
-  KHÔNG mở `shell`/`replace`/`write`. Mọi path vẫn qua `_resolve_within_root`
-  (relative, không `..`, không escape symlink, không excluded dir).
+- **Don't touch the legacy result flow**: `GET /result`, `POST /result/consume`,
+  payload-watcher, result-watcher — the Project tab is unrelated.
+- **Don't call sendMessage/rpc directly** from the UI — only via `RpcClient`.
+- **Git write tools are controlled**: the Project tab is allowed `git_write` (actions
+  `stage` / `unstage` / `discard`) — a separate whitelist in `RPC_TOOLS`,
+  does NOT open `shell`/`replace`/`write`. All paths still go through `_resolve_within_root`
+  (relative, no `..`, no symlink escape, no excluded dirs).
 - **Diff semantics**: staged = `git diff --cached` (HEAD↔index),
-  unstaged = `git diff` (index↔working tree). Không dùng `git diff HEAD` gộp
-  chung nữa — để khớp hành vi VSCode (sửa 1→3, add, sửa 5: staged hiện 1→3,
-  unstaged hiện 3→5).
-- Script load order trong `popup.html`:
+  unstaged = `git diff` (index↔working tree). Don't use `git diff HEAD` merged
+  anymore — to match VSCode behavior (edit 1→3, add, edit 5: staged shows 1→3,
+  unstaged shows 3→5).
+- Script load order in `popup.html`:
   `logger → http-bridge → rpc-client → project → tabs → ... → popup.js`.
-  `popup.js` gọi `setupProjectTab()` (có guard `if`).
+  `popup.js` calls `setupProjectTab()` (with an `if` guard).
 
 ---
 
-## 7. Files liên quan
+## 7. Related files
 
-| File | Vai trò |
+| File | Role |
 |---|---|
-| `popup.html` | Markup tab + UI |
+| `popup.html` | Tab markup + UI |
 | `popup/project.js` | Handlers + render |
-| `popup/tabs.js` | Đăng ký `#tab-project` |
-| `popup.js` | Gọi `setupProjectTab()` |
+| `popup/tabs.js` | Register `#tab-project` |
+| `popup.js` | Calls `setupProjectTab()` |
 | `popup/common.css` | `.proj-output` + `input[type="text"]` |
 | `services/rpc-client.js` | `RpcClient` wrappers (git + git_write) |
 | `transports/http-bridge.js` | `callRpc()` |
-| `background.js` | Nhánh `RUNCTX_BRIDGE_RPC` |
+| `background.js` | Branch `RUNCTX_BRIDGE_RPC` |
 | `runctx/readonly.py` | `handle_git` (staged param) + `handle_git_write` + `handle_roots` + `handle_git_root` |
 | `runctx/dispatcher.py` | `_dispatch_git` + `_dispatch_git_write` + `_dispatch_roots` + `_dispatch_git_root` |
-| `runctx/constants.py` | `RPC_TOOLS` (thêm `git_write`, `roots`, `git_root`) |
-| `runctx/rpc.py` | `_get_project_root` (ưu tiên active-root), `_resolve_within_root` (nhận `base_root`) |
-| `runctx/watcher.py` | Xoá `watchctx.active-root` khi exit |
+| `runctx/constants.py` | `RPC_TOOLS` (adds `git_write`, `roots`, `git_root`) |
+| `runctx/rpc.py` | `_get_project_root` (prioritizes active-root), `_resolve_within_root` (accepts `base_root`) |
+| `runctx/watcher.py` | Deletes `watchctx.active-root` on exit |
 
 ---
 
-## 8. Tổng kết: cái gì ĐÃ là tính năng
+## 8. Summary: what IS a feature
 
-Cập nhật theo code thực tế `popup/project.js` (v0.7.0):
+Updated per actual code `popup/project.js` (v0.7.0):
 
-| Thứ | Trạng thái | Ghi chú |
+| Item | Status | Notes |
 |---|---|---|
-| Sub-tabs Git / Tree / Search | ✅ Tính năng | `.proj-subtabs` + `.proj-panel` |
-| Git `Status` | ✅ Tính năng | 3 group collapsible (Staged / Changes / Untracked), branch badge + ahead/behind, mỗi file: tick stage/unstage, Diff, View, Discard |
-| Git `Diff` | ✅ Tính năng | Viewer tô màu add/del/hunk, line number, group theo file + collapse. Staged dùng `--cached`, unstaged dùng worktree diff |
-| Git stage/unstage | ✅ Tính năng | Tick checkbox → `git add` / `git restore --staged` (tool `git_write`) |
-| Git discard | ✅ Tính năng | Nút `↺` + confirm → `git restore` (untracked: `git clean -f`) |
-| Git `Log` | ✅ Tính năng | Render danh sách commit, click → xem chi tiết (message + stat + diff) |
-| Git `Branch` | ✅ Tính năng | Danh sách branch |
-| Tree | ✅ Tính năng | Collapsible, depth L1/L2/L3/All, expand-all, click file → xem nội dung |
-| Search | ✅ Tính năng | 2 mode Name (glob) / Grep (content), click kết quả → mở file |
-| History back/forward | ✅ Tính năng | `historyStack` + `forwardStack` |
-| Raw toggle `{ }` | ✅ Tính năng | Chuyển giữa visual view và JSON gốc để debug |
-| Copy output | ✅ Tính năng | Nút `⎘` trên viewer |
-| File content viewer | ✅ Tính năng | Dùng RPC `read` (đã expose trong `rpc-client.js` + `runctx/readonly.py`) |
+| Git / Tree / Search sub-tabs | ✅ Feature | `.proj-subtabs` + `.proj-panel` |
+| Git `Status` | ✅ Feature | 3 collapsible groups (Staged / Changes / Untracked), branch badge + ahead/behind, per file: stage/unstage tick, Diff, View, Discard |
+| Git `Diff` | ✅ Feature | Viewer with add/del/hunk coloring, line numbers, grouping per file + collapse. Staged uses `--cached`, unstaged uses worktree diff |
+| Git stage/unstage | ✅ Feature | Checkbox tick → `git add` / `git restore --staged` (tool `git_write`) |
+| Git discard | ✅ Feature | `↺` button + confirm → `git restore` (untracked: `git clean -f`) |
+| Git `Log` | ✅ Feature | Renders a commit list, click → view detail (message + stat + diff) |
+| Git `Branch` | ✅ Feature | Branch list |
+| Tree | ✅ Feature | Collapsible, depth L1/L2/L3/All, expand-all, click file → view content |
+| Search | ✅ Feature | 2 modes Name (glob) / Grep (content), click result → open file |
+| History back/forward | ✅ Feature | `historyStack` + `forwardStack` |
+| Raw toggle `{ }` | ✅ Feature | Switch between visual view and raw JSON for debugging |
+| Copy output | ✅ Feature | `⎘` button in the viewer |
+| File content viewer | ✅ Feature | Uses the RPC `read` (already exposed in `rpc-client.js` + `runctx/readonly.py`) |
 
-Các tính năng **chưa làm** (xem mục 9): diff preview trước khi apply, terminal output viewer trong Project, @mention adapter từng site.
+Features **not yet done** (see section 9): diff preview before applying, terminal output viewer in Project, @mention adapter per site.
 
 ---
 
-## 9. TÍNH NĂNG CÒN LẠI (roadmap)
+## 9. REMAINING FEATURES (roadmap)
 
-> Cập nhật 2026-09-17: nhiều mục cũ (Git panel, file tree, quick search,
-> structured output, file content viewer) **đã xong** trong v0.7.0 — xem §8.
-> Dưới đây chỉ còn những thứ thực sự chưa làm.
+> Updated 2026-09-17: many old items (Git panel, file tree, quick search,
+> structured output, file content viewer) **are done** in v0.7.0 — see §8.
+> Below are only what's genuinely not done.
 
-### 9.1 Diff preview trước khi apply (#8 trong features-todo)
+### 9.1 Diff preview before applying (#8 in features-todo)
 
-**Hiện tại:** payload `replace`/`write` chạy thẳng qua `dispatcher.process_payload`
-→ file bị ghi ngay, user không thấy diff trước.
+**Currently:** `replace`/`write` payloads run directly through `dispatcher.process_payload`
+→ the file is written immediately, the user doesn't see the diff beforehand.
 
-**Cần làm:**
-- Thêm flag `dryRun: true` cho dispatcher: tính diff trong memory, **không ghi file**.
-- UI hiện diff (tái dùng diff renderer đã có trong `project.js`).
-- Nút `Apply` / `Reject`.
-- Backend giữ `_pending_payloads` trong `state.py` (song song `latest_result`,
-  không phá luồng clipboard cũ).
+**To do:**
+- Add a `dryRun: true` flag for the dispatcher: compute the diff in memory, **don't write the file**.
+- UI shows the diff (reuse the diff renderer already in `project.js`).
+- `Apply` / `Reject` buttons.
+- Backend keeps `_pending_payloads` in `state.py` (parallel to `latest_result`,
+  doesn't break the old clipboard flow).
 
-**Vì sao:** An toàn, tránh AI phá code. Là selling point tin cậy theo
+**Why:** Safety, prevents the AI from destroying code. A trust selling point per
 `pricing-strategy.md`.
-**Lưu ý:** Đụng luồng payload — thiết kế cẩn thận, không phá `result-watcher`.
+**Note:** Touches the payload flow — design carefully, don't break `result-watcher`.
 
-### 9.2 @mention adapter cho từng AI web (#3 trong features-todo)
+### 9.2 @mention adapter for each web AI (#3 in features-todo)
 
-**Hiện tại:** `mention/core.js` (27KB) đã xong — có `formatFileForInsert`,
-`mapLangFromExt`, `pickFence`, RPC bridge, test vitest. Adapter cho từng site
-mới chỉ có `_mention-template.js` (khung), **chưa wire** cho ChatGPT / Claude /
+**Currently:** `mention/core.js` (27KB) is done — has `formatFileForInsert`,
+`mapLangFromExt`, `pickFence`, RPC bridge, vitest tests. Adapters per site
+only have `_mention-template.js` (skeleton), **not wired** for ChatGPT / Claude /
 Gemini / DeepSeek.
 
-**Cần làm:**
-- Mỗi adapter expose `getChatInput()`, `getCaretRect()`, `insertText()` theo DOM
-  của site đó.
-- Đăng ký adapter vào `mention/core.js` qua `init()`.
-- Xử lý gõ `@` → trigger popup, filter, click → chèn đúng vị trí caret.
+**To do:**
+- Each adapter exposes `getChatInput()`, `getCaretRect()`, `insertText()` per that site's DOM.
+- Register the adapter with `mention/core.js` via `init()`.
+- Handle typing `@` → trigger popup, filter, click → insert at the correct caret position.
 
-**Vì sao:** Đây là phần khó nhất nhưng cũng là tính năng "wow" để quay demo / launch.
-**Trạng thái core:** đã sẵn sàng, chỉ còn adapter site-specific.
+**Why:** This is the hardest part but also the "wow" feature for demo / launch.
+**Core status:** ready, only site-specific adapters left.
 
-### 9.3 Terminal output viewer trong Project (#13 trong features-todo)
+### 9.3 Terminal output viewer in Project (#13 in features-todo)
 
-**Lưu ý:** Tab Terminal riêng đã có (`ui-terminal-logs.md`). Mục này nếu làm
-thì là **nhúng output shell gần nhất vào Project tab** — tiện khi đang xem file.
-Ưu tiên thấp vì tab Terminal đã cover nhu cầu chính.
+**Note:** A separate Terminal tab exists (`ui-terminal-logs.md`). If this is done, it's
+**embedding the most recent shell output into the Project tab** — convenient while viewing files.
+Low priority because the Terminal tab already covers the main need.
 
 ---
 
-## 10. Thứ tự ưu tiên đề xuất (còn lại)
+## 10. Suggested priority order (remaining)
 
-| Ưu tiên | Tính năng | Lý do |
+| Priority | Feature | Reason |
 |---|---|---|
-| P0 | License key gate | **Chặn doanh thu** — pricing có, code chưa |
-| P1 | 9.2 @mention adapter | Tính năng launch, core đã xong |
-| P2 | 9.1 Diff preview | Selling point tin cậy, có thể để v2.0 (Major Upgrade $29) |
-| P3 | 9.3 Terminal viewer trong Project | Nice-to-have, tab Terminal đã có |
+| P0 | License key gate | **Revenue blocker** — pricing exists, code doesn't |
+| P1 | 9.2 @mention adapter | Launch feature, core done |
+| P2 | 9.1 Diff preview | Trust selling point, may defer to v2.0 (Major Upgrade $29) |
+| P3 | 9.3 Terminal viewer in Project | Nice-to-have, Terminal tab already exists |
 
 ---
 
-## 11. Việc đã xong (để tham chiếu)
+## 11. Done work (for reference)
 
-- Bridge RPC: 10 tool (`shell, read, replace, write, git, stat, list, tree, search, grep`).
-- Git panel (status/diff/log/branch) — render có cấu trúc.
+- Bridge RPC: 10 tools (`shell, read, replace, write, git, stat, list, tree, search, grep`).
+- Git panel (status/diff/log/branch) — structured rendering.
 - File tree viewer (collapsible, depth, expand-all) + file content viewer (RPC `read`).
-- Quick search 2 mode (Name glob / Grep content).
-- Structured output cho mọi loại kết quả; JSON raw chỉ là debug toggle.
+- Quick search 2 modes (Name glob / Grep content).
+- Structured output for every result type; raw JSON is only a debug toggle.
 - History back/forward, copy output.
-- Tab Terminal (log viewer + ring buffer + poll).
+- Terminal tab (log viewer + ring buffer + poll).
 - Mention core (format, lang map, fence, RPC bridge, test).

@@ -1,13 +1,13 @@
-"""Cầu nối extension <-> phone: message routing + state.
+"""Bridge extension <-> phone: message routing + state.
 
-Server giữ 1 ext connection (WS /ext) và N phone connections (WS /ws).
-Relay chịu trách nhiệm:
-- forward message từ ext -> mọi phone (snapshot, status, tab_changed, ...)
-- route send_prompt từ phone -> ext, kèm early-reject khi ext offline
-- theo dõi bridge state (connected / pinnedTabId / tabTitle / tabUrl / processing)
-- cache snapshot gần nhất để replay cho phone mới reconnect (README §4.1, §5.4)
+The server holds one extension connection (WS /ext) and N phone connections (WS /ws).
+The relay is responsible for:
+- forwarding messages from extension -> every phone (snapshot, status, tab_changed, ...)
+- routing send_prompt from phone -> extension, with early-reject when the extension is offline
+- tracking bridge state (connected / pinnedTabId / tabTitle / tabUrl / processing)
+- caching the latest snapshot to replay for a newly reconnected phone (README §4.1, §5.4)
 
-Không tự đọc/ghi DOM — chỉ nhận message đã chuẩn hoá từ server.
+Does not read/write the DOM — only receives normalized messages from the server.
 """
 
 from __future__ import annotations
@@ -29,11 +29,11 @@ class BridgeState:
     pinned_tab_id: int | None = None
     tab_title: str = ""
     tab_url: str = ""
-    # Processing = extension đang chuyển payload cho terminal (mirror từ sticky
-    # toast 'runctx-progress'). KHÁC với DeepSeek busy — không chặn input mobile.
+    # Processing = the extension is handing a payload to the terminal (mirrored from the
+    # sticky toast 'runctx-progress'). DIFFERENT from DeepSeek busy — does not block mobile input.
     processing: bool = False
     processing_message: str = ""
-    # Automation on/off — mirror từ chrome.storage.local.enabled của extension.
+    # Automation on/off — mirrored from the extension's chrome.storage.local.enabled.
     automation: bool = False
 
     def to_bridge_status(self) -> dict[str, Any]:
@@ -53,10 +53,10 @@ class BridgeState:
 
 @dataclass
 class PhoneConn:
-    """Handle mỏng cho 1 phone WS.
+    """Thin handle for one phone WS.
 
-    `send` là callable async nhận dict -> serialise JSON -> gửi.
-    `id` để log; `alive` set False khi close.
+    `send` is an async callable taking a dict -> serialize to JSON -> send.
+    `id` is for logging; `alive` is set to False on close.
     """
 
     id: str
@@ -66,18 +66,18 @@ class PhoneConn:
 
 @dataclass
 class Relay:
-    """Trung tâm routing.
+    """Routing hub.
 
-    Không dùng lock toàn cục: mọi thao tác chạy trên event loop của asyncio
-    và không await giữa các bước đọc/ghi state (tránh interleave).
+    No global lock: every operation runs on the asyncio event loop and never awaits
+    between reading/writing state (avoiding interleaving).
     """
 
     phones: dict[str, PhoneConn] = field(default_factory=dict)
     ext_send: Any | None = None  # Callable[[dict], Awaitable[None]]
     ext_alive: bool = False
     state: BridgeState = field(default_factory=BridgeState)
-    last_snapshot: dict[str, Any] | None = None  # payload `data` của ext_snapshot
-    last_full_history: dict[str, Any] | None = None  # payload `data` của ext_full_history
+    last_snapshot: dict[str, Any] | None = None  # `data` payload of ext_snapshot
+    last_full_history: dict[str, Any] | None = None  # `data` payload of ext_full_history
 
     # ------------------------------------------------------------------
     # Phone lifecycle
@@ -91,10 +91,10 @@ class Relay:
             log.info("phone disconnected id=%s (total=%d)", conn_id, len(self.phones))
 
     async def broadcast_phone(self, msg: dict[str, Any]) -> None:
-        """Gửi song song tới mọi phone với timeout per-send.
+        """Send in parallel to every phone with a per-send timeout.
 
-        Phone mạng yếu (wifi chập chờn) không được phép block các phone khác.
-        Timeout 2s; send nào lỗi/timeout -> đánh dấu dead và dọn sau.
+        A weak-network phone (flaky wifi) must not block the other phones.
+        Timeout 2s; any send that errors/times out -> mark dead and clean up later.
         """
         if not self.phones:
             return
@@ -139,8 +139,8 @@ class Relay:
         log.info("extension connected")
 
     def clear_ext(self, send: Any | None = None) -> None:
-        # Nếu truyền `send`, chỉ clear khi đó vẫn là kết nối ext hiện tại
-        # (tránh handler của kết nối cũ xoá nhầm kết nối mới khi ext reconnect).
+        # If `send` is provided, only clear when it is still the current ext connection
+        # (prevents the old connection's handler from clearing the new one on ext reconnect).
         if send is not None and self.ext_send is not send:
             return
         if not self.ext_alive and not self.state.connected:
@@ -148,7 +148,7 @@ class Relay:
         self.ext_send = None
         self.ext_alive = False
         self.state.connected = False
-        # Reset processing để phone không bị kẹt ở trạng thái "đang xử lý".
+        # Reset processing so a phone does not get stuck in a "processing" state.
         self.state.processing = False
         self.state.processing_message = ""
         log.info("extension disconnected")
@@ -168,7 +168,7 @@ class Relay:
     # Phone -> Server handling
     # ------------------------------------------------------------------
     async def handle_phone_message(self, conn: PhoneConn, raw: str) -> None:
-        """Parse + dispatch 1 message từ phone. Không raise ra ngoài."""
+        """Parse + dispatch one message from a phone. Never raises outward."""
         try:
             msg = json.loads(raw)
         except json.JSONDecodeError:
@@ -191,14 +191,14 @@ class Relay:
             return
 
         if mtype == "toggle_automation":
-            # Phone yêu cầu bật/tắt automation. Server forward tới ext;
-            # ext sẽ set storage + broadcast ext_automation_changed cho mọi phone.
+            # Phone requests toggling automation. Server forwards to ext;
+            # ext will set storage + broadcast ext_automation_changed to every phone.
             await self.send_ext({"type": "ext_set_automation"})
             return
 
         if mtype == "request_more_history":
-            # Phone cuộn lên đỉnh -> xin load thêm message cũ.
-            # Forward tới ext; ext scroll ngầm chat DeepSeek + scrape batch cũ.
+            # Phone scrolled to the top -> requests loading older messages.
+            # Forward to ext; ext scrolls the DeepSeek chat in the background + scrapes an older batch.
             data = msg.get("data", {}) or {}
             batch_size = data.get("batchSize", 10)
             oldest_key = data.get("oldestKey")
@@ -211,7 +211,7 @@ class Relay:
             return
 
         if mtype == "request_snapshot":
-            # Replay snapshot cache nếu có; đồng thời nhờ ext refresh.
+            # Replay the cached snapshot if available; also ask ext to refresh.
             if self.last_snapshot is not None:
                 await self.send_phone(conn, {"type": "chat_snapshot", "data": self.last_snapshot})
             await self.send_ext({"type": "ext_request_snapshot"})
@@ -248,7 +248,7 @@ class Relay:
             )
             return
 
-        # Giới hạn độ dài prompt (README §6.3) — chặn ở server, không chỉ UI.
+        # Prompt length limit (README §6.3) — enforced server-side, not just UI.
         if len(text) > config.PROMPT_MAX_CHARS:
             await self.send_phone(
                 conn,
@@ -270,8 +270,8 @@ class Relay:
             )
             return
 
-        # KHÔNG chặn khi processing — input mobile luôn dùng được (đại ca chốt).
-        # Processing chỉ là indicator, không phải lock.
+        # Do NOT block when processing — mobile input must always work (per spec).
+        # Processing is only an indicator, not a lock.
 
         sent = await self.send_ext(
             {"type": "ext_send_prompt", "data": {"id": prompt_id, "text": text}}
@@ -289,11 +289,11 @@ class Relay:
     # Extension -> Phone handling
     # ------------------------------------------------------------------
     async def handle_ext_message(self, raw: str) -> str:
-        """Xử lý 1 message từ ext.
+        """Handle one message from the extension.
 
-        Trả về `type` của message (đã parse) hoặc chuỗi rỗng nếu malformed.
-        Caller (ws_ext_handler) dùng giá trị này để cập nhật heartbeat:
-        BẤT KỲ message nào từ ext đều coi là "còn sống" (README §4.2).
+        Returns the parsed `type` of the message, or an empty string if malformed.
+        The caller (ws_ext_handler) uses this value to update the heartbeat:
+        ANY message from the extension counts as "still alive" (README §4.2).
         """
         try:
             msg = json.loads(raw)
@@ -312,13 +312,13 @@ class Relay:
             data = msg.get("data") or {}
             if not isinstance(data, dict):
                 return mtype
-            # Giới hạn N message gần nhất (README §4.2) — chốt chặn phía server.
+            # Limit to the last N messages (README §4.2) — server-side guard.
             msgs = data.get("messages")
             if isinstance(msgs, list) and len(msgs) > config.SNAPSHOT_MAX_MESSAGES:
                 data = {**data, "messages": msgs[-config.SNAPSHOT_MAX_MESSAGES :], "hasMore": True}
-            # Cache + forward — phone mới reconnect nhận bản này.
+            # Cache + forward — a newly reconnected phone gets this version.
             self.last_snapshot = data
-            # Cập nhật tab info nếu có.
+            # Update tab info if present.
             if "tabTitle" in data:
                 self.state.tab_title = data.get("tabTitle") or ""
             if "tabUrl" in data:
@@ -333,7 +333,7 @@ class Relay:
             self.state.processing_message = data.get("processingMessage") or ""
             self.state.automation = bool(data.get("automation", False))
             self.state.connected = True
-            # Push trạng thái tổng hợp cho phone.
+            # Push the aggregate state to phones.
             await self.broadcast_phone(
                 {"type": "bridge_status", "data": self.state.to_bridge_status()}
             )
@@ -362,8 +362,8 @@ class Relay:
 
         if mtype == "ext_session_changed":
             data = msg.get("data") or {}
-            # Session mới -> xoá cache full history + snapshot cũ để phone không
-            # hiện chat cũ. Chỉ forward, không cache.
+            # New session -> clear the cached full history + old snapshot so the phone
+            # does not show the old chat. Forward only, no cache.
             self.last_full_history = None
             self.last_snapshot = None
             await self.broadcast_phone(
@@ -373,14 +373,14 @@ class Relay:
 
         if mtype == "ext_full_history":
             data = msg.get("data") or {}
-            # Cache + forward — phone mới reconnect nhận lại.
+            # Cache + forward — a newly reconnected phone gets this.
             self.last_full_history = data
             await self.broadcast_phone({"type": "full_history", "data": data})
             return mtype
 
         if mtype == "ext_history_batch":
             data = msg.get("data") or {}
-            # Forward batch message cũ cho mọi phone (thường chỉ 1 phone active).
+            # Forward the batch of older messages to every phone (usually only one phone active).
             await self.broadcast_phone(
                 {
                     "type": "history_batch",
@@ -436,7 +436,7 @@ class Relay:
         return mtype
 
     # ------------------------------------------------------------------
-    # Replay cho phone mới kết nối (README §4.1 reconnect handshake)
+    # Replay for a newly connected phone (README §4.1 reconnect handshake)
     # ------------------------------------------------------------------
     async def replay_to(self, conn: PhoneConn) -> None:
         await self.send_phone(

@@ -2,17 +2,17 @@
 // POPUP ENTRY POINT
 // ============================================================
 //
-// Toan bo logic da duoc tach sang cac file trong popup/:
-//   - popup/prompts.js   (auto-gen tu prompts/*.txt qua sync-prompts.py)
+// All logic has been split into files under popup/:
+//   - popup/prompts.js   (auto-generated from prompts/*.txt via sync-prompts.py)
 //   - popup/tokens.js    (token tracking)
 //   - popup/settings.js  (env settings)
 //   - popup/helpers.js   (getActiveTab, toastInTab, runInTab, injectContext, ...)
 //   - popup/skills.js    (renderSkills)
 //   - popup/roles.js     (renderRoleStatus, setTabRole)
 //   - popup/tabs.js      (setupTabs, render, renderBadge, renderPinBtn, ...)
-//   - popup/actions.js   (tat ca action handlers)
+//   - popup/actions.js   (all action handlers)
 //
-// File nay chi con init: setup listeners + intervals + initial render.
+// This file only does init: setup listeners + intervals + initial render.
 
 // ============================================================
 // INIT
@@ -21,7 +21,7 @@
 // Setup tabs.
 setupTabs();
 
-// Init theme (system/dark/light) — đăng ký listener OS khi mode=system
+// Init theme (system/dark/light) — register the OS listener when mode=system
 if (window.__RUNCTX_POPUP__?.initTheme) {
   window.__RUNCTX_POPUP__.initTheme();
 }
@@ -97,7 +97,7 @@ setTimeout(() => {
 // Render initial state
 render();
 
-// Initial skills render (neu tab skills la default - hiem khi, nhung an toan)
+// Initial skills render (if the skills tab is default - rare, but safe)
 window.__RUNCTX_POPUP__?.renderSkills?.();
 
 // Refresh stats/history periodically
@@ -112,9 +112,9 @@ setInterval(async () => {
   }
 }, 5000);
 
-// Also refresh when popup opens
+// Also refresh when the popup opens
 setInterval(render, 1000);
 
 // Init Stats analytics sub-tab (event binding). Safe to call early:
-// DOM da parse xong khi popup.js chay (script cuoi body).
+// the DOM is already parsed when popup.js runs (script at the end of body).
 window.__RUNCTX_POPUP__?.initStatsAnalytics?.();

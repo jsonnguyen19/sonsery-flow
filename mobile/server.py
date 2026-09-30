@@ -1,12 +1,12 @@
 """Sonsery Flow — Mobile Remote server.
 
 Entrypoint: HTTP static + WebSocket relay (phone /ws, extension /ext).
-Đọc README §3, §4, §5, §6, §10 để biết spec đầy đủ.
+See README §3, §4, §5, §6, §10 for the full spec.
 
-Chạy:
+Run:
     python3 mobile/server.py
 
-In ra console: URL phone (kèm token) + QR ASCII + ext-token.
+Prints to console: phone URL (with token) + ASCII QR + ext-token.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-# Cho phép chạy như script: python3 mobile/server.py
+# Allow running as a script: python3 mobile/server.py
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from mobile import config  # type: ignore
@@ -51,7 +51,7 @@ log = logging.getLogger("mobile.server")
 # Helpers
 # ======================================================================
 def lan_ip() -> str:
-    """Cố gắng lấy IP LAN của máy (không cần internet thật)."""
+    """Try to get the machine's LAN IP (does not need real internet)."""
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(0.2)
@@ -67,12 +67,12 @@ def lan_ip() -> str:
 
 
 def qr_ascii(url: str) -> str:
-    """QR ASCII gọn (nửa block) nếu lib `qrcode` có sẵn, ngược lại trả chuỗi rỗng.
+    """Compact ASCII QR (half-block) if the `qrcode` lib is available, else empty string.
 
-    Dùng ký tự nửa khối (▀ ▄ █ space) để gộp 2 hàng QR thành 1 dòng text,
-    nhờ vậy QR nhỏ bằng một nửa so với cách in 2 ký tự mỗi cell.
+    Uses half-block characters (▀ ▄ █ space) to merge 2 QR rows into 1 text line,
+    making the QR half as tall as the naive 2-char-per-cell version.
 
-    Không bắt buộc cài — chỉ là tiện ích console.
+    Optional — console convenience only.
     """
     try:
         import qrcode  # type: ignore
@@ -83,12 +83,12 @@ def qr_ascii(url: str) -> str:
     qr.make(fit=True)
     matrix = qr.get_matrix()
 
-    # Gộp 2 hàng thành 1 dòng: mỗi cặp (top, bottom) -> 1 ký tự.
-    # top/bottom là ô đen? -> block tương ứng.
-    #   █ : cả 2 đen
-    #   ▀ : chỉ top đen
-    #   ▄ : chỉ bottom đen
-    #   ' ': cả 2 trắng
+    # Merge 2 rows into 1 line: each (top, bottom) pair -> one char.
+    # top/bottom are dark? -> matching block.
+    #   █ : both dark
+    #   ▀ : top only dark
+    #   ▄ : bottom only dark
+    #   ' ': both light
     chars = {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}
     rows = len(matrix)
     buf: list[str] = []
@@ -100,7 +100,7 @@ def qr_ascii(url: str) -> str:
 
 
 def print_banner(phone_token: str, ext_token: str, ip: str, port: int) -> None:
-    # Nếu có PUBLIC_URL (tunnel), ưu tiên URL đó cho banner + QR.
+    # If PUBLIC_URL (tunnel) is set, prefer that URL for the banner + QR.
     if config.PUBLIC_URL:
         url = f"{config.PUBLIC_URL}/?token={phone_token}"
     else:
@@ -112,7 +112,7 @@ def print_banner(phone_token: str, ext_token: str, ip: str, port: int) -> None:
         "=" * 60,
         f"  Mobile:  {url}",
         f"  Ext-token: {ext_token}",
-        "            (copy vào chrome.storage.local key 'mobile_ext_token')",
+        "            (copy into chrome.storage.local key 'mobile_ext_token')",
         "  Waiting for extension...",
         "=" * 60,
     ]
@@ -121,7 +121,7 @@ def print_banner(phone_token: str, ext_token: str, ip: str, port: int) -> None:
     if qr:
         print(qr)
     else:
-        print("  (Muốn hiện QR: python3 -m pip install qrcode)")
+        print("  (For QR: python3 -m pip install qrcode)")
     print()
 
 
@@ -131,13 +131,13 @@ def guess_content_type(path: str) -> str:
 
 
 # ======================================================================
-# HTTP response builder (static + health) — dùng trong process_request
-# của WebSocket server để phục vụ HTTP trên CÙNG port.
+# HTTP response builder (static + health) — used inside process_request
+# of the WebSocket server to serve HTTP on the SAME port.
 # ======================================================================
 def _read_static(rel_path: str) -> bytes | None:
-    """Đọc file trong STATIC_DIR; chặn path traversal."""
+    """Read a file under STATIC_DIR; block path traversal."""
     base = os.path.realpath(config.STATIC_DIR)
-    # Normalize + chặn ../
+    # Normalize + block ../
     candidate = os.path.realpath(os.path.join(base, rel_path.lstrip("/")))
     if not candidate.startswith(base + os.sep) and candidate != base:
         return None
@@ -150,16 +150,16 @@ def _read_static(rel_path: str) -> bytes | None:
 
 
 def _check_origin(origin: str | None, host_header: str, phone_token: str) -> bool:
-    """Kiểm tra Origin cho kênh phone theo README §6.2.
+    """Check Origin for the phone channel per README §6.2.
 
-    Chấp nhận:
-    - Origin khớp host hiện tại (http://<lan-ip>:8899)
-    - Origin là http://127.0.0.1:8899 hoặc http://localhost:8899 (test desktop)
-    - Origin khớp config.PUBLIC_URL (khi chạy sau tunnel/reverse proxy)
-    - Origin nằm trong config.ALLOWED_ORIGINS (env MOBILE_ALLOWED_ORIGINS)
+    Accepts:
+    - Origin matching the current host (http://<lan-ip>:8899)
+    - Origin http://127.0.0.1:8899 or http://localhost:8899 (desktop testing)
+    - Origin matching config.PUBLIC_URL (when behind tunnel/reverse proxy)
+    - Origin present in config.ALLOWED_ORIGINS (env MOBILE_ALLOWED_ORIGINS)
 
-    Thiếu Origin -> từ chối + log warning (browser WS luôn gửi Origin; nếu
-    thấy log này thường xuyên, xem lại client — README §6.2).
+    Missing Origin -> reject + log warning (browser WS always sends Origin;
+    frequent warnings mean the client is wrong — README §6.2).
     """
     if not origin:
         log.warning("WS request without Origin header — rejecting (host=%r)", host_header)
@@ -173,7 +173,7 @@ def _check_origin(origin: str | None, host_header: str, phone_token: str) -> boo
     netloc = parsed.netloc
     if netloc in (host_header, f"127.0.0.1:{config.PORT}", f"localhost:{config.PORT}"):
         return True
-    # So khớp cả origin đầy đủ (scheme://netloc) với PUBLIC_URL và ALLOWED_ORIGINS.
+    # Compare the full origin (scheme://netloc) against PUBLIC_URL and ALLOWED_ORIGINS.
     origin_norm = f"{parsed.scheme}://{parsed.netloc}".lower()
     if config.PUBLIC_URL and origin_norm == config.PUBLIC_URL.lower():
         return True
@@ -186,7 +186,7 @@ def parse_qs_token(path_query: str) -> dict[str, str]:
 
 
 def _http_response(status: HTTPStatus, body: bytes, ctype: str, cache: str = "no-store") -> Any:
-    """Tạo Response của websockets cho request HTTP thường."""
+    """Build a websockets Response for a plain HTTP request."""
     from websockets.datastructures import Headers
     from websockets.http11 import Response
 
@@ -199,15 +199,15 @@ def _http_response(status: HTTPStatus, body: bytes, ctype: str, cache: str = "no
 
 
 def _html_error_page(title: str, message: str, status: HTTPStatus) -> Any:
-    """Trang HTML đơn giản cho lỗi ở index.html (UX tốt hơn text/plain).
+    """Simple HTML page for index.html errors (better UX than text/plain).
 
-    Tự chứa — không load asset ngoài, không token, an toàn khi user bị
-    rate-limit hoặc sai token.
+    Self-contained — no external assets, no token; safe when the user is
+    rate-limited or has a bad token.
     """
     safe_title = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     safe_msg = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{safe_title}</title>
 <style>
@@ -225,7 +225,7 @@ def _html_error_page(title: str, message: str, status: HTTPStatus) -> Any:
 
 
 def _file_version(rel: str) -> str:
-    """Hash ngắn của file static để cache-busting (?v=...)."""
+    """Short hash of a static file for cache-busting (?v=...)."""
     import hashlib
 
     data = _read_static(rel)
@@ -235,23 +235,23 @@ def _file_version(rel: str) -> str:
 
 
 def _inject_asset_versions(html: bytes) -> bytes:
-    """Chèn ?v=<hash> vào <link href> và <script src> trong index.html.
+    """Inject ?v=<hash> into <link href> and <script src> tags in index.html.
 
-    Mục đích: mỗi khi file CSS/JS đổi, browser tự fetch bản mới thay vì dùng
-    cache cũ (đại ca không cần hard-refresh).
+    Purpose: whenever a CSS/JS file changes, the browser fetches the new version
+    instead of using an old cache (no manual hard-refresh needed).
     """
     text = html.decode("utf-8", errors="replace")
     for asset in ("style.css", "app.js", "utils.js", "tokens.css"):
         v = _file_version(asset)
-        # Chỉ thay lần xuất hiện đầu tiên (không đụng nếu file đã có ?v=).
+        # Replace only the first occurrence (skip if the asset already has ?v=).
         text = text.replace(f'"{asset}"', f'"{asset}?v={v}"', 1)
     return text.encode("utf-8")
 
 
 def handle_http_request(connection: Any, request: Any) -> Any:
-    """Xử lý HTTP request không phải WS upgrade (dùng trong process_request).
+    """Handle non-WS-upgrade HTTP requests (used inside process_request).
 
-    Trả về Response nếu xử lý; None nếu để websockets tiếp tục handshake WS.
+    Returns a Response when handled; None to let websockets continue the WS handshake.
     """
     upgrade = (request.headers.get("Upgrade") or "").lower()
     if upgrade == "websocket":
@@ -274,21 +274,21 @@ def handle_http_request(connection: Any, request: Any) -> Any:
     is_index = rel == "" or rel == "index.html"
     if is_index:
         rel = "index.html"
-        # Chỉ trang chính cần token. Asset tĩnh (css/js) do trình duyệt tự tải
-        # nên không mang ?token=..., và GET điều hướng/same-origin cũng không gửi
-        # header Origin -> không thể bắt token/Origin cho asset. Origin check
-        # chỉ áp dụng cho kênh WS (README §6.2).
+        # Only the main page needs a token. Static assets (css/js) are loaded by the
+        # browser itself without ?token=..., and navigation/same-origin GETs do not send
+        # the Origin header either -> cannot require token/Origin for assets. Origin check
+        # applies to the WS channel only (README §6.2).
         if SESSIONS.auth_fail.is_blocked(ip):
             return _html_error_page(
-                "Tạm khoá",
-                f"Bạn đã thử sai token quá nhiều lần. Vui lòng đợi {config.AUTH_BLOCK_S}s rồi thử lại.",
+                "Temporarily blocked",
+                f"Too many invalid token attempts. Please wait {config.AUTH_BLOCK_S}s and try again.",
                 HTTPStatus.TOO_MANY_REQUESTS,
             )
         token = query.get("token")
         if not SESSIONS.check_phone_token(token, ip):
             return _html_error_page(
-                "Sai token",
-                "Token không hợp lệ hoặc thiếu. Kiểm tra lại URL (phải có ?token=...).",
+                "Invalid token",
+                "Token is invalid or missing. Check the URL (it must include ?token=...).",
                 HTTPStatus.UNAUTHORIZED,
             )
     body = _read_static(rel)
@@ -296,13 +296,13 @@ def handle_http_request(connection: Any, request: Any) -> Any:
         return _http_response(HTTPStatus.NOT_FOUND, b"Not Found", "text/plain")
 
     if is_index:
-        # Cache-busting: chèn ?v=<hash> vào link/script để browser tự fetch
-        # bản mới mỗi khi file đổi. HTML không cache.
+        # Cache-busting: inject ?v=<hash> into link/script so the browser fetches the
+        # new version whenever a file changes. HTML is not cached.
         body = _inject_asset_versions(body)
         return _http_response(HTTPStatus.OK, body, "text/html; charset=utf-8", cache="no-store")
 
-    # Asset tĩnh: nếu request có ?v=... -> immutable (cache dài); ngược lại
-    # no-store để tránh cache cũ khi dev trực tiếp.
+    # Static asset: if the request has ?v=... -> immutable (long cache); otherwise
+    # no-store to avoid stale cache when developing directly.
     asset_cache = "public, max-age=31536000, immutable" if "v" in query else "no-store"
     return _http_response(HTTPStatus.OK, body, guess_content_type(rel), cache=asset_cache)
 
@@ -312,17 +312,17 @@ def handle_http_request(connection: Any, request: Any) -> Any:
 # ======================================================================
 RELAY = Relay()
 SESSIONS = SessionManager()
-# Giữ ws của kết nối ext hiện tại để đóng bản cũ khi ext reconnect.
+# Hold the ws of the current ext connection to close the old one on ext reconnect.
 _EXT_CONN: dict[str, Any] = {"ws": None}
-# /ext chỉ nhận từ máy local (extension chạy cùng laptop) — README §6.2.
+# /ext only accepts connections from the local machine (the extension runs on the same laptop) — README §6.2.
 _LOOPBACK_IPS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 
 
 async def ws_phone_handler(ws: Any) -> None:
-    """Kênh /ws cho phone."""
+    """/ws channel for phones."""
     peer = ws.remote_address
     ip = peer[0] if peer else "?"
-    # `ws.request` chỉ có trong websockets >= 12 (ServerConnection).
+    # `ws.request` only exists in websockets >= 12 (ServerConnection).
     req = getattr(ws, "request", None)
     path = req.path if req is not None else "/ws"
     headers = req.headers if req is not None else {}
@@ -353,13 +353,13 @@ async def ws_phone_handler(ws: Any) -> None:
     RELAY.add_phone(conn)
 
     try:
-        # Replay trạng thái + snapshot hiện có cho phone mới.
+        # Replay existing state + snapshot for the new phone.
         await RELAY.replay_to(conn)
-        # Nhờ extension refresh snapshot mới nhất (best-effort).
+        # Ask the extension to refresh the latest snapshot (best-effort).
         await RELAY.send_ext({"type": "ext_request_snapshot"})
 
         async for raw in ws:
-            # Message size do websockets.serve(max_size=...) enforce.
+            # Message size is enforced by websockets.serve(max_size=...).
             if isinstance(raw, (bytes, bytearray)):
                 try:
                     raw = raw.decode("utf-8")
@@ -379,28 +379,28 @@ async def ws_phone_handler(ws: Any) -> None:
 
 
 async def _ext_heartbeat(ws: Any, stop: asyncio.Event, hb_state: dict[str, float]) -> None:
-    """Ping ext mỗi EXT_PING_INTERVAL_S; nếu không có message nào từ ext trong
-    EXT_PING_INTERVAL_S * EXT_PING_MISS_LIMIT giây -> đóng WS.
+    """Ping the extension every EXT_PING_INTERVAL_S; if no message from the extension
+    arrives within EXT_PING_INTERVAL_S * EXT_PING_MISS_LIMIT seconds -> close WS.
 
-    `hb_state["last_activity"]` là mốc monotonic thời điểm nhận message cuối
-    từ ext (mọi message, không riêng pong). ws_ext_handler cập nhật giá trị
-    này mỗi khi đọc được frame từ ext.
+    `hb_state["last_activity"]` is the monotonic timestamp of the last message
+    received from the extension (any message, not just pongs). ws_ext_handler updates
+    this value on every frame read from the extension.
     """
     while not stop.is_set():
-        # Chờ interval hoặc bị stop -> thoát.
+        # Wait for the interval or for stop -> exit.
         try:
             await asyncio.wait_for(stop.wait(), timeout=config.EXT_PING_INTERVAL_S)
             return
         except asyncio.TimeoutError:
             pass
 
-        # Gửi ping.
+        # Send ping.
         try:
             await ws.send(json.dumps({"type": "ext_ping"}))
         except Exception:
             return
 
-        # Kiểm tra mốc hoạt động gần nhất.
+        # Check the last activity timestamp.
         idle = time.monotonic() - hb_state.get("last_activity", 0.0)
         if idle > config.EXT_PING_INTERVAL_S * config.EXT_PING_MISS_LIMIT:
             log.warning("ext heartbeat: no activity for %.1fs, closing", idle)
@@ -412,15 +412,15 @@ async def _ext_heartbeat(ws: Any, stop: asyncio.Event, hb_state: dict[str, float
 
 
 async def ws_ext_handler(ws: Any) -> None:
-    """Kênh /ext cho extension."""
+    """/ext channel for the extension."""
     req = getattr(ws, "request", None)
     path = req.path if req is not None else "/ext"
     parsed = urlparse(path)
     query = parse_qs_token(parsed.query)
     token = query.get("token")
 
-    # /ext chỉ dành cho extension trên chính laptop này. Server bind 0.0.0.0 nên
-    # nếu không chặn, máy khác trong LAN có thể dò ext-token.
+    # /ext is only for the extension on this laptop. The server binds 0.0.0.0 so
+    # without this check another machine on the LAN could probe the ext-token.
     peer = ws.remote_address
     ext_ip = peer[0] if peer else "?"
     if ext_ip not in _LOOPBACK_IPS:
@@ -428,15 +428,15 @@ async def ws_ext_handler(ws: Any) -> None:
         await ws.close(code=config.WS_CLOSE_BAD_ORIGIN, reason="ext must be loopback")
         return
 
-    # KHÔNG check Origin cho /ext (README §6.2) — dùng ext-token riêng.
+    # Do NOT check Origin for /ext (README §6.2) — it uses its own ext-token.
     if not SESSIONS.check_ext_token(token):
         await ws.close(code=config.WS_CLOSE_BAD_TOKEN, reason="bad ext token")
         return
 
-    # Nếu đã có ext đang kết nối -> thay thế (SW restart / extension reload).
-    # Tránh flicker: KHÔNG broadcast bridge_status(false) trung gian.
-    # set_ext TRƯỚC rồi mới đóng ws cũ: finally của handler cũ gọi
-    # clear_ext(send_cũ) sẽ no-op vì ext_send đã là kết nối mới.
+    # If an extension is already connected -> replace it (SW restart / extension reload).
+    # Avoid flicker: do NOT broadcast an intermediate bridge_status(false).
+    # set_ext FIRST, then close the old ws: the old handler's finally will call
+    # clear_ext(old_send) which is a no-op because ext_send is already the new connection.
     old_ws = _EXT_CONN.get("ws")
 
     async def _send(msg: dict[str, Any]) -> None:
@@ -451,14 +451,14 @@ async def ws_ext_handler(ws: Any) -> None:
         except Exception:
             pass
 
-    # Chào ext + báo phone (chỉ 1 lần, trạng thái đã connected=True).
+    # Greet the extension + notify phones (only once, state is already connected=True).
     try:
         await ws.send(json.dumps({"type": "ext_hello"}))
     except Exception:
         pass
     await RELAY.broadcast_phone({"type": "bridge_status", "data": RELAY.state.to_bridge_status()})
 
-    # Bắt đầu heartbeat. hb_state chia sẻ giữa task ping và vòng lặp đọc.
+    # Start the heartbeat. hb_state is shared between the ping task and the read loop.
     stop = asyncio.Event()
     hb_state: dict[str, float] = {"last_activity": time.monotonic()}
     hb_task = asyncio.create_task(_ext_heartbeat(ws, stop, hb_state))
@@ -470,7 +470,7 @@ async def ws_ext_handler(ws: Any) -> None:
                     raw = raw.decode("utf-8")
                 except UnicodeDecodeError:
                     continue
-            # BẤT KỲ message nào từ ext đều cập nhật mốc hoạt động (README §4.2).
+            # ANY message from the extension updates the activity timestamp (README §4.2).
             hb_state["last_activity"] = time.monotonic()
             await RELAY.handle_ext_message(raw)
     except websockets.ConnectionClosed:
@@ -484,7 +484,7 @@ async def ws_ext_handler(ws: Any) -> None:
             await hb_task
         except (asyncio.CancelledError, Exception):
             pass
-        # Chỉ clear nếu đây vẫn là kết nối ext hiện tại.
+        # Only clear if this is still the current ext connection.
         RELAY.clear_ext(_send)
         if _EXT_CONN.get("ws") is ws:
             _EXT_CONN["ws"] = None
@@ -497,8 +497,8 @@ async def ws_ext_handler(ws: Any) -> None:
 # Entry point
 # ======================================================================
 async def run(host: str, port: int) -> None:
-    # 1 port duy nhất: websockets serve cả HTTP (static) lẫn WS (/ws, /ext).
-    # process_request chặn non-upgrade -> trả Response; ngược lại để WS handshake.
+    # Single port: websockets serves both HTTP (static) and WS (/ws, /ext).
+    # process_request blocks non-upgrade -> returns a Response; otherwise lets the WS handshake proceed.
     async def _router(ws: Any) -> None:
         req = getattr(ws, "request", None)
         path = req.path if req is not None else "/"
@@ -515,7 +515,7 @@ async def run(host: str, port: int) -> None:
         host,
         port,
         max_size=config.WS_MAX_SIZE,
-        ping_interval=None,  # tự quản heartbeat (ext_ping)
+        ping_interval=None,  # we manage the heartbeat ourselves (ext_ping)
         ping_timeout=None,
         process_request=handle_http_request,
     )
@@ -524,7 +524,7 @@ async def run(host: str, port: int) -> None:
     print_banner(SESSIONS.phone_token, SESSIONS.ext_token, ip, port)
 
     try:
-        await asyncio.Future()  # chạy mãi
+        await asyncio.Future()  # run forever
     finally:
         ws_server.close()
         await ws_server.wait_closed()

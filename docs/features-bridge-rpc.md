@@ -1,73 +1,73 @@
-# Bridge RPC — Thiết kế & Kế hoạch triển khai
+# Bridge RPC — Design & Implementation Plan
 
-> Mục tiêu: cho extension hỏi backend trực tiếp (kiểu "cho tui git status")
-> và nhận kết quả ngay, thay vì chỉ poll kết quả cuối.
-> Ngày tạo: 2026-09-16 · Phiên bản: v0.6.7
-
----
-
-## 1. Vấn đề hiện tại
-
-Luồng giao tiếp hiện tại là **một chiều, qua clipboard + HTTP result**:
-
-- **Extension → backend**: extension ghi payload vào **clipboard**
-  (`ClipboardTransport.write`). Backend (`runctx/watcher.py`) poll/event
-  clipboard → parse → chạy → publish kết quả.
-- **Backend → extension**: backend lưu kết quả vào memory (`runctx/state.py`)
-  và mở HTTP server nhỏ (`runctx/bridge.py`) tại `127.0.0.1:8765`:
-  - `GET /result` — lấy result mới nhất
-  - `POST /result/consume` — đánh dấu đã dùng
-  Extension lấy qua `runctx-extension/transports/http-bridge.js`
-  (đi vòng qua background service worker).
-
-**Hệ quả:**
-
-- Extension chỉ **poll kết quả cuối**, không hỏi được câu kiểu
-  "cho tui git status" và nhận ngay.
-- Không có request/response thật sự.
-- Không có correlation giữa câu hỏi và câu trả lời — chỉ có "result mới nhất".
-- Mọi tính năng UI tương tác (Project tab, @mention, search) đều bị chặn.
+> Goal: let the extension ask the backend directly (like "give me git status")
+> and get the result right away, instead of only polling the final result.
+> Created: 2026-09-16 · Version: v0.6.7
 
 ---
 
-## 2. Bridge RPC là gì
+## 1. Current problem
 
-Một kênh **request/response thật sự** giữa extension và backend, chạy song song
-với luồng clipboard cũ (không thay thế).
+The current communication flow is **one-way, via clipboard + HTTP result**:
 
-**Nguyên tắc:**
+- **Extension → backend**: the extension writes the payload to the **clipboard**
+  (`ClipboardTransport.write`). The backend (`runctx/watcher.py`) polls/events the
+  clipboard → parses → runs → publishes the result.
+- **Backend → extension**: the backend saves the result in memory (`runctx/state.py`)
+  and opens a small HTTP server (`runctx/bridge.py`) at `127.0.0.1:8765`:
+  - `GET /result` — get the latest result
+  - `POST /result/consume` — mark as consumed
+  The extension fetches via `runctx-extension/transports/http-bridge.js`
+  (routed through the background service worker).
 
-1. **Không phá luồng cũ.** Clipboard payload + `/result` + `/result/consume`
-   giữ nguyên, chạy y như trước.
-2. **Tái dùng lõi.** RPC map request thành payload rồi gọi
-   `dispatcher.process_payload` — cùng dispatcher mà luồng clipboard đang dùng.
-   Không viết logic tool mới. (Xem 4.1 về params mapping.)
-3. **Synchronous.** Request giữ kết nối tới khi tool chạy xong và trả kết quả
-   ngay trong response. Không đi qua clipboard, không đi qua `state.py`.
-4. **Localhost only.** Giữ `127.0.0.1:8765`. Xem 4.4 về security boundary.
-5. **Tool đọc trước.** Sprint 1 chỉ expose tool chỉ-đọc (git/list/tree/search/stat)
-   qua RPC. Tool ghi (replace/write) đi qua luồng clipboard cũ.
+**Consequences:**
+
+- The extension only **polls the final result**, and can't ask something like
+  "give me git status" and get it immediately.
+- No real request/response.
+- No correlation between question and answer — only "latest result".
+- Any interactive UI feature (Project tab, @mention, search) is blocked.
 
 ---
 
-## 3. So sánh hai luồng
+## 2. What Bridge RPC is
 
-| | Luồng cũ (clipboard) | Bridge RPC |
+A **real request/response** channel between the extension and backend, running in parallel
+with the old clipboard flow (not replacing it).
+
+**Principles:**
+
+1. **Don't break the old flow.** Clipboard payload + `/result` + `/result/consume`
+   stay as-is, running as before.
+2. **Reuse the core.** RPC maps the request into a payload, then calls
+   `dispatcher.process_payload` — the same dispatcher the clipboard flow uses.
+   Don't write new tool logic. (See 4.1 about params mapping.)
+3. **Synchronous.** The request keeps the connection until the tool finishes and returns
+   the result right in the response. Doesn't go through the clipboard, doesn't go through `state.py`.
+4. **Localhost only.** Keep `127.0.0.1:8765`. See 4.4 about the security boundary.
+5. **Read tools first.** Sprint 1 only exposes read-only tools (git/list/tree/search/stat)
+   via RPC. Write tools (replace/write) go through the old clipboard flow.
+
+---
+
+## 3. Comparing the two flows
+
+| | Old flow (clipboard) | Bridge RPC |
 |---|---|---|
-| Chiều | 1 chiều, qua clipboard | 2 chiều, HTTP trực tiếp |
-| Kiểu | async, không correlation | sync request/response |
-| Dùng cho | payload AI sinh ra trong chat | UI tương tác (Project tab, @mention, search) |
-| Ai khởi xướng | AI (trong chat) | Extension (user bấm/gõ) |
+| Direction | 1-way, via clipboard | 2-way, direct HTTP |
+| Type | async, no correlation | sync request/response |
+| Used for | AI-generated payload in chat | Interactive UI (Project tab, @mention, search) |
+| Who initiates | AI (in chat) | Extension (user clicks/types) |
 | Backend path | clipboard → watcher → `state.py` | `POST /rpc` → `dispatcher` |
-| Ai consume | `POST /result/consume` | response trả về ngay |
+| Who consumes | `POST /result/consume` | response returned immediately |
 
 ---
 
-## 4. Thiết kế
+## 4. Design
 
 ### 4.1 Backend — `runctx/bridge.py`
 
-Thêm endpoint mới, giữ nguyên các endpoint cũ:
+Add new endpoints, keep the old ones:
 
 ```
 POST /rpc
@@ -77,84 +77,84 @@ Response: { "id": <int>, "success": <bool>, "data": [...], "error": <str|null> }
 
 **Params mapping (CRITICAL):**
 
-- Dispatcher hiện nhận payload dạng **top-level** (`{id, tool, commands}` /
-  `{id, tool, files}`) và validator riêng cho từng tool.
-- Vì vậy `/rpc` **KHÔNG** gọi `process_payload(request)` trực tiếp. Phải:
-  1. Validate request: `id` là int, `tool` là string, `params` là object.
+- The dispatcher currently takes payloads in a **top-level** form (`{id, tool, commands}` /
+  `{id, tool, files}`) with a separate validator per tool.
+- So `/rpc` does **NOT** call `process_payload(request)` directly. It must:
+  1. Validate the request: `id` is int, `tool` is string, `params` is object.
   2. Flatten: `payload = {"id": request["id"], "tool": request["tool"], **params}`.
-  3. **Cấm** `params` override `id`/`tool` — nếu `params` chứa key `id` hoặc `tool`
-     thì reject (HTTP 400).
-  4. Gọi `process_payload(payload)`.
-- `id` do extension sinh, backend echo lại trong response (correlation).
-  HTTP vốn đã correlate, nhưng dispatcher yêu cầu `id` nên vẫn giữ.
+  3. **Forbid** `params` from overriding `id`/`tool` — if `params` contains `id` or `tool`,
+     reject (HTTP 400).
+  4. Call `process_payload(payload)`.
+- `id` is generated by the extension, the backend echoes it in the response (correlation).
+  HTTP already correlates, but the dispatcher requires `id`, so keep it.
 
-**Whitelist RPC (CRITICAL):**
+**RPC whitelist (CRITICAL):**
 
-- **Không** mở rộng `RUNCTX_TOOLS` rồi dùng chung làm whitelist RPC —
-  `RUNCTX_TOOLS` hiện có `shell`, `replace`, `write` (tool ghi/nguy hiểm).
-- Thêm hằng số **riêng** `RPC_TOOLS = {"git", "git_write", "list", "tree", "search", "grep", "stat", "read", "roots", "git_root"}`
-  trong `runctx/constants.py`.
-- Tool ngoài whitelist → HTTP 404 (unknown) / 403 (known nhưng bị cấm).
+- **Do not** extend `RUNCTX_TOOLS` and use it as the RPC whitelist —
+  `RUNCTX_TOOLS` currently has `shell`, `replace`, `write` (write/dangerous tools).
+- Add a **separate** constant `RPC_TOOLS = {"git", "git_write", "list", "tree", "search", "grep", "stat", "read", "roots", "git_root"}`
+  in `runctx/constants.py`.
+- Tools outside the whitelist → HTTP 404 (unknown) / 403 (known but forbidden).
 
 **HTTP status:**
 
-| Tình huống | Status | Body |
+| Situation | Status | Body |
 |---|---|---|
-| OK (kể cả tool fail) | 200 | `{id, success:false, data, error}` |
-| Malformed JSON / thiếu field / params override id/tool | 400 | `{error}` |
-| Tool không có trong whitelist | 403 | `{error}` |
+| OK (even if the tool fails) | 200 | `{id, success:false, data, error}` |
+| Malformed JSON / missing field / params overrides id/tool | 400 | `{error}` |
+| Tool not in whitelist | 403 | `{error}` |
 | Path traversal / absolute / symlink escape | 400 | `{error}` |
 
-Tool execution failure giữ **HTTP 200 + `success=false`** để thống nhất shape với
-luồng cũ.
+Tool execution failure keeps **HTTP 200 + `success=false`** to match the shape of the
+old flow.
 
 **Limits:**
 
-- Request body: giới hạn kích thước (ví dụ 1 MB) — từ chối sớm nếu vượt.
-- Response: tái dùng `MAX_FILE_CHARS`, `MAX_COMMAND_OUTPUT_CHARS`;
-  thêm `MAX_RPC_RESPONSE_CHARS` nếu cần trần cứng cho toàn response.
-- Traversal/match limits cho tree/search: số entry tối đa, số match tối đa,
-  độ sâu tối đa.
+- Request body: size limit (e.g. 1 MB) — reject early if exceeded.
+- Response: reuse `MAX_FILE_CHARS`, `MAX_COMMAND_OUTPUT_CHARS`;
+  add `MAX_RPC_RESPONSE_CHARS` if a hard ceiling is needed for the whole response.
+- Traversal/match limits for tree/search: max entries, max matches,
+  max depth.
 
 **Timeout:**
 
-- `ThreadingHTTPServer` không tự timeout execution. MVP **không** cần generic
+- `ThreadingHTTPServer` doesn't time out execution by itself. MVP **doesn't** need generic
   thread-kill.
-- Nhưng mọi subprocess (git, rg/grep) **phải** có timeout (ví dụ 10s).
-- tree/search phải có traversal/match limit để tránh treo.
+- But every subprocess (git, rg/grep) **must** have a timeout (e.g. 10s).
+- tree/search must have traversal/match limits to avoid hanging.
 
 **Concurrency:**
 
-- `ThreadingHTTPServer` chạy đồng thời được; read-only OK.
-- Sprint 1 **không** cần queue/lock. Không expose tool ghi.
+- `ThreadingHTTPServer` runs concurrently; read-only is OK.
+- Sprint 1 **doesn't** need a queue/lock. Doesn't expose write tools.
 
-**Bảo mật tối thiểu (xem thêm 4.4):**
+**Minimum security (see also 4.4):**
 
-- Chỉ bind `127.0.0.1` (đang đúng).
-- Whitelist RPC riêng (ở trên).
-- Validate `path` là relative, resolve về project root, reject `..`/absolute/symlink escape.
+- Only bind `127.0.0.1` (already correct).
+- Separate RPC whitelist (above).
+- Validate `path` is relative, resolve to project root, reject `..`/absolute/symlink escape.
 
 ### 4.2 Extension — transport
 
-Thêm method vào `runctx-extension/transports/http-bridge.js` (giữ nguyên pattern
-của `getResult()` / `consumeResult()`, không tách file mới):
+Add a method to `runctx-extension/transports/http-bridge.js` (keep the pattern
+of `getResult()` / `consumeResult()`, don't split into a new file):
 
 ```js
 window.__RUNCTX__.HttpBridgeTransport.callRpc(tool, params) {
-  // gửi message RUNCTX_BRIDGE_RPC xuống background
-  // background fetch POST /rpc, trả { ok, status, data } hoặc { error }
+  // send message RUNCTX_BRIDGE_RPC to background
+  // background fetch POST /rpc, return { ok, status, data } or { error }
 }
 ```
 
-Background (`runctx-extension/background.js`) thêm nhánh xử lý
+Background (`runctx-extension/background.js`) adds handling for
 `RUNCTX_BRIDGE_RPC` → `fetch("http://127.0.0.1:8765/rpc", { method: "POST", ... })`
-qua `proxyBridgeRequest()` có sẵn. Trả `{ ok, status, data }` hoặc `{ error }`.
-Giữ nguyên `RUNCTX_BRIDGE_GET_RESULT` và `RUNCTX_BRIDGE_CONSUME_RESULT`.
+via the existing `proxyBridgeRequest()`. Returns `{ ok, status, data }` or `{ error }`.
+Keep `RUNCTX_BRIDGE_GET_RESULT` and `RUNCTX_BRIDGE_CONSUME_RESULT` unchanged.
 
 ### 4.3 Extension — service
 
-Thêm `runctx-extension/services/rpc-client.js` — thin generic `call(tool, params)`
-+ wrapper mỏng từng tool. Không tạo abstraction lớn:
+Add `runctx-extension/services/rpc-client.js` — a thin generic `call(tool, params)`
++ thin wrappers per tool. Don't create a large abstraction:
 
 ```js
 await RpcClient.gitStatus();
@@ -166,148 +166,148 @@ await RpcClient.search("foo", { path: "src", mode: "content" });
 await RpcClient.grep("foo", { path: "src" });
 ```
 
-Mỗi wrapper trả nguyên response `{ ok, status, data, error }` để caller tự quyết.
-Đây là "nguyên liệu" cho Project tab (đã dùng ở Bước 5) và @mention (#3 sau này).
+Each wrapper returns the raw response `{ ok, status, data, error }` so the caller decides.
+This is the "ingredient" for the Project tab (already used in Step 5) and @mention (#3 later).
 
 ### 4.4 Security boundary & project root
 
-**Localhost bind KHÔNG đủ chống browser threat.** Bridge hiện đặt
-`Access-Control-Allow-Origin: *`. Một webpage bất kỳ trong browser của user có thể
-`fetch()` tới `127.0.0.1:8765/rpc`. Endpoint RPC đọc filesystem/git → rò rỉ dữ liệu.
+**Localhost bind is NOT enough against browser threats.** The bridge currently sets
+`Access-Control-Allow-Origin: *`. Any webpage in the user's browser can
+`fetch()` to `127.0.0.1:8765/rpc`. The RPC endpoint reads filesystem/git → data leak.
 
-**Quyết định MVP:**
+**MVP decision:**
 
-- Chấp nhận đây là **security limitation có chủ ý**: localhost bind + CORS `*`
-  chỉ chống remote attacker, **không** chống local process / webpage khác trong
-  cùng browser.
-- Ghi rõ limitation trong doc + test để không quên.
-- **Để sau** (không làm ở Sprint 1): Origin allowlist cho `/rpc`, token ngẫu nhiên
-  in ra khi khởi động, hoặc shared secret giữa extension và backend.
+- Accept this as a **deliberate security limitation**: localhost bind + CORS `*`
+  only protects against a remote attacker, **not** against local processes / other webpages in
+  the same browser.
+- Document the limitation in the doc + a test so we don't forget.
+- **Defer** (don't do in Sprint 1): Origin allowlist for `/rpc`, a random token
+  printed at startup, or a shared secret between the extension and backend.
 
 **Project root:**
 
-- Xác định từ `runctx/runner.py`: parent của package `runctx`.
-- Mọi `path` trong params RPC phải:
-  1. Là **relative** — reject absolute path.
-  2. Sau `Path.resolve()`, phải nằm **trong** project root — reject `..`.
-  3. Reject symlink escape: resolve cả symlink rồi kiểm tra lại.
-- `tree` và `search`/`grep` cũng bị giới hạn root (không scan ra ngoài project).
+- Determined from `runctx/runner.py`: the parent of the `runctx` package.
+- Every `path` in RPC params must:
+  1. Be **relative** — reject absolute paths.
+  2. After `Path.resolve()`, stay **inside** the project root — reject `..`.
+  3. Reject symlink escapes: resolve symlinks too and check again.
+- `tree` and `search`/`grep` are also restricted to the root (no scanning outside the project).
 
 ---
 
-## 5. Tool chỉ-đọc cho Sprint 1
+## 5. Read-only tools for Sprint 1
 
-Bridge RPC mở khóa, nhưng tool đọc là hạng mục #2 trong TODO. Hai cái đi liền.
+Bridge RPC unlocks them, but read tools are item #2 in the TODO. The two go together.
 
-**Tách file:** tool RPC nằm trong `runctx/readonly.py` (KHÔNG dùng chung
-`runctx/handlers.py` của luồng clipboard). Lý do: `handlers.py` in console + dùng
-`safe_path()` (sys.exit) — không phù hợp cho server RPC. `readonly.py` thuần,
-trả dict, không exit, để dễ maintain/scale về sau.
+**File split:** RPC tools live in `runctx/readonly.py` (NOT shared with
+`runctx/handlers.py` of the clipboard flow). Reason: `handlers.py` prints to console + uses
+`safe_path()` (sys.exit) — not suitable for an RPC server. `readonly.py` is pure,
+returns dicts, doesn't exit, easier to maintain/scale later.
 
-| Tool | Mô tả | Nguồn |
+| Tool | Description | Source |
 |---|---|---|
-| `git` | status, diff, log, branch | **git CLI** (không thêm Python git dependency) |
-| `list` / `tree` | xem cây thư mục | filesystem, có traversal limit |
-| `search` / `grep` | tìm file theo tên hoặc nội dung | ưu tiên `rg`; fallback `grep` khi rg không có |
-| `stat` | thông tin nhanh 1 file | filesystem |
+| `git` | status, diff, log, branch | **git CLI** (no extra Python git dependency) |
+| `list` / `tree` | view directory tree | filesystem, with traversal limit |
+| `search` / `grep` | find files by name or content | prefer `rg`; fallback `grep` if rg is unavailable |
+| `stat` | quick info on 1 file | filesystem |
 
-Các tool này chạy **chỉ đọc**, an toàn để expose qua RPC ngay. Mọi tool phải có
-root/ignore/match/output limit rõ ràng (xem 4.1).
+These tools are **read-only**, safe to expose via RPC right away. Every tool must have
+clear root/ignore/match/output limits (see 4.1).
 
-**Limit hiện tại:** `MAX_TREE_ENTRIES=2000`, `MAX_TREE_DEPTH=8`,
+**Current limits:** `MAX_TREE_ENTRIES=2000`, `MAX_TREE_DEPTH=8`,
 `MAX_SEARCH_MATCHES=200`, subprocess timeout `RPC_SUBPROCESS_TIMEOUT=10s`.
 
-**Lưu ý về tool:** `git` dùng CLI có sẵn, không thêm dependency Python.
-`search`/`grep` ưu tiên `rg` (ripgrep), fallback `grep`. Quan trọng nhất là limit,
-không phải engine.
+**Notes on tools:** `git` uses the built-in CLI, no extra Python dependency.
+`search`/`grep` prefer `rg` (ripgrep), fallback `grep`. What matters most is the limit,
+not the engine.
 
 ---
 
-## 6. Kế hoạch triển khai — TRẠNG THÁI
+## 6. Implementation plan — STATUS
 
-> Sprint 1 Bridge RPC đã **hoàn tất** và được Reviewer APPROVED (Bước 2–5).
+> Sprint 1 Bridge RPC is **complete** and was APPROVED by the Reviewer (Steps 2–5).
 
-**Bước 1 — Backend RPC endpoint** ✅
-- `POST /rpc` trong `runctx/bridge.py` (tách logic sang `runctx/rpc.py`).
-- `RPC_TOOLS` (whitelist riêng) trong `runctx/constants.py`.
-- Validate + flatten params → payload (cấm override `id`/`tool`).
+**Step 1 — Backend RPC endpoint** ✅
+- `POST /rpc` in `runctx/bridge.py` (logic split into `runctx/rpc.py`).
+- `RPC_TOOLS` (separate whitelist) in `runctx/constants.py`.
+- Validate + flatten params → payload (forbid overriding `id`/`tool`).
 - Validate path relative + project root + symlink escape.
 - Request body limit + response truncation + subprocess timeout + traversal/match limit.
 
-**Bước 2 — Tool đọc** ✅
-- Handler `git`, `list`/`tree`, `search`/`grep`, `stat` trong `runctx/readonly.py`
-  (file riêng, KHÔNG đụng `handlers.py`).
-- Đăng ký vào `_TOOL_HANDLERS` trong `runctx/dispatcher.py`.
-- **Không** đụng `RUNCTX_TOOLS`.
+**Step 2 — Read tools** ✅
+- Handlers `git`, `list`/`tree`, `search`/`grep`, `stat` in `runctx/readonly.py`
+  (separate file, does NOT touch `handlers.py`).
+- Registered in `_TOOL_HANDLERS` in `runctx/dispatcher.py`.
+- Does **not** touch `RUNCTX_TOOLS`.
 
-**Bước 3 — Extension transport** ✅
-- `callRpc()` trong `http-bridge.js`.
-- Nhánh `RUNCTX_BRIDGE_RPC` trong `background.js`.
+**Step 3 — Extension transport** ✅
+- `callRpc()` in `http-bridge.js`.
+- Branch `RUNCTX_BRIDGE_RPC` in `background.js`.
 
-**Bước 4 — Extension service** ✅
-- `services/rpc-client.js` — thin generic call + wrapper mỏng.
+**Step 4 — Extension service** ✅
+- `services/rpc-client.js` — thin generic call + thin wrappers.
 
-**Bước 5 — UI Project tab (MVP)** ✅
-- Tab "Project" trong `popup.html` + `popup/project.js`.
-- 5 nút: Git Status, Git Log, Tree, Stat, Search + output box.
-- Consume qua `RpcClient`, KHÔNG gọi sendMessage/rpc trực tiếp.
-- @mention (#3) **chưa làm** — thuộc sprint sau.
+**Step 5 — UI Project tab (MVP)** ✅
+- "Project" tab in `popup.html` + `popup/project.js`.
+- 5 buttons: Git Status, Git Log, Tree, Stat, Search + output box.
+- Consumes via `RpcClient`, does NOT call sendMessage/rpc directly.
+- @mention (#3) **not done** — for a later sprint.
 
-**Test matrix — tất cả đã pass:**
+**Test matrix — all passed:**
 
-- [x] Legacy `GET /result` vẫn hoạt động.
-- [x] Legacy `POST /result/consume` vẫn hoạt động.
-- [x] Clipboard payload → watcher loop không hồi quy.
+- [x] Legacy `GET /result` still works.
+- [x] Legacy `POST /result/consume` still works.
+- [x] Clipboard payload → watcher loop no regression.
 - [x] RPC success: `git status`, `list .`, `stat package.json`.
 - [x] RPC unknown tool → 403.
-- [x] RPC tool bị cấm (shell/replace/write) → 403.
+- [x] RPC forbidden tool (shell/replace/write) → 403.
 - [x] Malformed JSON → 400.
-- [x] `params` override `id`/`tool` → 400.
+- [x] `params` overriding `id`/`tool` → 400.
 - [x] Invalid path (absolute, `..`, symlink escape) → 400.
 - [x] Oversized request body → 400.
-- [x] Oversized response → truncate theo limit, giữ `id`/`success`/`truncated`.
-- [x] Concurrent read RPC không lỗi (ThreadingHTTPServer).
-- [x] Bridge unavailable → extension trả lỗi gọn, không crash.
-- [x] Extension message error (background ↔ content) xử lý đúng.
+- [x] Oversized response → truncate per limit, keep `id`/`success`/`truncated`.
+- [x] Concurrent read RPC doesn't error (ThreadingHTTPServer).
+- [x] Bridge unavailable → extension returns a clean error, doesn't crash.
+- [x] Extension message error (background ↔ content) handled correctly.
 
 ---
 
-## 7. Không nằm trong scope
+## 7. Out of scope
 
-- Không đụng luồng clipboard cũ.
-- Không expose tool ghi (replace/write) qua RPC ở giai đoạn này.
-- Không auth phức tạp — chấp nhận security limitation có chủ ý (xem 4.4).
-- Không websocket — HTTP request/response là đủ cho Sprint 1.
-- Không batch RPC — mỗi RPC một tool. Tool tự batch nội bộ (như `read`) giữ
-  semantics dispatcher: `data` + `success=false` khi partial fail.
-- Không generic thread-kill cho execution timeout — chỉ subprocess timeout + limit.
+- Don't touch the old clipboard flow.
+- Don't expose write tools (replace/write) via RPC at this stage.
+- No complex auth — accept the deliberate security limitation (see 4.4).
+- No websocket — HTTP request/response is enough for Sprint 1.
+- No batch RPC — one RPC per tool. Tools that batch internally (like `read`) keep the
+dispatcher semantics: `data` + `success=false` on partial failure.
+- No generic thread-kill for execution timeout — only subprocess timeout + limit.
 
 ---
 
-## 8. Ghi chú
+## 8. Notes
 
-- Bridge RPC là **nền tảng**: không có nó thì Project tab và @mention không
-  chạy được đúng cách (đã ghi trong `docs/features-todo.md`).
-- Giữ luồng cũ nguyên vẹn là **ràng buộc cứng** — mọi thay đổi phải là *thêm*,
-  không phải *sửa* hành vi hiện có.
-- RPC và clipboard payload là hai kênh song song, phục vụ hai loại tác nhân khác
-  nhau (AI trong chat vs extension UI).
+- Bridge RPC is a **foundation**: without it, the Project tab and @mention can't
+  run properly (already noted in `docs/features-todo.md`).
+- Keeping the old flow intact is a **hard constraint** — all changes must be *additions*,
+  not *modifications* of existing behavior.
+- RPC and clipboard payload are two parallel channels, serving two types of actors
+  (AI in chat vs extension UI).
 
-**Trạng thái: Sprint 1 HOÀN TẤT** (Bước 1–5 APPROVED).
+**Status: Sprint 1 COMPLETE** (Steps 1–5 APPROVED).
 
-Cấu trúc file sau sprint (dễ maintain/scale):
+File structure after the sprint (easy to maintain/scale):
 
-- Backend: `runctx/rpc.py` (validate/dispatch), `runctx/readonly.py` (tool đọc),
-  `runctx/bridge.py` (HTTP server), `runctx/dispatcher.py` (registry tool).
+- Backend: `runctx/rpc.py` (validate/dispatch), `runctx/readonly.py` (read tools),
+  `runctx/bridge.py` (HTTP server), `runctx/dispatcher.py` (tool registry).
 - Frontend: `transports/http-bridge.js` (transport), `services/rpc-client.js`
-  (client), `popup/project.js` (UI tab), `popup/tabs.js` (registry tab).
-- Test: `tests/python/test_rpc.py`, `tests/python/test_readonly.py`.
+  (client), `popup/project.js` (UI tab), `popup/tabs.js` (tab registry).
+- Tests: `tests/python/test_rpc.py`, `tests/python/test_readonly.py`.
 
-Khi thêm tool RPC mới: thêm handler vào `readonly.py`, đăng ký dispatcher,
-thêm wrapper vào `rpc-client.js`, (tuỳ chọn) thêm nút vào `project.js`.
+When adding a new RPC tool: add a handler in `readonly.py`, register it with the dispatcher,
+add a wrapper to `rpc-client.js`, (optionally) add a button to `project.js`.
 
-**Việc còn lại (sprint sau):**
-- @mention (#3 trong TODO).
+**Remaining work (next sprint):**
+- @mention (#3 in TODO).
 - Diff preview (#8).
-- Security nâng cao cho `/rpc`: Origin allowlist / token (xem 4.4).
-- Browser E2E thật.
+- Advanced security for `/rpc`: Origin allowlist / token (see 4.4).
+- Real browser E2E.

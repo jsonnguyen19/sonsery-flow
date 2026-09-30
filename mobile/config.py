@@ -1,6 +1,6 @@
-"""Cấu hình hằng số cho Sonsery Flow Mobile server.
+"""Constant configuration for the Sonsery Flow Mobile server.
 
-SYNC với README §3, §4, §6.
+SYNC with README §3, §4, §6.
 """
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ import os
 HOST = os.environ.get("MOBILE_HOST", "0.0.0.0")
 PORT = int(os.environ.get("MOBILE_PORT", "8899"))
 
-# URL công khai (Cloudflare Tunnel, reverse proxy...). Nếu set, banner + QR
-# sẽ dùng URL này thay vì http://<lan-ip>:<port>. Ví dụ:
+# Public URL (Cloudflare Tunnel, reverse proxy...). If set, banner + QR
+# will use this URL instead of http://<lan-ip>:<port>. Example:
 #   MOBILE_PUBLIC_URL="https://abc-def.trycloudflare.com"
 PUBLIC_URL = os.environ.get("MOBILE_PUBLIC_URL", "").rstrip("/")
 
-# Origin được phép thêm (ngoài host hiện tại). Comma-separated.
-# Dùng khi chạy sau tunnel/reverse proxy — browser gửi Origin là domain tunnel.
+# Extra allowed origins (beyond the current host). Comma-separated.
+# Used when running behind a tunnel/reverse proxy — the browser sends the tunnel domain as Origin.
 #   MOBILE_ALLOWED_ORIGINS="https://abc-def.trycloudflare.com"
 ALLOWED_ORIGINS = {
     o.strip().rstrip("/").lower()
@@ -44,7 +44,7 @@ AUTH_BLOCK_S = 60
 # ---- WS close codes ----
 WS_CLOSE_BAD_TOKEN = 4401
 WS_CLOSE_BAD_ORIGIN = 4403
-WS_CLOSE_TOO_LARGE = 4409  # websockets thực tế đóng bằng 1009; giữ 4409 để tương thích spec
+WS_CLOSE_TOO_LARGE = 4409  # websockets actually closes with 1009; keep 4409 for spec compatibility
 WS_CLOSE_RATE_LIMITED = 4429
 
 # ---- Static dir ----

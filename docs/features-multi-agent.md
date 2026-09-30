@@ -1,37 +1,37 @@
-# Multi-Agent (Dev ↔ Reviewer) — Switch tab & cơ chế manual
+# Multi-Agent (Dev ↔ Reviewer) — Switch tab & manual mechanism
 
-> Mô tả mô hình 2 agent (Dev / Reviewer) chạy trên 2 tab, cơ chế switch tab tự động qua payload `switch`, và các thao tác manual (retry switch, đổi role). Ngày tạo: 2026-09-20.
-
----
-
-## 1. Tổng quan
-
-Multi-agent biến 2 tab AI Chat thành 2 vai trò:
-
-- **Dev** — implement code, verify, gửi `switch` sang Reviewer khi xong.
-- **Reviewer** — chỉ đọc, review, gửi `switch` ngược lại Dev với feedback.
-
-Luồng switch dùng chung pipeline với automation payload (clipboard → watcher), **không** đi qua `watchctx` vì `switch` không phải tool terminal. Thay vào đó content script tự parse payload `switch` và nhờ background chuyển tab + inject message.
+> Describes the 2-agent model (Dev / Reviewer) running on 2 tabs, the auto tab-switch mechanism via the `switch` payload, and manual operations (retry switch, change role). Created: 2026-09-20.
 
 ---
 
-## 2. Hai prompt cho 2 role
+## 1. Overview
 
-**File:** `prompts/dev.txt`, `prompts/reviewer.txt` (được sync sang `runctx-extension/popup/prompts.js` bởi `sync-prompts.py`).
+Multi-agent turns 2 AI Chat tabs into 2 roles:
+
+- **Dev** — implement code, verify, send `switch` to the Reviewer when done.
+- **Reviewer** — read only, review, send `switch` back to Dev with feedback.
+
+The switch flow uses the same pipeline as automation payloads (clipboard → watcher), **not** going through `watchctx` because `switch` is not a terminal tool. Instead, the content script parses the `switch` payload itself and asks the background to switch tabs + inject the message.
+
+---
+
+## 2. Two prompts for the 2 roles
+
+**File:** `prompts/dev.txt`, `prompts/reviewer.txt` (synced into `runctx-extension/popup/prompts.js` by `sync-prompts.py`).
 
 ### Dev
-- Có đủ 4 tool cơ bản + tool thứ 5 `switch`.
-- Chỉ gửi `switch` sau khi implement + verify xong.
-- Message phải self-contained: `TASK / REQUIREMENTS / IMPLEMENTED / FILES / VERIFICATION / REVIEW FOCUS`.
-- Là người **chịu trách nhiệm báo cáo hoàn thành task** cuối cùng.
+- Has all 4 basic tools + a 5th tool `switch`.
+- Only sends `switch` after implementing + verifying.
+- The message must be self-contained: `TASK / REQUIREMENTS / IMPLEMENTED / FILES / VERIFICATION / REVIEW FOCUS`.
+- The person **responsible for reporting task completion** at the end.
 
 ### Reviewer
-- **Chỉ được dùng `shell` + `read`**, KHÔNG có `replace` / `write`.
-- Bắt buộc investigate trước khi kết luận.
-- Kết thúc task **luôn** bằng payload `switch` gửi về Dev:
-  - Có issue → checklist `[file:line] vấn đề → fix` + switch.
-  - Không issue → text xác nhận + switch.
-- Định dạng switch:
+- **Only allowed to use `shell` + `read`**, NO `replace` / `write`.
+- Must investigate before concluding.
+- Always ends a task with a `switch` payload back to Dev:
+  - Has issues → checklist `[file:line] problem → fix` + switch.
+  - No issues → confirmation text + switch.
+- Switch format:
 
 ```json
 {"id":<unix_ms_now>,"tool":"switch","target":"dev","message":"REVIEW FEEDBACK:\n\nISSUES FOUND:\n- [src/app.js:42] ...\n\nPASSED CHECKS:\n- ...\n\nREVIEW CONCLUSION:\n- ..."}
@@ -47,39 +47,39 @@ Shape:
 { "id": <unix_ms_now>, "tool": "switch", "target": "dev|reviewer", "message": "<self-contained>" }
 ```
 
-- `id` bắt buộc (dùng làm hash dedup).
-- `tool` (hoặc legacy `type`) = `switch`.
-- `target` = role đích.
-- `message` = nội dung inject sang tab đích.
+- `id` required (used as hash for dedup).
+- `tool` (or legacy `type`) = `switch`.
+- `target` = destination role.
+- `message` = content injected into the destination tab.
 
-`PayloadDetector.hasRunctxToolDeclaration()` nhận cả `tool: switch` lẫn `type: switch` (JSON + YAML).
+`PayloadDetector.hasRunctxToolDeclaration()` accepts both `tool: switch` and `type: switch` (JSON + YAML).
 
 ---
 
-## 4. Luồng switch tự động
+## 4. Auto switch flow
 
 **Trigger:** `content.js::startPayloadInterval()` → `PayloadWatcher.copyPayloadIfNeeded({ onSwitch: handleSwitchPayload })`.
 
-1. `getLastPayloadBlock()` trả payload mới nhất. Nếu là `switch` (theo `parsed.type === "switch" || parsed.tool === "switch"`):
-   - Gọi `handleSwitchPayload(payload)` thay vì copy clipboard.
+1. `getLastPayloadBlock()` returns the latest payload. If it's a `switch` (per `parsed.type === "switch" || parsed.tool === "switch"`):
+   - Call `handleSwitchPayload(payload)` instead of copying the clipboard.
 2. `handleSwitchPayload()` (content.js):
    - Toast `🔄 Switching to <target>...`.
    - `chrome.runtime.sendMessage({ type: "RUNCTX_SWITCH_TAB", target, message })` → background.
-   - Mark key `id:<id>` (hoặc `h:<hash content>` nếu thiếu id) vào queue `processedPayloadKeys` (per-tab, FIFO 100) → dedup, không bắt lại payload này.
+   - Mark the key `id:<id>` (or `h:<hash content>` if id is missing) in the `processedPayloadKeys` queue (per-tab, FIFO 100) → dedup, don't recapture this payload.
 3. `background.js::handleSwitchTab(target, message)`:
-   - Đọc `tabUrls[target]` từ storage (URL pattern đã lưu khi set role).
-   - Tìm tab khớp URL → `chrome.tabs.update({ active: true })`.
-   - Ghi `pinnedTabId = targetTabId` (pin của extension, không phải Chrome native pin).
-   - Re-check URL lần cuối trước persist (race-hardening) → cập nhật `tabRoles[targetTabId] = { role: target, sessionUrl: finalUrl }` + `tabUrls[target] = finalUrl`.
-   - Nếu `message` không rỗng:
-     - `chrome.scripting.executeScript` inject message vào composer tab đích (DomTransport → fallback selector generic).
-     - Sau `switchSendDelayMs` (base 500ms, scale speed): `AdapterRegistry.clickSendButtonWhenReady()` auto-send.
-   - Trả `{ok: true, tabId}`.
-4. Background cũng gọi `chrome.tabs.update({ active: true })` → tab đích hiện lên. Content script bên đó tiếp tục tick payload để bắt payload mới.
+   - Read `tabUrls[target]` from storage (URL pattern saved when the role was set).
+   - Find a tab matching the URL → `chrome.tabs.update({ active: true })`.
+   - Write `pinnedTabId = targetTabId` (extension pin, not Chrome native pin).
+   - Re-check the URL one last time before persisting (race-hardening) → update `tabRoles[targetTabId] = { role: target, sessionUrl: finalUrl }` + `tabUrls[target] = finalUrl`.
+   - If `message` is not empty:
+     - `chrome.scripting.executeScript` injects the message into the destination tab's composer (DomTransport → fallback to a generic selector).
+     - After `switchSendDelayMs` (base 500ms, scaled by speed): `AdapterRegistry.clickSendButtonWhenReady()` auto-send.
+   - Return `{ok: true, tabId}`.
+4. Background also calls `chrome.tabs.update({ active: true })` → the destination tab appears. The content script there keeps ticking the payload to catch a new payload.
 
-Sau switch:
-- Tab Dev/Reviewer đổi vai → user không cần click tay.
-- `pinnedTabId` chuyển sang tab đích → watcher tab cũ dừng, watcher tab mới bật.
+After switch:
+- Dev/Reviewer tabs switch roles → the user doesn't need to click manually.
+- `pinnedTabId` moves to the destination tab → the watcher on the old tab stops, the watcher on the new tab starts.
 
 ---
 
@@ -87,90 +87,90 @@ Sau switch:
 
 **File:** `runctx-extension/background.js`, `popup/roles.js`.
 
-### Cấu trúc storage
-- `tabRoles[tabId] = { role: "dev"|"reviewer", sessionUrl: "<url lúc set>" }`.
-- `tabUrls[role] = "<url>"` (lookup nhanh cho `handleSwitchTab`).
-- Legacy entries có thể là string `"dev"` — `normalizeRoleEntry()` / `normalizeRole()` xử lý cả 2.
+### Storage structure
+- `tabRoles[tabId] = { role: "dev"|"reviewer", sessionUrl: "<url at set time>" }`.
+- `tabUrls[role] = "<url>"` (fast lookup for `handleSwitchTab`).
+- Legacy entries may be the string `"dev"` — `normalizeRoleEntry()` / `normalizeRole()` handles both.
 
-### Auto-unset khi URL đổi
+### Auto-unset when the URL changes
 - `chrome.tabs.onUpdated` → `handleTabUrlChange(tabId, newUrl)`:
-  - Nếu `entry.sessionUrl` khác `newUrl` (user bấm "New chat" trên DeepSeek, SPA đổi route) → **coi như không còn cùng chat**.
-  - Xoá `tabRoles[tabId]` và `tabUrls[role]` (chỉ nếu khớp sessionUrl cũ).
-  - Broadcast `RUNCTX_ROLE_CHANGED` để popup re-render.
-- Legacy entry không có `sessionUrl` → bỏ qua (không so được).
+  - If `entry.sessionUrl` differs from `newUrl` (user clicks "New chat" on DeepSeek, SPA changes route) → treat as **no longer the same chat**.
+  - Delete `tabRoles[tabId]` and `tabUrls[role]` (only if the old sessionUrl matches).
+  - Broadcast `RUNCTX_ROLE_CHANGED` so the popup re-renders.
+- Legacy entries without a `sessionUrl` → skip (can't compare).
 
-### Auto-clean khi tab đóng
+### Auto-clean when a tab closes
 - `chrome.tabs.onRemoved`:
-  - Xoá `tabRoles[tabId]` nếu có role.
-  - Xoá `tabUrls[role]` **chỉ khi** `sessionUrl` khớp (tránh xoá nhầm entry của tab khác cùng role).
-  - Nếu tab vừa đóng là `pinnedTabId` → clear `pinnedTabId` để mobile không target vào tab chết.
+  - Delete `tabRoles[tabId]` if it has a role.
+  - Delete `tabUrls[role]` **only if** the `sessionUrl` matches (avoid deleting another tab's entry with the same role).
+  - If the closed tab was `pinnedTabId` → clear `pinnedTabId` so mobile doesn't target a dead tab.
 
 ---
 
-## 6. Cơ chế manual
+## 6. Manual mechanism
 
 ### 6.1 Set / unset role
 
 **File:** `popup/actions.js::setupRoleButtons()`, `popup/roles.js::setTabRole()`.
 
-- Nút `#setDevBtn` / `#setReviewerBtn`: toggle role cho tab đang active.
-- Nếu tab đã có role đó → unset (xoá `tabRoles` + dọn `tabUrls[role]` nếu khớp sessionUrl).
-- Nếu chưa → `setTabRole(role)`:
+- `#setDevBtn` / `#setReviewerBtn`: toggle the role for the active tab.
+- If the tab already has that role → unset (delete `tabRoles` + clean `tabUrls[role]` if sessionUrl matches).
+- If not → `setTabRole(role)`:
   - `roles[tab.id] = { role, sessionUrl: tab.url }`.
-  - `urls[role] = tab.url` (full URL, không cắt).
+  - `urls[role] = tab.url` (full URL, not truncated).
   - Re-render `#roleStatus`.
 
 ### 6.2 Manual switch (jump tab)
 
 **File:** `popup/actions.js::setupSwitchRoleButton()`.
 
-- Nút `#switchRoleBtn`: dùng `data-target` (do `renderRoleStatus` set dựa trên role hiện tại):
+- `#switchRoleBtn`: uses `data-target` (set by `renderRoleStatus` based on the current role):
   - current = `dev` → target = `reviewer`, label "To Reviewer".
   - current = `reviewer` → target = `dev`, label "To Dev".
   - current = none → disabled, label "Switch".
-- Gửi `RUNCTX_SWITCH_TAB` với `message: ""` → **chỉ jump tab**, không inject message.
-- Dùng khi user muốn xem tab kia mà không muốn AI gửi nội dung.
+- Sends `RUNCTX_SWITCH_TAB` with `message: ""` → **only jumps tabs**, no message injected.
+- Used when the user wants to view the other tab without the AI sending content.
 
 ### 6.3 Manual retry switch
 
 **File:** `popup/actions.js::setupRefreshSwitchButton()`, `content.js` handler `RUNCTX_REFRESH_SWITCH`.
 
-- Nút `#refreshSwitchBtn`: chỉ enable khi tab hiện tại có role (`renderRoleStatus` set `disabled` + `title`).
-- Gửi `chrome.tabs.sendMessage(tab.id, { type: "RUNCTX_REFRESH_SWITCH" })`.
+- `#refreshSwitchBtn`: enabled only when the current tab has a role (`renderRoleStatus` sets `disabled` + `title`).
+- Sends `chrome.tabs.sendMessage(tab.id, { type: "RUNCTX_REFRESH_SWITCH" })`.
 - Content script:
-  1. Guard `pendingSwitchTick` — tránh chạy chồng.
-  2. `PayloadDetector.getLastPayloadBlock()` lấy payload **cuối cùng** trong chat.
-  3. Parse JSON; kiểm tra `parsed.type === "switch" || parsed.tool === "switch"`. Nếu không phải → trả lỗi `"Last payload is not a switch"`.
-  4. `handleSwitchPayload(payload)` → chạy lại pipeline switch (§4).
-- **Dùng khi**: switch payload bị mất do side panel reload / service worker restart; content script không tự bắt được vì key đã nằm trong queue `processedPayloadKeys` nhưng tab chưa đổi.
-- **Lưu ý**: `handleSwitchPayload` KHÔNG check queue trước khi chạy → manual retry coi như force, luôn switch lại được bất kể key đã có trong queue hay chưa. Sau khi switch thành công vẫn `markPayloadProcessed(key)` (refresh vị trí trong queue).
+  1. Guard `pendingSwitchTick` — avoid running twice.
+  2. `PayloadDetector.getLastPayloadBlock()` gets the **last** payload in the chat.
+  3. Parse JSON; check `parsed.type === "switch" || parsed.tool === "switch"`. If not → return error `"Last payload is not a switch"`.
+  4. `handleSwitchPayload(payload)` → re-run the switch pipeline (§4).
+- **When to use**: the switch payload was lost due to a side panel reload / service worker restart; the content script didn't catch it because the key is already in the `processedPayloadKeys` queue but the tab hasn't switched.
+- **Note**: `handleSwitchPayload` does NOT check the queue before running → manual retry acts as a force, always switching again regardless of whether the key is in the queue. After a successful switch it still calls `markPayloadProcessed(key)` (refreshes position in the queue).
 
-### 6.4 Inject context thủ công
+### 6.4 Manually inject context
 
 **File:** `popup/actions-inject.js::setupInjectButton()`.
 
-- Select `#injectSelect` chọn `agentctx` / `dev` / `reviewer`.
-- `injectBtn` build context text từ `AGENTCTX_CONTENT` / `DEV_CONTENT` / `REVIEWER_CONTENT` (fallback inline nếu rỗng).
-- Append `buildEnvironmentContext(settings)` nếu có non-auto setting.
+- Select `#injectSelect` chooses `agentctx` / `dev` / `reviewer`.
+- `injectBtn` builds the context text from `AGENTCTX_CONTENT` / `DEV_CONTENT` / `REVIEWER_CONTENT` (inline fallback if empty).
+- Append `buildEnvironmentContext(settings)` if there's a non-auto setting.
 - Track tokens → `injectContext(tab.id, contextText)` (DomTransport → fallback).
-- Fail → copy clipboard để user tự paste.
+- Fail → copy the clipboard so the user can paste manually.
 
-### 6.5 Skills (inject thêm)
+### 6.5 Skills (extra injection)
 
 **File:** `popup/skills.js`.
 
-- 3 skill: `Dev Agent`, `Reviewer Agent`, `Payload Generator`.
-- Click → lấy `getCurrentInputContent(tab.id)` trước → **append** skill sau content hiện có (không override).
-- Inject qua `injectContext()`.
+- 3 skills: `Dev Agent`, `Reviewer Agent`, `Payload Generator`.
+- Click → get `getCurrentInputContent(tab.id)` first → **append** the skill after the existing content (don't override).
+- Inject via `injectContext()`.
 
 ---
 
-## 7. Sơ đồ switch
+## 7. Switch diagram
 
 ```
 Tab Dev                          Background                      Tab Reviewer
   │                                  │                                │
-  │ payload switch (target=reviewer) │                                │
+  │ switch payload (target=reviewer) │                                │
   │──── handleSwitchPayload ────────▶│                                │
   │                                  │ lookup tabUrls[reviewer]       │
   │                                  │ tabs.update({active:true}) ───▶│
@@ -178,43 +178,43 @@ Tab Dev                          Background                      Tab Reviewer
   │                                  │ executeScript inject(message) ─▶│
   │                                  │ setTimeout 500ms               │
   │                                  │ clickSendButtonWhenReady() ───▶│
-  │                                  │                                │ AI nhận message
-  │                                  │                                │ → sinh payload mới
-  │                                  │◀─── watcher tick bên tab mới ──│
+  │                                  │                                │ AI receives message
+  │                                  │                                │ → produces new payload
+  │                                  │◀─── watcher tick on new tab ───│
 ```
 
 ---
 
-## 8. Manual vs Auto — bảng so sánh
+## 8. Manual vs Auto — comparison table
 
-| Thao tác | Auto | Manual |
+| Operation | Auto | Manual |
 |---|---|---|
-| Phát hiện switch payload | PayloadWatcher tick mỗi `PAYLOAD_INTERVAL_MS` | Bấm `#refreshSwitchBtn` → `RUNCTX_REFRESH_SWITCH` |
-| Jump tab | `handleSwitchTab` từ payload | `#switchRoleBtn` → `RUNCTX_SWITCH_TAB` message rỗng |
-| Inject message sang tab đích | Có, lấy từ `payload.message` | Không (message rỗng) |
-| Auto-send sau inject | Có, `switchSendDelayMs` | Không |
+| Detect switch payload | PayloadWatcher tick every `PAYLOAD_INTERVAL_MS` | Click `#refreshSwitchBtn` → `RUNCTX_REFRESH_SWITCH` |
+| Jump tab | `handleSwitchTab` from payload | `#switchRoleBtn` → `RUNCTX_SWITCH_TAB` empty message |
+| Inject message into destination tab | Yes, from `payload.message` | No (empty message) |
+| Auto-send after inject | Yes, `switchSendDelayMs` | No |
 | Set role | — | `#setDevBtn` / `#setReviewerBtn` |
-| Inject context | — | `#injectBtn` + `#injectSelect`, hoặc Skills |
+| Inject context | — | `#injectBtn` + `#injectSelect`, or Skills |
 
 ---
 
 ## 9. Edge cases & guards
 
-- **URL đổi giữa switch và persist**: `handleSwitchTab` re-check `chrome.tabs.get` 2 lần (sau `tabs.update` và ngay trước `storage.set`) → abort nếu URL không còn khớp pattern. Tránh resurrect role cho session đã chết.
-- **Legacy string entry**: `normalizeRoleEntry` convert → `{role, sessionUrl: null}` → không auto-unset (không so được URL).
-- **Retry chồng**: `pendingSwitchTick` guard trong content script.
-- **Không tìm thấy tab target**: trả `{ok: false, error: "No tab found matching URL..."}`, toast đỏ.
-- **Không có role / tab**: `#switchRoleBtn` disabled, `#refreshSwitchBtn` disabled.
-- **`target` rỗng**: `#switchRoleBtn` không gửi message.
-- **Message rỗng**: skip inject + auto-send, chỉ jump tab.
+- **URL changes between switch and persist**: `handleSwitchTab` re-checks `chrome.tabs.get` twice (after `tabs.update` and right before `storage.set`) → abort if the URL no longer matches the pattern. Avoids resurrecting a role for a dead session.
+- **Legacy string entry**: `normalizeRoleEntry` converts → `{role, sessionUrl: null}` → no auto-unset (can't compare URLs).
+- **Concurrent retries**: `pendingSwitchTick` guard in the content script.
+- **Target tab not found**: return `{ok: false, error: "No tab found matching URL..."}`, red toast.
+- **No role / tab**: `#switchRoleBtn` disabled, `#refreshSwitchBtn` disabled.
+- **Empty `target`**: `#switchRoleBtn` doesn't send a message.
+- **Empty message**: skip inject + auto-send, just jump tab.
 
 ---
 
 ## 10. File map
 
-| Vai trò | File |
+| Role | File |
 |---|---|
-| Prompt Dev / Reviewer | `prompts/dev.txt`, `prompts/reviewer.txt`, `prompts/dev-skill.txt`, `prompts/reviewer-skill.txt` |
+| Dev / Reviewer prompt | `prompts/dev.txt`, `prompts/reviewer.txt`, `prompts/dev-skill.txt`, `prompts/reviewer-skill.txt` |
 | Sync prompt → JS | `sync-prompts.py` → `runctx-extension/popup/prompts.js` |
 | Set / unset role | `runctx-extension/popup/roles.js`, `popup/actions.js` |
 | Manual switch / retry | `runctx-extension/popup/actions.js` |
@@ -225,11 +225,11 @@ Tab Dev                          Background                      Tab Reviewer
 
 ---
 
-## 11. Bất biến
+## 11. Invariants
 
-- Reviewer **không bao giờ** được cấp `replace` / `write` (prompt + skill đều chỉ cho `shell` + `read`).
-- Mỗi role bind 1 tab; tab đổi URL (New chat) → role tự unset, không carry-over.
-- `switch` payload không đi qua `watchctx` (không phải terminal tool).
-- `tabUrls[role]` giữ **full URL**, không cắt — dùng làm pattern match cho `handleSwitchTab`.
-- Message trong `switch` phải self-contained.
-- Reviewer luôn kết thúc task bằng `switch` về Dev (không có `done` implicit).
+- The Reviewer is **never** granted `replace` / `write` (prompt + skill only allow `shell` + `read`).
+- Each role binds 1 tab; a changed URL (New chat) → role auto-unset, no carry-over.
+- A `switch` payload does not go through `watchctx` (not a terminal tool).
+- `tabUrls[role]` keeps the **full URL**, not truncated — used as a pattern match for `handleSwitchTab`.
+- The message in `switch` must be self-contained.
+- The Reviewer always ends a task with `switch` back to Dev (no implicit `done`).

@@ -1,300 +1,300 @@
 # Competitive Positioning — Sonsery Flow vs Cursor
 
-> Nguồn sự thật duy nhất cho định vị cạnh tranh.
-> Ngày tạo: 2026-09-25 · Phiên bản: v1.0 · Trạng thái: CHỐT
+> Single source of truth for competitive positioning.
+> Created: 2026-09-25 · Version: v1.0 · Status: LOCKED
 >
-> Doc này tổng hợp từ thảo luận chiến lược (2026-09-25). Mọi nội dung
-> marketing (landing, README, Product Hunt, Reddit, blog) phải khớp doc này.
-> Nếu thấy mâu thuẫn → doc này thắng, doc khác phải sửa.
+> This doc compiles the strategy discussion (2026-09-25). All marketing content
+> (landing, README, Product Hunt, Reddit, blog) must match this doc.
+> If there is a conflict → this doc wins, the other doc must be fixed.
 
 ---
 
-## 0. TL;DR — 6 câu chốt
+## 0. TL;DR — 6 key lines
 
-1. **Sonsery Flow KHÔNG phải Cursor killer.** Là lựa chọn khác — có thể dùng cùng Cursor.
-2. **Điểm thắng lớn nhất của mình là KINH TẾ**, không phải tính năng.
-3. **Về chất lượng: hoà**, tuỳ user chọn web AI / model nào.
-4. **Về UX: thua** Cursor ở autocomplete + codebase index — chấp nhận, không cố đua.
-5. **Điểm chí mạng thật:** web AI free (DeepSeek) = **unlimited thật**, không đốt token, không hết quota. Cursor bị kẹt cost structure → buộc limit.
-6. **Nếu web AI đổi policy** → mình charge user bằng Credits, không cạnh tranh với web AI mà cộng sinh.
-
----
-
-## 1. Bối cảnh — tại sao cần doc này
-
-Khi bán Sonsery Flow, câu hỏi đầu tiên user hỏi là:
-
-> *"Tôi đang dùng Cursor rồi, có cần tool này không?"*
-
-Câu trả lời không phải "có" hay "không" — mà là **"tuỳ"**. Doc này chuẩn hoá câu trả lời đó cho mọi người (dev, sales, marketing) dùng nhất quán.
-
-**Nguyên tắc đạo đức:** không tô hồng. Không hứa hão. Không đe dọa Cursor. Nếu user thấy Cursor đủ dùng → **khuyên họ giữ Cursor**, không cần mua.
+1. **Sonsery Flow is NOT a Cursor killer.** It is a different choice — can be used alongside Cursor.
+2. **Our biggest win is ECONOMICS**, not features.
+3. **On quality: a tie**, depends on which web AI / model the user picks.
+4. **On UX: we lose** to Cursor on autocomplete + codebase index — accepted, we don't try to compete.
+5. **The real killer point:** free web AI (DeepSeek) = **truly unlimited**, no token burn, no quota. Cursor is stuck in its cost structure → forced to limit.
+6. **If web AI changes policy** → we charge users via Credits, not competing with web AI but symbiosis.
 
 ---
 
-## 2. Sự thật khó nói — đa số user Cursor KHÔNG cần mình
+## 1. Context — why this doc exists
 
-Thẳng thắn:
+When selling Sonsery Flow, the first question users ask is:
 
-| Nhóm user | Có cần Sonsery Flow? |
+> *"I'm already using Cursor, do I need this tool?"*
+
+The answer is not "yes" or "no" — it is **"depends"**. This doc standardizes that answer for everyone (dev, sales, marketing) to use consistently.
+
+**Ethical principle:** no sugarcoating. No false promises. No threatening Cursor. If users find Cursor sufficient → **recommend they keep Cursor**, no need to buy.
+
+---
+
+## 2. The hard truth — most Cursor users do NOT need us
+
+Frankly:
+
+| User group | Need Sonsery Flow? |
 |---|---|
-| Dev cá nhân, 1 AI, ngân sách thoải mái | ❌ Không |
-| Dùng Cursor ít, không bao giờ hết quota | ❌ Không |
-| Không quan tâm multi-agent | ❌ Không |
-| Công ty cấp Cursor, không tự trả | ❌ Không |
-| Hay hết quota giữa tháng | ✅ Có |
-| Cần multi-agent Dev↔Reviewer | ✅ Có |
-| Có code sensitive không gửi server ngoài | ✅ Có |
-| Muốn dùng DeepSeek/Kimi/Qwen | ✅ Có |
-| Ngân sách chặt, muốn giảm $20/tháng | ✅ Có |
-| Muốn unlimited thật, không bị đốt token | ✅ Có |
+| Solo dev, 1 AI, comfortable budget | ❌ No |
+| Uses Cursor lightly, never hits quota | ❌ No |
+| Doesn't care about multi-agent | ❌ No |
+| Company pays for Cursor, doesn't pay themselves | ❌ No |
+| Often out of quota mid-month | ✅ Yes |
+| Needs multi-agent Dev↔Reviewer | ✅ Yes |
+| Has sensitive code that can't leave the machine | ✅ Yes |
+| Wants to use DeepSeek/Kimi/Qwen | ✅ Yes |
+| Tight budget, wants to save $20/month | ✅ Yes |
+| Wants truly unlimited, no token burn | ✅ Yes |
 
-**Hệ quả:** landing page **không nói "thay thế Cursor"**. Nói **"bù 4-5 chỗ Cursor không làm được"**.
+**Consequence:** the landing page **does not say "replace Cursor"**. It says **"cover 4-5 things Cursor can't do"**.
 
 ---
 
-## 3. Điểm chí mạng thật sự — KINH TẾ, không phải tính năng
+## 3. The real killer point — ECONOMICS, not features
 
-### 3.1 Cấu trúc chi phí — mình thắng vĩnh viễn
+### 3.1 Cost structure — we win forever
 
 | | Cursor | Sonsery Flow |
 |---|---|---|
-| User trả | $20/tháng | $39 once / $0 Free |
-| AI cost ai trả | **Cursor trả Anthropic/OpenAI** | **Web AI tự trả** (DeepSeek host model của họ) |
-| Cost biên mỗi request | Cao (Cursor lỗ nếu đốt nhiều) | **$0** |
-| Kết quả | **Buộc phải limit** | **Không cần limit** |
+| User pays | $20/month | $39 once / $0 Free |
+| Who pays AI cost | **Cursor pays Anthropic/OpenAI** | **Web AI pays itself** (DeepSeek hosts their model) |
+| Marginal cost per request | High (Cursor loses money if heavily used) | **$0** |
+| Result | **Forced to limit** | **No need to limit** |
 
-**Đây không phải "mình ngon hơn" — đây là KINH TẾ KHÁC.**
-Cursor bị kẹt trong cost structure (phải trả tiền cho mỗi request → phải limit user).
-Mình không có cost biên → unlimited thật.
+**This is not "we're better" — this is a DIFFERENT ECONOMY.**
+Cursor is stuck in its cost structure (must pay per request → must limit users).
+We have no marginal cost → truly unlimited.
 
-**Cursor không thể copy** vì muốn theo phải phá business model ($20/tháng subscription).
+**Cursor cannot copy this** because doing so would break their business model ($20/month subscription).
 
-### 3.2 Request limit — sự thật Cursor không nói rõ
+### 3.2 Request limit — the truth Cursor doesn't state clearly
 
-Cursor Pro $20/tháng:
+Cursor Pro $20/month:
 
-- ~**500 fast requests/tháng** cho Claude 3.5 / GPT-4.
-- Hết fast → **slow pool** (queue chờ 5-10 phút/request).
-- Hoặc dùng model rẻ (Cursor-small, GPT-4o-mini) — chất lượng thấp.
-- **"Unlimited" của Cursor là unlimited với model cùi.**
+- ~**500 fast requests/month** for Claude 3.5 / GPT-4.
+- Out of fast → **slow pool** (queue wait 5-10 minutes/request).
+- Or use cheaper models (Cursor-small, GPT-4o-mini) — low quality.
+- **Cursor's "unlimited" is unlimited with crappy models.**
 
-Max mode (Claude 3.7 thinking): tính riêng, có thể **$1-2/request**.
+Max mode (Claude 3.7 thinking): billed separately, can be **$1-2/request**.
 
-### 3.3 Token burn — rủi ro ngầm
+### 3.3 Token burn — the hidden risk
 
-Cursor tính request nhưng **không công khai token**. Composer/Agent mode:
+Cursor counts requests but **does not publish tokens**. Composer/Agent mode:
 
-- Mỗi lần đọc repo → 50k-200k token.
-- Với Max mode → có thể đốt sạch quota **trong 1-2 tuần**.
-- Power user không kiểm soát được chi phí thật.
+- Each repo read → 50k-200k tokens.
+- With Max mode → can burn all quota **within 1-2 weeks**.
+- Power users can't control the real cost.
 
-**Sonsery Flow + DeepSeek web:** không đếm token user. Không đốt. Không quota.
+**Sonsery Flow + DeepSeek web:** no token counting for users. No burn. No quota.
 
-### 3.4 Điểm chí mạng #1 — DeepSeek unlimited
+### 3.4 Killer point #1 — DeepSeek unlimited
 
-**Đây là structural advantage — không phải feature:**
+**This is a structural advantage — not a feature:**
 
-- DeepSeek **tự host model** (V3/R1) → cho user web free, monetize qua API doanh nghiệp.
-- User dùng qua Sonsery Flow → **$0 AI cost, unlimited, không đốt token**.
-- Cursor **không thể copy** — họ bán API của Anthropic/OpenAI, phải trả tiền mỗi request.
+- DeepSeek **self-hosts the model** (V3/R1) → gives users a free web, monetizes via enterprise API.
+- Users going through Sonsery Flow → **$0 AI cost, unlimited, no token burn**.
+- Cursor **cannot copy** — they sell Anthropic/OpenAI APIs, must pay per request.
 
-**Headline marketing chốt:**
+**Marketing headline (locked):**
 
 > *Cursor runs out. DeepSeek doesn't.*
 
-**Cảnh báo:** phải trung thực — **nói "hiện tại"**, không hứa "mãi mãi".
-Xem §7 (rủi ro web AI đổi policy).
+**Warning:** be honest — **say "currently"**, don't promise "forever".
+See §7 (risk of web AI changing policy).
 
 ---
 
-## 4. Chất lượng — HOÀ, không thắng
+## 4. Quality — A TIE, not a win
 
-### 4.1 Chất lượng = 2 biến số độc lập
+### 4.1 Quality = 2 independent variables
 
-1. **Model AI** (Claude 3.7 vs DeepSeek V3 vs Gemini 2.0).
-2. **Cách bridge** (context management, codebase index, prompt engineering).
+1. **AI model** (Claude 3.7 vs DeepSeek V3 vs Gemini 2.0).
+2. **Bridging method** (context management, codebase index, prompt engineering).
 
 | | Cursor | Sonsery Flow |
 |---|---|---|
-| **Model** | Cursor chọn giúp (Claude 3.5, GPT-4o) | **User tự chọn** (DeepSeek, Claude, Gemini, Kimi...) |
-| **Context management** | ✅ Index toàn repo tự động | ❌ AI đọc file qua payload |
-| **Codebase awareness** | ✅ | ❌ (trừ khi @mention / pin) |
-| **Prompt engineering** | Cursor tối ưu sẵn | User tự build |
+| **Model** | Cursor picks for you (Claude 3.5, GPT-4o) | **User picks** (DeepSeek, Claude, Gemini, Kimi...) |
+| **Context management** | ✅ Auto index of entire repo | ❌ AI reads files via payload |
+| **Codebase awareness** | ✅ | ❌ (unless @mention / pin) |
+| **Prompt engineering** | Cursor pre-optimized | User builds themselves |
 
-### 4.2 Kết luận thẳng
+### 4.2 Straight conclusion
 
-Chất lượng **phụ thuộc hoàn toàn vào user chọn gì:**
+Quality **depends entirely on what the user picks:**
 
-- Dùng Claude 3.7 / GPT-4o / DeepSeek R1 qua web → **ngang Cursor**.
-- Dùng DeepSeek V3 default → **kém hơn** một chút (thiếu codebase index).
-- Dùng Gemini 2.0 / Kimi / Qwen → **tuỳ case** (có case tốt hơn Cursor).
+- Uses Claude 3.7 / GPT-4o / DeepSeek R1 via web → **on par with Cursor**.
+- Uses DeepSeek V3 default → **slightly lower** (missing codebase index).
+- Uses Gemini 2.0 / Kimi / Qwen → **depends on case** (sometimes better than Cursor).
 
-**Không thể hứa "chất lượng ngang Cursor".** Có thể nói:
+**Cannot promise "quality on par with Cursor".** Can say:
 
 > *Quality depends on which AI you pick. Use Claude 3.7 for max, DeepSeek for unlimited.*
 
 ---
 
-## 5. UX — THUA, chấp nhận
+## 5. UX — WE LOSE, accepted
 
-Không thể chối:
+Can't deny:
 
 | | Cursor | Sonsery Flow |
 |---|---|---|
-| Autocomplete inline | ✅ | ❌ |
+| Inline autocomplete | ✅ | ❌ |
 | Tab-completion | ✅ | ❌ |
-| Apply diff 1 click | ✅ | ❌ (copy-paste hoặc automation) |
+| 1-click apply diff | ✅ | ❌ (copy-paste or automation) |
 | Codebase index | ✅ | ❌ |
-| Cmd+K trong file | ✅ | ❌ |
+| Cmd+K in file | ✅ | ❌ |
 
-**Sonsery Flow KHÔNG cố làm IDE.** Là **bridge** — nối AI web với terminal.
-Đây là trade-off có chủ ý:
+**Sonsery Flow is NOT trying to be an IDE.** It is a **bridge** — connecting web AI with the terminal.
+This is a deliberate trade-off:
 
-- Đổi UX mượt lấy self-host + unlimited + không subscription.
-- User có thể dùng **cả hai** — Cursor cho autocomplete, Sonsery Flow cho unlimited agent.
+- Trade smooth UX for self-host + unlimited + no subscription.
+- Users can use **both** — Cursor for autocomplete, Sonsery Flow for unlimited agent.
 
 ---
 
-## 6. Bảng chốt — Ai thắng ở đâu
+## 6. Final table — who wins where
 
-| Tiêu chí | Cursor | Sonsery Flow | Ai thắng |
+| Criterion | Cursor | Sonsery Flow | Who wins |
 |---|---|---|---|
-| **Kinh tế** (chi phí, limit) | ❌ $20/tháng + limit | ✅ $39 once + unlimited | **Mình** |
-| **Chất lượng model** | Cursor chọn | User chọn | **Hoà** (tuỳ user) |
-| **Chất lượng workflow** | Index sẵn, prompt tối ưu | User tự build | **Cursor** |
-| **UX** | IDE tích hợp | Bridge rời | **Cursor** |
-| **Multi-AI** | 1 model | 12 model | **Mình** |
-| **Self-host** | ❌ | ✅ | **Mình** |
-| **Open source core** | ❌ | ✅ | **Mình** |
-| **Không lock-in nhà cung cấp** | ❌ | ✅ (đổi web AI bất cứ lúc nào) | **Mình** |
+| **Economics** (cost, limit) | ❌ $20/month + limit | ✅ $39 once + unlimited | **Us** |
+| **Model quality** | Cursor picks | User picks | **Tie** (depends on user) |
+| **Workflow quality** | Pre-indexed, optimized prompts | User builds themselves | **Cursor** |
+| **UX** | Integrated IDE | Standalone bridge | **Cursor** |
+| **Multi-AI** | 1 model | 12 models | **Us** |
+| **Self-host** | ❌ | ✅ | **Us** |
+| **Open source core** | ❌ | ✅ | **Us** |
+| **No vendor lock-in** | ❌ | ✅ (switch web AI anytime) | **Us** |
 
-**Tổng kết:** thắng **4 hàng**, thua **2 hàng**, hoà **1 hàng**.
+**Summary:** win **4 rows**, lose **2 rows**, tie **1 row**.
 
-Không phải "thay thế Cursor". Là **"thắng ở kinh tế + tự do + self-host,
-thua ở UX + workflow có sẵn"**.
+Not "replace Cursor". It's **"win on economics + freedom + self-host,
+lose on UX + pre-built workflow"**.
 
 ---
 
-## 7. Kịch bản xấu — web AI đổi policy
+## 7. Worst-case scenario — web AI changes policy
 
-### 7.1 Sự thật
+### 7.1 The truth
 
-DeepSeek free hiện tại nhưng **không cam kết free mãi**. Có thể:
+DeepSeek is free today but **does not commit to free forever**. It might:
 
-- Thêm rate limit (100 requests/ngày).
-- Bắt trả tiền vượt free tier.
-- Chặn tool (anti-bot) → adapter vỡ.
+- Add rate limit (100 requests/day).
+- Require payment beyond the free tier.
+- Block tools (anti-bot) → adapter breaks.
 
-**Hệ quả:** business model hiện tại **phụ thuộc vào web AI tiếp tục free**.
-Đây là rủi ro structural — phải có plan B.
+**Consequence:** the current business model **depends on web AI staying free**.
+This is a structural risk — must have a plan B.
 
-### 7.2 Plan B — mô hình Credits (cộng sinh, không cạnh tranh)
+### 7.2 Plan B — Credits model (symbiosis, not competition)
 
-**Insight chốt:** Sonsery Flow **không cạnh tranh với web AI**. **Cộng sinh.**
-Nếu web AI limit/charge → **mình charge lại user**, chia phần, cả hai cùng lời.
+**Key insight:** Sonsery Flow **does not compete with web AI**. **Symbiosis.**
+If web AI limits/charges → **we charge users again**, sharing the cut, both win.
 
-**Kịch bản A (hiện tại): Web AI free unlimited**
+**Scenario A (current): Web AI free unlimited**
 
-- User dùng free → Sonsery Flow $39 one-time.
-- DeepSeek hưởng data + marketing, mình hưởng $39.
+- User uses for free → Sonsery Flow $39 one-time.
+- DeepSeek gets data + marketing, we get $39.
 - Win-win.
 
-**Kịch bản B (tương lai): Web AI limit hoặc charge**
+**Scenario B (future): Web AI limits or charges**
 
-- DeepSeek đổi policy: free 100 requests/ngày, vượt → trả $X.
-- **Sonsery Flow trở thành trung gian thanh toán** — user trả tiền qua mình,
-  mình trả DeepSeek, ăn margin.
-- User không phải tự đăng ký API key, không phải quản lý quota.
-- Win-win-win: user (convenience) + mình (margin) + DeepSeek (volume).
+- DeepSeek changes policy: free 100 requests/day, beyond that → pay $X.
+- **Sonsery Flow becomes a payment intermediary** — user pays through us,
+  we pay DeepSeek, keep margin.
+- User doesn't have to sign up for an API key, doesn't have to manage quota.
+- Win-win-win: user (convenience) + us (margin) + DeepSeek (volume).
 
-**Kết quả:** trong kịch bản B, **API key và Cursor trở thành "đắt + phiền"**,
-còn Sonsery Flow vẫn **rẻ + tiện**.
+**Result:** in scenario B, **API keys and Cursor become "expensive + annoying"**,
+while Sonsery Flow stays **cheap + convenient**.
 
-### 7.3 So sánh khi web AI đổi policy
+### 7.3 Comparison when web AI changes policy
 
 | | API key (OpenAI/Anthropic) | Sonsery Flow metered |
 |---|---|---|
-| Setup | Đăng ký, thẻ tín dụng, tạo key | 1 click trong extension |
-| Billing | Tính theo token, khó ước lượng | Tính theo request, dễ hiểu |
-| Model | Lock vào 1 provider | Chuyển web AI bất cứ lúc nào |
-| Rate limit | Cứng (RPM/TPM) | Theo web AI, thường mềm hơn |
-| Free tier | Không có | Web AI vẫn có free tier nền |
-| Chi phí | $10-30/tháng cho user nặng | Margin mỏng hơn, user dễ chịu hơn |
+| Setup | Signup, credit card, create key | 1 click in extension |
+| Billing | Per token, hard to estimate | Per request, easy to understand |
+| Model | Locked to 1 provider | Switch web AI anytime |
+| Rate limit | Hard (RPM/TPM) | Per web AI, usually softer |
+| Free tier | None | Web AI still has a base free tier |
+| Cost | $10-30/month for heavy users | Thinner margin, easier on users |
 
-**Kết luận:** API key không chết — nhưng **kém hấp dẫn**. Sonsery Flow có thể
-định giá **rẻ hơn 20-30%** so với API key trực tiếp.
+**Conclusion:** API keys don't die — but become **less attractive**. Sonsery Flow can
+price **20-30% cheaper** than direct API keys.
 
-### 7.4 Ba tầng rủi ro của mô hình Credits
+### 7.4 Three risk layers of the Credits model
 
-**Rủi ro 1 — Không thể "mua bulk" từ web AI dễ dàng.**
-DeepSeek web không có API thương mại cho reseller. Muốn làm Credits, cần:
+**Risk 1 — Can't easily "buy in bulk" from web AI.**
+DeepSeek web has no commercial API for resellers. To do Credits, we need:
 
-- **Hoặc** tự host model (DeepSeek V3 mở source → self-host cần GPU).
-- **Hoặc** thỏa thuận với DeepSeek (khó với cá nhân).
-- **Hoặc** dùng API DeepSeek (rẻ hơn OpenAI) → bán lại.
+- **Or** self-host the model (DeepSeek V3 is open source → self-host needs GPU).
+- **Or** agree with DeepSeek (hard for an individual).
+- **Or** use DeepSeek API (cheaper than OpenAI) → resell.
 
-**Rủi ro 2 — User kỹ thuật có thể "tự làm".**
-Họ tự mua API key DeepSeek (rẻ), tự setup. Tại sao trả mình?
+**Risk 2 — Technical users can "DIY".**
+They buy a DeepSeek API key themselves (cheap), set it up. Why pay us?
 
-- Giá trị mình bán: convenience + unified billing + fallback tự động + prompt tuning.
-- Chỉ bán được cho non-technical + người không muốn quản lý.
+- Our value proposition: convenience + unified billing + automatic fallback + prompt tuning.
+- Only sells to non-technical users + people who don't want to manage.
 
-**Rủi ro 3 — Phụ thuộc 1 web AI quá nhiều.**
-Giảm thiểu: đa dạng hoá adapter (12 web AI). Nếu DeepSeek đổi → user chuyển Gemini/Qwen/Kimi.
+**Risk 3 — Depending too much on 1 web AI.**
+Mitigation: diversify adapters (12 web AIs). If DeepSeek changes → users switch to Gemini/Qwen/Kimi.
 
 ---
 
-## 8. Business model evolution — 3 giai đoạn
+## 8. Business model evolution — 3 phases
 
-### Giai đoạn 1 (hiện tại — 2026-09)
+### Phase 1 (current — 2026-09)
 
 ```
-Free ($0)  →  Pro ($39 one-time)  →  Maintenance ($15/năm)
+Free ($0)  →  Pro ($39 one-time)  →  Maintenance ($15/year)
 ```
 
-Phụ thuộc: web AI free (DeepSeek, ChatGPT free).
+Depends on: free web AI (DeepSeek, ChatGPT free).
 
-### Giai đoạn 2 (khi web AI limit lần đầu)
+### Phase 2 (when web AI limits for the first time)
 
 ```
 Free ($0)
   ↓
 Pro ($39 one-time)
   ↓
-Pro + Credits ($5-15/tháng, dùng vượt free tier)  ← MỚI
+Pro + Credits ($5-15/month, use beyond free tier)  ← NEW
 ```
 
-**Kích hoạt:** chỉ khi user vượt free tier của web AI.
-Trước đó Free/Pro đủ dùng.
+**Trigger:** only when the user exceeds the web AI's free tier.
+Before that Free/Pro is enough.
 
-### Giai đoạn 3 (khi có đủ volume)
+### Phase 3 (once volume is sufficient)
 
 ```
 Free ($0)
   ↓
 Pro ($39 one-time)
   ↓
-Pro + Credits ($5-15/tháng)
+Pro + Credits ($5-15/month)
   ↓
-Pro + Multi-AI Credits ($20-30/tháng, dùng nhiều AI)  ← MỚI
+Pro + Multi-AI Credits ($20-30/month, use many AIs)  ← NEW
   ↓
-Enterprise ($999/năm)  ← MỚI
+Enterprise ($999/year)  ← NEW
 ```
 
-**Điểm đẹp:** transition không phá vỡ cam kết cũ.
+**The nice point:** transitions don't break old promises.
 
-- Pro $39 vẫn **lifetime**, dùng được mãi.
-- Credits là **add-on optional**, không bắt buộc.
-- User không bị ép mua — chỉ mua nếu thấy cần.
+- Pro $39 stays **lifetime**, usable forever.
+- Credits is an **optional add-on**, not mandatory.
+- Users are not forced to buy — only buy if they need it.
 
 ---
 
-## 9. Positioning statement — 3 giai đoạn
+## 9. Positioning statement — 3 phases
 
-### Giai đoạn 1 (bây giờ — dùng cho landing/Product Hunt/Reddit)
+### Phase 1 (now — used for landing/Product Hunt/Reddit)
 
-**Headline chính:**
+**Main headline:**
 
 > **Use DeepSeek like Cursor. Unlimited. $39 once.**
 
@@ -312,7 +312,7 @@ Enterprise ($999/năm)  ← MỚI
 
 > *Cursor runs out. DeepSeek doesn't.*
 
-### Giai đoạn 2 (khi web AI limit lần đầu)
+### Phase 2 (when web AI limits for the first time)
 
 **Headline:**
 
@@ -323,7 +323,7 @@ Enterprise ($999/năm)  ← MỚI
 > DeepSeek limits free? Sonsery Flow Credits keep you running.
 > Pay-as-you-go. Switch AI anytime. No lock-in.
 
-### Giai đoạn 3 (khi có đủ credits volume)
+### Phase 3 (once credits volume is sufficient)
 
 **Headline:**
 
@@ -335,94 +335,94 @@ Enterprise ($999/năm)  ← MỚI
 
 ---
 
-## 10. Cách nói chuyện với user Cursor
+## 10. How to talk to Cursor users
 
-### 10.1 Nói gì
+### 10.1 What to say
 
-> **Đang dùng Cursor? Tốt. Giữ nó.**
+> **Already using Cursor? Good. Keep it.**
 >
-> Sonsery Flow không thay thế Cursor. Nó bù 4-5 chỗ Cursor không làm được:
+> Sonsery Flow doesn't replace Cursor. It covers 4-5 things Cursor can't do:
 >
-> - Hết quota giữa tháng → vẫn có AI agent.
-> - Cần AI khác review code → multi-agent tự động.
-> - Code không được rời máy → self-host.
-> - Muốn DeepSeek/Kimi/Qwen → 12 adapter.
-> - Muốn unlimited thật, không đốt token → DeepSeek web free.
+> - Out of quota mid-month → still have an AI agent.
+> - Need another AI to review code → automatic multi-agent.
+> - Code that can't leave the machine → self-host.
+> - Want DeepSeek/Kimi/Qwen → 12 adapters.
+> - Want truly unlimited, no token burn → DeepSeek web free.
 >
-> **$39 one-time. Dùng cùng Cursor.**
+> **$39 one-time. Use alongside Cursor.**
 
-### 10.2 KHÔNG nói gì
+### 10.2 What NOT to say
 
-- ❌ "Bỏ Cursor, dùng Sonsery Flow!" → flame war, refund.
-- ❌ "Sonsery Flow thay thế Cursor." → tự sát vì thiếu autocomplete.
-- ❌ "Chất lượng ngang Cursor." → hứa hão, user thất vọng khi model yếu.
-- ❌ "Unlimited forever." → DeepSeek có thể đổi policy, mất uy tín.
-- ❌ "Cursor limit vì họ tham." → sai, họ bị kẹt cost structure.
+- ❌ "Drop Cursor, use Sonsery Flow!" → flame war, refunds.
+- ❌ "Sonsery Flow replaces Cursor." → self-sabotage because it lacks autocomplete.
+- ❌ "Quality on par with Cursor." → false promise, users disappointed when the model is weaker.
+- ❌ "Unlimited forever." → DeepSeek might change policy, lose credibility.
+- ❌ "Cursor limits because they're greedy." → wrong, they're stuck in a cost structure.
 
-### 10.3 Nguyên tắc giao tiếp
+### 10.3 Communication principles
 
-1. **Trung thực về điểm yếu** — UX kém, chất lượng tuỳ model.
-2. **Cụ thể về điểm mạnh** — kinh tế, unlimited, self-host.
-3. **Không đe dọa** — Cursor là complement, không phải enemy.
-4. **Không hứa hão** — "hiện tại" thay vì "mãi mãi".
-5. **Cho user tự quyết** — nếu thấy Cursor đủ → không cần mua.
+1. **Honest about weaknesses** — worse UX, quality depends on model.
+2. **Specific about strengths** — economics, unlimited, self-host.
+3. **Don't threaten** — Cursor is a complement, not an enemy.
+4. **Don't make false promises** — "currently" instead of "forever".
+5. **Let users decide** — if they find Cursor sufficient → no need to buy.
 
 ---
 
-## 11. Những gì cần chuẩn bị TRƯỚC khi kịch bản B xảy ra
+## 11. What to prepare BEFORE scenario B happens
 
-### 11.1 Kỹ thuật
+### 11.1 Technical
 
-- [ ] **Abstract AI access layer** — hiện tại extension gọi web AI qua DOM.
-  Cần thêm abstraction cho phép inject API key/credit flow vào cùng interface.
-- [ ] **Usage tracking** — đếm request/ngày per user, per adapter.
-- [ ] **Fallback chain** — tự động chuyển web AI khi 1 cái hết.
+- [ ] **Abstract AI access layer** — currently the extension calls web AI via DOM.
+  Need an abstraction allowing injecting API key/credit flow into the same interface.
+- [ ] **Usage tracking** — count requests/day per user, per adapter.
+- [ ] **Fallback chain** — auto switch web AI when one runs out.
 - [ ] **Credits system (backend)** — Stripe + tracking + auto-recharge.
 
 ### 11.2 Business
 
-- [ ] **Legal** — hợp đồng reseller với web AI (nếu có thể).
-- [ ] **Pricing model** — quyết $X/tháng hoặc $Y/1000 requests.
-- [ ] **Communication** — thông báo trước cho user rằng mô hình có thể thay đổi.
+- [ ] **Legal** — reseller agreement with web AI (if possible).
+- [ ] **Pricing model** — decide $X/month or $Y/1000 requests.
+- [ ] **Communication** — notify users in advance that the model may change.
 
 ### 11.3 Marketing
 
-- [ ] **Message hiện tại** — **không hứa "free mãi"**. Nói "hiện tại free".
-- [ ] **Docs** — `free-edition.md` §9 thêm câu:
-  *"Chúng tôi không kiểm soát policy của web AI. Nếu họ limit,
-  chúng tôi sẽ có giải pháp — không bỏ rơi user."*
-- [ ] **FAQ** — thêm câu hỏi: *"Nếu DeepSeek ngừng free thì sao?"*
-  → trả lời bằng mô hình Credits.
+- [ ] **Current message** — **don't promise "free forever"**. Say "currently free".
+- [ ] **Docs** — `free-edition.md` §9 add the line:
+  *"We don't control web AI policy. If they limit,
+  we'll have a solution — we won't abandon users."*
+- [ ] **FAQ** — add the question: *"What if DeepSeek stops being free?"*
+  → answer with the Credits model.
 
 ---
 
-## 12. Câu hỏi mở — cần đại ca quyết
+## 12. Open questions — need the boss to decide
 
-1. **Target user chính là ai?**
-   - (A) Người **không thể trả $20/tháng** (sinh viên, dev nước đang phát triển).
-   - (B) Người **đã có Cursor nhưng muốn unlimited**.
-   - (C) Cả hai.
+1. **Who is the main target user?**
+   - (A) People who **can't pay $20/month** (students, devs in developing countries).
+   - (B) People who **already have Cursor but want unlimited**.
+   - (C) Both.
 
-2. **Có dám hứa "chất lượng ngang" không?**
-   - Đề xuất: **KHÔNG**. Nói "tuỳ model".
+2. **Dare we promise "on-par quality"?**
+   - Proposal: **NO**. Say "depends on model".
 
-3. **Khi web AI limit/đổi policy → plan B đã sẵn sàng chưa?**
-   - Đề xuất: chuẩn bị abstraction layer + usage tracking **ngay từ bây giờ**,
-     không đợi đến lúc cần.
+3. **When web AI limits/changes policy → is plan B ready?**
+   - Proposal: prepare the abstraction layer + usage tracking **now**,
+     don't wait until needed.
 
-4. **Positioning chính: "add-on cho Cursor" hay "alternative cho Cursor"?**
-   - Đề xuất: **add-on** (giai đoạn 1-2), có thể reposition sang **alternative**
-     ở giai đoạn 3 nếu đủ tính năng.
+4. **Main positioning: "add-on for Cursor" or "alternative to Cursor"?**
+   - Proposal: **add-on** (phases 1-2), may reposition to **alternative**
+     in phase 3 if features are sufficient.
 
 ---
 
-## 13. Link chéo
+## 13. Cross links
 
-| Doc | Nội dung |
+| Doc | Content |
 |---|---|
-| `business-decisions.md` §4 | Slogan chính thức (sẽ sync theo doc này) |
-| `pricing-strategy.md` §12 | Bảng so sánh đối thủ (cần update theo doc này) |
-| `free-edition.md` §1, §3 | Triết lý Free + use case |
+| `business-decisions.md` §4 | Official slogan (will sync with this doc) |
+| `pricing-strategy.md` §12 | Competitor comparison table (needs update per this doc) |
+| `free-edition.md` §1, §3 | Free philosophy + use cases |
 | `faq.md` §F1-F5 | Objection handling |
 | `landing-page.md` §3.1, §3.5 | Hero copy + pricing card |
 
@@ -430,11 +430,11 @@ Enterprise ($999/năm)  ← MỚI
 
 ## 14. Changelog
 
-- **2026-09-25 (v1.0):** Doc mới. Tổng hợp thảo luận chiến lược với đại ca.
-  - Chốt positioning: **add-on cho Cursor, không phải alternative**.
-  - Điểm thắng chính: **kinh tế** (unlimited via DeepSeek web), không phải tính năng.
-  - Điểm chí mạng thật: **structural cost advantage** — Cursor buộc limit, mình không.
-  - Plan B: **Credits model** — cộng sinh với web AI, không cạnh tranh.
-  - 3 giai đoạn positioning (free unlimited → metered credits → unified bill).
-  - Chuẩn bị trước: abstraction layer + usage tracking + credits backend.
-  - Nguyên tắc giao tiếp: **trung thực, cụ thể, không đe dọa, không hứa hão**.
+- **2026-09-25 (v1.0):** New doc. Compiles the strategy discussion with the boss.
+  - Locked positioning: **add-on for Cursor, not an alternative**.
+  - Main win: **economics** (unlimited via DeepSeek web), not features.
+  - Real killer point: **structural cost advantage** — Cursor is forced to limit, we aren't.
+  - Plan B: **Credits model** — symbiosis with web AI, not competition.
+  - 3-phase positioning (free unlimited → metered credits → unified bill).
+  - Prepare ahead: abstraction layer + usage tracking + credits backend.
+  - Communication principles: **honest, specific, don't threaten, don't make false promises**.

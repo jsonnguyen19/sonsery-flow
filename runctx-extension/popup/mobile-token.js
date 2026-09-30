@@ -2,12 +2,12 @@
  * MOBILE REMOTE — Ext token management (tab Settings)
  * ============================================================
  *
- * Ô nhập ext-token cho mobile/server. Thay vì user phải vào DevTools
- * Application -> Local Storage -> thêm key `mobile_ext_token` thủ công,
- * chỉ cần dán token vào đây và bấm Save.
+ * Input for the mobile/server ext-token. Instead of digging into DevTools
+ * Application -> Local Storage -> adding the `mobile_ext_token` key manually,
+ * the user just pastes the token here and clicks Save.
  *
- * Khi save/clear -> mobile-bridge.js (content script) nhận qua
- * chrome.storage.onChanged và tự reconnect.
+ * On save/clear -> mobile-bridge.js (content script) is notified via
+ * chrome.storage.onChanged and reconnects automatically.
  */
 
 (function () {
@@ -99,7 +99,7 @@
     init();
   }
 
-  // Expose để debug
+  // Exposed for debugging
   window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   window.__RUNCTX_POPUP__.mobileToken = {
     loadToken,

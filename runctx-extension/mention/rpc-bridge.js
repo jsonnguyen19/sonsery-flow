@@ -1,8 +1,8 @@
 // ============================================================
 // MENTION RPC BRIDGE
 // ============================================================
-// Wrapper Promise quanh chrome.runtime.sendMessage RUNCTX_BRIDGE_RPC.
-// Tach rieng khoi core.js de core khong biet chrome.runtime (testable).
+// Promise wrapper around chrome.runtime.sendMessage RUNCTX_BRIDGE_RPC.
+// Kept separate from core.js so core does not depend on chrome.runtime (testable).
 
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 

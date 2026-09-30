@@ -1,24 +1,25 @@
 // ============================================================
 // ID INJECTOR
 // ============================================================
-// Sinh INIT_ID (unix ms tai thoi diem inject) va thay placeholder
-// `<unix_ms_now>` trong prompt bang huong dan co so cu the.
+// Generates an INIT_ID (unix ms at inject time) and replaces the
+// `<unix_ms_now>` placeholder in the prompt with a concrete value + directive.
 //
-// Muc dich: AI KHONG tu tinh Date.now() (hay bi ngao, sinh so sai/
-// trung), ma doc INIT_ID co dinh + rule +N cho payload ke tiep.
+// Purpose: the AI should NOT compute Date.now() itself (it tends to be
+// unreliable, producing wrong/duplicate numbers). Instead it reads a fixed
+// INIT_ID and applies the +N rule for each subsequent payload.
 //
-// Pure function — testable trong Node, khong import chrome API.
+// Pure function — testable in Node, no chrome API imports.
 
 (function () {
   "use strict";
 
-  // Cac placeholder duoc ho tro (case-insensitive, co/khong dau <>).
-  // Uu tien dang co angle bracket de tranh false-positive voi chu
-  // 'unix_ms_now' xuat hien trong vi du khac.
+  // Supported placeholders (case-insensitive, with/without angle brackets).
+  // The bracketed form is preferred to avoid false positives when the text
+  // 'unix_ms_now' appears in some other example.
   const PLACEHOLDER_PATTERNS = [/<unix_ms_now>/g, /<unix_ms>/g, /<unix_timestamp_ms>/g];
 
   /**
-   * Tao huong dan ID dua tren base id co dinh.
+   * Build the ID directive from a fixed base id.
    * @param {number} initId - unix ms
    * @returns {string}
    */
@@ -27,12 +28,12 @@
   }
 
   /**
-   * Thay moi placeholder trong text bang directive day du.
-   * Neu text khong chua placeholder nao -> append directive xuong cuoi
-   * (de AI luon co INIT_ID, tranh truong hop prompt quen placeholder).
+   * Replace every placeholder in the text with the full directive.
+   * If no placeholder is present, the directive is appended at the end
+   * (so the AI always has an INIT_ID, even for prompts missing the placeholder).
    *
-   * @param {string} text - noi dung prompt goc
-   * @param {number} [initId] - override; mac dinh = Date.now()
+   * @param {string} text - original prompt content
+   * @param {number} [initId] - override; defaults to Date.now()
    * @returns {string}
    */
   function injectInitId(text, initId) {
@@ -43,12 +44,12 @@
     let out = body;
     for (const re of PLACEHOLDER_PATTERNS) {
       out = out.replace(re, String(id));
-      // Reset lastIndex cho global regex (an toan khi reuse).
+      // Reset lastIndex on the global regex (safe when reused).
       re.lastIndex = 0;
     }
 
-    // Luon append directive cuoi prompt (du da replace hay chua) — de
-    // AI khong bao gio thieu ngu canh ve quy tac +N.
+    // Always append the directive at the end (whether or not a replacement
+    // happened) so the AI never lacks context for the +N rule.
     return out + directive;
   }
 

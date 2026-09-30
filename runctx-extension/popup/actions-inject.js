@@ -2,8 +2,8 @@
 // INJECT CONTEXT + TOASTS TOGGLE
 // ============================================================
 
-// Mirror cua mention/id-injector.js (giu dong bo). Popup khong load
-// content-script nen khong the import truc tiep.
+// Mirror of mention/id-injector.js (kept in sync). The popup does not load
+// the content-script modules, so it cannot import directly.
 function applyIdProtocol(text) {
   const body = String(text == null ? "" : text);
   const initId = Date.now();
@@ -94,10 +94,10 @@ Khi hoàn thành task:
       label += " + env";
     }
 
-    // Inject ID protocol: thay placeholder <unix_ms_now> bang INIT_ID co
-    // dinh (Date.now() tai thoi diem inject) + directive +N. Chay trong
-    // popup context — window.__RUNCTX__ khong co, nen dung ham inline
-    // giong id-injector.js (giu 2 noi dong bo).
+    // Inject ID protocol: replace the <unix_ms_now> placeholder with a fixed
+    // INIT_ID (Date.now() at inject time) + the +N directive. Runs in the
+    // popup context — window.__RUNCTX__ is unavailable, so use an inline
+    // function matching id-injector.js (kept in sync).
     contextText = applyIdProtocol(contextText);
 
     const tokens = estimateTokens(contextText);
@@ -138,8 +138,8 @@ async function loadShowToastsState() {
 // DIFF PREVIEW TOGGLE
 // ============================================================
 // Storage key: diffPreviewMode ("always" | "never").
-// - always (default): hiển thị modal preview trước khi apply replace/write.
-// - never: bypass, ghi clipboard trực tiếp như hành vi cũ.
+// - always (default): show the preview modal before applying replace/write.
+// - never: bypass; write to the clipboard directly (old behavior).
 
 const DIFF_PREVIEW_MODE_ALWAYS = "always";
 const DIFF_PREVIEW_MODE_NEVER = "never";
@@ -149,9 +149,9 @@ function setupDiffPreviewToggle() {
   if (!toggle) return;
   toggle.addEventListener("change", async () => {
     const mode = toggle.checked ? DIFF_PREVIEW_MODE_ALWAYS : DIFF_PREVIEW_MODE_NEVER;
-    // Atomic: đọc envSettings hiện tại -> merge -> ghi CẢ 2 keys trong 1
-    // lần set duy nhất. Tránh trạng thái desync nếu 1 trong 2 lần set fail
-    // (top-level có giá trị mới, envSettings còn giá trị cũ).
+    // Atomic: read the current envSettings -> merge -> write BOTH keys in a
+    // single set. Avoids desync if one of the sets fails (top-level has a new
+    // value while envSettings still has the old one).
     try {
       const data = await chrome.storage.local.get(["envSettings"]);
       const merged = { ...(data.envSettings || {}), diffPreviewMode: mode };
@@ -160,7 +160,7 @@ function setupDiffPreviewToggle() {
         envSettings: merged,
       });
     } catch {
-      // Fallback: ghi top-level (nguồn chính cho DiffPreviewModal).
+      // Fallback: write the top-level key (the primary source for DiffPreviewModal).
       try {
         await chrome.storage.local.set({ diffPreviewMode: mode });
       } catch {}

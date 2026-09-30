@@ -1,106 +1,106 @@
 # Adapter Debugging Guide
 
-Hướng dẫn debug khi tích hợp một AI chat site mới (Qwen, DeepSeek, ChatGPT, Claude, Gemini...) vào `runctx-extension`.
+Guide to debug when integrating a new AI chat site (Qwen, DeepSeek, ChatGPT, Claude, Gemini...) into `runctx-extension`.
 
 ---
 
-## 1. Kiến trúc tổng quan
+## 1. High-level architecture
 
 ```
-content script (mỗi tab AI)
+content script (each AI tab)
   ├── AdapterRegistry           (adapters/index.js)
-  │     ├── getCurrentAdapter() → chọn adapter theo hostname
-  │     ├── getChatInput()      → tìm input box
-  │     ├── pasteTextToChat()   → paste kết quả từ terminal vào chat
-  │     └── clickSendButton()   → click nút gửi
+  │     ├── getCurrentAdapter() → select adapter by hostname
+  │     ├── getChatInput()      → find input box
+  │     ├── pasteTextToChat()   → paste terminal result into chat
+  │     └── clickSendButton()   → click send button
   │
   ├── PayloadWatcher            (services/payload-watcher.js)
-  │     ├── getLastPayloadBlock() → tìm code block JSON runctx mới nhất
-  │     ├── hash dedup          → bỏ qua payload đã xử lý
+  │     ├── getLastPayloadBlock() → find the latest runctx JSON code block
+  │     ├── hash dedup          → skip already-processed payloads
   │     └── ClipboardTransport.write()
   │
   ├── PayloadDetector           (services/payload-detector.js)
-  │     └── getCodeBlocks()     → quét DOM tìm code block
+  │     └── getCodeBlocks()     → scan DOM for code blocks
   │
   ├── ResultWatcher             (services/result-watcher.js)
-  │     └── đọc result từ bridge, inject vào chat, auto-send
+  │     └── read result from bridge, inject into chat, auto-send
   │
   └── Adapters (adapters/*.js)
-        mỗi adapter: matches(), getChatInput(), getSendButton(), getBusyReason(), collapseSidebar()
+        each adapter: matches(), getChatInput(), getSendButton(), getBusyReason(), collapseSidebar()
 ```
 
-**Luồng dữ liệu 2 chiều:**
-- **Chiều ra (payload):** AI trả lời chứa block JSON runctx → PayloadDetector tìm → PayloadWatcher copy → clipboard → terminal đọc.
-- **Chiều vào (result):** terminal trả kết quả → bridge HTTP → ResultWatcher đọc → inject vào chat input → auto-send → AI xử lý tiếp.
+**Two-way data flow:**
+- **Outbound (payload):** AI reply contains a runctx JSON block → PayloadDetector finds it → PayloadWatcher copies → clipboard → terminal reads.
+- **Inbound (result):** terminal returns result → bridge HTTP → ResultWatcher reads → injects into chat input → auto-send → AI processes next.
 
 ---
 
-## 2. Cách bật console log đúng cách
+## 2. How to enable console logs correctly
 
-⚠️ **Quan trọng:** DevTools Console mặc định chạy ở **page context**, nơi `window.__RUNCTX__` là `undefined`.
+⚠️ **Important:** the DevTools Console runs in the **page context** by default, where `window.__RUNCTX__` is `undefined`.
 
-Phải đổi context:
-1. Mở DevTools (F12)
-2. Ở tab **Console**, góc trên-trái có dropdown context
-3. Chọn **"Sonsery Flow"** (tên extension)
-4. Lúc này mới gọi được `window.__RUNCTX__.*`
+You must switch context:
+1. Open DevTools (F12)
+2. In the **Console** tab, there is a context dropdown in the top-left
+3. Select **"Sonsery Flow"** (extension name)
+4. Now you can call `window.__RUNCTX__.*`
 
-Lọc log bằng từ khóa `Sonsery Flow` để bỏ nhiễu.
+Filter logs with the `Sonsery Flow` keyword to cut noise.
 
 ---
 
-## 3. Quy trình debug khi thêm site mới
+## 3. Debug process when adding a new site
 
-### Bước 1: Kiểm tra adapter có match không
+### Step 1: Check whether the adapter matches
 
 ```js
-// Trong Console (context Sonsery Flow)
+// In Console (Sonsery Flow context)
 window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().matches()
 ```
 
-Nếu `false` → hostname trong `matches()` chưa đúng, sửa `adapters/<site>.js`.
+If `false` → the hostname in `matches()` is wrong, fix `adapters/<site>.js`.
 
-### Bước 2: Kiểm tra tìm được chat input không
+### Step 2: Check whether the chat input is found
 
 ```js
 window.__RUNCTX__.AdapterRegistry.getChatInput()
 ```
 
-Phải trả về một `HTMLElement` (textarea hoặc contenteditable). Nếu `null`:
-- Mở Inspect, click vào ô chat, xem thẻ + class thực tế
-- Bổ sung selector vào `getChatInput()` của adapter
+Must return an `HTMLElement` (textarea or contenteditable). If `null`:
+- Open Inspect, click the chat box, look at the actual tag + class
+- Add the selector to the adapter's `getChatInput()`
 
-### Bước 3: Kiểm tra tìm được nút gửi không
+### Step 3: Check whether the send button is found
 
 ```js
 window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().getSendButton()
 ```
 
-Phải trả về `<button>`. Lưu ý nút gửi thường **disabled khi input rỗng** — cần paste text vào trước rồi mới check.
+Must return a `<button>`. Note that the send button is often **disabled when input is empty** — paste text first, then check.
 
-### Bước 4: Kiểm tra detector có thấy payload không
+### Step 4: Check whether the detector sees the payload
 
 ```js
 window.__RUNCTX__.PayloadDetector.getCodeBlocks()
 ```
 
-Phải trả về mảng text của các code block trong DOM. Nếu **rỗng** dù mắt thấy có code block → selector trong `getCodeBlocks()` chưa đúng. Xem mục 5 (Monaco editor).
+Must return an array of text from code blocks in the DOM. If **empty** despite code blocks being visible → the selector in `getCodeBlocks()` is wrong. See section 5 (Monaco editor).
 
-### Bước 5: Kiểm tra detector có bắt đúng payload runctx không
+### Step 5: Check whether the detector catches the right runctx payload
 
 ```js
 window.__RUNCTX__.PayloadDetector.getLastPayloadBlock()
 ```
 
-Phải trả về chuỗi JSON có `"tool"` / `"type"` runctx. Nếu `null` dù `getCodeBlocks()` có block → block đó không chứa tool declaration → kiểm tra AI có thực sự trả JSON runctx không (đôi khi AI trả markdown lời văn).
+Must return a JSON string with a runctx `"tool"` / `"type"`. If `null` despite `getCodeBlocks()` returning blocks → that block does not contain a tool declaration → check whether the AI actually returns runctx JSON (sometimes the AI returns markdown prose).
 
 ---
 
 ## 4. Case study: Qwen (chat.qwen.ai)
 
-### Đặc thù DOM
+### DOM specifics
 
-Qwen render code block bằng **Monaco editor**, KHÔNG dùng `<pre>/<code>`:
+Qwen renders code blocks with **Monaco editor**, NOT `<pre>/<code>`:
 
 ```html
 <div class="qwen-markdown-code-body json">
@@ -115,129 +115,129 @@ Qwen render code block bằng **Monaco editor**, KHÔNG dùng `<pre>/<code>`:
 </div>
 ```
 
-Mỗi dòng code là một `div.view-line`. Text nằm trong `innerText` của các line.
+Each code line is a `div.view-line`. Text is in the `innerText` of the lines.
 
-Ô input:
+Input box:
 ```html
 <textarea class="message-input-textarea" placeholder="Ask Qwen"></textarea>
 ```
 
-Nút gửi:
+Send button:
 ```html
 <div class="chat-prompt-send-button">
   <button class="send-button disabled" disabled aria-label="Send">...</button>
 </div>
 ```
-Nút có class `disabled` + attr `disabled` khi input rỗng.
+The button has the `disabled` class + `disabled` attr when input is empty.
 
-### Bugs đã gặp và cách fix
+### Bugs encountered and fixes
 
-**Bug 1: Không copy được payload nào.**
-- Nguyên nhân: `getCodeBlocks()` chỉ tìm `pre code, pre` → Qwen dùng Monaco → không thấy.
-- Fix: thêm nhánh quét `.qwen-markdown-code-body`, extract text từ `.view-line` join bằng `\n`.
+**Bug 1: No payload could be copied.**
+- Cause: `getCodeBlocks()` only searched `pre code, pre` → Qwen uses Monaco → not found.
+- Fix: add a branch scanning `.qwen-markdown-code-body`, extract text from `.view-line` joined with `\n`.
 
-**Bug 2: Chỉ copy được cục đầu, cục sau im ru.**
-- Nguyên nhân: `getCodeBlocks()` dùng `root = getLatestAssistantMessage()` → selector message khớp nhầm container cũ → message mới nằm ngoài root → không quét tới.
-- Fix: **luôn quét `document`**, bỏ phụ thuộc `root`. Dedup bằng `Set` để tránh `pre` lồng `pre code` và trùng Monaco.
+**Bug 2: Only the first block was copied, later blocks were silent.**
+- Cause: `getCodeBlocks()` used `root = getLatestAssistantMessage()` → the message selector matched the wrong old container → the new message was outside root → not scanned.
+- Fix: **always scan `document`**, drop the `root` dependency. Dedup with a `Set` to avoid nested `pre` inside `pre code` and Monaco duplicates.
 
-**Bug 3: JSON parse fail do ký tự `\u00a0` (non-breaking space).**
-- Nguyên nhân: Monaco dùng `&nbsp;` cho leading whitespace → `innerText` giữ `\u00a0` → `JSON.parse` fail.
-- Fix: trong `extractMonacoCodeText()`, replace `/\u00a0/g` → `" "`.
-
----
-
-## 5. Xử lý Monaco editor (nhiều site dùng)
-
-Monaco có 2 điểm cần lưu ý:
-
-**a) Virtual scroll:** Monaco chỉ render các dòng đang visible. Nếu code block dài và bị scroll, `querySelectorAll('.view-line')` chỉ trả về các dòng đang hiển thị → text thiếu → JSON invalid.
-
-→ Với payload runctx ngắn (vài chục dòng) thì thường không dính. Nếu dính, phải scroll cho Monaco render hết, hoặc đọc trực tiếp từ Monaco model qua `monaco.editor.getModels()` (khó vì extension chạy trong isolated world).
-
-**b) `&nbsp;`:** Luôn normalize `\u00a0` → space trước khi `JSON.parse`.
+**Bug 3: JSON parse failed due to `\u00a0` (non-breaking space).**
+- Cause: Monaco uses `&nbsp;` for leading whitespace → `innerText` keeps `\u00a0` → `JSON.parse` fails.
+- Fix: in `extractMonacoCodeText()`, replace `/\u00a0/g` → `" "`.
 
 ---
 
-## 6. Log có sẵn để debug
+## 5. Handling Monaco editor (used by many sites)
 
-Các log nghiệp vụ (không phải debug) đã có trong code, dùng để theo dõi luồng:
+Monaco has 2 things to keep in mind:
 
-| Log | File | Ý nghĩa |
+**a) Virtual scroll:** Monaco only renders visible lines. If a code block is long and scrolled, `querySelectorAll('.view-line')` returns only visible lines → text is missing → invalid JSON.
+
+→ runctx payloads are short (a few dozen lines) so this rarely happens. If it does, you must scroll to let Monaco render everything, or read directly from the Monaco model via `monaco.editor.getModels()` (hard because the extension runs in the isolated world).
+
+**b) `&nbsp;`:** Always normalize `\u00a0` → space before `JSON.parse`.
+
+---
+
+## 6. Available debug logs
+
+Business logs (not debug) are already in the code, useful for tracking the flow:
+
+| Log | File | Meaning |
 |-----|------|---------|
-| `Payload copied after stable wait` | payload-watcher.js | Payload đã copy thành công |
-| `Bridge result received` | result-watcher.js | Nhận được result từ terminal |
-| `New result detected` | result-watcher.js | Result mới, sắp inject |
-| `DOM inject finished` | result-watcher.js | Đã paste vào chat input |
-| `Auto send finished` | result-watcher.js | Đã click nút gửi |
-| `Payload clipboard write failed` | payload-watcher.js | Copy thất bại |
-| `Result injection failed` | result-watcher.js | Không tìm thấy chat input |
+| `Payload copied after stable wait` | payload-watcher.js | Payload copied successfully |
+| `Bridge result received` | result-watcher.js | Result received from terminal |
+| `New result detected` | result-watcher.js | New result, about to inject |
+| `DOM inject finished` | result-watcher.js | Pasted into chat input |
+| `Auto send finished` | result-watcher.js | Send button clicked |
+| `Payload clipboard write failed` | payload-watcher.js | Copy failed |
+| `Result injection failed` | result-watcher.js | Chat input not found |
 
-### Cách bật debug tạm thời
+### How to enable temporary debug
 
-Khi cần debug sâu, chèn `window.__RUNCTX__.Logger?.debug(...)` vào chỗ cần xem. **Nhớ gỡ trước khi commit.**
+When deep debugging, insert `window.__RUNCTX__.Logger?.debug(...)` where you need to see. **Remember to remove before committing.**
 
-Các điểm hay chèn log:
+Common insertion points:
 
 ```js
-// payload-watcher.js - đầu hàm copyPayloadIfNeeded
+// payload-watcher.js - at the start of copyPayloadIfNeeded
 window.__RUNCTX__.Logger?.debug("[PayloadWatcher] enabled?", state.enabled);
 
-// payload-watcher.js - sau getLastPayloadBlock
+// payload-watcher.js - after getLastPayloadBlock
 window.__RUNCTX__.Logger?.debug("[PayloadWatcher] candidate:", {
   length: payload?.length,
   preview: payload?.slice(0, 80),
 });
 
-// payload-watcher.js - nhánh hash trùng
+// payload-watcher.js - hash duplicate branch
 window.__RUNCTX__.Logger?.debug("[PayloadWatcher] hash skip", {
   hash: payloadHash,
   payloadId,
 });
 
-// payload-detector.js - cuối getCodeBlocks
+// payload-detector.js - at the end of getCodeBlocks
 window.__RUNCTX__.Logger?.debug("[PayloadDetector] blocks:", {
   count: blocks.length,
   previews: blocks.map((b) => b.slice(0, 60)),
 });
 ```
 
-Chạy `npm run lint:js` trước khi commit để chắc không sót log.
+Run `npm run lint:js` before committing to make sure no logs are left.
 
 ---
 
-## 7. Checklist khi thêm site mới
+## 7. Checklist when adding a new site
 
-- [ ] Tạo `adapters/<site>.js` với `matches()`, `getChatInput()`, `getSendButton()`, `getBusyReason()`, `collapseSidebar()`
-- [ ] Thêm hostname vào `manifest.json`: `host_permissions`, `content_scripts.matches`, và load `adapters/<site>.js`
-- [ ] Thêm hostname vào allowlist trong `popup/helpers.js` (`autoCollapseSidebar`, `runInTab`)
-- [ ] Nếu site render code bằng Monaco/CodeMirror (không dùng `pre`), thêm nhánh vào `getCodeBlocks()` trong `payload-detector.js`
-- [ ] Test: gửi 3 payload liên tiếp, xác nhận cả 3 đều được copy
-- [ ] Reload extension + F5 tab trước khi test
+- [ ] Create `adapters/<site>.js` with `matches()`, `getChatInput()`, `getSendButton()`, `getBusyReason()`, `collapseSidebar()`
+- [ ] Add the hostname to `manifest.json`: `host_permissions`, `content_scripts.matches`, and load `adapters/<site>.js`
+- [ ] Add the hostname to the allowlist in `popup/helpers.js` (`autoCollapseSidebar`, `runInTab`)
+- [ ] If the site renders code with Monaco/CodeMirror (not `pre`), add a branch to `getCodeBlocks()` in `payload-detector.js`
+- [ ] Test: send 3 payloads in a row, confirm all 3 are copied
+- [ ] Reload the extension + F5 the tab before testing
 
 ---
 
-## 8. Lệnh hữu ích trong Console (context Sonsery Flow)
+## 8. Useful Console commands (Sonsery Flow context)
 
 ```js
-// Xem state hiện tại
+// View current state
 chrome.storage.local.get(["enabled", "payloadCount", "resultCount"])
 
-// Force bật automation
+// Force-enable automation
 chrome.storage.local.set({ enabled: true })
 
-// Reset queue dedup payload để test lại payload cũ.
-// Queue là per-tab, RAM-only (Set trong content script).
-// Cách nhanh nhất: F5 (reload tab) hoặc chạy trong console của tab đó:
-//   (chỉ chạy được trong context content script — nếu không thấy biến thì reload tab)
-//   window.__RUNCTX__?.PayloadWatcher // chỉ để check còn sống
-// KHÔNG còn storage key `lastCodeHash` để reset — dedup giờ nằm hoàn toàn trong RAM.
+// Reset the payload dedup queue to retest an old payload.
+// The queue is per-tab, RAM-only (Set in the content script).
+// The fastest way: F5 (reload tab) or run in that tab's console:
+//   (only works in the content script context — if you don't see the variable, reload the tab)
+//   window.__RUNCTX__?.PayloadWatcher // just to check it's alive
+// There is NO storage key `lastCodeHash` to reset anymore — dedup is now fully in RAM.
 
-// Xem toàn bộ code block detector thấy
+// View all code blocks the detector sees
 window.__RUNCTX__.PayloadDetector.getCodeBlocks()
 
-// Xem block runctx cuối cùng
+// View the last runctx block
 window.__RUNCTX__.PayloadDetector.getLastPayloadBlock()
 
-// Kiểm tra adapter match
+// Check adapter match
 window.__RUNCTX__.AdapterRegistry.getCurrentAdapter().matches()
 ```

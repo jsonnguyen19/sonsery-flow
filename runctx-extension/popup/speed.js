@@ -1,10 +1,10 @@
 // ============================================================
 // AUTOMATION SPEED (popup side)
 // ============================================================
-// Speed multiplier cho popup UI (load/save speed mode).
+// Speed multiplier for the popup UI (load/save speed mode).
 //
-// ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js.
-// File này chỉ đọc lại từ window.__RUNCTX_SPEED__.
+// ⚠️ SPEED_FACTORS is defined ONLY in utils/speed-config.js.
+// This file just reads from window.__RUNCTX_SPEED__.
 
 const _SPEED_CFG = window.__RUNCTX_SPEED__;
 if (!_SPEED_CFG) {

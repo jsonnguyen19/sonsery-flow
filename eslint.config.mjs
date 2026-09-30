@@ -1,13 +1,13 @@
-// ESLint flat config cho runctx-extension
-// Chay: pnpm lint:js
+// ESLint flat config for runctx-extension
+// Run: pnpm lint:js
 //
-// Luu y: cac script trong runctx-extension dung chung global scope
-// (khong dung ES modules), nen can declare tat ca cross-file globals.
+// Note: runctx-extension scripts share a global scope (no ES modules), so
+// every cross-file global must be declared here.
 
 import js from "@eslint/js";
 import globals from "globals";
 
-// Cac ham/const duoc expose qua window.* va duoc dung cross-file
+// Functions/consts exposed via window.* and used cross-file
 const runctxGlobals = {
   // popup/prompts.js (auto-gen)
   AGENTCTX_CONTENT: "readonly",
@@ -97,7 +97,7 @@ export default [
       ".venv/**",
       ".venv-test/**",
       "venv/**",
-      "runctx-extension/popup/prompts.js", // AUTO-GEN boi sync-prompts.py
+      "runctx-extension/popup/prompts.js", // AUTO-GEN by sync-prompts.py
       "**/*.min.js",
     ],
   },
@@ -131,16 +131,16 @@ export default [
       eqeqeq: ["warn", "smart"],
       "no-var": "warn",
       "prefer-const": "warn",
-      // Cac script khong dung ES modules ma share global scope -> tat no-redeclare
-      // cho cac global duoc khai bao o tren (intentional cross-file globals).
+      // Scripts share a global scope (no ES modules) -> disable no-redeclare
+      // for the globals declared above (intentional cross-file globals).
       "no-redeclare": ["error", { builtinGlobals: false }],
-      // Rule moi cua ESLint 10, qua aggressive voi control flow phuc tap -> tat.
+      // New ESLint 10 rule, too aggressive for complex control flow -> off.
       "no-useless-assignment": "off",
     },
   },
   {
-    // Landing page (vanilla JS, no ES modules). Dung browser globals + cac
-    // bien cross-file: ICONS (icons.js), setScrollbarVar (main.js).
+    // Landing page (vanilla JS, no ES modules). Uses browser globals + the
+    // cross-file vars: ICONS (icons.js), setScrollbarVar (main.js).
     files: ["landing/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,
@@ -189,8 +189,8 @@ export default [
     },
   },
   {
-    // Test files dung ES modules (vitest) — dat SAU block general de override
-    // sourceType: script thanh module.
+    // Test files use ES modules (vitest) — placed AFTER the general block to
+    // override sourceType: script into module.
     files: ["runctx-extension/**/__tests__/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,

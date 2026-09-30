@@ -1,12 +1,12 @@
 // ============================================================
 // MENTION CORE
 // ============================================================
-// @mention file trong chat input — KHONG biet gi ve site.
-// Adapter inject config (getChatInput/getCaretRect/insertText) qua init().
+// @mention files inside the chat input — site-agnostic.
+// The adapter injects config (getChatInput/getCaretRect/insertText) via init().
 //
-// File nay KHONG import chrome API: nhan `rpcFn` qua init de testable
-// trong Node. Cac pure function duoc export qua __RUNCTX__.Mention.* de
-// vitest test truc tiep.
+// This file does NOT import chrome APIs: rpcFn is injected via init to stay
+// testable in Node. Pure functions are exported via __RUNCTX__.Mention.* so
+// vitest can test them directly.
 
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
@@ -21,7 +21,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   const WARN_TOTAL_BYTES = 50 * 1024;
   const WARN_TOTAL_CHARS = 30000; // ~7500 token
 
-  // Map extension -> markdown language tag (rut gon ~20 ext).
+  // Map extension -> markdown language tag (covers ~20 common extensions).
   const LANG_MAP = {
     js: "js",
     mjs: "js",
@@ -66,7 +66,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Format file de chen vao composer (Option B).
+   * Format a file for insertion into the composer (Option B).
    * @param {string} path
    * @param {string} content
    * @returns {string}
@@ -76,7 +76,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     const body = String(content == null ? "" : content);
     const sizeBytes = byteLength(body);
 
-    // Cap 8KB: chi chen path + note.
+    // 8KB cap: only insert the path + note.
     if (sizeBytes > MAX_FILE_BYTES) {
       const kb = Math.round(sizeBytes / 1024);
       return `@${p}\n\n(file too large, ${kb} KB)`;
@@ -86,7 +86,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     const fence = pickFence(body);
     const header = `@${p}\n\n${fence}${lang}`;
     const footer = `${fence}`;
-    // File rong: bo dong trong giua fence.
+    // Empty file: skip the blank line between fences.
     if (body === "") {
       return `${header}\n${footer}`;
     }
@@ -94,8 +94,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Chon fence dai hon so backtick dai nhat trong content it nhat 1.
-   * CommonMark: fence phai dai hon bat ky chuoi backtick nao trong content.
+   * Pick a fence at least 1 backtick longer than the longest backtick run
+   * in the content. CommonMark: the fence must exceed any backtick run inside.
    */
   function pickFence(content) {
     const matches = String(content || "").match(/`+/g) || [];
@@ -108,14 +108,14 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Format prompt de chen vao composer.
-   * Prompt = raw content (khong boc fence, khong @path header).
-   * @param {string} name - ten prompt (vd "dev.txt")
+   * Format a prompt for insertion into the composer.
+   * Prompt = raw content (no fence wrapping, no @path header).
+   * @param {string} name - prompt name (e.g. "dev.txt")
    * @param {string} content
    * @returns {string}
    */
-  // Chi 3 prompt nay moi duoc chen INIT_ID (tranh prompt skill/test bi
-  // them so rac vao cuoi).
+  // Only these 3 prompts get INIT_ID injected (avoids adding junk numbers
+  // to skill/test prompts).
   const ID_PROMPT_WHITELIST = new Set(["agentctx.txt", "dev.txt", "reviewer.txt"]);
 
   function formatPromptForInsert(name, content) {
@@ -123,9 +123,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     if (!ID_PROMPT_WHITELIST.has(String(name || ""))) {
       return body;
     }
-    // Tu dong sinh INIT_ID (unix ms tai thoi diem insert) va chen
-    // dong "INIT_ID = ..." vao cuoi prompt. Neu IdInjector chua load ->
-    // tra raw body.
+    // Auto-generate INIT_ID (unix ms at insert time) and append the
+    // "INIT_ID = ..." line to the end of the prompt. If IdInjector is not
+    // loaded -> return the raw body.
     const injector = window.__RUNCTX__?.IdInjector;
     if (injector?.injectInitId) {
       try {
@@ -138,7 +138,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   function byteLength(str) {
-    // TextEncoder co trong browser + Node >= 11
+    // TextEncoder is available in the browser and Node >= 11
     try {
       return new TextEncoder().encode(str).length;
     } catch {
@@ -147,18 +147,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Tim position (node, offset) lui `count` ky tu tu (node, offset).
-   * Dung cho contenteditable khi trigger `@@query` co the trai qua nhieu
-   * text node (DOM bi chia boi <span>/<br>/...).
+   * Find the position (node, offset) `count` characters before (node, offset).
+   * Used for contenteditable when the `@@query` trigger spans multiple text
+   * nodes (DOM split by <span>/<br>/...).
    *
-   * Tra null neu khong du ky tu (khong lui duoc).
+   * Returns null if there are not enough characters to move back.
    * @param {Node} node
    * @param {number} offset
    * @param {number} count
    * @returns {{node: Node, offset: number}|null}
    */
   function findPositionBefore(node, offset, count) {
-    const TEXT_NODE = 3; // Node.TEXT_NODE — hang so de testable trong Node env.
+    const TEXT_NODE = 3; // Node.TEXT_NODE — constant so it stays testable in Node.
     let remaining = count;
     let cur = node;
     let curOff = offset;
@@ -170,21 +170,21 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         }
         remaining -= curOff;
       }
-      // Lui sang node truoc trong document order.
+      // Move to the previous node in document order.
       let prev = cur.previousSibling;
       if (!prev) {
-        // Di len parent, tim sibling truoc cua to tien.
+        // Walk up the parent chain to find an ancestor's previous sibling.
         let up = cur.parentNode;
         while (up && !up.previousSibling) {
           up = up.parentNode;
         }
-        if (!up) return null; // het node
+        if (!up) return null; // no more nodes
         prev = up.previousSibling;
         cur = prev;
       } else {
         cur = prev;
       }
-      // Xuong node cuoi cung (deepest last child) de lay text dai nhat.
+      // Descend to the deepest last child to grab the largest text run.
       while (cur.lastChild) cur = cur.lastChild;
       curOff = cur.nodeType === TEXT_NODE ? cur.length : 0;
     }
@@ -193,28 +193,28 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Parse @ trigger tu text TRUOC caret.
-   * @param {string} beforeText - text tu dau node den caret
+   * Parse the @ trigger from the text BEFORE the caret.
+   * @param {string} beforeText - text from node start to the caret
    * @returns {{active: boolean, query: string, atIndex: number, kind: "file"|"prompt", atLen: number}}
-   *   atIndex = index cua '@' dau tien (de tinh range xoa sau nay)
-   *   kind    = "prompt" khi go `@@`, "file" khi go `@`
-   *   atLen   = so ky tu trigger (1 cho `@`, 2 cho `@@`)
+   *   atIndex = index of the first '@' (used to compute the delete range later)
+   *   kind    = "prompt" for `@@`, "file" for `@`
+   *   atLen   = trigger length (1 for `@`, 2 for `@@`)
    */
   function parseMentionTrigger(beforeText) {
     const text = String(beforeText || "");
-    // Quet nguoc tu cuoi: tim '@' dau tien (gan caret nhat).
+    // Scan backward: find the first '@' (closest to the caret).
     for (let i = text.length - 1; i >= 0; i--) {
       const ch = text[i];
       if (ch === "@") {
-        // Skip email: ky tu ngay TRUOC '@' la word char.
+        // Skip emails: the char immediately BEFORE '@' is a word char.
         const prev = i > 0 ? text[i - 1] : "";
         if (prev && /[A-Za-z0-9._%+-]/.test(prev)) {
           return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
         }
-        // Phat hien `@@` -> prompt source. `atIndex` tro ve '@' DAU TIEN.
-        // KHONG ap rule word-char cho `@@`: `@@` khong bao gio la email (email
-        // chi co 1 dau `@`), nen chan theo ky tu truoc chi gay false-negative
-        // (vd `prompt.@@dev`, `xem@@dev` deu phai trigger).
+        // Detect `@@` -> prompt source. `atIndex` points at the FIRST '@'.
+        // Do NOT apply the word-char rule to `@@`: an email only ever has one
+        // '@', so blocking on the preceding char would only cause
+        // false-negatives (e.g. `prompt.@@dev`, `xem@@dev` must both trigger).
         let kind = "file";
         let atIndex = i;
         let atLen = 1;
@@ -224,13 +224,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           atLen = 2;
         }
         const query = text.slice(i + 1);
-        // Dong dropdown khi query chua whitespace.
+        // Close the dropdown when the query contains whitespace.
         if (/\s/.test(query)) {
           return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
         }
         return { active: true, query, atIndex, kind, atLen };
       }
-      // Dung khi gap whitespace/newline truoc khi gap '@'.
+      // Stop when whitespace/newline is hit before any '@'.
       if (/\s/.test(ch)) {
         return { active: false, query: "", atIndex: -1, kind: "file", atLen: 0 };
       }
@@ -239,10 +239,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * RPC response tu bridge co 2 lop: `{ok, status, data}` (outer, tu
-   * background.sendResponse) boc `{id, success, data:[...]}` (inner, body
-   * bridge JSON). Helper nay tra ve entry dau tien cua inner data[].
-   * Tra null neu shape sai.
+   * The bridge RPC response has 2 layers: `{ok, status, data}` (outer, from
+   * background.sendResponse) wrapping `{id, success, data:[...]}` (inner,
+   * the bridge JSON body). This helper returns the first entry of the inner
+   * data[]. Returns null if the shape is wrong.
    */
   function unwrapRpcEntry(res) {
     const body = res?.data;
@@ -252,7 +252,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Filter index theo query: prefix uu tien, sau do substring.
+   * Filter the index by query: prefix matches first, then substring matches.
    * @param {string[]} paths
    * @param {string} query
    * @param {number} limit
@@ -279,20 +279,20 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Lay text tu dau node den caret (de parse @).
-   * Tra "" neu selection khong nam trong composer.
+   * Get the text from node start to the caret (to parse @).
+   * Returns "" if the selection is not inside the composer.
    */
   function getTextBeforeCaret(composer) {
     if (!composer) return null;
 
-    // TEXTAREA: dung selectionStart.
+    // TEXTAREA: use selectionStart.
     if (composer.tagName === "TEXTAREA") {
       const pos = composer.selectionStart;
       if (typeof pos !== "number") return null;
       return composer.value.slice(0, pos);
     }
 
-    // contenteditable: dung window.getSelection().
+    // contenteditable: use window.getSelection().
     try {
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0) return null;
@@ -303,7 +303,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (node.nodeType === Node.TEXT_NODE) {
         return node.textContent.slice(0, range.startOffset);
       }
-      // Caret o element node: lay text cua con truoc offset.
+      // Caret on an element node: collect text from children before the offset.
       let text = "";
       for (let i = 0; i < range.startOffset; i++) {
         const child = node.childNodes[i];
@@ -323,7 +323,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (!sel || sel.rangeCount === 0) return null;
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       if (rect.width || rect.height) return rect;
-      // Caret o vi tri trong: dung rect cua range collapse.
+      // Caret at an empty position: use the collapsed range's rect.
       return rect;
     } catch {
       return null;
@@ -331,7 +331,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   function defaultInsertText(composer, text) {
-    // TEXTAREA: execCommand khong ho tro -> set value + dispatch input.
+    // TEXTAREA: execCommand is unsupported -> set value + dispatch input.
     if (composer?.tagName === "TEXTAREA") {
       try {
         const start = composer.selectionStart ?? composer.value.length;
@@ -349,13 +349,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       }
     }
 
-    // contenteditable: uu tien execCommand.
+    // contenteditable: prefer execCommand.
     try {
       if (document.execCommand("insertText", false, text)) return true;
     } catch {
       /* fallthrough */
     }
-    // Fallback Range thuan.
+    // Fallback to a plain Range.
     try {
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0) return false;
@@ -435,20 +435,20 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         const row = document.createElement("div");
         row.className = "runctx-mention-item";
         if (kind === "prompt") {
-          // User skill co prefix "skill:" -> mau rieng + hien label sach.
+          // User skill has a "skill:" prefix -> distinct color + clean label.
           if (typeof path === "string" && path.startsWith("skill:")) {
             row.classList.add("runctx-mention-item--prompt", "runctx-mention-item--user-skill");
             row.textContent = `@${path.slice("skill:".length)}  (user)`;
           } else {
             row.classList.add("runctx-mention-item--prompt");
-            // Hien thi ten prompt voi tien to de phan biet.
+            // Show the prompt name with an @ prefix to distinguish it.
             row.textContent = `@${path}`;
           }
         } else {
           row.textContent = path;
         }
         if (idx === this.activeIndex) row.classList.add("active");
-        // mousedown + preventDefault la BAT BUOC de giu focus composer.
+        // mousedown + preventDefault is REQUIRED to keep the composer focused.
         row.addEventListener("mousedown", (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -521,7 +521,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const gap = 6;
 
       let top = rect.bottom + gap;
-      // Flip len tren neu tran day.
+      // Flip upward if it would overflow the viewport bottom.
       if (top + dropH > window.innerHeight) {
         top = rect.top - dropH - gap;
         if (top < 0) top = Math.max(0, window.innerHeight - dropH - gap);
@@ -587,7 +587,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         this.failed = true;
         window.__RUNCTX__.Logger?.warn?.("[mention] tree RPC failed:", e?.message || e);
       } finally {
-        // Du thanh cong hay fail, coi nhu da "xong" de UI khong ket Loading…
+        // Whether it succeeds or fails, mark it "done" so the UI is not stuck on Loading…
         this.loaded = true;
         this.loading = false;
         this.onReady?.();
@@ -599,20 +599,23 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Force reload index tu server. Goi khi dropdown mo tu trang thai dong
-     * de bat kip cwd moi (watchctx co the da doi pwd giua 2 lan mo).
-     * Khong await de khong chan UI: onReady se refresh dropdown khi xong.
+     * Force reload the index from the server. Called when the dropdown opens
+     * from a closed state to pick up a new cwd (watchctx may have changed pwd
+     * between two opens). Not awaited to avoid blocking the UI: onReady will
+     * refresh the dropdown when done.
      */
     reload() {
-      // Clear cache + coi nhu chua load. Giu nguyen paths cu de UI con hien
-      // tam trong khi cho RPC (tranh nhay sang "No matching files").
+      // Clear the cache + treat as not loaded. Keep old paths so the UI still
+      // shows something while the RPC is in flight (avoids flashing
+      // "No matching files").
       this.loaded = false;
       this.failed = false;
       return this.load({ force: true });
     }
 
     /**
-     * Fallback: goi RPC search(name) khi cache miss hoac query dai + it ket qua.
+     * Fallback: call RPC search(name) on cache miss or when the query is long
+     * with few results.
      */
     async searchRemote(query) {
       try {
@@ -630,9 +633,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   }
 
   /**
-   * Index cac prompt template trong thu muc `prompts/` cua project.
-   * Dung lai RPC `tree` (path="prompts") — khong can them endpoint moi.
-   * Item hien thi = ten file (vd "dev.txt"); khi chon -> read raw content.
+   * Index the prompt templates in the project's `prompts/` directory.
+   * Reuses the `tree` RPC (path="prompts") — no new endpoint needed.
+   * Displayed items are file names (e.g. "dev.txt"); selecting one reads its
+   * raw content.
    */
   const USER_SKILL_PREFIX = "skill:";
 
@@ -641,11 +645,11 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.rpcFn = rpcFn;
       this.onReady = onReady;
       this.promptDir = promptDir;
-      // Callback tra ve Promise<Array<{id,label,content}>> tu chrome.storage.
-      // Neu khong co (content script khong co quyen chrome.storage) -> bo qua.
+      // Callback returning Promise<Array<{id,label,content}>> from chrome.storage.
+      // If absent (content script lacks chrome.storage access) -> skip.
       this.getCustomSkills = getCustomSkills || null;
-      this.paths = []; // built-in prompt file names (vd "dev.txt")
-      this.userSkills = []; // [{id,label,content}] user skill
+      this.paths = []; // built-in prompt file names (e.g. "dev.txt")
+      this.userSkills = []; // [{id,label,content}] user skills
       this.loading = false;
       this.loaded = false;
       this.failed = false;
@@ -656,13 +660,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (this.loaded && !force) return;
       this.loading = true;
       try {
-        // root="package": prompts/ la tai nguyen cua chinh tool, phai luon
-        // lay tu tool root bat ke watchctx dang o pwd nao.
+        // root="package": prompts/ is a tool resource and must always be
+        // read from the tool root regardless of watchctx's pwd.
         const res = await this.rpcFn("tree", { path: this.promptDir, root: "package" });
         const entry = unwrapRpcEntry(res);
         const entries = entry?.entries;
         if (Array.isArray(entries)) {
-          // Chi lay file .txt trong prompts/, hien thi dang <name>.txt
+          // Only take .txt files in prompts/, displayed as <name>.txt
           this.paths = entries
             .filter(
               (e) =>
@@ -677,7 +681,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         window.__RUNCTX__.Logger?.warn?.("[mention] prompts tree RPC failed:", e?.message || e);
       }
 
-      // Load user custom skills tu chrome.storage (neu co quyen).
+      // Load user custom skills from chrome.storage (if permitted).
       if (this.getCustomSkills) {
         try {
           const arr = await this.getCustomSkills();
@@ -698,10 +702,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Tra ve mang string de hien thi trong dropdown:
-     * - Built-in: ten file (vd "dev.txt")
-     * - User skill: "skill:<label>" (khong dung id de de doc cho user)
-     * Duoc sort: user skill truoc, roi built-in; moi nhom giu thu tu alphabet.
+     * Return an array of strings for the dropdown:
+     * - Built-in: file name (e.g. "dev.txt")
+     * - User skill: "skill:<label>" (id is not used, easier for users to read)
+     * Sorted: user skills first, then built-ins; each group alphabetically.
      */
     filter(query) {
       const q = String(query || "").toLowerCase();
@@ -726,15 +730,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Duong dan tuyet doi (relative project root) cua 1 prompt item.
-     * @param {string} name - vd "dev.txt"
+     * Absolute path (relative to project root) of a prompt item.
+     * @param {string} name - e.g. "dev.txt"
      */
     pathOf(name) {
       return `${this.promptDir}/${name}`;
     }
 
     /**
-     * Tra user skill theo label (dung khi item co prefix USER_SKILL_PREFIX).
+     * Find a user skill by label (used when the item has USER_SKILL_PREFIX).
      * @param {string} label
      * @returns {{id:string,label:string,content:string}|null}
      */
@@ -782,7 +786,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.adapter = adapter;
       this.rpcFn = rpcFn;
 
-      // Load CSS 1 lan, cache lai.
+      // Load CSS once and cache it.
       if (cssUrl) {
         try {
           const r = await fetch(cssUrl);
@@ -811,22 +815,23 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.promptIndex = new MentionPromptIndex({
         rpcFn: this.rpcFn,
         onReady: () => this._refreshDropdownIfActive(),
-        // Content script KHONG co chrome.storage -> getCustomSkills co the null.
-        // Popup/tab khac co the cung cap qua window.__RUNCTX__.getCustomSkills
-        // (khong bat buoc) — mention se degrade gracefully.
+        // Content scripts lack chrome.storage -> getCustomSkills may be null.
+        // The popup/other tabs may provide it via window.__RUNCTX__.getCustomSkills
+        // (optional) — mention degrades gracefully.
         getCustomSkills:
           typeof window.__RUNCTX__?.getCustomSkills === "function"
             ? window.__RUNCTX__.getCustomSkills
             : null,
       });
-      // Load index song song, khong chan go.
+      // Load indexes in parallel; do not block typing.
       this.index.load();
       this.promptIndex.load();
 
       this.composer.addEventListener("input", this._onInput);
-      // Keydown gan o DOCUMENT capture phase: DeepSeek (React) co the chan
-      // Enter o listener rieng truoc khi no bubble toi composer. Capture
-      // phase chay truoc -> chung ta kip preventDefault + xu ly.
+      // Keydown is bound at the DOCUMENT capture phase: DeepSeek (React) may
+      // intercept Enter in its own listener before it bubbles to the composer.
+      // The capture phase runs first -> we get a chance to preventDefault
+      // and handle it.
       document.addEventListener("keydown", this._onKeydown, true);
       document.addEventListener("mousedown", this._onDocMouseDown, true);
 
@@ -850,8 +855,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Route select cua dropdown theo `kind` hien tai.
-     * @param {string} item - path file HOAC ten prompt file (vd "dev.txt")
+     * Route the dropdown selection based on the current `kind`.
+     * @param {string} item - file path OR prompt file name (e.g. "dev.txt")
      */
     _onDropdownSelect(item) {
       if (this._savedKind === "prompt") {
@@ -862,7 +867,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
     _onDocMouseDown(e) {
       if (!this.dropdown?.isVisible()) return;
-      // Click ngoai dropdown host -> dong.
+      // Click outside the dropdown host -> close.
       if (this.dropdown.host && !this.dropdown.host.contains(e.target)) {
         this._closeDropdown();
       }
@@ -886,66 +891,66 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     /**
      * @param {string} query
      * @param {"file"|"prompt"} kind
-     * @param {number} atLen - so ky tu trigger (1 cho '@', 2 cho '@@')
+     * @param {number} atLen - trigger length (1 for '@', 2 for '@@')
      */
     _openDropdown(query, kind = "file", atLen = 1) {
       const wasVisible = this.dropdown?.isVisible();
       const isPrompt = kind === "prompt";
 
-      // Cwd co the da doi (watchctx) tu lan mo truoc -> force reload index.
-      // Chi lam khi transition closed->open de tranh spam RPC moi keystroke.
-      // Reload index khi:
-      // - transition closed->open (cwd co the da doi giua 2 lan mo), hoac
-      // - kind doi (@ <-> @@) khi dropdown dang mo.
-      // KHONG reload khi dropdown da mo san cung kind: tranh vong lap
+      // cwd may have changed (watchctx) since the previous open -> force reload.
+      // Only on a closed->open transition, to avoid spamming RPC per keystroke.
+      // Reload when:
+      // - closed->open transition (cwd may have changed), or
+      // - kind changed (@ <-> @@) while the dropdown is open.
+      // Do NOT reload when already open with the same kind: avoid the loop
       // reload->onReady->_refreshDropdownIfActive->_openDropdown->reload
-      // (gay ket "Loading…" khi prompts/ khong ton tai o pwd moi).
+      // (which causes a stuck "Loading…" if prompts/ is missing at the new pwd).
       if (!wasVisible || kind !== this._savedKind) {
         if (isPrompt) this.promptIndex?.reload?.();
         else this.index?.reload?.();
       }
 
-      // Luu query + kind + atLen de xoa trigger (@query hoac @@query) khi chon.
+      // Save query + kind + atLen to remove the trigger (@query or @@query) on select.
       this._savedQuery = query;
       this._savedKind = kind;
       this._savedAtLen = atLen;
 
-      // Luu caret range NGAY khi dropdown mo (selection con valid).
-      // Can thiet vi _insertFile/_insertPrompt() await RPC truoc khi insert,
-      // trong thoi gian do selection co the bi clear boi React re-render.
+      // Save the caret range RIGHT when the dropdown opens (selection still valid).
+      // Needed because _insertFile/_insertPrompt() await an RPC before inserting,
+      // and during that window the selection may be cleared by React re-render.
       this._savedRange = this._captureRange();
 
       const activeIndex = isPrompt ? this.promptIndex : this.index;
       const loaded = Boolean(activeIndex?.loaded);
       const isLoading = Boolean(activeIndex?.loading);
-      // Trong luc reload (loaded=false, loading=true): van filter tren paths cu
-      // de dropdown khong nhay sang "Loading…" moi lan mo.
+      // During reload (loaded=false, loading=true): still filter on old paths
+      // so the dropdown does not flash "Loading…" on every open.
       const hasCachedPaths = Array.isArray(activeIndex?.paths) && activeIndex.paths.length > 0;
       const items = hasCachedPaths || loaded ? activeIndex.filter(query) : [];
 
-      // "Loading…" chi khi chua co gi de hien (lan dau load that su).
+      // "Loading…" only when there is nothing to show (true first load).
       this.dropdown.render(items, { loading: isLoading && !hasCachedPaths, kind });
 
       const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
       this.dropdown.setCaretRect(rect);
       this.dropdown.show();
 
-      // Chi goi onDropdownOpen khi chuyen tu dong -> mo (tranh spam).
+      // Only call onDropdownOpen on a closed->open transition (avoid spam).
       if (!wasVisible) {
         this.adapter?.onDropdownOpen?.();
       }
 
-      // Fallback server search (chi ap dung cho file).
+      // Server fallback search (only applies to files).
       if (!isPrompt && query.length >= 1 && (!loaded || (query.length > 3 && items.length < 5))) {
         this._remoteSearch(query, { replaceItems: !loaded });
       }
     }
 
     /**
-     * Luu caret trong composer.
-     * - TEXTAREA: luu {start, end} (selectionStart/End).
-     * - contenteditable: luu Range (cloneRange).
-     * Tra null neu khong lay duoc caret.
+     * Save the caret inside the composer.
+     * - TEXTAREA: save {start, end} (selectionStart/End).
+     * - contenteditable: save the Range (cloneRange).
+     * Returns null if the caret cannot be captured.
      */
     _captureRange() {
       const composer = this.composer;
@@ -968,7 +973,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Restore caret da luu. Tra true neu thanh cong.
+     * Restore the saved caret. Returns true on success.
      */
     _restoreRange() {
       const saved = this._savedRange;
@@ -1012,7 +1017,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     async _remoteSearch(query, { replaceItems = false } = {}) {
       const results = await this.index.searchRemote(query);
       if (this._destroyed) return;
-      // Verify query van con hieu luc.
+      // Verify the query is still valid.
       const before = getTextBeforeCaret(this.composer);
       const parsed = before != null ? parseMentionTrigger(before) : { active: false };
       if (!parsed.active || parsed.query !== query) return;
@@ -1025,7 +1030,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
     _onKeydown(e) {
       if (!this.dropdown?.isVisible()) return;
-      // Chi xu ly khi composer dang focus (tranh cuop phim o noi khac).
+      // Only handle when the composer is focused (avoid hijacking keys elsewhere).
       const ae = document.activeElement;
       if (ae !== this.composer && !this.composer?.contains?.(ae)) return;
 
@@ -1058,8 +1063,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Xoa trigger `@query` (query = this._savedQuery) ngay truoc caret.
-     * Goi sau khi da restore caret ve vi tri luc mo dropdown.
+     * Remove the `@query` trigger (query = this._savedQuery) right before the
+     * caret. Call after restoring the caret to its position at dropdown-open.
      */
     _removeTrigger() {
       const query = this._savedQuery;
@@ -1071,13 +1076,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const composer = this.composer;
       if (!composer) return;
 
-      const removeLen = query.length + atLen; // +atLen cho '@' hoac '@@'
+      const removeLen = query.length + atLen; // +atLen for '@' or '@@'
 
       if (composer.tagName === "TEXTAREA") {
         try {
           const caret = composer.selectionStart ?? composer.value.length;
           const from = Math.max(0, caret - removeLen);
-          // Xac nhan ky tu tai `from` la '@' (tranh xoa nham).
+          // Confirm the char at `from` is '@' (avoid deleting by mistake).
           if (composer.value[from] !== "@") return;
           composer.setRangeText("", from, caret, "end");
           composer.dispatchEvent(
@@ -1089,9 +1094,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         return;
       }
 
-      // contenteditable: xoa `removeLen` ky tu NGAY TRUOC caret.
-      // Phai xu ly truong hop trigger trai qua nhieu text node (vd composer
-      // boc moi doan trong <span> rieng) — lui offset trong 1 node se sai.
+      // contenteditable: delete `removeLen` chars IMMEDIATELY BEFORE the caret.
+      // Must handle the trigger spanning multiple text nodes (e.g. the composer
+      // wraps each chunk in its own <span>) — offset math within one node is wrong.
       try {
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0) return;
@@ -1104,7 +1109,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         const range = document.createRange();
         range.setStart(start.node, start.offset);
         range.setEnd(caret.startContainer, caret.startOffset);
-        // Guard: ky tu dau range phai la '@' (tranh xoa nham).
+        // Guard: the first char of the range must be '@' (avoid deleting by mistake).
         if (range.toString()[0] !== "@") return;
         range.deleteContents();
         composer.dispatchEvent(
@@ -1116,8 +1121,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Doc content cua 1 file/prompt qua RPC `read`.
-     * Tra {ok, content}. Tu toast loi + clear savedRange khi fail.
+     * Read the content of a file/prompt via the `read` RPC.
+     * Returns {ok, content}. Toasts an error + clears savedRange on failure.
      * @param {string} path
      * @param {{root?: string, errorLabel?: string}} [opts]
      */
@@ -1141,12 +1146,12 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Commit text da format vao composer: restore caret -> xoa trigger -> insert.
-     * Bat buoc restore vi await RPC truoc do co the da lam mat selection
-     * (React re-render). Xoa trigger truoc khi chen de tranh `@@path`.
+     * Commit formatted text into the composer: restore caret -> remove trigger -> insert.
+     * Restore is required because the awaited RPC may have lost the selection
+     * (React re-render). Remove the trigger before inserting to avoid `@@path`.
      * @param {string} formatted
-     * @param {string} label - dung cho log khi insert fail
-     * @returns {boolean} insert thanh cong hay khong
+     * @param {string} label - used for logging when insert fails
+     * @returns {boolean} whether the insert succeeded
      */
     _commitInsert(formatted, label) {
       this.composer?.focus?.({ preventScroll: true });
@@ -1166,8 +1171,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._closeDropdown();
       if (!path) return;
 
-      // Doc file content qua RPC. Neu fail (vd path la directory — RPC search
-      // khong phan biet dir/file) thi abort, KHONG chen prompt rac.
+      // Read file content via RPC. On failure (e.g. path is a directory —
+      // search RPC does not distinguish dir/file), abort; do NOT insert junk.
       const { ok, content } = await this._readContentViaRpc(path, {
         errorLabel: `${path} (directory?)`,
       });
@@ -1177,7 +1182,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const formatted = formatFileForInsert(path, content);
       this._commitInsert(formatted, path);
 
-      // Warn nhe (khong block).
+      // Soft warning (non-blocking).
       this.fileCount += 1;
       this.totalBytes += sizeBytes;
       this.totalChars += content.length;
@@ -1185,17 +1190,17 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Chen noi dung 1 prompt template vao composer.
-     * Khac _insertFile: KHONG boc fence, KHONG header @path — chen raw content
-     * de prompt duoc gui nguyen van cho AI.
-     * @param {string} name - ten prompt file trong prompts/ (vd "dev.txt")
+     * Insert a prompt template's content into the composer.
+     * Differs from _insertFile: no fence, no @path header — insert raw content
+     * so the prompt is sent to the AI verbatim.
+     * @param {string} name - prompt file name in prompts/ (e.g. "dev.txt")
      */
     async _insertPrompt(item) {
       this._closeDropdown();
       if (!item || !this.promptIndex) return;
 
-      // User skill: item co prefix "skill:<label>" -> doc content tu index,
-      // KHONG goi RPC read prompts/. Inject raw content (khong boc fence).
+      // User skill: item has the "skill:<label>" prefix -> read content from the
+      // index, do NOT call the read RPC on prompts/. Inject raw content (no fence).
       if (this.promptIndex.isUserSkillItem?.(item)) {
         const label = this.promptIndex.userSkillLabelOf(item);
         const skill = this.promptIndex.findUserSkillByLabel?.(label);

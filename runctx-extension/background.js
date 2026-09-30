@@ -1,5 +1,5 @@
-// Import single source of truth cho speed factors.
-// Background là service worker (dùng self, không có window).
+// Import the single source of truth for speed factors.
+// Background is a service worker (uses self, no window).
 importScripts("utils/speed-config.js");
 
 // Role subsystem (multi-agent Dev/Reviewer) — Pro-only. The Community split
@@ -8,9 +8,9 @@ importScripts("utils/speed-config.js");
 importScripts("services/role-manager.js");
 
 // Bridge proxy to bypass Private Network Access (PNA) restriction
-// Bridge co the listen o port khac 8765 neu port goc bi chiem/block
-// (Windows reserved port range do Hyper-V/WSL/Docker). Danh sach nay phai
-// khop voi BRIDGE_PORT + BRIDGE_PORT_SCAN_RANGE trong runctx/constants.py.
+// The bridge may listen on a port other than 8765 if the base port is
+// taken/blocked (Windows reserved ranges from Hyper-V/WSL/Docker). This list
+// must match BRIDGE_PORT + BRIDGE_PORT_SCAN_RANGE in runctx/constants.py.
 const BRIDGE_PORT_BASE = 8765;
 const BRIDGE_PORT_SCAN_RANGE = 20;
 const BRIDGE_PORT_CANDIDATES = [
@@ -18,13 +18,13 @@ const BRIDGE_PORT_CANDIDATES = [
   ...Array.from({ length: BRIDGE_PORT_SCAN_RANGE }, (_, i) => BRIDGE_PORT_BASE + i + 1),
 ];
 
-// Port dang dung. Duoc cache sau lan resolve dau tien. Reset khi fetch fail
-// de lan sau scan lai tu dau (bridge co the restart o port khac).
+// Current port. Cached after the first resolve. Reset on fetch failure so the
+// next call rescans from scratch (the bridge may restart on another port).
 let _activeBridgePort = BRIDGE_PORT_BASE;
 
-// Bridge co the ghi port thuc te ra file .state/watchctx.bridge-port,
-// nhung extension (service worker) khong doc duoc file he thong. Thay vao do,
-// ta probe tung port bang fetch HEAD/GET nhe de tim port song.
+// The bridge writes the actual port to .state/watchctx.bridge-port, but the
+// extension (service worker) cannot read host files. Instead, probe each
+// port with a lightweight fetch to find the live one.
 let _resolvingPort = null;
 
 async function resolveBridgePort() {
@@ -41,13 +41,13 @@ async function resolveBridgePort() {
           cache: "no-store",
         });
         clearTimeout(t);
-        // Bat ky response nao (ke ca 404) cung chung to co HTTP server.
+        // Any response (even 404) proves an HTTP server is listening.
         if (resp) {
           _activeBridgePort = port;
           return port;
         }
       } catch {
-        // port nay khong co gi -> thu port ke tiep
+        // nothing on this port -> try the next one
       }
     }
     return _activeBridgePort;
@@ -74,8 +74,8 @@ chrome.sidePanel
 // ============================================================
 // SPEED MULTIPLIER (background / service worker side)
 // ============================================================
-// ⚠️ SPEED_FACTORS được định nghĩa DUY NHẤT ở utils/speed-config.js
-// và được importScripts() ở đầu file này. Không hardcode lại.
+// ⚠️ SPEED_FACTORS is defined ONLY in utils/speed-config.js and is
+// importScripts()'d at the top of this file. Do not hardcode it again.
 
 async function getSpeedScaledMs(baseMs) {
   try {
@@ -113,24 +113,24 @@ async function proxyBridgeRequest(endpoint, options = {}) {
   try {
     return await doFetch();
   } catch (err) {
-    // Fetch fail (network / connection refused) -> co the bridge da doi port.
-    // Scan lai roi thu 1 lan nua.
+    // Fetch failed (network / connection refused) -> the bridge may have moved
+    // ports. Rescan and retry once.
     //
-    // Luu y: resolveBridgePort() CAP NHAT _activeBridgePort ben trong, nen
-    // phai so sanh voi port CU (truoc khi resolve) de biet co port moi hay khong.
+    // Note: resolveBridgePort() UPDATES _activeBridgePort internally, so
+    // compare against the OLD port (before resolve) to detect a change.
     const prevPort = _activeBridgePort;
     const port = await resolveBridgePort();
     if (port === prevPort) {
-      // Khong tim thay port nao khac -> throw loi goc.
+      // No other port found -> rethrow the original error.
       throw err;
     }
     return await doFetch();
   }
 }
 
-// Wrapper: goi proxyBridgeRequest + parse JSON + tra ve shape thong nhat
-// { ok, status, data } hoac { ok: false, error }. Dung cho cac handler
-// analytics (ANALYTICS/ORIGIN/EXPORT/RESET) de tranh lap code.
+// Wrapper: calls proxyBridgeRequest + parses JSON + returns a unified shape
+// { ok, status, data } or { ok: false, error }. Used by the analytics
+// handlers (ANALYTICS/ORIGIN/EXPORT/RESET) to avoid duplicated code.
 async function proxyBridgeJson(endpoint, options = {}) {
   try {
     const res = await proxyBridgeRequest(endpoint, options);
@@ -154,18 +154,19 @@ async function proxyBridgeJson(endpoint, options = {}) {
 // and the pinnedTabId marker.
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
-  // Cleanup persisted processed-payload queue cho tab vừa đóng.
-  // Queue này do content script ghi (`processedPayloadKeys_<tabId>`).
-  // Xóa ở đây để tránh leak storage + tránh va chạm nếu Chrome tái sử dụng
-  // tabId cho tab mới (khi đó queue cũ sẽ khiến tab mới skip nhầm payload).
+  // Clean up the persisted processed-payload queue for the closed tab.
+  // The queue is written by the content script (`processedPayloadKeys_<tabId>`).
+  // Remove it here to avoid leaking storage and to prevent collisions when
+  // Chrome reuses tabId for a new tab (a stale queue would make the new tab
+  // skip a payload by mistake).
   try {
     await chrome.storage.local.remove(`processedPayloadKeys_${tabId}`);
   } catch {
-    // storage fail — bỏ qua, không nghiêm trọng.
+    // storage failure — ignore, not critical.
   }
 
-  // Nếu tab vừa đóng là tab đang được extension ghim (pinnedTabId dùng cho
-  // automation targeting) -> xoá để không còn target tới tab đã chết.
+  // If the closed tab was pinned by the extension (pinnedTabId used for
+  // automation targeting) -> clear it so we no longer target a dead tab.
   const state = await chrome.storage.local.get(["pinnedTabId"]);
   if (state.pinnedTabId === tabId) {
     await chrome.storage.local.set({ pinnedTabId: null });
@@ -370,12 +371,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // ============================================================
-// AUTOMATION TOGGLE — dùng chung cho hotkey + mobile-bridge
+// AUTOMATION TOGGLE — shared by hotkey + mobile-bridge
 // ============================================================
 //
-// 1 nguồn duy nhất cho logic toggle: set storage.enabled + broadcast
-// RUNCTX_SET_STATE tới mọi tab. Cả hotkey (chrome.commands) và mobile
-// (message RUNCTX_TOGGLE_AUTOMATION) đều gọi hàm này -> không lệch logic.
+// Single source for toggle logic: set storage.enabled + broadcast
+// RUNCTX_SET_STATE to every tab. Both the hotkey (chrome.commands) and mobile
+// (message RUNCTX_TOGGLE_AUTOMATION) call this function -> no drift.
 async function setAutomation(nextEnabled) {
   await chrome.storage.local.set({ enabled: nextEnabled });
   const tabs = await chrome.tabs.query({});
@@ -386,7 +387,7 @@ async function setAutomation(nextEnabled) {
         enabled: nextEnabled,
       });
     } catch {
-      // Tab chưa có content script — bỏ qua.
+      // Tab has no content script — skip.
     }
   }
   console.log(`Automation: ${nextEnabled ? "ON" : "OFF"}`);
@@ -407,9 +408,9 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-// Message handler cho mobile-bridge: toggle automation qua WS.
-// Tách riêng khỏi onMessage chính (đăng ký ở listener khác) để tránh
-// đụng logic cũ. Chỉ xử lý đúng type này.
+// Message handler for mobile-bridge: toggle automation over WS.
+// Kept separate from the main onMessage (registered on a different listener)
+// to avoid touching the old logic. Only handles these types.
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "RUNCTX_TOGGLE_AUTOMATION") {
     toggleAutomation()

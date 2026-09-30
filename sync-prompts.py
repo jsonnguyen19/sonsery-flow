@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Sync prompts from prompts/*.txt to runctx-extension/popup/prompts.js
 
-Cấu trúc:
+Layout:
 - agentctx.txt: Generic context (base)
-- dev.txt: Kế thừa từ agentctx + Dev role
-- reviewer.txt: Kế thừa từ agentctx + Reviewer role
+- dev.txt: Inherits from agentctx + Dev role
+- reviewer.txt: Inherits from agentctx + Reviewer role
 """
 
 import shutil

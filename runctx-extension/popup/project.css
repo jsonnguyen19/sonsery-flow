@@ -98,7 +98,7 @@
 }
 
 /* ============================================================ */
-/* ROOT BAR — chọn repo/workspace đang thao tác                 */
+/* ROOT BAR — select the repo/workspace being worked on         */
 /* ============================================================ */
 
 .proj-root-bar {
@@ -470,9 +470,9 @@
 }
 
 /* ============================================================ */
-/* MAXIMIZE MODE — viewer chiếm toàn bộ tab-project             */
+/* MAXIMIZE MODE — viewer takes over the whole tab-project      */
 /* ============================================================ */
-/* Maximize: viewer dùng position:fixed để phủ lên .tabs và mọi tab-content khác */
+/* Maximize: the viewer uses position:fixed to cover .tabs and all other tab-contents */
 #tab-project.is-maximized {
   padding: 0;
   gap: 0;
@@ -484,7 +484,7 @@
   display: none !important;
 }
 
-/* Che luôn thanh tabs chính bên ngoài #tab-project */
+/* Also hides the main tab bar outside #tab-project */
 body:has(#tab-project.is-maximized) .tabs {
   visibility: hidden;
 }
@@ -1103,7 +1103,7 @@ body:has(#tab-project.is-maximized) .tabs {
   pointer-events: none;
 }
 
-/* Diff/status carets: nút nhỏ có vùng bấm rộng + hover nền nhẹ */
+/* Diff/status carets: small buttons with a wide hit area + subtle hover bg */
 .proj-row-caret.proj-tree-toggle,
 .proj-diff-caret.proj-tree-toggle {
   width: 18px;
