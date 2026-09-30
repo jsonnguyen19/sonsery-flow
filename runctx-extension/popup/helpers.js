@@ -92,17 +92,17 @@ async function injectContext(tabId, contextText) {
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: (text) => {
-        // Uu tien DomTransport -> di qua AdapterRegistry.getChatInput()
-        // (native setter + beforeinput/input/change/keyup). Can thiet cho
-        // React controlled composer (Qwen, ChatGPT, Claude...).
+        // Prefer DomTransport -> goes through AdapterRegistry.getChatInput()
+        // (native setter + beforeinput/input/change/keyup). Required for
+        // React controlled composers (Qwen, ChatGPT, Claude...).
         const transport = window.__RUNCTX__?.DomTransport;
         if (transport?.inject) {
           const ok = transport.inject(text);
           if (ok) return true;
         }
 
-        // Fallback: selector generic (giu nguyen behavior cu cho site
-        // khong co adapter match hoac DomTransport fail).
+        // Fallback: generic selectors (old behavior for sites with no
+        // matching adapter or when DomTransport fails).
         const selectors = [
           'div[contenteditable="true"]',
           "textarea",
@@ -154,7 +154,7 @@ async function getCurrentInputContent(tabId) {
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
-        // Uu tien adapter cua site hien tai (Qwen/Gemini/DeepSeek...).
+        // Prefer the current site's adapter (Qwen/Gemini/DeepSeek...).
         let target = null;
         try {
           target = window.__RUNCTX__?.AdapterRegistry?.getChatInput?.() || null;
@@ -162,7 +162,7 @@ async function getCurrentInputContent(tabId) {
           target = null;
         }
 
-        // Fallback: selector generic (giu behavior cu).
+        // Fallback: generic selectors (old behavior).
         if (!target) {
           const selectors = [
             'div[contenteditable="true"]',

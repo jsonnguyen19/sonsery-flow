@@ -177,9 +177,10 @@ function setupTabs() {
         window.__RUNCTX_POPUP__?.onProjectTabActivated?.();
       }
 
-      // Terminal: polling LUON chay nen. Chi doi che do render khi vao/roi tab.
-      // Vao tab terminal -> flush pending + poll ngay (hien logs moi ngay).
-      // Roi tab -> gom lines vao pending (khong dung DOM) de tranh flood.
+      // Terminal: polling always runs in the background. Only the render mode
+      // changes when entering/leaving the tab.
+      // Entering -> flush pending + poll now (show fresh logs).
+      // Leaving -> buffer lines into pending (no DOM) to avoid flooding.
       window.__RUNCTX_POPUP__?.setTerminalTabActive?.(tabName === "terminal");
     });
   });
@@ -210,7 +211,7 @@ async function renderPinBtn() {
 
 function updateManualControls() {
   const manualControls = document.getElementById("manualControls");
-  // Quick Actions luôn hiển thị, kể cả khi automation ON
+  // Quick Actions are always shown, even when automation is ON
   manualControls.style.display = "block";
 }
 
@@ -247,9 +248,10 @@ async function render() {
     window.__RUNCTX_POPUP__.renderWatchStatus();
   }
 
-  // NOTE: loadSettingsToUI() da duoc goi 1 lan khi popup mo (popup.js).
-  // KHONG goi lai o day: render() chay moi giay qua setInterval, se
-  // gay lai RPC / ghi de UI lien tuc khi user dang tuong tac.
+  // NOTE: loadSettingsToUI() is already called once when the popup opens
+  // (popup.js). Do NOT call it again here: render() runs every second via
+  // setInterval and would re-issue RPCs / overwrite the UI while the user
+  // is interacting.
 
   // Render token stats if stats tab is active
   const activeTab = document.querySelector(".tab-btn.active");

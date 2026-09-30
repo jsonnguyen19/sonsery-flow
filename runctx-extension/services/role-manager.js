@@ -211,15 +211,15 @@ async function handleSwitchTab(target, message) {
   // If there's a message, inject it into the chat
   if (message) {
     try {
-      // Delay SAU khi tab da duoc active + storage da set xong, TRUOC khi
-      // inject message. Ly do:
-      //   - chrome.tabs.update({active:true}) chi doi tab hien len, KHONG doi
-      //     DOM cua tab do render xong composer.
-      //   - Ngay sau khi tab duoc focus, site (DeepSeek/ChatGPT/...) co the
-      //     van dang re-render, composer chua ready -> DomTransport.inject
-      //     that bai am tham -> message khong duoc gui -> switch im lang.
-      //   - Delay nay scale theo speedMode; veryFast (factor 0) -> 0 ->
-      //     hanh vi nhanh nhu cu (tuong thich nguoc).
+      // Delay AFTER the tab is active + storage is set, BEFORE injecting the
+      // message. Rationale:
+      //   - chrome.tabs.update({active:true}) only brings the tab forward, it
+      //     does NOT wait for that tab's DOM to finish rendering the composer.
+      //   - Right after focus, the site (DeepSeek/ChatGPT/...) may still be
+      //     re-rendering and the composer may not be ready -> DomTransport.inject
+      //     fails silently -> the message is never sent -> the switch is silent.
+      //   - This delay scales with speedMode; veryFast (factor 0) -> 0 ->
+      //     legacy fast behavior (backward compatible).
       const postSwitchInjectDelayMs = await self.getSpeedScaledMs(800);
       if (postSwitchInjectDelayMs > 0) {
         await new Promise((r) => setTimeout(r, postSwitchInjectDelayMs));
@@ -228,16 +228,16 @@ async function handleSwitchTab(target, message) {
       await chrome.scripting.executeScript({
         target: { tabId: targetTabId },
         func: (msg) => {
-          // Uu tien DomTransport -> di qua AdapterRegistry.getChatInput()
+          // Prefer DomTransport -> goes through AdapterRegistry.getChatInput()
           // + native setter + beforeinput/input/change/keyup.
-          // Can thiet cho React controlled composer (Qwen, ChatGPT, Claude...).
+          // Required for React controlled composers (Qwen, ChatGPT, Claude...).
           const transport = window.__RUNCTX__?.DomTransport;
           if (transport?.inject) {
             const ok = transport.inject(msg);
             if (ok) return true;
           }
 
-          // Fallback: selector generic (giu nguyen behavior cu).
+          // Fallback: generic selectors (old behavior preserved).
           const selectors = [
             'div[contenteditable="true"]',
             "textarea",

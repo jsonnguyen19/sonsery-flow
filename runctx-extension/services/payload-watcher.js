@@ -18,16 +18,17 @@ window.__RUNCTX__.PayloadDetector?.registerSpecialType?.("switch");
 // ============================================================
 // REJECTION FEEDBACK
 // ============================================================
-// Khi user reject diff preview, thay vì chỉ hiện toast, ta inject 1 message
-// phản hồi vào composer rồi auto-send cho AI. Nhờ vậy AI biết payload bị
-// từ chối (kèm lý do nếu có) để revise thay vì gửi lại y nguyên.
+// When the user rejects the diff preview, instead of only showing a toast we
+// inject a reply into the composer and auto-send it to the AI. This lets the
+// AI know the payload was rejected (with a reason if provided) so it can
+// revise instead of resending it unchanged.
 //
 // Message format:
-// - Header: rõ tool + danh sách file bị ảnh hưởng.
-// - Reason: lý do user nhập (nếu có).
-// - Instruction: yêu cầu AI revise và KHÔNG gửi lại payload y nguyên.
+// - Header: tool + affected file list.
+// - Reason: user-provided reason (if any).
+// - Instruction: ask the AI to revise and NOT resend the same payload.
 //
-// Trả về true nếu inject + send thành công, false nếu fail ở bước nào.
+// Returns true if inject + send succeeded, false if any step failed.
 async function sendRejectionFeedback({ tool, reason, files, commands }) {
   try {
     const lines = [];
@@ -51,7 +52,7 @@ async function sendRejectionFeedback({ tool, reason, files, commands }) {
     lines.push("Do NOT re-send the same payload unchanged.");
     const message = lines.join("\n");
 
-    // Inject vào composer qua DomTransport (native setter + events).
+    // Inject into the composer via DomTransport (native setter + events).
     const Dom = window.__RUNCTX__?.DomTransport;
     let injected = false;
     if (Dom?.inject) {
@@ -62,7 +63,7 @@ async function sendRejectionFeedback({ tool, reason, files, commands }) {
       }
     }
 
-    // Fallback: dùng AdapterRegistry.pasteTextToChat nếu DomTransport fail.
+    // Fallback: use AdapterRegistry.pasteTextToChat if DomTransport fails.
     if (!injected) {
       const Registry = window.__RUNCTX__?.AdapterRegistry;
       if (Registry?.pasteTextToChat) {
@@ -79,7 +80,7 @@ async function sendRejectionFeedback({ tool, reason, files, commands }) {
       return false;
     }
 
-    // Auto-send sau delay ngắn (để composer kịp update state của site).
+    // Auto-send after a short delay (so the composer can update the site state).
     const Registry = window.__RUNCTX__?.AdapterRegistry;
     if (Registry?.clickSendButtonWhenReady) {
       try {
@@ -119,9 +120,10 @@ window.__RUNCTX__.PayloadWatcher = {
       return;
     }
 
-    // Dedup key: ưu tiên id (unique), fallback hash content.
-    // Queue per-tab nhớ 100 key gần nhất -> không bị lừa khi user đổi chat
-    // hoặc switch qua lại giữa các tab (payload cũ trong DOM đã được mark).
+    // Dedup key: prefer id (unique), fall back to content hash.
+    // The per-tab queue remembers the last 100 keys -> no false positives when
+    // the user switches chats or moves between tabs (old DOM payloads are
+    // already marked).
     const payloadId = window.__RUNCTX__.PayloadDetector.getPayloadId(payload);
     const payloadKey = computeKey(payload, payloadId);
 
@@ -134,7 +136,7 @@ window.__RUNCTX__.PayloadWatcher = {
       return;
     }
 
-    // Kiểm tra lại với stable payload
+    // Re-check against the stable payload
     const stableId = window.__RUNCTX__.PayloadDetector.getPayloadId(stablePayload.payload);
     const stableKey = computeKey(stablePayload.payload, stableId);
 
@@ -142,8 +144,9 @@ window.__RUNCTX__.PayloadWatcher = {
       return;
     }
 
-    // Toast detect NGAY khi bắt được payload mới (sau dedup để không spam).
-    // In kèm tool + id để debug biết ext có bắt được payload hay không.
+    // Toast the detect IMMEDIATELY when a new payload is caught (after dedup
+    // to avoid spam). Includes tool + id to debug whether the extension is
+    // catching the payload.
     try {
       if (await window.__RUNCTX__.shouldShowToasts()) {
         let detectedTool = "unknown";
@@ -159,18 +162,19 @@ window.__RUNCTX__.PayloadWatcher = {
       }
     } catch {}
 
-    // Check for switch payload
+    // Check for a switch payload
     //
-    // QUAN TRONG: switch payload KHONG BAO GIO duoc copy vao clipboard,
-    // bat ke onSwitch thanh cong hay that bai. Ly do:
-    //   - watchctx chi hieu tool shell|read|replace|write, khong hieu `switch`.
-    //   - Neu switch fail ma payload roi xuong clipboard -> watchctx publish
-    //     invalid_result -> extension inject "Invalid payload" vao composer ->
-    //     AI tuong loi -> sinh lai payload switch moi -> nhiem vong lap.
-    // Vi vay: LUON markProcessed + resetPendingPayload + return ngay sau khi
-    // goi onSwitch, du ket qua la gi. Neu that bai, markProcessed se chan
-    // tick sau thu lai payload nay (tranh spam); nguoi dung co the dung nut
-    // #refreshSwitchBtn de retry thu cong.
+    // IMPORTANT: a switch payload is NEVER copied to the clipboard, whether
+    // onSwitch succeeds or fails. Reason:
+    //   - watchctx only understands tools shell|read|replace|write, not `switch`.
+    //   - If a switch fails and the payload falls into the clipboard -> watchctx
+    //     publishes invalid_result -> the extension injects "Invalid payload"
+    //     into the composer -> the AI thinks it errored -> regenerates a new
+    //     switch payload -> endless loop.
+    // So: ALWAYS markProcessed + resetPendingPayload + return right after
+    // calling onSwitch, whatever the result. On failure, markProcessed blocks
+    // the next tick from retrying this payload (avoids spam); the user can
+    // use #refreshSwitchBtn for a manual retry.
     try {
       const parsed = JSON.parse(stablePayload.payload);
       if (parsed.type === "switch" || parsed.tool === "switch") {
@@ -186,12 +190,12 @@ window.__RUNCTX__.PayloadWatcher = {
     }
 
     // ---- Diff preview gate (replace / write / dangerous shell) ----
-    // Nếu tool là replace/write, HOẶC tool là shell mà lệnh được đánh giá là
-    // "căng thẳng" (isDangerousShellPayload), VÀ setting diffPreviewMode !==
-    // "never", VÀ có DiffPreviewModal -> hiển thị modal. Chờ user Approve/Reject.
-    // Reject: KHÔNG ghi clipboard, nhưng vẫn track hash như đã xử lý.
+    // If the tool is replace/write, OR the tool is shell with a "tense" command
+    // (isDangerousShellPayload), AND diffPreviewMode !== "never", AND
+    // DiffPreviewModal is available -> show the modal and wait for Approve/Reject.
+    // Reject: do NOT write to the clipboard, but still track the hash as handled.
     //
-    // Shell an toàn (ls, cat, grep...) đi thẳng qua gate để không làm phiền.
+    // Safe shell (ls, cat, grep...) passes through the gate to avoid nagging.
     try {
       const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
       if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
@@ -213,7 +217,7 @@ window.__RUNCTX__.PayloadWatcher = {
           });
 
           if (decision && decision.kind === "reject") {
-            // Mark key đã xử lý -> không lặp lại payload này.
+            // Mark the key as handled -> do not repeat this payload.
             const rejectedCount = state.payloadCount + 1;
             markProcessed(stableKey);
             setState({ payloadCount: rejectedCount });
@@ -229,7 +233,7 @@ window.__RUNCTX__.PayloadWatcher = {
               reason: decision.reason || null,
             });
 
-            // Log rejection qua background (thống kê).
+            // Log the rejection via the background (analytics).
             try {
               chrome.runtime.sendMessage({
                 type: "RUNCTX_TRACK_PAYLOAD",
@@ -238,9 +242,9 @@ window.__RUNCTX__.PayloadWatcher = {
               });
             } catch {}
 
-            // Gửi message phản hồi cho AI qua composer + auto-send.
-            // Đây là cách "nói" với AI rằng payload bị reject, để nó
-            // revise thay vì gửi lại y nguyên.
+            // Send feedback to the AI via the composer + auto-send.
+            // This is how we "tell" the AI the payload was rejected so it can
+            // revise instead of resending unchanged.
             const feedbackSent = await sendRejectionFeedback({
               tool: previewTool,
               reason: decision.reason || "",
@@ -269,20 +273,20 @@ window.__RUNCTX__.PayloadWatcher = {
 
             return;
           }
-          // Approve -> rơi xuống flow ghi clipboard bên dưới.
+          // Approve -> fall through to the clipboard write flow below.
         }
       }
     } catch (previewErr) {
-      // Nếu preview lỗi (parse, modal, ...) -> fallback ghi clipboard như cũ.
+      // If the preview errors (parse, modal, ...) -> fall back to a direct clipboard write.
       window.__RUNCTX__.Logger?.warn?.(
         "Diff preview gate failed, falling back to direct copy",
         previewErr
       );
     }
 
-    // Analytics attribution: bao cho bridge biet payload nay copy tu AI nao.
-    // Gui TRUOC khi ghi clipboard de watcher doc origin kip thoi (TTL 5s).
-    // Best-effort: loi khong chan flow copy.
+    // Analytics attribution: tell the bridge which AI this payload was copied from.
+    // Sent BEFORE the clipboard write so the watcher can read the origin in
+    // time (TTL 5s). Best-effort: errors never block the copy flow.
     try {
       const role = window.__RUNCTX__.AdapterRegistry?.getCurrentRole?.() || "unknown";
       chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ORIGIN", role });

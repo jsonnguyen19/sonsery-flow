@@ -35,7 +35,7 @@
   font-family: var(--font-sans);
 }
 
-/* Override .action-btn mặc định (width: 100%) — nút chỉ rộng vừa chữ. */
+/* Override the default .action-btn (width: 100%) — button is only as wide as its text. */
 .mobile-token-row .action-btn {
   flex: 0 0 auto;
   width: auto;

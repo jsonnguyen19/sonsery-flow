@@ -1,9 +1,9 @@
 // ============================================================
 // SKILLS
 // ============================================================
-// Tab Skills render 2 section:
-// - Built-in: 6 skill hardcode trong file nay, khong sua/xoa duoc.
-// - My Skills: user custom skill (SkillStore, chrome.storage.local).
+// The Skills tab renders 2 sections:
+// - Built-in: 6 skills hard-coded in this file, not editable/deletable.
+// - My Skills: user custom skills (SkillStore, chrome.storage.local).
 //
 // Toolbar: [+ New skill] [Import JSON] [Export JSON].
 
@@ -117,7 +117,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     }
     label.appendChild(labelText);
 
-    // Vung phai row 1: badge + actions overlay. Hover -> badge lui, actions truot vao.
+    // Right zone of row 1: badge + actions overlay. On hover the badge slides back and actions slide in.
     const trailing = document.createElement("div");
     trailing.className = "skill-label-trailing";
 
@@ -177,9 +177,9 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     desc.textContent = skill.description || "";
     item.appendChild(desc);
 
-    // Inject handler (click vao body item)
+    // Inject handler (click on the item body)
     item.addEventListener("click", (e) => {
-      // Bo qua khi bam vao nut icon (edit/delete) — da stopPropagation.
+      // Skip when clicking an icon button (edit/delete) — already stopPropagation'd.
       if (e.target.closest(".skill-icon-btn")) return;
       injectSkill(skill);
     });

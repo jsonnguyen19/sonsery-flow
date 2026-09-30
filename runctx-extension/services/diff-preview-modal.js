@@ -3,28 +3,28 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // ============================================================
 // DIFF PREVIEW MODAL
 // ============================================================
-// Hiển thị preview diff changes trước khi apply tool `replace` / `write`.
-// User có thể Approve (cho phép ghi clipboard -> watchctx chạy) hoặc
-// Reject (kèm lý do tuỳ chọn).
+// Shows a diff preview before applying the `replace` / `write` tool.
+// The user can Approve (allow the clipboard write -> watchctx runs) or
+// Reject (with an optional reason).
 //
-// Dù Approve hay Reject, payload đều được coi là "đã xử lý" — hash
-// sẽ được set ở PayloadWatcher để không lặp lại. Reject KHÔNG ghi clipboard.
+// Either way the payload is treated as "handled" — the hash is set in
+// PayloadWatcher so it does not repeat. Reject does NOT write to the clipboard.
 //
 // API:
 //   showDiffPreview({ parsed, onApprove, onReject })
-//     -> Promise<void> (resolve khi user chọn xong)
+//     -> Promise<void> (resolves when the user has decided)
 //
-//   isEnabled() -> Promise<boolean> (đọc setting diffPreviewMode)
+//   isEnabled() -> Promise<boolean> (reads the diffPreviewMode setting)
 
 const MODAL_ROOT_ID = "runctx-diff-preview-root";
 
-// Cache setting (đọc từ chrome.storage.local, fallback true).
+// Cached setting (read from chrome.storage.local, defaults to true).
 let _diffPreviewAlways = true;
 
 async function refreshDiffPreviewSetting() {
   try {
     const data = await chrome.storage.local.get(["envSettings", "diffPreviewMode"]);
-    // Hỗ trợ 2 nguồn: top-level key (mới) và envSettings.diffPreviewMode (legacy).
+    // Supports 2 sources: the top-level key (new) and envSettings.diffPreviewMode (legacy).
     const mode = data.diffPreviewMode || data.envSettings?.diffPreviewMode || "always";
     _diffPreviewAlways = mode !== "never";
   } catch {
@@ -33,16 +33,17 @@ async function refreshDiffPreviewSetting() {
   return _diffPreviewAlways;
 }
 
-// Lắng nghe thay đổi setting realtime (khi user toggle trong popup).
+// Listen for real-time setting changes (when the user toggles in the popup).
 //
-// Idempotent guard: lưu listener ref trên `window.__RUNCTX__._diffPreviewListenerRef`
-// thay vì biến top-level `let`.
+// Idempotent guard: store the listener ref on
+// `window.__RUNCTX__._diffPreviewListenerRef` instead of a top-level `let`.
 //
-// Lý do: content script chạy ở ISOLATED world. Mỗi lần extension evaluate
-// lại script (reload extension, SPA soft-nav trong vài trường hợp), top-level
-// `let` KHÔNG share scope với evaluation cũ. Nhưng `window.__RUNCTX__` LÀ cùng
-// 1 object tham chiếu trong suốt vòng đời isolated world của 1 page. Lưu ref
-// ở đó đảm bảo idempotent guard hoạt động đúng.
+// Reason: the content script runs in an ISOLATED world. Each time the
+// extension re-evaluates the script (extension reload, SPA soft-nav in some
+// cases), a top-level `let` does NOT share scope with the previous evaluation.
+// But `window.__RUNCTX__` IS the same reference object throughout the isolated
+// world's lifetime on a page. Storing the ref there guarantees the idempotent
+// guard works correctly.
 
 function _onDiffPreviewStorageChanged(changes, area) {
   if (area !== "local") return;
@@ -74,14 +75,14 @@ function _teardownDiffPreviewListener() {
   window.__RUNCTX__._diffPreviewListenerRef = null;
 }
 
-// Cho phép caller (content.js) teardown khi context invalidated.
+// Allows the caller (content.js) to teardown when the context is invalidated.
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", _teardownDiffPreviewListener, { once: true });
 }
 
 _ensureDiffPreviewListener();
 
-// Kick off lần đọc đầu tiên (không await — sẽ tự update khi xong).
+// Kick off the first read (not awaited — updates itself when done).
 refreshDiffPreviewSetting();
 
 function isDiffPreviewEnabled() {
@@ -89,16 +90,16 @@ function isDiffPreviewEnabled() {
 }
 
 // ============================================================
-// RPC helper: đọc file content qua bridge (không ghi)
+// RPC helper: read file content via the bridge (read-only)
 // ============================================================
 
 async function readFileViaRpc(path) {
   try {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc?.call) return { ok: false, error: "RPC client unavailable" };
-    // RpcClient.call tra ve { ok, status, data, error } (tu background proxy).
-    // Voi tool "read", backend tra body: { id, success, data: [{path, success, content|error}], error }.
-    // Background boc them 1 lop { ok, status, data }, nen res.data chinh la body backend.
+    // RpcClient.call returns { ok, status, data, error } (from the background proxy).
+    // For the "read" tool, the backend body is: { id, success, data: [{path, success, content|error}], error }.
+    // The background wraps one more layer { ok, status, data }, so res.data IS the backend body.
     const res = await Rpc.call("read", { path });
     if (!res || res.ok === false) {
       return { ok: false, error: res?.error || "read failed" };
@@ -112,7 +113,7 @@ async function readFileViaRpc(path) {
     const items = Array.isArray(body.data) ? body.data : [];
     const item = items[0];
     if (!item || item.success === false) {
-      // Uu tien error chi tiet tu item (vd: "File not found: x").
+      // Prefer the detailed error from the item (e.g. "File not found: x").
       const detail = item?.error || body.error || "file not found";
       return { ok: false, error: detail };
     }
@@ -128,14 +129,15 @@ async function readFileViaRpc(path) {
 // ============================================================
 // DANGEROUS SHELL DETECTION
 // ============================================================
-// Khi tool la `shell`, ta CHI hien modal preview neu lenh duoc danh gia la
-// "cang thang" (destructive / kho revert / anh huong he thong). Cac lenh
-// doc-only nhu ls, cat, grep, pwd... di thang khong can review.
+// For the `shell` tool, the preview modal is shown ONLY if the command is
+// judged "tense" (destructive / hard to revert / affects the system).
+// Read-only commands (ls, cat, grep, pwd...) bypass without review.
 //
-// Danh sach pattern duoi day uu tien false-positive (bao dong nham con hon
-// bo sot lenh pha hoai). Neu user thay phien, co the tat Diff Preview.
+// The patterns below favor false-positives (false alarm over missing a
+// destructive command). If it becomes annoying, the user can disable
+// Diff Preview.
 
-// Mỗi entry: { re, label }. `label` là mô tả NGẮN cho UI (hiện trên badge).
+// Each entry: { re, label }. `label` is a SHORT description for the UI (shown on the badge).
 const DANGEROUS_SHELL_RULES = [
   { re: /(^|[\s;&|])rm\s+-[a-zA-Z]*r/i, label: "recursive delete" },
   { re: /(^|[\s;&|])rm\s+-[a-zA-Z]*f/i, label: "force delete" },
@@ -176,7 +178,7 @@ const DANGEROUS_SHELL_RULES = [
   { re: /export\s+.*(API_KEY|SECRET|TOKEN|PASSWORD)/i, label: "expose secrets" },
 ];
 
-// Trả về mảng label các rule match cho 1 command (rỗng = safe).
+// Returns the labels of rules that match a command (empty = safe).
 function detectShellReasons(cmd) {
   const reasons = [];
   if (typeof cmd !== "string") return reasons;
@@ -188,7 +190,7 @@ function detectShellReasons(cmd) {
   return reasons;
 }
 
-// Trả về { dangerous: boolean, reasons: string[] } cho toàn payload shell.
+// Returns { dangerous: boolean, reasons: string[] } for the whole shell payload.
 function analyzeShellPayload(parsed) {
   const empty = { dangerous: false, reasons: [] };
   if (!parsed) return empty;
@@ -213,14 +215,14 @@ function isDangerousShellPayload(parsed) {
 // DIFF COMPUTATION
 // ============================================================
 
-// Trả về { files: [...], shellCommands: [...] }.
-// - replace/write: dùng `files` (như cũ).
-// - shell: dùng `shellCommands` (layout riêng, không phải diff file).
+// Returns { files: [...], shellCommands: [...] }.
+// - replace/write: uses `files` (as before).
+// - shell: uses `shellCommands` (separate layout, not a file diff).
 async function computeDiffForPayload(parsed) {
   const Diff = window.__RUNCTX__.DiffUtils;
   const tool = parsed.tool || parsed.type;
 
-  // ---- SHELL: layout riêng, mỗi command là 1 card terminal ----
+  // ---- SHELL: separate layout, each command is a terminal card ----
   if (tool === "shell") {
     const rawCommands = Array.isArray(parsed.commands) ? parsed.commands : [];
     const shellCommands = rawCommands.map((cmd, i) => {
@@ -258,7 +260,7 @@ async function computeDiffForPayload(parsed) {
           isNew: false,
         });
       } else {
-        // File mới (hoặc không đọc được) -> hiển thị toàn bộ là add.
+        // New file (or unreadable) -> show everything as an add.
         const hunks = [
           {
             type: "add",
@@ -306,7 +308,7 @@ async function computeDiffForPayload(parsed) {
       continue;
     }
 
-    // Tool khác: không preview (không nên tới đây).
+    // Other tools: no preview (should not reach here).
     out.push({
       path,
       hunks: [],
@@ -969,34 +971,34 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
-// SVG icon cho caret expand/collapse (khớp style Project tab).
+// SVG icon for the expand/collapse caret (matches the Project tab style).
 const RDFX_CARET_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
 
-// SVG cho toggle-all: mũi tên 2 chiều (khớp pattern Project tab).
+// SVG for toggle-all: 2-way arrows (matches the Project tab pattern).
 const RDFX_ICO_EXPAND_ALL =
   '<svg class="rdfx-ico-expand-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
 const RDFX_ICO_COLLAPSE_ALL =
   '<svg class="rdfx-ico-collapse-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
 
-// Số dòng tối đa render ban đầu cho 1 file. Vượt -> hiển thị nút "Xem thêm".
-// Tránh DOM phình + layout vỡ khi file diff quá dài.
+// Max lines rendered initially per file. Beyond this -> show a "See more" button.
+// Avoids DOM bloat and layout breakage for very long diffs.
 const MAX_VISIBLE_DIFF_LINES = 200;
 
-// Số dòng context giữ quanh mỗi thay đổi (giống GitHub/VSCode).
-// Phần equal xa thay đổi bị gộp thành gap + nút expand.
+// Number of context lines kept around each change (like GitHub/VSCode).
+// Equal runs far from changes are collapsed into a gap + expand button.
 const CONTEXT_LINES = 3;
 
-// Mỗi lần user bấm expand gap -> thêm bao nhiêu dòng.
+// Lines added per gap expand click.
 const GAP_EXPAND_STEP = 20;
 
-// SVG mũi tên lên/xuống cho nút expand gap.
+// SVG up/down arrows for the gap expand buttons.
 const RDFX_ICO_CHEVRON_UP =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
 const RDFX_ICO_CHEVRON_DOWN =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
-// Tạo DOM row cho 1 dòng diff (dùng chung cho equal/add/del).
+// Build a DOM row for one diff line (shared for equal/add/del).
 function renderLineRow(line, type) {
   const oldNo = line.oldNo != null ? String(line.oldNo) : "";
   const newNo = line.newNo != null ? String(line.newNo) : "";
@@ -1009,30 +1011,30 @@ function renderLineRow(line, type) {
   ]);
 }
 
-// Render 1 hunk 'gap' thành 2 nút expand riêng ↑ (lên) và ↓ (xuống) — giống
-// GitHub. Mỗi nút toggle expand/collapse độc lập phía của nó:
-//   - ↑ : reveal/collapse các dòng SÁT change TRÊN (đầu gap).
-//   - ↓ : reveal/collapse các dòng SÁT change DƯỚI (cuối gap).
+// Render a 'gap' hunk as two separate expand buttons ↑ (up) and ↓ (down) —
+// like GitHub. Each button toggles expansion/collapse on its own side:
+//   - ↑ : reveal/collapse lines NEAR the change ABOVE (start of gap).
+//   - ↓ : reveal/collapse lines NEAR the change BELOW (end of gap).
 //
-// `gapState` = { up: number, down: number } — số dòng reveal mỗi phía.
+// `gapState` = { up: number, down: number } — revealed lines per side.
 // `gapPosition` = 'top' | 'middle' | 'bottom':
-//   - 'top'    (gap đầu file, không có change trên) -> chỉ hiện nút ↓.
-//   - 'bottom' (gap cuối file, không có change dưới) -> chỉ hiện nút ↑.
-//   - 'middle' (gap giữa 2 change) -> hiện cả ↑ và ↓.
-// `quota` = { remaining: number } — budget dòng shared cho cả file.
-// `registry` = { refreshers: Function[] } — tập hợp hàm refresh của TẤT CẢ
-//   gap trong file. Khi 1 gap thay đổi quota, gọi registry.refreshAll() để
-//   các gap khác cập nhật lại label + disabled state (tránh stale).
+//   - 'top'    (gap at start of file, no change above) -> only ↓ button.
+//   - 'bottom' (gap at end of file, no change below) -> only ↑ button.
+//   - 'middle' (gap between two changes) -> both ↑ and ↓.
+// `quota` = { remaining: number } — shared line budget for the whole file.
+// `registry` = { refreshers: Function[] } — refresh callbacks from EVERY gap
+//   in the file. When one gap changes the quota, call registry.refreshAll()
+//   so other gaps update their label + disabled state (avoid stale state).
 function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
   const wrap = el("div", { class: "rdfx-gap" });
   const total = gap.lines.length;
 
-  const canUp = gapPosition !== "top"; // có change phía trên
-  const canDown = gapPosition !== "bottom"; // có change phía dưới
+  const canUp = gapPosition !== "top"; // there is a change above
+  const canDown = gapPosition !== "bottom"; // there is a change below
 
-  // Vùng chứa dòng reveal phía TRÊN (sát change trên).
+  // Container for lines revealed on the TOP side (near the change above).
   const revealedUp = el("div", { class: "rdfx-gap-revealed" });
-  // Vùng chứa dòng reveal phía DƯỚI (sát change dưới).
+  // Container for lines revealed on the BOTTOM side (near the change below).
   const revealedDown = el("div", { class: "rdfx-gap-revealed" });
 
   const labelUp = el("span", { class: "rdfx-gap-label" });
@@ -1046,12 +1048,12 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
   btnDown.innerHTML = RDFX_ICO_CHEVRON_DOWN;
   btnDown.appendChild(labelDown);
 
-  // Tính số dòng còn ẩn thực tế (trừ cả up lẫn down đã reveal).
+  // Compute the actually-hidden line count (excluding revealed up/down).
   const hiddenMiddle = () => total - gapState.up - gapState.down;
 
   const updateLabels = () => {
     const mid = hiddenMiddle();
-    // Nút ↑: toggle. Nếu đang có up>0 -> hiển thị "Collapse" + số dòng đang mở.
+    // ↑ button: toggle. If up>0 -> show "Collapse" + currently open count.
     if (canUp) {
       if (gapState.up > 0) {
         labelUp.textContent = `Collapse ${gapState.up} lines`;
@@ -1067,7 +1069,7 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
         btnUp.disabled = false;
       }
     }
-    // Nút ↓: tương tự.
+    // ↓ button: same logic.
     if (canDown) {
       if (gapState.down > 0) {
         labelDown.textContent = `Collapse ${gapState.down} lines`;
@@ -1085,7 +1087,7 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
     }
   };
 
-  // Render dòng reveal phía trên: lấy `up` dòng ĐẦU gap (sát change trên).
+  // Render the top-revealed lines: first `up` lines of the gap (near the change above).
   const renderUp = () => {
     revealedUp.innerHTML = "";
     if (!canUp || gapState.up <= 0) return;
@@ -1094,7 +1096,7 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
       revealedUp.appendChild(renderLineRow(line, "equal"));
     }
   };
-  // Render dòng reveal phía dưới: lấy `down` dòng CUỐI gap (sát change dưới).
+  // Render the bottom-revealed lines: last `down` lines of the gap (near the change below).
   const renderDown = () => {
     revealedDown.innerHTML = "";
     if (!canDown || gapState.down <= 0) return;
@@ -1110,12 +1112,12 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
     updateLabels();
   };
 
-  // Đăng ký refresh của gap này vào registry chung của file.
+  // Register this gap's refresh callback with the file-level registry.
   if (registry && Array.isArray(registry.refreshers)) {
     registry.refreshers.push(refresh);
   }
 
-  // Refresh gap này + tất cả gap khác trong cùng file (vì quota shared).
+  // Refresh this gap + every other gap in the same file (shared quota).
   const refreshAll = () => {
     if (registry && typeof registry.refreshAll === "function") {
       registry.refreshAll();
@@ -1126,7 +1128,7 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
 
   btnUp.addEventListener("click", () => {
     if (gapState.up > 0) {
-      // Collapse phía trên.
+      // Collapse the top side.
       quota.remaining += gapState.up;
       gapState.up = 0;
     } else {
@@ -1155,9 +1157,9 @@ function renderGapHunk(gap, gapState, gapPosition, quota, registry) {
     refreshAll();
   });
 
-  // Layout: [nút ↑] [dòng up] [dòng down] [nút ↓].
-  // - Gap đầu file: chỉ có ↓.
-  // - Gap cuối file: chỉ có ↑.
+  // Layout: [↑ button] [up lines] [down lines] [↓ button].
+  // - Gap at start of file: only ↓.
+  // - Gap at end of file: only ↑.
   if (canUp) wrap.appendChild(btnUp);
   wrap.appendChild(revealedUp);
   wrap.appendChild(revealedDown);
@@ -1207,20 +1209,21 @@ function renderFileBlock(fileInfo) {
     errWrap.appendChild(el("span", { text: fileInfo.error }));
     body.appendChild(errWrap);
   } else if (fileInfo.hunks && fileInfo.hunks.length) {
-    // Render từng hunk: equal/add/del -> dòng, gap -> nút expand.
+    // Render each hunk: equal/add/del -> lines, gap -> expand button.
     //
-    // `quota.remaining` là budget dòng dùng chung cho cả file (kể cả dòng
-    // reveal qua gap) — chặn vượt MAX_VISIBLE_DIFF_LINES.
+    // `quota.remaining` is a per-file shared line budget (including lines
+    // revealed through gaps) — prevents exceeding MAX_VISIBLE_DIFF_LINES.
     //
-    // gapPosition tính theo vị trí gap trong mảng hunks:
+    // gapPosition is derived from the gap's index in the hunks array:
     //   - hunk index 0       -> 'top'
-    //   - hunk cuối cùng     -> 'bottom'
-    //   - còn lại            -> 'middle'
+    //   - last hunk          -> 'bottom'
+    //   - everything else    -> 'middle'
     const cap = MAX_VISIBLE_DIFF_LINES;
     const quota = { remaining: cap };
-    // Registry gom hàm refresh của mọi gap trong file. Quota là shared nên
-    // khi 1 gap thay đổi, các gap khác phải update label + disabled state
-    // (tránh nút bị stale 'Limit reached' sau khi gap khác collapse).
+    // Registry holds refresh callbacks from every gap in the file. The quota
+    // is shared, so when one gap changes, other gaps must update their label
+    // + disabled state (avoid a stale 'Limit reached' after another gap
+    // collapses).
     const registry = {
       refreshers: [],
       refreshAll: () => {
@@ -1233,8 +1236,8 @@ function renderFileBlock(fileInfo) {
       if (truncated) break;
       const hunk = hunks[idx];
       if (hunk.type === "gap") {
-        // State expand per-gap lưu trên chính object hunk (mutable trong scope
-        // 1 lần render modal). Reset mỗi lần modal mở lại là chấp nhận được.
+        // Per-gap expand state is stored on the hunk object itself (mutable
+        // within a single modal render). Resetting on each reopen is fine.
         if (!hunk._gapState) hunk._gapState = { up: 0, down: 0 };
         const gapPosition = idx === 0 ? "top" : idx === hunks.length - 1 ? "bottom" : "middle";
         body.appendChild(renderGapHunk(hunk, hunk._gapState, gapPosition, quota, registry));
@@ -1271,7 +1274,7 @@ function renderFileBlock(fileInfo) {
     wrapper.appendChild(el("div", { class: "rdfx-note", text: fileInfo.note }));
   }
 
-  // Click header để collapse/expand (nhưng bỏ qua khi đang click vào moreBtn).
+  // Click the header to collapse/expand (skips clicks on the more button).
   head.addEventListener("click", () => {
     wrapper.classList.toggle("collapsed");
   });
@@ -1279,11 +1282,11 @@ function renderFileBlock(fileInfo) {
   return wrapper;
 }
 
-// Render NỘI DUNG summary (không kèm wrapper) vào summaryBar đã có sẵn.
-// summaryBar là toolbar cố định ngoài scroll area -> update tại chỗ.
+// Render the summary CONTENT (without a wrapper) into an existing summaryBar.
+// summaryBar is a fixed toolbar outside the scroll area -> update in place.
 //
-// `body` được truyền vào để nút "Expand/Collapse all" điều khiển các
-// .rdfx-file bên trong.
+// `body` is passed in so the "Expand/Collapse all" button can control the
+// .rdfx-file elements inside.
 function renderSummaryInto(summaryBar, body, files) {
   let totalAdd = 0;
   let totalDel = 0;
@@ -1307,8 +1310,8 @@ function renderSummaryInto(summaryBar, body, files) {
       })
     );
 
-  // Toggle-all button: swap icon expand/collapse theo trạng thái.
-  // Mặc định files đang expanded -> hiển thị icon "collapse all".
+  // Toggle-all button: swap the expand/collapse icon by state.
+  // By default files are expanded -> show the "collapse all" icon.
   const toggleAllBtn = el("button", {
     class: "rdfx-toggle-all is-collapsed",
     type: "button",
@@ -1319,7 +1322,7 @@ function renderSummaryInto(summaryBar, body, files) {
   toggleAllBtn.addEventListener("click", () => {
     const fileEls = Array.from(body.querySelectorAll(".rdfx-file"));
     if (!fileEls.length) return;
-    // Nếu TẤT CẢ đang collapsed -> expand all; ngược lại collapse all.
+    // If ALL are collapsed -> expand all; otherwise collapse all.
     const allCollapsed = fileEls.every((f) => f.classList.contains("collapsed"));
     const collapseAll = !allCollapsed;
     for (const f of fileEls) {
@@ -1348,9 +1351,9 @@ function renderSummaryInto(summaryBar, body, files) {
 // ============================================================
 // SHELL COMMANDS RENDER
 // ============================================================
-// Layout riêng cho tool shell: KHÔNG dùng khung diff file. Mỗi command là
-// 1 card terminal với prompt "$", badge cảnh báo (đỏ) nếu nguy hiểm, và
-// badge mode (sequential/parallel).
+// Separate layout for the shell tool: does NOT use the file-diff frame.
+// Each command is a terminal card with a "$" prompt, a warning badge (red)
+// if dangerous, and a mode badge (sequential/parallel).
 
 const RDFX_ICO_WARN =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
@@ -1366,7 +1369,7 @@ function renderShellBody(body, result) {
 
   const anyDanger = commands.some((c) => c.dangerous);
 
-  // Banner chỉ hiện khi có lệnh nguy hiểm — safe payload không cần banner.
+  // Banner only shows when a dangerous command is present — safe payloads do not need one.
   if (anyDanger) {
     const dangerCount = commands.filter((c) => c.dangerous).length;
     const banner = el("div", { class: "rdfx-shell-banner danger" });
@@ -1386,7 +1389,7 @@ function renderShellBody(body, result) {
       class: `rdfx-shell-card${cmd.dangerous ? " danger" : ""}`,
     });
 
-    // Head: số thứ tự bên trái, tags bên phải.
+    // Head: index on the left, tags on the right.
     const tags = [];
     for (const reason of cmd.reasons) {
       tags.push(el("span", { class: "rdfx-shell-tag danger", text: reason }));
@@ -1407,7 +1410,7 @@ function renderShellBody(body, result) {
     ]);
     card.appendChild(head);
 
-    // Body: code block terminal.
+    // Body: terminal code block.
     const code = el("pre", { class: "rdfx-shell-code" });
     const prompt = el("span", { class: "rdfx-shell-prompt", text: "$" });
     code.appendChild(prompt);
@@ -1420,7 +1423,7 @@ function renderShellBody(body, result) {
   body.appendChild(list);
 }
 
-// Render danh sách file vào body (KHÔNG kèm summary).
+// Render the file list into body (WITHOUT summary).
 function renderBodyContent(body, files) {
   body.innerHTML = "";
   if (!files.length) {
@@ -1451,7 +1454,7 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     const root = el("div", { id: MODAL_ROOT_ID });
     const modal = el("div", { class: "rdfx-modal" });
 
-    // Header — subtitle đổi theo tool để rõ đang review cái gì.
+    // Header — subtitle changes with the tool so it is clear what is being reviewed.
     const isShell = tool === "shell";
     const titleText = isShell ? "Review shell commands" : "Review changes";
     const subText = isShell
@@ -1467,13 +1470,13 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     ]);
     modal.appendChild(head);
 
-    // Summary bar: toolbar cố định giữa header và body (KHÔNG nằm trong
-    // scroll area) -> user cuộn file thoải mái, summary không bao giờ bị
-    // nội dung file "che". Ẩn trong lúc loading.
+    // Summary bar: fixed toolbar between header and body (NOT inside the
+    // scroll area) -> the user can scroll freely and the summary is never
+    // hidden by file content. Hidden while loading.
     const summaryBar = el("div", { class: "rdfx-summary", hidden: "true" });
     modal.appendChild(summaryBar);
 
-    // Body: loading state trước
+    // Body: loading state first
     const body = el("div", { class: "rdfx-body" });
     body.appendChild(
       el("div", { class: "rdfx-loading" }, [
@@ -1483,7 +1486,7 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     );
     modal.appendChild(body);
 
-    // Footer (sẽ enable sau khi diff xong)
+    // Footer (enabled once the diff finishes)
     const approveBtn = el("button", {
       class: "rdfx-btn rdfx-btn-approve",
       type: "button",
@@ -1506,12 +1509,12 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     root.appendChild(modal);
     document.body.appendChild(root);
 
-    // -------- Reject panel (inline, ẩn mặc định) --------
+    // -------- Reject panel (inline, hidden by default) --------
     let rejectPanel = null;
     let settled = false;
     let observer = null;
 
-    // Dọn mọi listener/observer gắn với modal này. Idempotent.
+    // Clean up every listener/observer attached to this modal. Idempotent.
     function cleanupModalResources() {
       try {
         document.removeEventListener("keydown", onKey, true);
@@ -1596,37 +1599,37 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     rejectBtn.addEventListener("click", openRejectPanel);
     approveBtn.addEventListener("click", () => settle("approve"));
 
-    // ESC = reject im lặng (chỉ khi không có reject panel đang mở)
+    // ESC = silent reject (only when no reject panel is open)
     const onKey = (e) => {
       if (e.key === "Escape") {
-        if (rejectPanel) return; // reject panel tự handle
+        if (rejectPanel) return; // the reject panel handles it
         e.preventDefault();
         settle("reject", "");
       }
     };
     document.addEventListener("keydown", onKey, true);
 
-    // Cleanup listener khi modal bị remove bởi bên ngoài (ví dụ context invalidated,
-    // hoặc 1 modal khác của cùng hệ thống bị trigger).
+    // Cleanup listener when the modal is removed externally (e.g. context
+    // invalidated, or another modal from the same system is triggered).
     observer = new MutationObserver(() => {
       if (!document.getElementById(MODAL_ROOT_ID)) {
         if (!settled) {
           settled = true;
           cleanupModalResources();
-          // Modal bị remove bên ngoài -> coi như reject im lặng để không treo payload
+          // Modal removed externally -> treat as a silent reject so the payload does not hang
           try {
             onReject && onReject("");
           } catch {}
           resolve();
         } else {
-          // settle() đã chạy và tự dọn; chỉ đảm bảo observer disconnect.
+          // settle() already ran and cleaned up; just ensure the observer disconnects.
           cleanupModalResources();
         }
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    // -------- Compute diff async và render --------
+    // -------- Compute the diff asynchronously and render --------
     (async () => {
       let result;
       try {
@@ -1644,15 +1647,15 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
         };
       }
 
-      // Nếu modal đã bị remove trong lúc compute -> thoát.
+      // If the modal was removed during compute -> bail out.
       if (!document.getElementById(MODAL_ROOT_ID)) return;
 
       if (tool === "shell") {
-        // Shell: layout riêng (banner + command cards), không dùng summary bar.
+        // Shell: separate layout (banner + command cards); no summary bar.
         renderShellBody(body, result);
         summaryBar.hidden = true;
       } else {
-        // replace/write: diff file như cũ.
+        // replace/write: file diff as before.
         renderBodyContent(body, result.files);
         if (result.files.length) {
           renderSummaryInto(summaryBar, body, result.files);

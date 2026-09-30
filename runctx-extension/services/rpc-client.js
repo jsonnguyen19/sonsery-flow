@@ -3,16 +3,16 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // ============================================================
 // RPC CLIENT
 // ============================================================
-// Thin wrapper quanh HttpBridgeTransport.callRpc de goi tool doc
-// (git, stat, list, tree, search, grep) tu UI.
+// Thin wrapper around HttpBridgeTransport.callRpc to call read tools
+// (git, stat, list, tree, search, grep) from the UI.
 //
-// Khong abstraction lon: chi 1 ham generic + wrapper mong moi tool.
-// Wrapper tra ve response nguyen ban { ok, status, data, error }
-// de caller tu quyet dinh.
+// No heavy abstraction: one generic function + a thin wrapper per tool.
+// Wrappers return the raw response { ok, status, data, error } so the
+// caller decides what to do.
 
 window.__RUNCTX__.RpcClient = {
   /**
-   * Goi RPC generic.
+   * Generic RPC call.
    * @param {string} tool
    * @param {object} params
    * @returns {Promise<{ok:boolean,status:number,data:object|null,error?:string}>}
@@ -21,7 +21,7 @@ window.__RUNCTX__.RpcClient = {
     return window.__RUNCTX__.HttpBridgeTransport.callRpc(tool, params);
   },
 
-  // ===== Wrappers mong =====
+  // ===== Thin wrappers =====
 
   gitStatus() {
     return this.call("git", { action: "status" });
@@ -129,7 +129,7 @@ window.__RUNCTX__.RpcClient = {
     return this.call("grep", { query, path });
   },
 
-  // ===== Root Bar (chọn repo/workspace) =====
+  // ===== Root Bar (select repo/workspace) =====
 
   roots() {
     return this.call("roots", {});

@@ -14,8 +14,8 @@ window.__RUNCTX__.AdapterRegistry = {
     return Object.values(adapters).find((adapter) => adapter.matches()) || adapters.fallback;
   },
 
-  // Tra ve key adapter dang match (vd "chatgpt", "claude"). Fallback -> "unknown".
-  // Dung cho analytics attribution: payload copy tu tab AI nao.
+  // Return the matching adapter key (e.g. "chatgpt", "claude"). Fallback -> "unknown".
+  // Used for analytics attribution: which AI tab the payload was copied from.
   getCurrentRole() {
     const adapters = this._getVisibleAdapters();
     for (const [key, adapter] of Object.entries(adapters)) {
@@ -23,7 +23,7 @@ window.__RUNCTX__.AdapterRegistry = {
       try {
         if (adapter.matches?.()) return key;
       } catch {
-        // ignore adapter error, thu tiep
+        // ignore adapter error, try the next one
       }
     }
     return "unknown";

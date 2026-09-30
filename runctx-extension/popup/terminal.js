@@ -1,24 +1,26 @@
 // ============================================================
 // TERMINAL LOGS TAB — POLL GET /log, RENDER, AUTO-SCROLL
 // ============================================================
-// View-only log viewer cua watcher. Khong input, khong Ctrl+C.
-// Polling LUON chay khi popup mo (bat dau tu init), khong dung khi roi tab.
-// Khi tab terminal khong active: lines duoc tich vao `pending` (memory),
-// KHONG dung DOM -> tranh giat + tranh flood khi user quay lai tab.
-// Khi quay lai tab: flush `pending` vao DOM 1 lan -> hien logs moi ngay.
+// View-only log viewer for the watcher. No input, no Ctrl+C.
+// Polling always runs while the popup is open (starts at init), not stopped
+// when leaving the tab.
+// When the terminal tab is inactive: lines accumulate in `pending` (memory),
+// no DOM writes -> avoids jank and flooding when the user returns.
+// On return: flush `pending` into the DOM once -> fresh logs appear instantly.
 
 (() => {
-  const POLL_INTERVAL_MS = 700; // khi tab terminal active
-  const POLL_INTERVAL_HIDDEN_MS = 1500; // khi tab khac dang active (do ton CPU)
+  const POLL_INTERVAL_MS = 700; // when the terminal tab is active
+  const POLL_INTERVAL_HIDDEN_MS = 1500; // when another tab is active (reduce CPU)
   const LIMIT = 200;
   const NEAR_BOTTOM_PX = 40;
-  const PENDING_CAP_LINES = 2000; // tranh phinh RAM khi o tab khac qua lau
-  // Persist `since` qua chrome.storage.local.
-  // KHONG dung chrome.storage.session: thuc te bi clear khi reload extension
-  // (da verify bang console log: loadSince -> 0 sau reload du saveSince chay deu).
-  // chrome.storage.local survive ca browser restart -> can guard bang cach so
-  // sanh `next < since` de detect watcher restart (buffer reset, _log_seq ve 0):
-  // khi do reset view + since=0 de render lai tu dau (dung ngu nghia log moi).
+  const PENDING_CAP_LINES = 2000; // cap RAM growth when left on another tab
+  // Persist `since` via chrome.storage.local.
+  // Do NOT use chrome.storage.session: it is cleared on extension reload in
+  // practice (verified via console log: loadSince -> 0 after reload even
+  // though saveSince runs consistently). chrome.storage.local survives
+  // browser restarts -> guard by comparing `next < since` to detect a watcher
+  // restart (buffer reset, _log_seq back to 0): then reset the view + since=0
+  // to re-render from scratch (semantically fresh logs).
   const SINCE_KEY = "runctx_terminal_since";
 
   const termState = {
@@ -27,11 +29,11 @@
     timer: null,
     running: false,
     autoScroll: true,
-    tabActive: false, // tab terminal co dang hien khong
-    pending: [], // lines cho render khi tab terminal an
+    tabActive: false, // is the terminal tab currently visible?
+    pending: [], // lines buffered for render while the terminal tab is hidden
     pendingDropped: false,
-    inFlight: false, // guard chong chay trung pollLog (tranh 2 RPC cung luc)
-    rerunRequested: false, // co 1 lan poll bi skip trong khi in-flight -> chay lai sau
+    inFlight: false, // guard against overlapping pollLog calls (avoid 2 concurrent RPCs)
+    rerunRequested: false, // a poll was skipped while in-flight -> rerun afterwards
   };
 
   function $(id) {
@@ -51,7 +53,7 @@
 
   function saveSince(v) {
     if (!Number.isInteger(v) || v < 0) return;
-    // Fire-and-forget: khong block poll loop.
+    // Fire-and-forget: do not block the poll loop.
     chrome.storage.local.set({ [SINCE_KEY]: v }).catch((e) => {
       console.warn("[terminal] saveSince failed:", e);
     });
@@ -71,8 +73,8 @@
     return el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_PX;
   }
 
-  // Phân loại dòng theo prefix để gán class màu (semantic highlight).
-  // KHÔNG parse ANSI — backend đã strip. Xem docs/ui-terminal-logs.md §5.1.
+  // Classify a line by its prefix to assign a color class (semantic highlight).
+  // Does NOT parse ANSI — the backend already strips it. See docs/ui-terminal-logs.md §5.1.
   function classifyLine(line) {
     if (!line) return null;
     if (line.startsWith("✗ ")) return "term-line-error";
@@ -144,10 +146,11 @@
 
   async function pollLog() {
     if (!termState.running) return;
-    // Neu 1 poll khac dang bay (vd user vua doi tab -> setTerminalTabActive goi
-    // pollLog ngay, trong khi scheduleNext cung vua fire) -> skip va danh dau
-    // de chay lai sau khi poll hien tai xong. Tranh 2 RPC bridge chong nhau
-    // lam nghen main thread + co the render trung lines.
+    // If another poll is already in flight (e.g. the user switched tabs ->
+    // setTerminalTabActive calls pollLog immediately while scheduleNext also
+    // fired) -> skip and mark for rerun after the current poll finishes.
+    // Avoids two concurrent bridge RPCs blocking the main thread and possibly
+    // double-rendering lines.
     if (termState.inFlight) {
       termState.rerunRequested = true;
       return;
@@ -155,25 +158,29 @@
     termState.inFlight = true;
     try {
       const res = await bridgeGetLog(termState.since, LIMIT);
-      // Guard race: pollLog() co the da bi huy (running=false) trong luc await.
-      // Khong duoc append/setLive sau khi da stop (tranh nhay dot + render muon).
+      // Race guard: pollLog() may have been cancelled (running=false) during
+      // the await. Do not append/setLive after stopping (avoids flicker +
+      // late renders).
       if (!termState.running) return;
       if (!res?.ok || !res?.data?.ok) {
         setLive("off", "OFFLINE");
         return;
       }
       const { lines, next, dropped } = res.data;
-      // Detect watcher restart: server tra `next` < `since` khi `since` vuot qua
-      // _log_seq cua buffer moi (buffer reset, _log_seq ve 0). Truong hop nay
-      // xay ra khi watcher restart nhung popup khong (storage.local survive).
-      // -> clear view + reset since=0 de render lai tu dau (dung ngu nghia:
-      // watcher moi, log moi). Re-poll ngay trong cung tick de lay full buffer.
+      // Detect watcher restart: the server returns `next` < `since` when
+      // `since` exceeds the new buffer's _log_seq (buffer reset, _log_seq
+      // back to 0). This happens when the watcher restarts but the popup does
+      // not (storage.local survives). -> clear the view + reset since=0 to
+      // re-render from scratch (semantically fresh logs). Re-poll immediately
+      // within the same tick to grab the full buffer.
       //
-      // Known limitation: neu watcher restart va buffer moi da vuot `since` cu
-      // (vd since=50, buffer moi co 60 dong) thi `next > since` -> KHONG detect
-      // duoc. Client se render seq 51-60 cua watcher moi nhu the la tiep noi.
-      // Chap nhan duoc: watcher restart thuong keo theo banner "watchctx started"
-      // trong buffer moi -> user thay ro. Fix triet de can server expose sessionId.
+      // Known limitation: if the watcher restarts and the new buffer has
+      // already exceeded the old `since` (e.g. since=50, new buffer has 60
+      // lines) then `next > since` -> NOT detected. The client will render
+      // seq 51-60 of the new watcher as if it were a continuation. Acceptable:
+      // a watcher restart usually comes with a "watchctx started" banner in
+      // the new buffer -> user notices. A proper fix requires a server-exposed
+      // sessionId.
       if (Number.isInteger(next) && next < termState.since) {
         console.warn(
           "[terminal] WATCHER RESTART detect: next=",
@@ -186,14 +193,15 @@
         const empty = $("termEmpty");
         if (out) out.textContent = "";
         if (empty) empty.style.display = "";
-        // Clear ca pending: neu watcher restart khi user dang o tab khac,
-        // pending dang giu lines cua watcher CU. Khong clear -> khi quay lai
-        // tab se flush log cu tron lan log moi. Xem review 2026-09-18.
+        // Also clear pending: if the watcher restarted while the user was on
+        // another tab, pending holds lines from the OLD watcher. Without
+        // clearing, returning to the tab would flush old logs mixed with new.
+        // See review 2026-09-18.
         termState.pending = [];
         termState.pendingDropped = false;
         termState.since = 0;
         saveSince(0);
-        // Re-poll ngay (khong doi interval) — khong lo flood vi chi 1 lan.
+        // Re-poll now (no interval wait) — safe from flooding since it is once.
         pollLog();
         return;
       }
@@ -223,8 +231,8 @@
       setLive("off", "OFFLINE");
     } finally {
       termState.inFlight = false;
-      // Neu co yeu cau poll bi skip trong khi dang bay -> chay lai 1 lan.
-      // Dat trong finally de dam bao luon chay sau khi inFlight=false.
+      // If a poll was requested while in-flight -> rerun once.
+      // Placed in finally so it always runs after inFlight=false.
       if (termState.rerunRequested) {
         termState.rerunRequested = false;
         if (termState.running) pollLog();
@@ -247,14 +255,14 @@
     termState.pendingDropped = false;
     if (hadDropped) appendBanner("…older log lines dropped (buffer cap)…");
     appendLines(lines);
-    // Sau flush luon nhay xuong day de user thay log moi nhat.
+    // After flushing, always jump to the bottom so the user sees the latest.
     const viewport = $("termViewport");
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
   }
 
-  // Bat dau polling nen. Goi 1 lan tu init (khong doi tab terminal active).
-  // `since` duoc hydrate tu storage TRUOC khi poll lan dau de tranh fetch lai
-  // toan bo buffer sau khi reload extension.
+  // Start background polling. Called once from init (does not wait for the
+  // terminal tab to be active). `since` is hydrated from storage BEFORE the
+  // first poll to avoid refetching the whole buffer after an extension reload.
   async function startBackgroundPolling() {
     if (termState.running) return;
     if (!termState.hydrated) {
@@ -282,23 +290,26 @@
     }, interval);
   }
 
-  // Duoc tabs.js goi khi doi tab. Khong dung polling — chi doi che do + flush.
+  // Called by tabs.js on tab change. Does not start/stop polling — only
+  // switches the mode and flushes.
   //
-  // PERF: truoc day ham nay flush pending + pollLog() NGAY trong click handler.
-  // Voi pending lon (toi 2000 dong) hoac poll dang bay, main thread bi block
-  // -> tab terminal hien ra bi "khung". Fix: doi phan nang sang requestAnimationFrame
-  // de browser kip paint tab moi truoc, va chong chay trung poll bang co `inFlight`.
+  // PERF: previously this function flushed pending + called pollLog()
+  // IMMEDIATELY in the click handler. With a large pending buffer (up to 2000
+  // lines) or an in-flight poll, the main thread was blocked -> the terminal
+  // tab appeared frozen. Fix: defer the heavy part to requestAnimationFrame
+  // so the browser can paint the new tab first, and guard against overlapping
+  // polls with the `inFlight` flag.
   function setTerminalTabActive(active) {
     const wasActive = termState.tabActive;
     termState.tabActive = !!active;
     if (active && !wasActive) {
-      // Bat autoScroll ngay (re re cho UI), nhung defer phan nang.
+      // Enable autoScroll immediately (cheap for the UI), defer the heavy part.
       termState.autoScroll = true;
       // Doi interval ve nhanh NGAY (khong doi rAF) de lan poll ke tiep dung nhip.
       scheduleNext();
-      // Defer flush + poll sang frame ke tiep: browser paint tab truoc, tranh khung.
+      // Defer flush + poll to the next frame: the browser paints the tab first, avoiding jank.
       const run = () => {
-        if (!termState.tabActive) return; // user da doi di tab khac
+        if (!termState.tabActive) return; // user already switched to another tab
         flushPending();
         pollLog();
       };
@@ -312,7 +323,7 @@
     scheduleNext();
   }
 
-  // Tuong thich nguoc: giu ten cu nhung chi doi che do, khong start/stop.
+  // Backward compat: keep the old name but only switch modes, no start/stop.
   function startTerminalPolling() {
     setTerminalTabActive(true);
   }
@@ -336,8 +347,8 @@
     const empty = $("termEmpty");
     if (out) out.textContent = "";
     if (empty) empty.style.display = "";
-    // Khong reset termState.since — tranh fetch lai toan bo buffer.
-    // Va khong xoa SINCE_KEY trong local storage — cung ly do.
+    // Do not reset termState.since — avoids refetching the whole buffer.
+    // Also do not remove SINCE_KEY from local storage — same reason.
   }
 
   function bindControls() {
@@ -352,7 +363,7 @@
 
     if (viewport) {
       viewport.addEventListener("scroll", () => {
-        // Neu user keo len (khong con o gan day) -> tat auto-scroll
+        // If the user scrolled up (no longer near the bottom) -> disable auto-scroll
         termState.autoScroll = isNearBottom(viewport);
       });
     }
@@ -370,8 +381,9 @@
   window.__RUNCTX_POPUP__.setTerminalTabActive = setTerminalTabActive;
   window.__RUNCTX_POPUP__.startBackgroundPolling = startBackgroundPolling;
 
-  // Khoi dong polling nen ngay khi script load (popup mo). Neu tab terminal
-  // dang active san (vi du popup luu tab cu), set active luon.
+  // Start background polling as soon as the script loads (popup opened).
+  // If the terminal tab is already active (e.g. popup restored the last tab),
+  // set it active immediately.
   function initPolling() {
     startBackgroundPolling();
     const activeBtn = document.querySelector(".tab-btn.active");
@@ -382,22 +394,23 @@
   // ============================================================
   // SUB-RUN PANEL — POLL GET /subruns, RENDER, KILL, RESIZE
   // ============================================================
-  // Hien thi cac shell command dang chay (backend subruns registry).
-  // Poll chi khi tab terminal active. Kill 1 hoac all qua background proxy.
+  // Shows running shell commands (backend subruns registry).
+  // Polls only while the terminal tab is active. Kill one or all via the
+  // background proxy.
 
   const SUBRUN_POLL_MS = 1000;
-  // Chieu cao panel: mac dinh / min / max (max = 70% chieu cao tab terminal).
+  // Panel height: default / min / max (max = 70% of the terminal tab height).
   const SUBRUN_HEIGHT_DEFAULT = 120;
   const SUBRUN_HEIGHT_MIN = 60;
   const SUBRUN_HEIGHT_MAX_RATIO = 0.7;
-  // Key luu chieu cao vao chrome.storage.local (persist qua reload extension).
+  // Key storing the height in chrome.storage.local (survives extension reload).
   const SUBRUN_HEIGHT_KEY = "runctx_subrun_panel_height";
 
   const subrunState = {
     timer: null,
     running: false,
-    items: [], // cache de tranh render lai khi khong doi
-    snapshot: "", // hash nhanh cua items de skip render
+    items: [], // cache to avoid re-rendering when unchanged
+    snapshot: "", // cheap hash of items to skip render
   };
 
   function bridgeGetSubruns() {
@@ -431,22 +444,22 @@
     });
   }
 
-  // Timeout (ms) truoc khi UI an entry khoi danh sach.
-  // Done -> 10s, error/stuck -> 30s. Running/killing khong bao gio bi an.
+  // Timeout (ms) before the UI hides an entry from the list.
+  // Done -> 10s, error/stuck -> 30s. Running/killing are never hidden.
   const DONE_HIDE_MS = 10_000;
   const ERROR_HIDE_MS = 30_000;
-  // Cac status duoc coi la "active" (con hien trong panel, co the kill).
+  // Statuses considered "active" (still visible in the panel, can be killed).
   const ACTIVE_STATUSES = new Set(["running", "killing", "queued"]);
-  // Cac status terminal (da xong, chi hien 1 thoi gian roi an).
+  // Terminal statuses (finished, shown for a while then hidden).
   const TERMINAL_STATUSES = new Set(["done", "error", "stuck"]);
 
-  // Format thoi gian: < 60s dung giay lam tron gan nhat (4.98s -> 5s).
-  // >= 60s dung format 'XmYY' / 'XhYY' voi giay lam tron xuong (on dinh hon).
+  // Time format: < 60s uses seconds rounded to nearest (4.98s -> 5s).
+  // >= 60s uses 'XmYY' / 'XhYY' with seconds floored (more stable).
   function formatDuration(ms) {
     const totalSecs = Math.max(0, ms / 1000);
     if (totalSecs < 60) {
       const rounded = Math.round(totalSecs);
-      // Edge: 59.6s -> round = 60 -> hien '59s' de tranh nhay sang 1m00 som.
+      // Edge: 59.6s -> round = 60 -> show '59s' to avoid jumping to 1m00 early.
       return Math.min(rounded, 59) + "s";
     }
     const secs = Math.floor(totalSecs);
@@ -457,13 +470,13 @@
     return h + "h" + String(m % 60).padStart(2, "0");
   }
 
-  // Tra ve thoi diem ket thuc thuc te: neu co finished_at dung no, khong thi now.
+  // Return the actual end time: prefer finished_at if present, otherwise now.
   function endTimestamp(item) {
     if (item.finished_at) return item.finished_at;
     return Date.now();
   }
 
-  // Tra ve true neu entry terminal da qua thoi gian hien thi -> nen an khoi UI.
+  // True if a terminal entry has exceeded its display window -> should be hidden from the UI.
   function isExpired(item) {
     if (!TERMINAL_STATUSES.has(item.status)) return false;
     const hideMs = item.status === "done" ? DONE_HIDE_MS : ERROR_HIDE_MS;
@@ -471,10 +484,10 @@
     return elapsed > hideMs;
   }
 
-  // Chi hien elapsed theo status:
-  // - running/killing/queued: thoi gian tu started_at den now (tang dan).
-  // - done: thoi gian chay thuc (started_at -> finished_at), dung yen.
-  // - error/stuck: nhu done nhung them exit code.
+  // Show elapsed by status:
+  // - running/killing/queued: from started_at to now (increasing).
+  // - done: actual runtime (started_at -> finished_at), static.
+  // - error/stuck: same as done plus the exit code.
   function formatElapsedFor(item) {
     if (!item.started_at) return "--";
     if (ACTIVE_STATUSES.has(item.status)) {
@@ -486,14 +499,14 @@
 
   // escapeHtml lives in popup/dom-utils.js (shared; loaded before this file).
 
-  // Cat label dai -> giu 60 ky tu dau + ellipsis. Full label nam trong title.
+  // Truncate a long label -> first 60 chars + ellipsis. Full label lives in the title.
   function shortenLabel(label, max = 60) {
     const s = String(label || "(no label)");
     if (s.length <= max) return s;
     return s.slice(0, max - 1) + "…";
   }
 
-  // Icon trang thai cho cot phai (done/error/queued co suffix).
+  // Status text for the right column (done/error/queued have a suffix).
   function statusText(item) {
     const status = item.status || "running";
     if (status === "running") return "running";
@@ -528,7 +541,7 @@
     </div>`;
   }
 
-  // Parse index tu sub_id '<payload_id>:<index>'. Fallback Infinity neu sai format.
+  // Parse the index from sub_id '<payload_id>:<index>'. Falls back to Infinity on bad format.
   function subrunIndex(item) {
     const sid = item.sub_id || "";
     const i = sid.lastIndexOf(":");
@@ -537,10 +550,10 @@
     return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER;
   }
 
-  // Loc bo entry terminal da het thoi gian hien thi.
-  // Sort kieu terminal log: item MOI NHAT (started_at lon nhat) nam CUOI cung,
-  // de khi co running moi push vao se hien o day va auto-scroll xuong.
-  // Trong cung started_at: fallback theo subrunIndex (thu tu command user viet).
+  // Filter out terminal entries past their display window.
+  // Sort terminal-log style: the NEWEST item (largest started_at) sits LAST so
+  // a new running item pushes in at the bottom and auto-scrolls down.
+  // For equal started_at: fall back to subrunIndex (order the user wrote commands).
   function filterVisible(items) {
     const visible = items.filter((i) => !isExpired(i));
     return visible.sort((a, b) => {
@@ -551,7 +564,7 @@
     });
   }
 
-  // Dem so active (khong tinh done/error/stuck da het han).
+  // Count active (excluding done/error/stuck that are already expired).
   function countActive(items) {
     return items.filter((i) => ACTIVE_STATUSES.has(i.status)).length;
   }
@@ -580,7 +593,7 @@
 
     const items = filterVisible(rawItems);
 
-    // Panel LUON hien. Khi rong -> empty state dep (icon + text + hint).
+    // Panel is ALWAYS visible. When empty -> clean empty state (icon + text + hint).
     if (!items.length) {
       if (subrunState.snapshot === "__empty__") return;
       subrunState.snapshot = "__empty__";
@@ -591,10 +604,11 @@
       return;
     }
 
-    // Snapshot chi gom sub_id + status (KHONG gom elapsed).
-    // Ly do: elapsed doi moi giay -> neu nam trong snapshot se trigger
-    // innerHTML rebuild moi giay -> nhay nhay. Thay vao do, elapsed duoc
-    // cap nhat rieng qua tickElapsed() (chi sua text node, khong rebuild DOM).
+    // Snapshot only includes sub_id + status (NOT elapsed).
+    // Reason: elapsed changes every second -> including it in the snapshot
+    // would trigger an innerHTML rebuild every second -> flicker. Instead,
+    // elapsed is updated separately via tickElapsed() (text-node only, no
+    // DOM rebuild).
     const snap = items.map((i) => `${i.sub_id}|${i.status}`).join(";");
 
     panel.hidden = false;
@@ -604,15 +618,16 @@
     if (killAllBtn) killAllBtn.disabled = active === 0;
 
     if (subrunState.snapshot === snap) {
-      // Snapshot khong doi -> chi tick elapsed (khong rebuild).
+      // Snapshot unchanged -> only tick elapsed (no rebuild).
       tickElapsed();
       return;
     }
     subrunState.snapshot = snap;
     subrunState.items = items;
 
-    // Giu vi tri scroll: neu user dang o gan day (hoac list moi) -> auto-scroll
-    // xuong cuoi de thay running moi nhat, giong logs terminal.
+    // Preserve scroll position: if the user is near the bottom (or the list
+    // is new) -> auto-scroll down to reveal the newest running item, matching
+    // the terminal logs behavior.
     const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
 
     list.innerHTML = items.map(subrunRowHtml).join("");
@@ -622,8 +637,8 @@
     }
   }
 
-  // Cap nhat text elapsed cho tung row dang active, KHONG rebuild DOM.
-  // Goi moi lan poll (1s) khi snapshot khong doi.
+  // Update the elapsed text for each active row, NO DOM rebuild.
+  // Called every poll (1s) when the snapshot is unchanged.
   function tickElapsed() {
     const list = $("subrunList");
     if (!list) return;
@@ -647,7 +662,7 @@
     try {
       const res = await bridgeGetSubruns();
       if (!subrunState.running) return;
-      // Response format: {success, data, error} (giong /rpc).
+      // Response format: {success, data, error} (same as /rpc).
       if (!res?.ok || !res?.data?.success) {
         return;
       }
@@ -655,7 +670,7 @@
       subrunState.items = items;
       renderSubruns(items);
     } catch {
-      // Bridge offline -> panel giu nguyen, khong clear
+      // Bridge offline -> keep the panel as-is, do not clear
     }
   }
 
@@ -686,7 +701,7 @@
   async function handleKillClick(subId) {
     try {
       await bridgeKillSubrun({ subId });
-      // Force poll ngay de cap nhat status killing -> done
+      // Force an immediate poll to reflect status killing -> done
       pollSubruns();
     } catch (e) {
       console.warn("[subrun] kill failed:", e);
@@ -702,11 +717,11 @@
     }
   }
 
-  // Trang thai collapse duoc luu vao storage de giu qua reload popup.
+  // Collapsed state is persisted to storage so it survives popup reloads.
   const SUBRUN_COLLAPSED_KEY = "runctx_subrun_panel_collapsed";
 
-  // Height truoc khi collapse — de restore khi expand lai.
-  // Khong can luu storage vi SUBRUN_HEIGHT_KEY da luu height user keo.
+  // Height before collapsing — restored on expand.
+  // No need to persist: SUBRUN_HEIGHT_KEY already stores the user-dragged height.
   let _expandedHeight = SUBRUN_HEIGHT_DEFAULT;
 
   function setCollapsed(collapsed) {
@@ -715,19 +730,19 @@
     if (!panel) return;
 
     if (collapsed) {
-      // Luu height hien tai (user da keo) truoc khi collapse.
+      // Save the current height (user-dragged) before collapsing.
       const h = parseInt(panel.style.height, 10);
       if (Number.isFinite(h) && h > 0) _expandedHeight = h;
       panel.classList.add("collapsed");
     } else {
       panel.classList.remove("collapsed");
-      // Restore height user da keo truoc do (hoac default).
+      // Restore the user-dragged height (or default).
       applyPanelHeight(_expandedHeight);
     }
 
     if (collapseBtn) {
-      // Icon la SVG (khong doi textContent), chi doi title. Icon tu xoay
-      // qua CSS .subrun-panel.collapsed .subrun-collapse svg { rotate 180deg }.
+      // The icon is SVG (do not change textContent), only update the title.
+      // The icon rotates via CSS: .subrun-panel.collapsed .subrun-collapse svg { rotate 180deg }.
       collapseBtn.title = collapsed ? "Expand" : "Collapse";
     }
 
@@ -777,18 +792,19 @@
     }
   }
 
-  // Hook vao setTerminalTabActive: chi poll subruns khi terminal tab active.
-  // Khong reassign function declaration (co the vo strict mode). Thay vao do
-  // boc qua wrapper tai thoi diem re-expose len window.__RUNCTX_POPUP__.
+  // Hook into setTerminalTabActive: poll subruns only when the terminal tab
+  // is active. Do not reassign the function declaration (may break strict
+  // mode). Instead, wrap it at re-expose time on window.__RUNCTX_POPUP__.
   (function wrapTerminalActive() {
     const orig = window.__RUNCTX_POPUP__.setTerminalTabActive;
     if (typeof orig !== "function") return;
     window.__RUNCTX_POPUP__.setTerminalTabActive = function (active) {
       orig(active);
       if (active) {
-        // PERF: defer sub-run poll sang frame ke tiep de tranh RPC chong voi
-        // pollLog() vua duoc orig() schedule. Truoc day startSubrunPolling()
-        // goi pollSubruns() NGAY -> 2 RPC bridge cung luc -> tab khung.
+        // PERF: defer the sub-run poll to the next frame to avoid an RPC
+        // collision with pollLog() just scheduled by orig(). Previously
+        // startSubrunPolling() called pollSubruns() IMMEDIATELY -> 2 concurrent
+        // bridge RPCs -> tab froze.
         const start = () => {
           if (window.__RUNCTX_POPUP__ && termState.tabActive) startSubrunPolling();
         };
@@ -804,7 +820,7 @@
   })();
 
   // ============================================================
-  // RESIZE PANEL — user keo handle o day panel de thay doi chieu cao
+  // RESIZE PANEL — user drags the handle at the bottom to change the height
   // ============================================================
 
   let _resizeStartY = 0;
@@ -871,7 +887,7 @@
   function onResizeDown(e) {
     const panel = $("subrunPanel");
     if (!panel) return;
-    // Khong cho drag khi dang collapsed (height auto, drag vo nghia).
+    // Drag is disabled while collapsed (height is auto, drag is meaningless).
     if (panel.classList.contains("collapsed")) return;
     _resizeActive = true;
     _resizeStartY = e.clientY;
@@ -883,7 +899,7 @@
   }
 
   function onResizeDoubleClick() {
-    // Double-click handle -> reset ve default
+    // Double-click the handle -> reset to default
     applyPanelHeight(SUBRUN_HEIGHT_DEFAULT);
     savePanelHeight(SUBRUN_HEIGHT_DEFAULT);
   }
@@ -893,13 +909,13 @@
     if (!handle) return;
     handle.addEventListener("mousedown", onResizeDown);
     handle.addEventListener("dblclick", onResizeDoubleClick);
-    // Load height truoc (set _expandedHeight), roi moi load collapsed state
-    // de restore dung height neu dang collapsed.
+    // Load height first (sets _expandedHeight), then load the collapsed state
+    // so the correct height is restored while collapsed.
     await loadPanelHeight();
     await loadCollapsedState();
   }
 
-  // Neu window resize lam max height giam -> clamp lai panel height.
+  // If a window resize lowers the max height -> reclamp the panel height.
   window.addEventListener("resize", () => {
     const panel = $("subrunPanel");
     if (!panel) return;
@@ -917,7 +933,7 @@
     bindResizeHandle();
   }
 
-  // Neu tab terminal dang active san (popup vua mo tu state cu).
+  // If the terminal tab is already active (popup restored the old state).
   function initSubrun() {
     const activeBtn = document.querySelector(".tab-btn.active");
     if (activeBtn && activeBtn.dataset.tab === "terminal") {

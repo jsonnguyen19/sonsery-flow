@@ -28,13 +28,14 @@
     statusDiffOpen: new Set(), // `${group}:${path}` rows with inline diff expanded
     statusDiffCache: new Map(), // `${group}:${path}` -> diff text
     gitDiffMode: null, // last git-diff options: { all?:bool, staged?:bool, path?:string }
-    // Monotonic epoch cho loadGitStatus — tang moi khi user doi subtab
-    // khac, de ket qua RPC cu khong keo user nguoc lai git tab (race guard).
+    // Monotonic epoch for loadGitStatus — bumped whenever the user switches to
+    // another subtab, so a stale RPC result cannot drag the user back to the
+    // git tab (race guard).
     _gitStatusEpoch: 0,
     // Root Bar
     activeRoot: ".", // path relative to base root; "." = base root
     rootList: [], // [{path, name, kind, is_git, branch}]
-    rootChangeSeq: 0, // tăng mỗi lần user đổi root; dùng chống race
+    rootChangeSeq: 0, // incremented on each root change; used as a race guard
     // In-viewer find (Ctrl+F)
     findOpen: false,
     findQuery: "", // current find input value
@@ -95,7 +96,7 @@
     return out;
   }
 
-  // Icon SVG đồng bộ cho tree — tránh emoji vì lệch baseline/size.
+  // Consistent SVG icons for the tree — avoid emoji (baseline/size mismatch).
   const TREE_ICON_DIR = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>`;
   const TREE_ICON_FILE = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>`;
   const TREE_ICON_CODE = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`;
@@ -310,8 +311,8 @@
     return out.join("\n");
   }
 
-  // Lưu title HTML gốc (chưa kèm scope) để refreshViewerScope() re-render
-  // mà không phải đọc lại từ DOM (tránh double-escape entity).
+  // Cache the original title HTML (without scope) so refreshViewerScope()
+  // can re-render without reading from the DOM (avoids double-escaped entities).
   let viewerTitleHtml = "";
 
   function setViewerTitle(html) {
@@ -368,7 +369,7 @@
         });
       });
     });
-    // Scope (root đang thao tác) — append sau title, ẩn khi root = base root.
+    // Scope (current root) — appended after the title, hidden when root = base root.
     const root = state.activeRoot || ".";
     if (root !== ".") {
       const scope = document.createElement("span");
@@ -924,8 +925,8 @@
   }
 
   // Build a synthetic unified diff for an UNTRACKED file.
-  // git diff khong thay untracked file (chua nam trong index) nen tra ve rong.
-  // Giong VSCode/Zed: hien thi toan bo noi dung file nhu diff toan-add.
+  // git diff does not see untracked files (not in the index) so it returns
+  // empty. Like VSCode/Zed: show the whole file as an all-add diff.
   async function buildUntrackedDiff(filePath) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc || typeof Rpc.readFile !== "function") return "";
@@ -950,8 +951,8 @@
   }
 
   // Fetch diff text for a status row.
-  // - untracked: doc file va tao synthetic diff (toan-add).
-  // - con lai: goi git diff (staged/unstaged).
+  // - untracked: read the file and build a synthetic all-add diff.
+  // - otherwise: call git diff (staged/unstaged).
   async function fetchRowDiff(filePath, group) {
     if (group === "untracked") {
       return await buildUntrackedDiff(filePath);
@@ -986,7 +987,7 @@
     updateRowDiffDom(rowKey);
   }
 
-  // Re-render only the diff body of one row (không đụng list).
+  // Re-render only the diff body of one row (does not touch the list).
   function updateRowDiffDom(rowKey) {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
@@ -1049,14 +1050,14 @@
     }
 
     showLoading("Fetching git status...");
-    // Race guard: neu user doi sang subtab khac trong luc RPC dang chay,
-    // ket qua cu khong duoc phep keo user nguoc lai git tab.
+    // Race guard: if the user switched to another subtab while the RPC was in
+    // flight, the stale result must not drag the user back to the git tab.
     const statusEpoch = ++state._gitStatusEpoch;
     try {
       const res = await Rpc.gitStatus();
       if (statusEpoch !== state._gitStatusEpoch) return;
-      // Diff có thể đã đổi sau stage/unstage/discard → invalidate inline cache
-      // và đóng các row đang mở (tránh trạng thái "Loading…" treo).
+      // The diff may have changed after stage/unstage/discard → invalidate the
+      // inline cache and close open rows (avoid a stuck "Loading…" state).
       state.statusDiffCache.clear();
       state.statusDiffOpen.clear();
       setRawOutput(res);
@@ -1075,12 +1076,12 @@
           copiedText: u.item?.output || "",
         });
       } else {
-        // Git fail: uu tien nhan dien "khong phai git repo" tu ca error
-        // lan stderr (item.output) → empty-state than thien, khong hien ⚠️ tho.
-        // QUAN TRONG: phai pushState de subtab "git" duoc active + panel
-        // state dong bo, neu khong se bi ket o "Git is unavailable here"
-        // nhung tab git khong co class active (bug khi watchctx o thu muc
-        // cha khong co git).
+        // Git failed: prefer to detect "not a git repo" from both the error
+        // and stderr (item.output) → friendly empty state, no raw ⚠️.
+        // IMPORTANT: must pushState so the "git" subtab is activated and panel
+        // state stays in sync; otherwise the UI gets stuck on "Git is
+        // unavailable here" while the git tab has no active class (a bug when
+        // watchctx runs in a parent directory without git).
         pushGitErrorState(u.error, u.item?.output);
       }
     } catch (e) {
@@ -1106,11 +1107,11 @@
     });
   }
 
-  // Nhan dien loi "khong phai git repo". Backend co the tra ve:
-  //  - error: "git command failed" (generic, tu _dispatch_git)
-  //  - error/output: chua "not a git repository" / "not a git repo"
-  //  - hoac "fatal: not a git repository (or any of the parent directories)"
-  // Nen gom ca 2 nguon (error + stderr/output) de phan loai cho dung.
+  // Detect the "not a git repo" error. The backend may return:
+  //  - error: "git command failed" (generic, from _dispatch_git)
+  //  - error/output: containing "not a git repository" / "not a git repo"
+  //  - or "fatal: not a git repository (or any of the parent directories)"
+  // So combine both sources (error + stderr/output) for correct classification.
   function isNotARepoError(...parts) {
     const s = parts
       .filter((p) => p != null && p !== "")
@@ -1125,8 +1126,8 @@
     );
   }
 
-  // Empty-state than thien khi root hien tai khong phai git repo.
-  // Khong dung chu "error" / "failed" de tranh cam giac dang so.
+  // Friendly empty state when the current root is not a git repo.
+  // Avoid the words "error" / "failed" to prevent an alarming feeling.
   function showNotARepoState() {
     const vis = document.getElementById("projVisualView");
     if (!vis) return;
@@ -1140,9 +1141,9 @@
   }
 
   /**
-   * Empty-state than thien khi git loi nhung khong ro nguyen nhan
-   * (vd backend tra ve "git command failed" generic). Thay vi do user
-   * thay chu "⚠️ ... failed" dang so.
+   * Friendly empty state when git fails but the cause is unclear (e.g. the
+   * backend returns a generic "git command failed"). Avoids showing a scary
+   * "⚠️ ... failed" to the user.
    */
   function showGitUnavailableState(detail) {
     const vis = document.getElementById("projVisualView");
@@ -1160,18 +1161,18 @@
   }
 
   /**
-   * Helper hien thi loi git. Uu tien nhan dien "khong phai git repo" tu ca
-   * error message lan stderr/output (vi backend co the tra ve generic
-   * "git command failed" ma stderr thuc nam trong item.output).
+   * Git error helper. Prefers to detect "not a git repo" from both the
+   * error message and stderr/output (the backend may return a generic
+   * "git command failed" while the real stderr lives in item.output).
    *
-   * Cac truong hop:
-   *  1) not-a-repo (tu error hoac stderr) → empty-state "No Git repository here".
-   *  2) generic "git command failed" (khong co stderr cu the) → empty-state
+   * Cases:
+   *  1) not-a-repo (from error or stderr) → empty state "No Git repository here".
+   *  2) generic "git command failed" (no specific stderr) → empty state
    *     "Git is unavailable here".
-   *  3) con lai (co message cu the) → hien error nhu cu.
+   *  3) everything else (specific message) → show the error as usual.
    *
-   * @param {string} msg   error message tu unwrapRpc
-   * @param {string} [raw] output/stderr tho (tuy chon)
+   * @param {string} msg   error message from unwrapRpc
+   * @param {string} [raw] raw output/stderr (optional)
    */
   function showGitError(msg, raw) {
     if (isNotARepoError(msg, raw)) {
@@ -2128,10 +2129,11 @@
         await loadFileContent(rootPath);
         return;
       }
-      // Neu path khong ton tai (thuong do state.activeTreePath / pathInput
-      // con giu path tu root cu sau khi user doi Root Bar), tu fallback ve
-      // "." mot lan thay vi hien loi. Chi fallback khi dang o root "."
-      // (khong phai subdir nguoi dung co tinh go sai), tranh loop vo han.
+      // If the path does not exist (usually because state.activeTreePath /
+      // pathInput still holds a path from the old root after a Root Bar
+      // change), fall back to "." once instead of showing an error. Only
+      // fall back when the root is "." (not a user-typed bad subdir), to
+      // avoid an infinite loop.
       if (!su.ok && su.error && /not found/i.test(String(su.error)) && rootPath !== ".") {
         const pathInputEl = document.getElementById("projPathInput");
         if (pathInputEl) pathInputEl.value = ".";
@@ -2206,7 +2208,7 @@
       }
     }
 
-    // SVG caret icons (dùng chung với git/tree)
+    // SVG caret icons (shared with git/tree)
     const caretDown = `<svg class="proj-search-caret-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
     const caretRight = `<svg class="proj-search-caret-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
 
@@ -2624,7 +2626,7 @@
     }
   }
 
-  // Guard navigation khi đang có edit chưa lưu. Trả true nếu được phép đi tiếp.
+  // Guard navigation while there are unsaved edits. Returns true if navigation is allowed.
   function confirmLeaveEdit() {
     if (!state.isEditing) return true;
     // Block navigation while a save is in flight.
@@ -2848,7 +2850,7 @@
   }
 
   // ============================================================
-  // ROOT BAR — chọn repo/workspace đang thao tác
+  // ROOT BAR — select the repo/workspace being worked on
   // ============================================================
 
   function renderRootOptions(roots) {
@@ -2874,11 +2876,11 @@
   }
 
   /**
-   * Load danh sach roots tu server va render dropdown.
+   * Load the root list from the server and render the dropdown.
    *
-   * expectedSeq: optional. Neu truyen, chi apply state neu seq van khop
-   * voi state.rootChangeSeq (chong race khi user doi root nhanh). Goi tu
-   * setupRootBar/refresh thi khong truyen.
+   * expectedSeq: optional. If provided, only apply state when seq still
+   * matches state.rootChangeSeq (race guard when the user changes roots
+   * quickly). Callers from setupRootBar/refresh do not pass it.
    */
   async function loadRoots(expectedSeq) {
     const Rpc = window.__RUNCTX__?.RpcClient;
@@ -2898,7 +2900,7 @@
       const roots = payload?.roots;
       if (!Array.isArray(roots)) return;
       state.rootList = roots;
-      // Server la source of truth: current = active root hien tai.
+      // The server is the source of truth: current = the active root.
       state.activeRoot = payload?.current || ".";
       renderRootOptions(roots);
       refreshViewerScope();
@@ -2910,7 +2912,7 @@
   }
 
   function refreshViewerScope() {
-    // Re-render title (dùng HTML gốc đã lưu) để scope cập nhật theo root mới.
+    // Re-render the title (from the cached HTML) so the scope updates with the new root.
     renderViewerTitle();
   }
 
@@ -2933,9 +2935,9 @@
       if (!Rpc) return;
       const sel = e.target;
 
-      // Sequence token chống race: user đổi root nhanh liên tục → nhiều request
-      // song song. Chỉ request mới nhất được phép apply kết quả (set state,
-      // reload view). Request cũ khi về sẽ tự bỏ qua.
+      // Sequence token as a race guard: the user changes roots quickly →
+      // multiple parallel requests. Only the latest request may apply its
+      // result (set state, reload view). Stale requests are ignored.
       const seq = ++state.rootChangeSeq;
 
       sel.disabled = true;
@@ -2946,20 +2948,21 @@
         const u = unwrapRpc(res);
         if (!u.ok) {
           console.warn("[popup] setGitRoot failed:", u.error);
-          // Rollback selection về giá trị đang đúng ở state.
+          // Roll the selection back to the value held in state.
           sel.value = state.activeRoot || ".";
           return;
         }
-        // Sync lại từ server (current) để state.activeRoot luôn đúng.
-        // Truyền seq để loadRoots không apply kết quả nếu đã có request mới hơn.
+        // Sync back from the server (current) so state.activeRoot stays correct.
+        // Pass seq so loadRoots does not apply its result if a newer request exists.
         await loadRoots(seq);
         if (seq !== state.rootChangeSeq) return; // stale sau loadRoots
 
         invalidateCache();
-        // Doi root -> moi path/tree state cu khong con y nghia (path co the
-        // la subdir cua root cu, khong ton tai trong root moi). Reset ve
-        // "." de lan load ke tiep khong bi sticky path cu (bug: o root
-        // workspace cha khong hien cay vi pathInput giu path tu repo cu).
+        // Root changed -> any old path/tree state is meaningless (the path may
+        // be a subdir of the old root, absent from the new root). Reset to "."
+        // so the next load does not stick to the old path (a bug: at the
+        // parent workspace root the tree would not show because pathInput
+        // kept a path from the old repo).
         state.activeTreePath = ".";
         state.activeFilePath = "";
         state.treeEntries = [];
@@ -2968,7 +2971,7 @@
         state.statusDiffOpen.clear();
         const pathInputEl = document.getElementById("projPathInput");
         if (pathInputEl) pathInputEl.value = ".";
-        // Reload view hiện tại theo root mới (nếu đang có view).
+        // Reload the current view against the new root (if a view is active).
         const vt = currentState?.viewType;
         if (vt === "git-status") loadGitStatus(true);
         else if (vt === "git-log") loadGitLog(true);
@@ -2976,15 +2979,17 @@
         else if (vt === "tree") loadFileTree(true);
         else if (vt === "search") runSearch();
       } finally {
-        // Chỉ bật lại select nếu đây là request mới nhất — tránh trường hợp
-        // request cũ về muộn bật select trong khi request mới đang chạy.
+        // Only re-enable the select if this is the latest request — avoids
+        // an old request arriving late and re-enabling the select while a
+        // newer request is still running.
         if (seq === state.rootChangeSeq) sel.disabled = false;
       }
     });
 
     document.getElementById("projRootRefreshBtn")?.addEventListener("click", () => {
-      // Truyền seq hiện tại để nếu user đang đổi root (change handler chạy) thì
-      // refresh này tự bỏ qua — tránh enable select sớm hoặc apply state cũ.
+      // Pass the current seq so if the user is changing roots (change handler
+      // running), this refresh is skipped — avoids enabling the select early
+      // or applying stale state.
       loadRoots(state.rootChangeSeq);
     });
   }
@@ -3004,8 +3009,8 @@
         const panel = btn.getAttribute("data-panel");
         // If editing with unsaved changes, ask before leaving the viewer.
         if (panel !== "viewer" && !confirmLeaveEdit()) return;
-        // Bat ky lan doi subtab nao cung vo hieu hoa loadGitStatus dang chay,
-        // tranh ket qua cu pushState(panel:"git") keo nguoc user ve git.
+        // Any subtab change invalidates an in-flight loadGitStatus, preventing
+        // a stale result from pushState(panel:"git") dragging the user back.
         state._gitStatusEpoch++;
         if (panel === "git") {
           loadGitStatus(false);
@@ -3291,7 +3296,7 @@
       }
     });
 
-    // Maximize toggle — viewer chiếm trọn khung, ẩn subtabs + panel.
+    // Maximize toggle — the viewer takes over the whole frame, hiding subtabs + panel.
     const maxBtn = document.getElementById("projMaximizeBtn");
     const tabProject = document.getElementById("tab-project");
     const applyMaximize = (on) => {

@@ -1,11 +1,11 @@
 // ============================================================
 // PAYLOAD HISTORY TAB
 // ============================================================
-// Doc .state/payload_history.json qua RPC (get_history / get_history_detail
-// / clear_history / set_history_cap). Render list row + detail drawer.
+// Read .state/payload_history.json via RPC (get_history / get_history_detail
+// / clear_history / set_history_cap). Renders the list rows + detail drawer.
 //
-// Dung window.__RUNCTX__.RpcClient (co san tu services/rpc-client.js).
-// Style class prefix .hist-*.
+// Uses window.__RUNCTX__.RpcClient (from services/rpc-client.js).
+// Style class prefix: .hist-*.
 
 (function () {
   "use strict";
@@ -16,7 +16,7 @@
   const LIST_LIMIT = 50;
 
   let _listCache = [];
-  let _expandedKey = null; // `${id}:${ts}` cua row dang mo detail
+  let _expandedKey = null; // `${id}:${ts}` of the row with an open detail
   let _loading = false;
 
   function _keyOf(row) {
@@ -98,7 +98,7 @@
       return;
     }
 
-    // Chi 1 detail mo cung luc — dong cai cu.
+    // Only one detail open at a time — close the previous one.
     document.querySelectorAll(".hist-detail").forEach((el) => el.remove());
     document
       .querySelectorAll(".hist-row.is-expanded")
@@ -131,7 +131,7 @@
     }
 
     detail.innerHTML = "";
-    // Detail tra FULL payload/result (khac list tra preview 'summary').
+    // Detail returns FULL payload/result (unlike the list's 'summary' preview).
     detail.appendChild(_section("Payload", payload.payload || payload.summary || ""));
     detail.appendChild(_section("Result", payload.result || ""));
   }
@@ -210,7 +210,7 @@
   async function _clearAll() {
     const Rpc = _getRpc();
     if (!Rpc) return;
-    const ok = window.confirm("Xoa toan bo lich sử payload?");
+    const ok = window.confirm("Clear the entire payload history?");
     if (!ok) return;
     const res = await Rpc.clearHistory();
     if (!res || !res.ok) {
@@ -233,13 +233,13 @@
   async function _loadCapToSettings() {
     const select = document.getElementById("historyCapSelect");
     if (!select) return;
-    // Doc cap hien tai tu backend qua get_history (khong can tool rieng).
+    // Read the current cap from the backend via get_history (no separate tool needed).
     const Rpc = _getRpc();
     if (!Rpc) return;
     const res = await Rpc.getHistory(1, 0);
     const cap = res?.data?.data?.[0]?.cap;
     if (typeof cap !== "number") return;
-    // Neu cap hien tai khong nam trong danh sach option, them option tam.
+    // If the current cap is not in the options list, add a temporary option.
     const val = String(cap);
     if (!Array.from(select.options).some((o) => o.value === val)) {
       const opt = document.createElement("option");
@@ -271,7 +271,7 @@
         return;
       }
       _updateHeader(undefined, cap);
-      // Neu tab History dang mo, reload list de cap nhat.
+      // If the History tab is open, reload the list to reflect the change.
       const histTab = document.getElementById("tab-history");
       if (histTab?.classList.contains("active")) loadHistory();
     });
@@ -287,7 +287,7 @@
 
     setupHistorySettings();
 
-    // Load cap vao settings input khi khoi dong.
+    // Load the cap into the settings input on startup.
     setTimeout(_loadCapToSettings, 200);
   }
 

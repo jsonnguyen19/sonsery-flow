@@ -197,9 +197,9 @@ window.__RUNCTX__.ResultWatcher = {
     }
 
     if (injected) {
-      // Delay trước auto-send để giãn nhịp gửi request → giảm rate limit.
-      // Base delay lấy từ speed-config, scale theo speedMode hiện tại.
-      // veryFast (factor 0) -> scaledDelayMs = 0 -> bypass, send ngay.
+      // Delay before auto-send to space out requests → reduce rate limiting.
+      // Base delay comes from speed-config, scaled by the current speedMode.
+      // veryFast (factor 0) -> scaledDelayMs = 0 -> bypass, send immediately.
       const baseDelayMs = window.__RUNCTX_SPEED__?.RESULT_TO_SEND_BASE_MS ?? 800;
       const scaledDelayMs = window.__RUNCTX__.Speed?.scale(baseDelayMs) ?? baseDelayMs;
       logger.info("Auto send scheduled", { baseDelayMs, scaledDelayMs });
@@ -219,7 +219,7 @@ window.__RUNCTX__.ResultWatcher = {
       };
 
       if (scaledDelayMs <= 0) {
-        // Bypass: gọi async nhưng không chờ (giữ nguyên semantics không-block).
+        // Bypass: call async without awaiting (keep the non-blocking semantics).
         doSend();
       } else {
         setTimeout(doSend, scaledDelayMs);

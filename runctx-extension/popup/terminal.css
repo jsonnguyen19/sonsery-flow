@@ -81,7 +81,7 @@
   font-style: italic;
 }
 
-/* Semantic highlight — phân loại theo icon prefix (ui.py in sẵn). */
+/* Semantic highlight — classified by the icon prefix (printed by ui.py). */
 #termOutput .term-line-error {
   color: var(--danger);
 }
@@ -161,7 +161,7 @@
 }
 
 /* ============================================================ */
-/* SUB-RUN PANEL — quan ly cac shell command dang chay            */
+/* SUB-RUN PANEL — manage running shell commands                 */
 /* ============================================================ */
 
 .subrun-panel {
@@ -173,13 +173,13 @@
   border-radius: var(--r-md);
   background: var(--bg-1);
   padding: var(--sp-2);
-  /* Height co dinh do user keo (default 120px), JS set inline style.
-     Khong dung flex-shrink: 0 nen no se ep Terminal phia duoi co lai. */
+  /* Fixed height set by the user drag (default 120px); JS sets inline style.
+     Not using flex-shrink: 0 so it squeezes the Terminal below. */
   overflow: hidden;
   position: relative;
 }
 
-/* Drag handle o day panel — user keo de thay doi chieu cao. */
+/* Drag handle at the bottom of the panel — the user drags to change height. */
 .subrun-resize-handle {
   position: absolute;
   left: 0;
@@ -195,7 +195,7 @@
 }
 
 .subrun-resize-handle::before {
-  /* Vung hit lon hon cho de keo, khong anh huong visual */
+  /* Larger hit area for easier dragging, no visual impact */
   content: "";
   position: absolute;
   left: 0;
@@ -230,7 +230,7 @@ body.subrun-resizing * {
   cursor: ns-resize !important;
 }
 
-/* Trang thai collapsed: panel chi con header (~28px), list + handle an. */
+/* Collapsed state: the panel only keeps its header (~28px); list + handle are hidden. */
 .subrun-panel.collapsed {
   height: auto !important;
   padding: 6px var(--sp-2);
@@ -241,7 +241,7 @@ body.subrun-resizing * {
   display: none;
 }
 
-/* Nut collapse: icon chevron xoay 180deg khi collapsed (up -> down). */
+/* Collapse button: chevron icon rotates 180deg when collapsed (up -> down). */
 .subrun-collapse {
   display: inline-flex;
   align-items: center;
@@ -330,8 +330,8 @@ body.subrun-resizing * {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* List tu chiem het chieu cao con lai cua panel (tru header + gap).
-     Panel co height co dinh do JS set -> list flex:1, overflow-y auto. */
+  /* List fills the panel's remaining height (minus header + gap).
+     The panel has a fixed height set by JS -> list flex:1, overflow-y auto. */
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -357,7 +357,7 @@ body.subrun-resizing * {
   background: var(--text-mute);
 }
 
-/* Empty state dep: icon + text can giua, mau mo. */
+/* Clean empty state: centered icon + text, muted color. */
 .subrun-empty {
   display: flex;
   flex-direction: column;
@@ -479,21 +479,21 @@ body.subrun-resizing * {
   cursor: default;
 }
 
-/* ---- Cac bo sung cho layout moi: status label, transition, cleanup ---- */
+/* ---- Additions for the new layout: status label, transition, cleanup ---- */
 
-/* Panel tu an khi rong -> khong can padding khi hidden. */
+/* Panel auto-hides when empty -> no padding needed when hidden. */
 .subrun-panel[hidden] {
   display: none !important;
 }
 
-/* Row transition khi chuyen trang thai (running -> done). */
+/* Row transition when the status changes (running -> done). */
 .subrun-row {
   transition:
     background 200ms ease,
     opacity 300ms ease;
 }
 
-/* Row moi xuat hien -> fade in. */
+/* New row appears -> fade in. */
 @keyframes subrun-fade-in {
   from {
     opacity: 0;
@@ -511,7 +511,7 @@ body.subrun-resizing * {
   animation: subrun-fade-in 200ms ease;
 }
 
-/* Cot status label (running / done / exit 1 / ...). */
+/* Status label column (running / done / exit 1 / ...). */
 .subrun-row .subrun-status {
   flex-shrink: 0;
   font-size: 10px;
@@ -542,7 +542,7 @@ body.subrun-resizing * {
   color: var(--text-mute);
 }
 
-/* Row done/error mo di, khong coi la "active". */
+/* done/error rows are faded and not considered "active". */
 .subrun-row.status-done {
   opacity: 0.55;
 }
@@ -560,12 +560,12 @@ body.subrun-resizing * {
   line-height: 1;
 }
 
-/* Elapsed chi chiem ~48px (vd: 12s, 1m04, 2h03). */
+/* Elapsed occupies only ~48px (e.g. 12s, 1m04, 2h03). */
 .subrun-row .subrun-elapsed {
   min-width: 48px;
 }
 
-/* Header count hien thi so active (khong tinh done cu). */
+/* Header count shows the number of active items (excluding old done ones). */
 .subrun-count {
   color: var(--text-mute);
   font-weight: 400;
