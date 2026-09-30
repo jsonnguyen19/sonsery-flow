@@ -1,10 +1,10 @@
 """PID/PGID alive check + kill/terminate (cross-platform).
 
-Pattern: public function = dispatcher thuan (lookup + goi private). Private
+Pattern: public function = pure dispatcher (lookup + call private). Private
 function = `_<action>_<subject>_<platform>`. Caller is OS-agnostic.
 
-Windows: taskkill /F /PID (single) va /F /T /PID (tree).
-POSIX  : os.kill (single) va os.killpg (group).
+Windows: taskkill /F /PID (single) and /F /T /PID (tree).
+POSIX  : os.kill (single) and os.killpg (group).
 """
 
 from __future__ import annotations

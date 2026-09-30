@@ -1,10 +1,10 @@
-"""Cross-platform helpers cho SSH askpass.
+"""Cross-platform helpers for SSH askpass.
 
-Chua TOAN BO logic phan biet OS (keyring lookup, helper script content,
-chmod executable, canh bao quyen file). Facade `runctx.utils.askpass` giu
-public API + duong dan file cu the, va delegate xuong day.
+Holds ALL the OS-specific logic (keyring lookup, helper script content,
+chmod executable, file permission warnings). The facade `runctx.utils.askpass`
+keeps the public API + concrete file paths, and delegates down here.
 
-Pattern: public function = dispatcher thuan, private function =
+Pattern: public function = pure dispatcher, private function =
 `_<action>_<subject>_<platform>`.
 """
 
@@ -98,7 +98,7 @@ def _warn_file_permission_posix(path: Path) -> None:
     mode = path.stat().st_mode & 0o777
     if mode & 0o077:
         print(
-            f"WARN: {path} co quyen {oct(mode)} (nen la 0o600). Chay: chmod 600 {path}",
+            f"WARN: {path} has permissions {oct(mode)} (should be 0o600). Run: chmod 600 {path}",
             file=sys.stderr,
         )
 
