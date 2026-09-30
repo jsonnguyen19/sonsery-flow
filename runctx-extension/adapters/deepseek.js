@@ -4,15 +4,15 @@ window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 window.__RUNCTX__.AppAdapters.deepseek = {
   matches: () => location.hostname.includes("chat.deepseek.com"),
 
-  // @mention support — DeepSeek (2026) dung TEXTAREA, khong phai contenteditable.
-  // => caret tinh bang selectionStart/End, insert bang setRangeText/value.
-  // => getCaretRect override de neo dropdown theo vi tri caret trong textarea.
+  // @mention support — DeepSeek (2026) uses a TEXTAREA, not contenteditable.
+  // => caret is computed via selectionStart/End, insert via setRangeText/value.
+  // => getCaretRect is overridden to anchor the dropdown to the caret inside the textarea.
   supportsMention: true,
   getChatInput: () => document.querySelector("textarea"),
 
   /**
-   * Tinh rect cua caret trong textarea bang cach do text truoc caret.
-   * Tra DOMRect-like {top,left,bottom,right,width,height}.
+   * Compute the caret rect inside a textarea by measuring the text before it.
+   * Returns a DOMRect-like {top,left,bottom,right,width,height}.
    */
   getCaretRect(composer) {
     if (!composer || composer.tagName !== "TEXTAREA") {
@@ -23,7 +23,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
       const before = composer.value.slice(0, pos);
       const after = composer.value.slice(pos);
 
-      // Mirror div de do vi tri caret.
+      // Mirror div to measure the caret position.
       const mirror = document.createElement("div");
       const cs = window.getComputedStyle(composer);
       const props = [
@@ -66,7 +66,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
 
       const span = document.createElement("span");
       span.textContent = before.length ? before.slice(-1) : " ";
-      // Dat text truoc caret + marker.
+      // Place the text before the caret + the marker.
       mirror.textContent = before;
       const marker = document.createElement("span");
       marker.textContent = "\u200b";
@@ -79,11 +79,11 @@ window.__RUNCTX__.AppAdapters.deepseek = {
       const mirrorRect = mirror.getBoundingClientRect();
       const scrollTop = composer.scrollTop || 0;
 
-      // Neu caret ngoai vung nhin thay -> fallback ve goc textarea.
+      // If the caret is outside the visible area -> fall back to the textarea origin.
       let top = composerRect.top + (markerRect.top - mirrorRect.top) - scrollTop;
       let left = composerRect.left + (markerRect.left - mirrorRect.left);
 
-      // Clamp trong textarea.
+      // Clamp inside the textarea.
       const minTop = composerRect.top;
       const maxTop = composerRect.bottom - 18;
       if (top < minTop) top = minTop;
@@ -106,8 +106,8 @@ window.__RUNCTX__.AppAdapters.deepseek = {
   },
 
   /**
-   * Chen text vao textarea tai caret (selectionStart), giu nguyen text cu.
-   * Tra true neu thanh cong.
+   * Insert text into the textarea at the caret (selectionStart), keeping the existing text.
+   * Returns true on success.
    */
   insertText(composer, text) {
     if (!composer || composer.tagName !== "TEXTAREA") return false;
