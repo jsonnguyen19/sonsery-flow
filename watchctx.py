@@ -2,12 +2,12 @@
 """
 WATCHCTX - FACADE
 
-Toan bo logic da duoc tach sang package `runctx`. File nay chi con
-re-export public API cu (giu nguyen cho tests + extension) va chay
-entry point khi goi truc tiep.
+All logic has been moved into the `runctx` package. This file only
+re-exports the old public API (preserved for tests + the extension) and runs
+the entry point when invoked directly.
 
-- `python3 watchctx.py` van hoat dong nhu cu.
-- `import watchctx` van co day du cac ten ham cu (ke ca globals
+- `python3 watchctx.py` still works as before.
+- `import watchctx` still exposes all the old names (including the globals
   `latest_result`, `latest_result_hash`, `clipboard_event_queue`).
 """
 
@@ -93,7 +93,7 @@ __all__ = [
 ]
 
 
-# ==== Backward-compat module-level paths (tests co the tham chieu) ====
+# ==== Backward-compat module-level paths (tests may reference these) ====
 CONFIG_DIR = Path.home() / CONFIG_DIR_NAME / CONFIG_APP_NAME
 STATE_DIR = CONFIG_DIR / ".state"
 LAST_INPUT_HASH_FILE = STATE_DIR / "watchctx.last-input.hash"

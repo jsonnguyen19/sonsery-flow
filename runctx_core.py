@@ -2,12 +2,12 @@
 """
 SONSERY RUNCTX CORE ENGINE - FACADE
 
-Toan bo logic da duoc tach sang package `runctx`. File nay chi con
-re-export public API cu (giu nguyen cho tests + extension) va chay
-entry point khi goi truc tiep nhu CLI.
+All logic has been moved into the `runctx` package. This file only
+re-exports the old public API (preserved for tests + the extension) and runs
+the entry point when invoked directly as a CLI.
 
-- `python3 runctx_core.py <input> <output>` van hoat dong nhu cu.
-- `import runctx_core as core` van co day du cac ten ham cu.
+- `python3 runctx_core.py <input> <output>` still works as before.
+- `import runctx_core as core` still exposes all the old function names.
 """
 
 from runctx.core_main import main

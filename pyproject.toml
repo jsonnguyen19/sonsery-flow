@@ -5,12 +5,12 @@
 [project]
 name = "sonsery-flow"
 version = "0.6.2"
-description = "AI workflow automation: bridge AI chat (ChatGPT/Claude/Gemini/DeepSeek) voi terminal"
+description = "AI workflow automation: bridge AI chat (ChatGPT/Claude/Gemini/DeepSeek) with the terminal"
 requires-python = ">=3.8"
 readme = "README.md"
 
 # ============================================================
-# Ruff - Linter + Formatter (thay the Flake8 + Black + isort)
+# Ruff - Linter + Formatter (replaces Flake8 + Black + isort)
 # ============================================================
 [tool.ruff]
 line-length = 100
@@ -30,18 +30,18 @@ select = [
     "RUF", # ruff-specific
 ]
 ignore = [
-    "E501",  # line too long (de formatter lo)
-    "E402",  # module import not at top (can thiet cho setup.py)
+    "E501",  # line too long (delegated to the formatter)
+    "E402",  # module import not at top (needed for setup.py)
     "B008",  # function call in default arg
-    "SIM105",  # try/except/pass - doi khi co y (swallow loi cu the)
-    "SIM108",  # ternary - khong phai luc nao cung ro hon if/else
-    "SIM115",  # open without context - doi khi can giu file handle lau
+    "SIM105",  # try/except/pass - intentional at times (swallow specific errors)
+    "SIM108",  # ternary - not always clearer than if/else
+    "SIM115",  # open without context - sometimes the file handle must be kept
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Test cho phep dung assert, magic value, long lines
+# Tests are allowed to use assert, magic values, long lines
 "tests/**/*.py" = ["S101", "PLR2004", "E501"]
-# Facade re-export co chu y -> F401 + __all__ phan nhom -> bo qua
+# Intentional facade re-export -> F401 + __all__ grouping -> ignore
 "watchctx.py" = ["F401", "RUF022"]
 "runctx_core.py" = ["F401", "RUF022"]
 
@@ -51,7 +51,7 @@ indent-style = "space"
 line-ending = "lf"
 
 # ============================================================
-# BasedPyright - Type checker (nghiem hon pyright)
+# BasedPyright - Type checker (stricter than pyright)
 # ============================================================
 [tool.basedpyright]
 include = ["runctx_core.py", "watchctx.py", "runctx", "tests/python"]
@@ -63,26 +63,27 @@ exclude = [
 ]
 
 # Type checking mode: "off" | "basic" | "standard" | "strict" | "all"
-# "basic" = kiem tra type co ban, phu hop de adopt dan vao du an cu.
+# "basic" = basic type checking, suitable for gradual adoption in a legacy project.
 typeCheckingMode = "basic"
 
 # Python version target
 pythonVersion = "3.8"
 
-# Venv path - giong local va CI deu dung .venv-test
+# Venv path - both local and CI use .venv-test
 venvPath = "."
 venv = ".venv-test"
 
-# --- Rule quan trong: bat that loi, tat noise ---
+# --- Key rules: enable real bugs, disable noise ---
 
-# reportOptionalMemberAccess = loi dai ca thay -> BAT (error)
+# reportOptionalMemberAccess = frequently seen bug -> ON (error)
 reportOptionalMemberAccess = "error"
 reportOptionalSubscript = "error"
 reportOptionalCall = "error"
 reportOptionalIterable = "error"
 
-# --- Cac rule gay nhieu (Unknown/Any) -> TAT ---
-# Ly do: project chua co type hints day du, bat se ra hang tram warning vo nghia.
+# --- Noisy rules (Unknown/Any) -> OFF ---
+# Reason: the project lacks full type hints; enabling these yields hundreds
+# of meaningless warnings.
 reportMissingTypeStubs = false
 reportUnknownMemberType = false
 reportUnknownVariableType = false
@@ -95,12 +96,12 @@ reportUnusedVariable = "warning"
 reportUnusedCallResult = false
 reportUnreachable = "warning"
 
-# False positive: ham private trong leaf module (vd `clipboard/linux.py`) duoc
-# dung boi `clipboard/__init__.py` -> basedpyright khi mo rieng file bao unused.
-# Cac module nay da khai bao `__all__` explicit.
+# False positive: private functions in leaf modules (e.g. `clipboard/linux.py`)
+# are used by `clipboard/__init__.py` -> basedpyright flags them as unused when
+# the file is opened alone. Those modules already declare an explicit `__all__`.
 reportUnusedFunction = false
 
-# --- Strict them 1 so rule huu ich ---
+# --- Stricter on a few useful rules ---
 reportMissingImports = "warning"
 reportMissingModuleSource = "warning"
 
