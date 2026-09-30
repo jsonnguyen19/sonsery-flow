@@ -14,7 +14,7 @@ import watchctx
 
 @pytest.fixture
 def bridge_server():
-    """Start bridge server trên port ngẫu nhiên, cleanup sau test."""
+    """Start the bridge server on a random port, clean up after the test."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), watchctx.BridgeHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

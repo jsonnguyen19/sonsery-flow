@@ -1,8 +1,8 @@
 // ============================================================
 // SKILLS IMPORT / EXPORT (JSON)
 // ============================================================
-// Dung chung cho tab Skills:
-// - Export: SkillStore.exportPayload() -> download file JSON.
+// Shared by the Skills tab:
+// - Export: SkillStore.exportPayload() -> download a JSON file.
 // - Import: file picker -> parse -> SkillStore.importSkills().
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
@@ -55,7 +55,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Import tu file JSON. Overwrite confirmed o buoc UI (confirm dialog).
+   * Import from a JSON file. Overwrite is confirmed at the UI layer (confirm dialog).
    */
   async function importSkills() {
     const store = window.__RUNCTX_POPUP__.SkillStore;
@@ -72,7 +72,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       return;
     }
 
-    // Ho tro 2 format: {version, skills:[...]} hoac array truc tiep.
+    // Support 2 formats: {version, skills:[...]} or a raw array.
     const arr = Array.isArray(parsed)
       ? parsed
       : Array.isArray(parsed?.skills)
@@ -83,7 +83,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       return;
     }
 
-    // Hoi overwrite neu co id trung.
+    // Ask about overwrite when ids collide.
     const existing = await store.getAll();
     const existingIds = new Set(existing.map((s) => s.id));
     const hasConflict = arr.some((s) => s && typeof s.id === "string" && existingIds.has(s.id));

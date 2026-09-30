@@ -1,10 +1,10 @@
-"""Unit test cho mobile/ — không cần network, chỉ test logic thuần.
+"""Unit tests for mobile/ — no network required, pure logic only.
 
 Cover:
 - AuthFailTracker (rate limit block)
 - Relay early-reject (ext_offline, busy, empty, too_long)
-- Relay.handle_ext_message trả về type
-- Relay.replay_to gửi đủ message
+- Relay.handle_ext_message returns the type
+- Relay.replay_to sends all required messages
 - server._check_origin + _read_static (path traversal)
 - config defaults
 """
@@ -46,7 +46,7 @@ class TestAuthFailTracker:
         for _ in range(config.AUTH_FAIL_MAX - 1):
             t.record_fail("1.2.3.4")
         t.record_success("1.2.3.4")
-        # Sau success, 1 lần fail nữa không đủ để block.
+        # After success, one more fail is not enough to block.
         t.record_fail("1.2.3.4")
         assert t.is_blocked("1.2.3.4") is False
 
@@ -85,7 +85,7 @@ class TestSessionManager:
 
     def test_phone_and_ext_tokens_independent(self):
         s = SessionManager()
-        # ext-token không dùng được cho kênh phone.
+        # ext-token cannot be used on the phone channel.
         assert s.check_phone_token(s.ext_token, "1.1.1.1") is False
         assert s.check_ext_token(s.phone_token) is False
 
@@ -94,7 +94,7 @@ class TestSessionManager:
 # Relay — fake phone conn
 # ======================================================================
 class FakePhone:
-    """PhoneConn với send() ghi lại message vào list."""
+    """PhoneConn whose send() records messages into a list."""
 
     def __init__(self):
         self.sent: list[dict] = []
@@ -104,7 +104,7 @@ class FakePhone:
         self.sent.append(msg)
 
     def types(self) -> list[str]:
-        # m["type"] luôn là str trong protocol relay; test chỉ cần membership.
+        # m["type"] is always str in the relay protocol; tests only need membership.
         return [t for m in self.sent if isinstance((t := m.get("type")), str)]
 
 
@@ -172,7 +172,7 @@ class TestRelaySendPrompt:
 
     def test_reject_too_long(self):
         r = _make_relay()
-        # ext alive giả để vượt qua check ext_offline.
+        # Fake ext alive to bypass the ext_offline check.
         r.ext_alive = True
         r.state.connected = True
 
@@ -205,7 +205,7 @@ class TestRelaySendPrompt:
         assert acks and acks[0]["data"]["reason"] == "ext_offline"
 
     def test_processing_does_not_block_prompt(self):
-        # Processing là indicator, KHÔNG chặn input mobile.
+        # Processing is an indicator, it does NOT block mobile input.
         r = _make_relay()
         r.ext_alive = True
         r.state.connected = True
@@ -223,7 +223,7 @@ class TestRelaySendPrompt:
                 fp.conn, json.dumps({"type": "send_prompt", "data": {"id": "x", "text": "hi"}})
             )
         )
-        # Không có prompt_ack reject; phải forward tới ext.
+        # No prompt_ack rejection; it must forward to the ext.
         assert not [m for m in fp.sent if m["type"] == "prompt_ack"]
         assert forwarded and forwarded[0]["type"] == "ext_send_prompt"
 

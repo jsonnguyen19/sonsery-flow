@@ -92,7 +92,7 @@
   opacity: 0.75;
 }
 
-/* ===== Trailing zone (row 1, goc phai): badge + actions overlay ===== */
+/* ===== Trailing zone (row 1, right side): badge + actions overlay ===== */
 
 .skill-label-trailing {
   position: relative;
@@ -104,7 +104,7 @@
   margin-left: 8px;
 }
 
-/* Badge INJECT: truot sang trai khi hover de nhuong cho actions (van hien). */
+/* INJECT badge: slides left on hover to make room for actions (stays visible). */
 .skill-label-trailing .skill-badge {
   position: absolute;
   right: 0;
@@ -120,7 +120,7 @@
   transform: translateY(-50%) translateX(-46px);
 }
 
-/* Actions: truot vao tu phai khi hover. */
+/* Actions: slide in from the right on hover. */
 .skill-item-actions {
   position: absolute;
   right: 0;

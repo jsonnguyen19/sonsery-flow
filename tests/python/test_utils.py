@@ -1,4 +1,4 @@
-"""Test các utility function trong runctx_core.py."""
+"""Tests for utility functions in runctx_core.py."""
 
 import pytest
 

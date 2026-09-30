@@ -1,4 +1,4 @@
-"""Test Bridge RPC (POST /rpc): validation, whitelist, path, HTTP contract."""
+"""Tests for Bridge RPC (POST /rpc): validation, whitelist, path, HTTP contract."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _isolate_state(isolated_state):
 
 @pytest.fixture
 def rpc_server():
-    """Start bridge server tren port ngau nhien, cleanup sau test."""
+    """Start the bridge server on a random port, clean up after the test."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), watchctx.BridgeHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -54,7 +54,7 @@ def _post_json(url: str, obj: Any) -> tuple[int, dict[str, Any]]:
         return e.code, json.loads(e.read().decode("utf-8"))
 
 
-# ============ UNIT: validation (khong can server) ============
+# ============ UNIT: validation (no server needed) ============
 
 
 def _rpc(req):
@@ -95,19 +95,19 @@ def test_valid_request_echoes_id():
     status, body = _rpc({"id": 42, "tool": "git", "params": {"action": "status"}})
     assert status == 200
     assert body["id"] == 42
-    # tool chua co handler o Step 1 -> success=false nhung body shape dung
+    # tool has no handler at Step 1 -> success=false but the body shape is correct
     assert "success" in body and "data" in body and "error" in body
 
 
 def test_rpc_tools_excludes_dangerous_tools():
-    # write duoc mo cho edit-in-tree; shell/replace van bi chan qua RPC.
+    # write is opened up for edit-in-tree; shell/replace remain blocked over RPC.
     assert "shell" not in watchctx.RPC_TOOLS
     assert "replace" not in watchctx.RPC_TOOLS
     assert "write" in watchctx.RPC_TOOLS
 
 
 def test_symlink_escape_rejected(tmp_path):
-    """Symlink trong project root tro ra ngoai -> phai bi reject."""
+    """A symlink inside project root pointing outside -> must be rejected."""
     project_root = Path(bridge_module.__file__).resolve().parent.parent
     link = project_root / ".rpc_test_symlink"
     target = tmp_path / "outside.txt"
@@ -123,7 +123,7 @@ def test_symlink_escape_rejected(tmp_path):
         link.unlink(missing_ok=True)
 
 
-# ============ HTTP: contract qua server that ============
+# ============ HTTP: contract over a real server ============
 
 
 def test_http_rpc_valid(rpc_server):
@@ -147,10 +147,10 @@ def test_http_rpc_unknown_tool(rpc_server):
 
 
 def test_http_rpc_oversized_body(rpc_server):
-    # Body phai vuot MAX_RPC_REQUEST_BYTES (hien tai 10 MB).
+    # Body must exceed MAX_RPC_REQUEST_BYTES (currently 10 MB).
     big = json.dumps({"id": 1, "tool": "git", "params": {"x": "A" * 11_000_000}}).encode("utf-8")
-    # Server reject som (khong doc het body) -> client co the gap broken pipe.
-    # Ca hai ket qua deu nghia la request bi tu choi. Client that phai handle.
+    # Server rejects early (without reading the whole body) -> client may hit a broken pipe.
+    # Either outcome means the request was rejected. A real client must handle it.
     try:
         status, body = _post_json(f"{rpc_server}/rpc", big)
     except urllib.error.URLError:
@@ -159,7 +159,7 @@ def test_http_rpc_oversized_body(rpc_server):
     assert "error" in body
 
 
-# ============ Regression: legacy endpoints khong bi dung ============
+# ============ Regression: legacy endpoints still untouched ============
 
 
 def test_legacy_result_still_works(rpc_server):

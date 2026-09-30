@@ -1,4 +1,4 @@
-"""Test các handler: read / replace / write / shell."""
+"""Tests for handlers: read / replace / write / shell."""
 
 import runctx_core as core
 
@@ -59,7 +59,7 @@ class TestHandleReplace:
         p = tmp_project / "f.txt"
         p.write_text("abc\n", encoding="utf-8")
         results = core.handle_replace([{"path": "f.txt", "search": "", "replace": "X"}])
-        # search rỗng match nhiều lần -> phải fail
+        # empty search matches many times -> must fail
         assert results[0]["success"] is False
 
 

@@ -1,4 +1,4 @@
-"""Test read-only RPC tools: git, stat, list/tree, search/grep."""
+"""Tests for read-only RPC tools: git, stat, list/tree, search/grep."""
 
 import pytest
 
@@ -7,15 +7,15 @@ import watchctx
 
 @pytest.fixture(autouse=True)
 def _isolate_root_state(tmp_path, monkeypatch):
-    """Co lap moi state file cua runctx.root ve tmp_path.
+    """Isolate every runctx.root state file into tmp_path.
 
-    Ly do: neu khong patch PWD_FILE / ACTIVE_ROOT_FILE, developer co the co
+    Reason: without patching PWD_FILE / ACTIVE_ROOT_FILE, a developer might have
     ~/.config/sonsery/.state/watchctx.pwd
-    (hoac .active-root) tro sai cho -> get_root(ROOT_PROJECT) tra ve root sai ->
-    7 test trong module nay fail oan (not found: runctx).
+    (or .active-root) pointing elsewhere -> get_root(ROOT_PROJECT) returns the wrong
+    root -> 7 tests in this module fail spuriously (not found: runctx).
 
-    PWD_FILE duoc ghi = PACKAGE_ROOT (repo root that su) de cac test van
-    kiem tra duoc path that nhu "runctx", "runctx/utils", "package.json".
+    PWD_FILE is written = PACKAGE_ROOT (the real repo root) so tests can still
+    exercise real paths such as "runctx", "runctx/utils", "package.json".
     """
     from runctx import root as root_module
 
@@ -209,7 +209,7 @@ def test_search_no_match_ok():
     assert item["matches"] == []
 
 
-# ============ PATH BOUNDARY (qua RPC, khong qua tool) ============
+# ============ PATH BOUNDARY (via RPC, not via tool) ============
 
 
 @pytest.mark.parametrize(

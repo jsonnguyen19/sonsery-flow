@@ -1,7 +1,7 @@
 """Test root factory: get_root(kind), normalize_root_kind, resolve_tool_path.
 
-Isolation: fixture `isolated_state` (conftest.py) tro PWD_FILE +
-ACTIVE_ROOT_FILE vao tmp_path de khong dung ~/.config/sonsery.
+Isolation: the `isolated_state` fixture (conftest.py) points PWD_FILE +
+ACTIVE_ROOT_FILE into tmp_path so the real ~/.config/sonsery is never used.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def test_normalize_root_kind_only_package_selectable():
     assert root_module.normalize_root_kind("project") == "project"
     assert root_module.normalize_root_kind(None) == "project"
     assert root_module.normalize_root_kind("weird") == "project"
-    # 'base' la root noi bo, client khong duoc chon.
+    # 'base' is an internal root; the client cannot select it.
     assert root_module.normalize_root_kind("base") == "project"
 
 
@@ -57,7 +57,7 @@ def test_resolve_tool_path_unknown_kind_falls_back_to_project(workspace):
 
 
 def test_resolve_tool_path_delegates_to_normalize(workspace):
-    # 'base' la internal-only → fallback ve project (khong escape sang base root).
+    # 'base' is internal-only → falls back to project (never escapes to base root).
     assert root_module.resolve_tool_path("sub", "base") == workspace / "sub"
 
 
@@ -72,28 +72,28 @@ def test_resolve_tool_path_uses_factory(workspace):
 
 
 def test_rpc_validate_rejects_client_root_base(workspace, isolated_state):
-    """Client gui root='base' qua rpc KHONG duoc resolve theo base root.
+    """A client sending root='base' over rpc must NOT resolve against the base root.
 
-    normalize_root_kind map 'base' → 'project'. Vi vay _validate_params_paths
-    phai validate path theo project root (active-root), khong phai base root.
+    normalize_root_kind maps 'base' → 'project'. So _validate_params_paths
+    must validate the path against the project root (active-root), not the base root.
     Setup: active-root = workspace/sub, base = workspace.
-    Gui path='./' (hop le voi ca 2) — chi kiem tra khong crash va di qua nhanh
-    non-package (tuc project), khong dung ROOT_BASE.
+    Send path='./' (valid for both) — only checks it does not crash and goes
+    through the non-package branch (i.e. project), never ROOT_BASE.
     """
     active = workspace / "sub"
     isolated_state["active"].write_text(str(active), encoding="utf-8")
 
-    # Neu code sai (map 'base' → base root), path 'sub' se bi coi la escape
-    # vi base root = workspace va 'sub' nam trong do — khong error. Test nay
-    # khang dinh behavior qua get_root dispatch ro rang hon:
+    # If the code were wrong (mapping 'base' → base root), path 'sub' would be
+    # treated as an escape since base root = workspace and 'sub' lives inside it
+    # — no error. This test asserts behavior via a clearer get_root dispatch:
     kind = root_module.normalize_root_kind("base")
     assert kind == root_module.ROOT_PROJECT
-    # Va rpc._validate_params_paths khong duoc raise voi path '.' + root='base'
+    # And rpc._validate_params_paths must not raise with path '.' + root='base'
     rpc_module._validate_params_paths("list", {"path": ".", "root": "base"})
 
 
 def test_rpc_validate_package_still_boundary_package_root(workspace):
-    """root='package' → validate theo PACKAGE_ROOT, khong theo project root."""
-    # 'prompts' ton tai trong PACKAGE_ROOT nhung khong trong workspace.
-    # Neu code sai (validate theo project root), se raise escape error.
+    """root='package' → validate against PACKAGE_ROOT, not the project root."""
+    # 'prompts' exists in PACKAGE_ROOT but not in the workspace.
+    # If the code were wrong (validating against project root), it would raise an escape error.
     rpc_module._validate_params_paths("list", {"path": "prompts", "root": "package"})

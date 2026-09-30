@@ -1,11 +1,11 @@
-"""Shared fixtures + sys.path setup cho test Python core."""
+"""Shared fixtures + sys.path setup for Python core tests."""
 
 import sys
 from pathlib import Path
 
 import pytest
 
-# Đảm bảo import được runctx_core.py và watchctx.py ở project root
+# Ensure runctx_core.py and watchctx.py at project root are importable
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -13,14 +13,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 @pytest.fixture
 def tmp_project(tmp_path, monkeypatch):
-    """Chdir vào tmp_path để mọi path tương đối an toàn."""
+    """Chdir into tmp_path so all relative paths are safe."""
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
 
 @pytest.fixture
 def sample_file(tmp_project):
-    """Tạo file mẫu 5 dòng để test read range."""
+    """Create a 5-line sample file to test read ranges."""
     p = tmp_project / "sample.txt"
     p.write_text("line1\nline2\nline3\nline4\nline5\n", encoding="utf-8")
     return p
@@ -28,10 +28,10 @@ def sample_file(tmp_project):
 
 @pytest.fixture
 def isolated_state(tmp_path, monkeypatch):
-    """Tro tat ca state file cua runctx.root vao tmp_path.
+    """Point all runctx.root state files into tmp_path.
 
-    Bao gom: watchctx.pwd, watchctx.active-root.
-    Dam bao test khong doc/ghi state that cua user (~/.config/sonsery).
+    Includes: watchctx.pwd, watchctx.active-root.
+    Ensures tests never read/write the user's real state (~/.config/sonsery).
     """
     from runctx import root as root_module
 

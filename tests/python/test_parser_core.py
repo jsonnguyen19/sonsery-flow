@@ -1,4 +1,4 @@
-"""Test load_payload + process_payload trong runctx_core.py."""
+"""Tests for load_payload + process_payload in runctx_core.py."""
 
 import pytest
 
@@ -82,7 +82,7 @@ class TestProcessPayload:
 
 
 class TestProcessPayloadRequiresId:
-    """Tool-based format PHAI co 'id' (dong bo voi watchctx.parse_runctx_payload)."""
+    """Tool-based format MUST have 'id' (in sync with watchctx.parse_runctx_payload)."""
 
     def test_shell_missing_id_fails(self):
         ok, _data, err = core.process_payload({"tool": "shell", "commands": ["ls"]})
@@ -122,8 +122,8 @@ class TestProcessPayloadRequiresId:
         assert "integer" in err.lower()
 
     def test_id_bool_fails(self):
-        # Trong Python, bool la subclass cua int -> can kiem tra ky
+        # In Python, bool is a subclass of int -> need careful handling
         ok, _data, _err = core.process_payload({"id": True, "tool": "shell", "commands": ["ls"]})
-        # bool duoc coi la int hop le trong nhieu context, nhung ta chap nhan no
-        # (hoac reject - test nay ghi nhan behavior hien tai)
+        # bool is treated as a valid int in many contexts, but we accept it
+        # (or reject — this test records the current behavior)
         assert isinstance(ok, bool)

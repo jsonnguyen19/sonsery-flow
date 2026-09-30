@@ -1,8 +1,8 @@
 // ============================================================
 // STATS TAB — sub-tab Analytics (By Tool / By AI / Timeline)
 // ============================================================
-// Mirror tabs.js pattern cho tab chinh, project.js pattern cho sub-tab.
-// Data lay tu bridge GET /analytics (qua background RUNCTX_BRIDGE_ANALYTICS).
+// Mirrors tabs.js pattern for the main tab, project.js pattern for sub-tabs.
+// Data comes from the bridge GET /analytics (via background RUNCTX_BRIDGE_ANALYTICS).
 
 (function () {
   const SUBTABS = ["overview", "bytool", "byai", "timeline"];
@@ -21,8 +21,8 @@
             resolve(null);
             return;
           }
-          // res = {ok, status, data} tu proxyBridgeJson; res.data = body bridge
-          // {success, data: <aggregate>, error}. Lay res.data.data = aggregate.
+          // res = {ok, status, data} from proxyBridgeJson; res.data = bridge body
+          // {success, data: <aggregate>, error}. Take res.data.data = aggregate.
           resolve(res?.data?.data || null);
         });
       } catch {
@@ -39,7 +39,7 @@
             resolve(null);
             return;
           }
-          // res.data = {success, data: {format, text}, error} -> lay .data.data
+          // res.data = {success, data: {format, text}, error} -> take .data.data
           resolve(res?.data?.data || null);
         });
       } catch {
@@ -285,7 +285,7 @@
   // ------------------------------------------------------------
 
   async function refresh() {
-    // Lan dau (chua co data) -> hien skeleton de tranh "box cut ngung".
+    // First load (no data yet) -> show skeleton to avoid a "janky box".
     if (!_state.data) renderSkeleton();
     const data = await bridgeAnalytics();
     render(data);
@@ -338,7 +338,7 @@
 
     switchSubtab("overview");
 
-    // Hien skeleton ngay khi popup mo — khong doi user vao tab moi thay.
+    // Show skeleton as soon as the popup opens — do not wait for the user to visit the tab.
     if (!_state.data) renderSkeleton();
   }
 

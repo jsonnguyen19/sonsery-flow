@@ -1,10 +1,10 @@
-"""Tests cho runctx.utils.askpass.
+"""Tests for runctx.utils.askpass.
 
-Kiem tra:
-- is_auth_command nhan dien dung lenh can auth.
-- get_passphrase doc tu env / file theo thu tu uu tien.
-- setup_env set dung SSH_ASKPASS + SSH_ASKPASS_REQUIRE.
-- ensure_helper tao file va tra path.
+Covers:
+- is_auth_command correctly recognizes commands that need auth.
+- get_passphrase reads from env / file in priority order.
+- setup_env sets SSH_ASKPASS + SSH_ASKPASS_REQUIRE correctly.
+- ensure_helper creates the file and returns its path.
 """
 
 import stat
@@ -84,7 +84,7 @@ def test_get_passphrase_from_file(monkeypatch, tmp_path):
     fake_file.write_text("file-secret\n", encoding="utf-8")
     monkeypatch.setattr(askpass, "PASSPHRASE_FILE", fake_file)
     monkeypatch.delenv("SONSSH_PASSPHRASE", raising=False)
-    # Chan keyring (co the co tren may CI) de test file duoc dung.
+    # Block keyring (may exist on CI) so the file path is exercised.
     monkeypatch.setattr(askpass._platform_askpass, "get_keyring", lambda: None)
     assert askpass.get_passphrase() == "file-secret"
 
@@ -147,7 +147,7 @@ def test_ensure_helper_idempotent(monkeypatch, tmp_path):
 
 
 def test_ensure_helper_regenerates_on_interpreter_change(monkeypatch, tmp_path):
-    """Neu file helper cu tro toi interpreter khac -> regenerate."""
+    """If the old helper file points to a different interpreter -> regenerate."""
     fake_ssh = tmp_path / ".ssh"
     fake_ssh.mkdir(parents=True)
     fake_helper = fake_ssh / "askpass-helper"
@@ -161,9 +161,9 @@ def test_ensure_helper_regenerates_on_interpreter_change(monkeypatch, tmp_path):
     result = askpass.ensure_helper()
     assert result == fake_helper
     content = fake_helper.read_text(encoding="utf-8")
-    # Khong con tro toi interpreter cu.
+    # No longer points to the old interpreter.
     assert "/old/python" not in content
-    # Tro toi interpreter hien tai (sys.executable).
+    # Points to the current interpreter (sys.executable).
     assert sys.executable in content
 
 

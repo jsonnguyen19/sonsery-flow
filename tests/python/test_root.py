@@ -1,12 +1,12 @@
-"""Test Root Bar feature: root resolution, roots scan, git_root setter.
+"""Tests for the Root Bar feature: root resolution, roots scan, git_root setter.
 
-Bao gom:
+Covers:
 - runctx/root.py: get_root(kind), normalize_root_kind, set_active_root.
-- tools.handle_roots: scan sub-repo.
-- tools.handle_git_root: validate + ghi active-root.
-- rpc._resolve_within_root: validate path theo base_root override.
+- tools.handle_roots: scans sub-repos.
+- tools.handle_git_root: validates + writes active-root.
+- rpc._resolve_within_root: validates path against a base_root override.
 
-Isolation: monkeypatch các state file path để không đụng ~/.config/sonsery.
+Isolation: monkeypatches state file paths so ~/.config/sonsery is untouched.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from runctx import tools
 
 
 def _git_init(path: Path, branch: str = "main") -> None:
-    """Init git repo tai path voi 1 commit rong."""
+    """Init a git repo at path with one empty commit."""
     path.mkdir(parents=True, exist_ok=True)
     env = {
         "GIT_AUTHOR_NAME": "test",
@@ -48,7 +48,7 @@ def _git_init(path: Path, branch: str = "main") -> None:
 
 @pytest.fixture
 def workspace(tmp_path, isolated_state):
-    """Workspace chua 2 git repo con + 1 dir thuong + 1 excluded dir."""
+    """Workspace containing 2 git sub-repos + 1 plain dir + 1 excluded dir."""
     base = tmp_path / "workspace"
     base.mkdir()
     repo_a = base / "repo-a"
@@ -58,7 +58,7 @@ def workspace(tmp_path, isolated_state):
     (base / "plain-dir").mkdir()
     (base / "node_modules").mkdir()
     (base / "node_modules" / "junk").mkdir()
-    # Ghi pwd file = workspace
+    # Write pwd file = workspace
     isolated_state["pwd"].write_text(str(base), encoding="utf-8")
     return base
 
@@ -71,7 +71,7 @@ def test_get_root_base_reads_pwd_file(workspace, isolated_state):
 
 
 def test_get_root_base_falls_back_to_package_root(isolated_state, monkeypatch):
-    # pwd file khong ton tai
+    # pwd file does not exist
     monkeypatch.setattr(root_module, "PWD_FILE", isolated_state["dir"] / "nonexistent")
     assert root_module.get_root(root_module.ROOT_BASE) == root_module.PACKAGE_ROOT
 
@@ -95,7 +95,7 @@ def test_get_root_project_ignores_active_outside_base(workspace, isolated_state,
     outside = tmp_path / "outside"
     outside.mkdir()
     isolated_state["active"].write_text(str(outside), encoding="utf-8")
-    # active nam ngoai base → fallback base
+    # active lies outside base → fallback to base
     assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
 
 
@@ -117,7 +117,7 @@ def test_set_active_root_none_removes_file(workspace, isolated_state):
 
 
 def test_clear_active_root_missing_ok(isolated_state):
-    # khong co file → khong raise
+    # no file → must not raise
     root_module.clear_active_root()
     assert not isolated_state["active"].exists()
 
@@ -134,8 +134,8 @@ def test_handle_roots_lists_sub_repos(workspace):
     paths = {r["path"]: r for r in item["roots"]}
     # base root
     assert "." in paths
-    assert paths["."]["kind"] == "workspace"  # workspace khong phai repo
-    # repo con
+    assert paths["."]["kind"] == "workspace"  # workspace is not a repo
+    # sub-repo
     assert paths["repo-a"]["is_git"] is True
     assert paths["repo-a"]["branch"] == "main"
     assert paths["repo-b"]["is_git"] is True
@@ -143,7 +143,7 @@ def test_handle_roots_lists_sub_repos(workspace):
     # plain dir
     assert paths["plain-dir"]["is_git"] is False
     assert paths["plain-dir"]["kind"] == "dir"
-    # excluded dir phai bi skip
+    # excluded dir must be skipped
     assert "node_modules" not in paths
 
 
@@ -164,13 +164,13 @@ def test_handle_roots_base_is_git(tmp_path, isolated_state):
 
 def test_handle_roots_base_missing(isolated_state, monkeypatch):
     monkeypatch.setattr(root_module, "PWD_FILE", isolated_state["dir"] / "none")
-    # base fallback ve PACKAGE_ROOT (ton tai) → van thanh cong
+    # base falls back to PACKAGE_ROOT (which exists) → still succeeds
     result = tools.handle_roots({})
     assert result[0]["success"] is True
 
 
 def test_handle_roots_skips_symlink_escape(workspace, tmp_path):
-    # Tao symlink tro ra ngoai workspace
+    # Create a symlink pointing outside the workspace
     outside = tmp_path / "outside-repo"
     _git_init(outside)
     link = workspace / "evil-link"
@@ -184,7 +184,7 @@ def test_handle_roots_skips_symlink_escape(workspace, tmp_path):
 
 
 def test_is_git_repo_gitdir_file_valid(tmp_path):
-    """Worktree/submodule: .git la file tro toi gitdir that."""
+    """Worktree/submodule: .git is a file pointing to a real gitdir."""
     real_repo = tmp_path / "real"
     _git_init(real_repo)
     worktree = tmp_path / "worktree"
@@ -195,7 +195,7 @@ def test_is_git_repo_gitdir_file_valid(tmp_path):
 
 
 def test_is_git_repo_gitdir_file_missing_target(tmp_path):
-    """Worktree .git file tro toi gitdir khong ton tai → khong phai repo."""
+    """Worktree .git file points to a nonexistent gitdir → not a repo."""
     worktree = tmp_path / "worktree"
     worktree.mkdir()
     (worktree / ".git").write_text("gitdir: /nonexistent/nowhere", encoding="utf-8")
@@ -204,7 +204,7 @@ def test_is_git_repo_gitdir_file_missing_target(tmp_path):
 
 
 def test_is_git_repo_gitdir_file_empty(tmp_path):
-    """.git file rong → khong phai repo."""
+    """Empty .git file → not a repo."""
     d = tmp_path / "d"
     d.mkdir()
     (d / ".git").write_text("", encoding="utf-8")
@@ -213,7 +213,7 @@ def test_is_git_repo_gitdir_file_empty(tmp_path):
 
 
 def test_is_git_repo_gitdir_file_wrong_prefix(tmp_path):
-    """.git file khong bat dau bang 'gitdir:' → khong phai repo."""
+    """.git file does not start with 'gitdir:' → not a repo."""
     d = tmp_path / "d"
     d.mkdir()
     (d / ".git").write_text("random content", encoding="utf-8")
@@ -291,18 +291,18 @@ def test_resolve_within_root_default_uses_project_root(workspace):
 
 
 def test_resolve_within_root_custom_base(workspace, tmp_path):
-    # Voi base_root khac, path resolve theo base do
+    # With a different base_root, the path resolves against that base
     other = tmp_path / "other"
     other.mkdir()
     resolved = rpc_module._resolve_within_root("sub", base_root=other)
-    # 'sub' khong ton tai → resolve van tra absolute path, check is_relative_to pass
+    # 'sub' does not exist → resolve still returns an absolute path, is_relative_to passes
     assert resolved == (other / "sub").resolve()
 
 
 def test_resolve_within_root_rejects_escape_via_base(workspace, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
-    # '..' van bi reject truoc khi resolve
+    # '..' is still rejected before resolve
     with pytest.raises(rpc_module.RpcError) as exc:
         rpc_module._resolve_within_root("../x", base_root=other)
     assert "parent traversal" in exc.value.message

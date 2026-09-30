@@ -1,7 +1,7 @@
-"""Test safe_path - chống directory traversal.
+"""Tests for safe_path - guards against directory traversal.
 
-Isolation: autouse fixture tro state file vao `tmp_path`, dam bao
-test khong phu thuoc state that cua user.
+Isolation: an autouse fixture points state files into `tmp_path`, ensuring
+tests never depend on the user's real state.
 """
 
 from pathlib import Path
@@ -40,7 +40,7 @@ class TestSafePath:
             core.safe_path("..")
 
     def test_path_with_dotdot_in_name_ok(self):
-        # "..foo" không phải là ".." nên OK
+        # "..foo" is not ".." so it is OK
         assert core.safe_path("..foo") == Path("..foo")
 
     def test_node_modules_excluded(self):

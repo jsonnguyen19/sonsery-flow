@@ -13,7 +13,7 @@
 //     updatedAt: number
 //   }
 // ]
-// Built-in skills KHONG luu storage — luon co trong code (skills.js).
+// Built-in skills are NOT stored — always present in code (skills.js).
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -70,7 +70,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Validate input truoc khi save. Tra {ok, error?, normalized?}.
+   * Validate input before save. Returns {ok, error?, normalized?}.
    * @param {{label:string, description:string, content:string}} input
    * @param {{existing?: Array, editingId?: string|null}} opts
    */
@@ -95,7 +95,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       };
     }
 
-    // Label unique trong scope user (bo qua editingId).
+    // Label must be unique within user scope (ignore editingId).
     const existing = Array.isArray(opts.existing) ? opts.existing : [];
     const editingId = opts.editingId || null;
     const clash = existing.find(
@@ -107,7 +107,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Create skill moi. Tra {ok, skill?, error?}.
+   * Create a new skill. Returns {ok, skill?, error?}.
    */
   async function create(input) {
     const list = await getAll();
@@ -145,7 +145,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Update skill theo id. Tra {ok, skill?, error?}.
+   * Update a skill by id. Returns {ok, skill?, error?}.
    */
   async function update(id, input) {
     const list = await getAll();
@@ -172,7 +172,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Xoa skill theo id. Tra {ok, error?}.
+   * Delete a skill by id. Returns {ok, error?}.
    */
   async function remove(id) {
     const list = await getAll();
@@ -187,10 +187,10 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   /**
-   * Import JSON array. Tra {ok, imported, skipped, error?}.
-   * - Validate schema tung item.
-   * - Dedup theo id: neu trung -> overwrite (theo design, hoi o UI truoc khi goi).
-   * - Khong overwrite built-in (built-in khong trong storage).
+   * Import a JSON array. Returns {ok, imported, skipped, error?}.
+   * - Validate schema per item.
+   * - Dedup by id: on collision -> overwrite (by design, UI confirms before calling).
+   * - Never overwrites built-ins (built-ins are not in storage).
    */
   async function importSkills(rawArray, { overwrite = true } = {}) {
     if (!Array.isArray(rawArray)) {
@@ -217,7 +217,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         continue;
       }
 
-      // Chuan hoa id: uu tien id goc, neu khong co -> sinh moi.
+      // Normalize id: prefer original id, otherwise generate a new one.
       let id = typeof raw.id === "string" && raw.id.startsWith("user:") ? raw.id : null;
       if (!id) id = makeId(label, Array.from(byId.keys()));
 

@@ -1,14 +1,14 @@
-"""Test root resolution + path validation.
+"""Tests for root resolution + path validation.
 
-Bao gom:
+Covers:
 - root.get_root(kind): base / project / package.
-- root.resolve_tool_path: project root va package root.
-- utils.fs.safe_path: chan absolute / '..' / excluded dirs.
-- rpc._resolve_within_root: chan absolute / '..' / escape.
-- root_kind="package": luon tro ve PACKAGE_ROOT (prompts/), bat ke CWD.
+- root.resolve_tool_path: project root and package root.
+- utils.fs.safe_path: blocks absolute / '..' / excluded dirs.
+- rpc._resolve_within_root: blocks absolute / '..' / escape.
+- root_kind="package": always resolves to PACKAGE_ROOT (prompts/), regardless of CWD.
 
-Isolation: fixture `isolated_state` (conftest.py) tro PWD_FILE +
-ACTIVE_ROOT_FILE vao tmp_path de khong dung ~/.config/sonsery.
+Isolation: the `isolated_state` fixture (conftest.py) points PWD_FILE +
+ACTIVE_ROOT_FILE into tmp_path so the real ~/.config/sonsery is never used.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from runctx.utils import fs as fs_module
 
 @pytest.fixture
 def workspace(tmp_path, isolated_state):
-    """Workspace = pwd file; co 1 file + 1 subdir."""
+    """Workspace = pwd file; has 1 file + 1 subdir."""
     base = tmp_path / "workspace"
     base.mkdir()
     (base / "hello.txt").write_text("hi", encoding="utf-8")
@@ -76,7 +76,7 @@ def test_resolve_tool_path_joins_project_root(workspace):
 
 
 def test_resolve_tool_path_does_not_expanduser(workspace):
-    # '~' bi coi la literal dirname, ghep vao project root.
+    # '~' is treated as a literal dirname, joined onto the project root.
     resolved = root_module.resolve_tool_path("~/foo")
     assert resolved == workspace / "~/foo"
 
@@ -125,8 +125,8 @@ def test_resolve_within_root_checks_non_empty(workspace):
 
 
 # ============ root_kind="package" ============
-# Contract: root="package" LUON tro ve PACKAGE_ROOT (tai nguyen cua tool nhu
-# prompts/), BAT KE CWD cua process dang o dau.
+# Contract: root="package" ALWAYS resolves to PACKAGE_ROOT (tool resources
+# such as prompts/), REGARDLESS of where the process CWD is.
 
 
 def test_resolve_tool_path_package_uses_package_root(workspace):
@@ -135,7 +135,7 @@ def test_resolve_tool_path_package_uses_package_root(workspace):
 
 
 def test_resolve_tool_path_package_ignores_cwd(tmp_project, isolated_state):
-    """CWD khac PACKAGE_ROOT -> van tra PACKAGE_ROOT/prompts."""
+    """CWD differs from PACKAGE_ROOT -> still returns PACKAGE_ROOT/prompts."""
     resolved = root_module.resolve_tool_path("prompts", "package")
     assert resolved == _package_root() / "prompts"
     assert not str(resolved).startswith(str(tmp_project))
@@ -162,7 +162,7 @@ def test_resolve_within_root_package_base_rejects_absolute(workspace):
 
 
 def test_handle_list_prompts_from_other_cwd(tmp_project, isolated_state):
-    """watchctx chay o repo khac van thay prompts/ cua tool."""
+    """watchctx running in a different repo still sees the tool's prompts/."""
     assert not (tmp_project / "prompts").exists()
     result = tools.handle_list({"path": "prompts", "root": "package", "recursive": True})
     assert result[0]["success"] is True, result[0]
@@ -171,7 +171,7 @@ def test_handle_list_prompts_from_other_cwd(tmp_project, isolated_state):
 
 
 def test_handle_read_prompt_from_other_cwd(tmp_project, isolated_state):
-    """Doc 1 prompt file tu repo khac."""
+    """Read one prompt file from a different repo."""
     assert not (tmp_project / "prompts").exists()
     result = tools.handle_read_file({"path": "prompts/dev.txt", "root": "package"})
     assert result[0]["success"] is True, result[0]
@@ -179,7 +179,7 @@ def test_handle_read_prompt_from_other_cwd(tmp_project, isolated_state):
 
 
 def test_rpc_tree_prompts_from_other_cwd(tmp_project, isolated_state):
-    """Full RPC path: tree(path="prompts", root="package") phai tra entries."""
+    """Full RPC path: tree(path="prompts", root="package") must return entries."""
     status, body = _rpc("tree", {"path": "prompts", "root": "package"})
     assert status == 200, body
     assert body["success"] is True, body
