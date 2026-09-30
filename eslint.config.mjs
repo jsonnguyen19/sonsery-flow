@@ -99,6 +99,10 @@ export default [
       "venv/**",
       "runctx-extension/popup/prompts.js", // AUTO-GEN by sync-prompts.py
       "**/*.min.js",
+      // tests/ holds fixtures for the e2e skill (files the AI reads/edits),
+      // not shipped code. They are not linted (see lint:js scope) so the
+      // editor should not flag them either.
+      "tests/**",
     ],
   },
   js.configs.recommended,
