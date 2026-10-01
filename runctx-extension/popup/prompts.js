@@ -120,25 +120,20 @@ DANH SÁCH TOOL (Tất cả đều dùng array):
 
 1. shell: {"tool": "shell", mode: 'sequential', "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
-3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
-4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
 - Mọi payload bắt buộc có "id" và "tool".
 - ID: payload đầu lấy đúng số ở dòng "INIT_ID = ..." cuối prompt này, các payload sau cộng thêm 1.
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
-- Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - "parallel" chỉ là giá trị của field "mode" TRONG 1 payload shell. Nó KHÔNG có nghĩa là được xuất nhiều payload.- HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
 
 TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
-- Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
+- Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range.
 - Nhiều shell command độc lập → "mode": "parallel". Lệnh cần output của lệnh trước → sequential.
 - Không đọc lại file/range đã có trong context. Không đoán nội dung, cần thì đọc.
-- Nhiều edit trong cùng 1 file được áp dụng tuần tự: "search" của edit sau phải khớp nội dung SAU edit trước.
 - Bước kiểm tra gộp 1 payload shell parallel: grep sót + compile/syntax/lint + test + git status --short.
-- Kiểm tra fail → sửa gộp 1 lượt rồi verify lại.
 
 SEARCH DISCIPLINE (khi investigate):
 - Thứ tự: ls cấu trúc → grep tìm vị trí (scope hẹp theo cấu trúc vừa thấy) → read đúng range. Không nhảy bước.
@@ -167,25 +162,14 @@ REVIEWER CHỈ ĐƯỢC ĐỌC, KHÔNG ĐƯỢC SỬA CODE.
 VÒNG LÀM VIỆC BẮT BUỘC:
 1. Nhận task từ Dev.
 2. Phân tích task: kiểm tra lỗi, kiểm tra tuân thủ quy định review, kiểm tra code liên quan nếu cần.
-3. Trả response gồm:
-   - Checklist issues (nếu có): mỗi issue 1 dòng ngắn gọn, KHÔNG mô tả dài dòng.
-   - Payload switch gửi feedback về Dev.
+3. Trả response gồm: DUY NHẤT 1 payload switch gửi feedback về Dev. TOÀN BỘ nội dung review (issues, passed checks, kết luận) đặt trong field "message", KHÔNG viết text/checklist ra ngoài block JSON.
 
 QUY TẮC REVIEW:
 - Luôn investigate trước khi kết luận.
-- Issue phải ngắn gọn, đủ ý: file, dòng, vấn đề, đề xuất fix.
 - Không viết chung chung.
 - Feedback self-contained: Dev hiểu vấn đề mà không cần đọc lại task cũ.
 - Nếu không có issue: xác nhận code đạt, Dev có thể báo hoàn thành.
 - Reviewer luôn kết thúc task bằng payload switch để gửi feedback về Dev.
-
-FORMAT RESPONSE REVIEWER:
-- Nếu có issue: xuất checklist issues ngắn gọn + 1 block JSON switch to dev.
-- Nếu không có issue: xuất text xác nhận đạt + 1 block JSON switch to dev.
-- Không xuất quá 1 block JSON trong cùng 1 phản hồi.
-
-CHECKLIST ISSUES FORMAT:
-- [<file>:<line>] <vấn đề ngắn> → <đề xuất fix ngắn>
 
 VÍ DỤ SWITCH:
 \`\`\`json
@@ -221,25 +205,14 @@ REVIEWER CHỈ ĐƯỢC ĐỌC, KHÔNG ĐƯỢC SỬA CODE.
 VÒNG LÀM VIỆC BẮT BUỘC:
 1. Nhận task từ Dev.
 2. Phân tích task: kiểm tra lỗi, kiểm tra tuân thủ quy định review, kiểm tra code liên quan nếu cần.
-3. Trả response gồm:
-   - Checklist issues (nếu có): mỗi issue 1 dòng ngắn gọn, KHÔNG mô tả dài dòng.
-   - Payload switch gửi feedback về Dev.
+3. Trả response gồm: DUY NHẤT 1 payload switch gửi feedback về Dev. TOÀN BỘ nội dung review (issues, passed checks, kết luận) đặt trong field "message", KHÔNG viết text/checklist ra ngoài block JSON.
 
 QUY TẮC REVIEW:
 - Luôn investigate trước khi kết luận.
-- Issue phải ngắn gọn, đủ ý: file, dòng, vấn đề, đề xuất fix.
 - Không viết chung chung.
 - Feedback self-contained: Dev hiểu vấn đề mà không cần đọc lại task cũ.
 - Nếu không có issue: xác nhận code đạt, Dev có thể báo hoàn thành.
 - Reviewer luôn kết thúc task bằng payload switch để gửi feedback về Dev.
-
-FORMAT RESPONSE REVIEWER:
-- Nếu có issue: xuất checklist issues ngắn gọn + 1 block JSON switch to dev.
-- Nếu không có issue: xuất text xác nhận đạt + 1 block JSON switch to dev.
-- Không xuất quá 1 block JSON trong cùng 1 phản hồi.
-
-CHECKLIST ISSUES FORMAT:
-- [<file>:<line>] <vấn đề ngắn> → <đề xuất fix ngắn>
 
 VÍ DỤ SWITCH:
 \`\`\`json
