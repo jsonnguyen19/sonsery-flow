@@ -22,6 +22,22 @@
 
 set -euo pipefail
 
+# SYNC_PROMPTS_MODE controls which agentctx.txt the Community build ships:
+#   en         (default) — English template at scripts/split/assets/agentctx.en.txt
+#   vi                   — the Vietnamese copy inherited from the Pro repo
+#   standalone           — do not touch the Community repo's agentctx.txt
+#                          (and prompts.js) at all; they are community-owned
+# See docs/split-3-workflow.md.
+SYNC_PROMPTS_MODE="${SYNC_PROMPTS_MODE:-en}"
+export SYNC_PROMPTS_MODE
+case "$SYNC_PROMPTS_MODE" in
+  en|vi|standalone) ;;
+  *)
+    echo "error: unknown SYNC_PROMPTS_MODE='$SYNC_PROMPTS_MODE' (expected en | vi | standalone)" >&2
+    exit 1
+    ;;
+esac
+
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMUNITY_REPO="${1:-$(cd "$SRC/.." && pwd)/sonsery-flow-community}"
 # Legacy alias — kept so existing callers / docs that pass the old arg name
@@ -34,6 +50,7 @@ trap 'rm -rf "$STAGING"' EXIT
 echo "src       : $SRC"
 echo "community : $COMMUNITY_REPO"
 echo "staging   : $STAGING"
+echo "prompts   : $SYNC_PROMPTS_MODE"
 
 if [[ ! -d "$COMMUNITY_REPO/.git" ]]; then
   echo "error: $COMMUNITY_REPO is not a git repo (no .git). Use split-community.sh for the initial split." >&2
@@ -58,6 +75,15 @@ COMMUNITY_ONLY_EXCLUDES=(
   --exclude='.git/'
   --exclude='.community-synced-at'
 )
+# In `standalone` mode the Community repo owns its prompt files: exclude them
+# from the --delete rsync so local edits survive syncs. In `en` / `vi` mode
+# the seeded copy is authoritative and must overwrite the Community repo.
+if [[ "$SYNC_PROMPTS_MODE" == "standalone" ]]; then
+  COMMUNITY_ONLY_EXCLUDES+=(
+    --exclude='prompts/agentctx.txt'
+    --exclude='runctx-extension/popup/prompts.js'
+  )
+fi
 if command -v rsync >/dev/null 2>&1; then
   rsync -a --delete "${COMMUNITY_ONLY_EXCLUDES[@]}" --itemize-changes "$STAGING/" "$COMMUNITY_REPO/"
 else

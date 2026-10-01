@@ -87,6 +87,58 @@ Community services) is pushed to the Community repo — including fixes touching
 shared files like `popup/tabs.js` or `background.js` (the script re-strips the Pro part
 on every build).
 
+### Prompt files — EN / VI / standalone (`SYNC_PROMPTS_MODE`)
+
+`prompts/agentctx.txt` is the base context template injected into the AI chat.
+It is the *only* prompt file the Community build ships (`dev.txt`, `reviewer.txt`,
+the `*-skill.txt` files, … are all Pro-only and stripped during split).
+
+Because the Pro repo keeps a **Vietnamese** copy for the author's personal
+workflow, while the public Community repo should ship an **English** copy for
+international contributors, the two copies are decoupled:
+
+| File | Repo | Language |
+|---|---|---|
+| `prompts/agentctx.txt` | Pro | Vietnamese (author's personal copy) |
+| `scripts/split/assets/agentctx.en.txt` | Pro | English (template for Community) |
+| `prompts/agentctx.txt` in the built Community tree | Community | depends on `SYNC_PROMPTS_MODE` |
+
+`sync-community.sh` (and `split-community.sh`) read the env var
+**`SYNC_PROMPTS_MODE`** to decide which copy the Community build ends up with:
+
+| Mode | What the Community repo gets | When to use |
+|---|---|---|
+| `en` *(default)* | The English template `scripts/split/assets/agentctx.en.txt` | Normal operation — Community always ships English |
+| `vi` | The Vietnamese copy inherited from the Pro repo | You want to temporarily push the Pro copy (e.g. testing a Pro-only edit) |
+| `standalone` | **Nothing** — the Community repo's own `prompts/agentctx.txt` and `runctx-extension/popup/prompts.js` are left untouched (excluded from the `--delete` rsync) | The Community repo owns its prompt; local edits survive every sync |
+
+Usage:
+
+```bash
+# Default — Community ships the English template
+pnpm sync:community ../sonsery-flow-community
+
+# Push the Vietnamese Pro copy into Community instead
+SYNC_PROMPTS_MODE=vi pnpm sync:community ../sonsery-flow-community
+
+# Freeze the Community prompt: sync everything else but never touch
+# prompts/agentctx.txt or popup/prompts.js in the Community repo
+SYNC_PROMPTS_MODE=standalone pnpm sync:community ../sonsery-flow-community
+```
+
+Notes:
+
+- Switching mode **overwrites** the Community file — there is no backup. Re-run
+  with another mode to switch back (e.g. `SYNC_PROMPTS_MODE=en` restores the
+  English template).
+- In `standalone` mode the Community repo is the source of truth for the prompt.
+  Syncs still update every other file; only the two prompt files above are
+  preserved.
+- Adding a new prompt file that Community should ship? Add it to `PROMPT_NAMES`
+  + `CONST_NAMES` in `sync-prompts.py` (the Pro repo's copy), and to the
+  Community-only trim rule in `scripts/split/01-copy-backend.sh` if it is a
+  Pro-only name that must be dropped. Document the new file here.
+
 ### Cleanup after split (optional)
 
 `split-community.sh` strips many HTML/JS blocks with regex so it may leave

@@ -61,6 +61,7 @@ run_module 00-skeleton.sh
 run_module 01-copy-backend.sh
 run_module 02-strip-backend-pro.sh
 run_module 03-copy-extension.sh
+run_module 03b-seed-community-prompts.sh
 run_module 04-strip-popup-html.sh
 run_module 05-strip-actions.sh
 run_module 06-strip-manifest-and-adapters.sh
