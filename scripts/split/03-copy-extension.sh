@@ -13,9 +13,25 @@
 
 # ---------- 2c. Repo meta (license, readme, workspace, tooling) ----------
 for f in package.json pnpm-workspace.yaml pnpm-lock.yaml vitest.config.js \
-         eslint.config.mjs .prettierrc .prettierignore .gitignore .gitattributes; do
+         eslint.config.mjs .prettierrc .prettierignore .gitignore .gitattributes \
+         .editorconfig LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md \
+         CHANGELOG.md; do
   [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/$f"
 done
+
+# .github/ — copy the community-facing repo templates (issue/PR templates,
+# dependabot, funding, release notes). The .github/workflows/ dir is NOT
+# copied verbatim: the Pro CI workflow references the Pro-only pnpm scripts
+# and the `develop` branch. A dedicated community workflow is written below.
+if [[ -d "$SRC/.github" ]]; then
+  mkdir -p "$DEST/.github"
+  for item in ISSUE_TEMPLATE PULL_REQUEST_TEMPLATE.md dependabot.yml \
+              FUNDING.yml release.yml; do
+    if [[ -e "$SRC/.github/$item" ]]; then
+      cp -R "$SRC/.github/$item" "$DEST/.github/$item"
+    fi
+  done
+fi
 
 # package.json — drop the Pro-only pnpm scripts:
 #   - split:community / sync:community : Pro build tooling (the scripts
@@ -44,9 +60,118 @@ scripts = data.get("scripts", {})
 for key in ("lint:js", "lint:js:fix"):
     if key in scripts:
         scripts[key] = scripts[key].replace(" runctx-extension mobile", " runctx-extension")
+
+# Community build is the public package → drop `private` so tooling can
+# publish/inspect it, and point every repo URL at the Community repo (the
+# Pro repo stays the source of truth but is not the published artifact).
+data.pop("private", None)
+COMMUNITY_REPO = "https://github.com/jsonnguyen19/sonsery-flow-community"
+COMMUNITY_LANDING = "https://flow.sonsery.online/"
+data["repository"] = {
+    "type": "git",
+    "url": "git+https://github.com/jsonnguyen19/sonsery-flow-community.git",
+}
+data["homepage"] = COMMUNITY_LANDING
+data["bugs"] = {"url": COMMUNITY_REPO + "/issues"}
+# Mark the package as the Community edition in metadata tools that read name.
+if data.get("description"):
+    data["description"] = (
+        "AI workflow automation: bridge AI chat (ChatGPT, Claude, Gemini, "
+        "DeepSeek) with the terminal. Community edition (MIT, open source)."
+    )
+
 json.dump(data, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 open(path, "a", encoding="utf-8").write("\n")
 PY
+
+# .github/workflows/ci.yml — write a Community-only CI workflow. The Pro
+# workflow (branches `develop`, Pro pnpm scripts) does not apply verbatim.
+# Keep the same check matrix the Community `pnpm check` runs, but on `main`
+# only and without any Pro-only step.
+mkdir -p "$DEST/.github/workflows"
+cat > "$DEST/.github/workflows/ci.yml" <<'YAML'
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js-checks:
+    name: JS (extension)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm lint:js
+
+      - name: Prettier check
+        run: pnpm format:js:check
+
+      - name: Vitest
+        run: pnpm test:js
+
+  python-checks:
+    name: Python (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Create venv + install dependencies
+        run: |
+          python -m venv .venv-test
+          .venv-test/bin/pip install --upgrade pip
+          .venv-test/bin/pip install -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: .venv-test/bin/ruff check .
+
+      - name: Ruff format check
+        run: .venv-test/bin/ruff format . --check
+
+      - name: BasedPyright type check
+        run: .venv-test/bin/basedpyright
+
+      - name: Pytest
+        run: .venv-test/bin/python -m pytest -v
+YAML
 
 # eslint.config.mjs — the runctxGlobals map declares every cross-file global
 # prompt constant. In the Community build only AGENTCTX_CONTENT ships, so

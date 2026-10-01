@@ -36,6 +36,27 @@ src = re.sub(
     "A tool that automates the workflow between AI Chat (ChatGPT, Claude, Gemini, DeepSeek) and the terminal. Community edition — MIT, open source.",
     src,
 )
+# Repoint every Pro repo URL (badges, links, CI badge) at the Community repo.
+src = src.replace(
+    "github.com/jsonnguyen19/sonsery-flow",
+    "github.com/jsonnguyen19/sonsery-flow-community",
+)
+# The Pro repo link is the one exception: keep it discoverable under a
+# distinct name so readers know where the Pro edition lives.
+src = src.replace(
+    "github.com/jsonnguyen19/sonsery-flow-community-community",
+    "github.com/jsonnguyen19/sonsery-flow-community",
+)
+# Drop the closing reference to the Pro-only features list when it survives.
+for _line in (
+    "Project/Terminal/Chat/Skills tabs",
+    "diff preview",
+    "multi-agent switch",
+):
+    src = src.replace(_line, "")
+# Strip any dangling whitespace created by the removals above.
+src = re.sub(r"[ \t]+\n", "\n", src)
+src = re.sub(r"\n{3,}", "\n\n", src)
 # Safety net: drop any leftover Pro adapter name in the README body.
 for _pro in ("Qwen", "Z\\.ai", "Kimi", "HuggingFace", "Pterodactyl", "Duck\\.ai", "Arena\\.ai", "AI Studio"):
     src = re.sub(r"[^\n]*\\b" + _pro + r"\\b[^\n]*\\n", "", src)

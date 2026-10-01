@@ -3,6 +3,7 @@
   "name": "Sonsery Flow Pro",
   "version": "0.7.0",
   "description": "AI workflow automation (Pro) — bridge AI chat to your terminal across 13 AI sites. Zero API keys. Project/Terminal/Chat/Skills tabs, diff preview, multi-agent switch.",
+  "homepage_url": "https://github.com/jsonnguyen19/sonsery-flow",
   "icons": {
     "48": "icons/48-pro.png"
   },

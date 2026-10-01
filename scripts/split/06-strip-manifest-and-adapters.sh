@@ -26,6 +26,9 @@ data["description"] = (
     "AI workflow automation (community edition) — bridge AI chat to your "
     "terminal across ChatGPT, Claude, Gemini, DeepSeek. Zero API keys."
 )
+# Repoint the manifest homepage at the public Community repo (the Pro
+# homepage_url inherited from the Pro manifest points at the closed repo).
+data["homepage_url"] = "https://github.com/jsonnguyen19/sonsery-flow-community"
 
 # Hosts kept in Pro only. Gemini + DeepSeek are part of the Community set
 # (their adapters ship in Community too), so they are NOT in this list.

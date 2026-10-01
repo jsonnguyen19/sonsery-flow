@@ -20,6 +20,25 @@ for f in runctx_core.py watchctx.py sync-prompts.py \
   [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/$f"
 done
 
+# pyproject.toml — drop the Pro-only `mobile` package from the basedpyright
+# include list. The Community build does not ship mobile/, so leaving it in
+# makes `basedpyright` exit non-zero ("File or directory .../mobile does not
+# exist") and fails `pnpm check` even though there are no type errors.
+python3 - "$DEST/pyproject.toml" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+# Match the basedpyright include array entry for "mobile" (with optional
+# trailing comma + whitespace) and drop it.
+src, n = re.subn(r'"mobile"\s*,\s*', '', src, count=1)
+if n == 0:
+    sys.stderr.write(
+        "pyproject.toml: basedpyright include entry \"mobile\" not found to strip\n"
+    )
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # sync-prompts.py — trim the PROMPT_NAMES + CONST_NAMES lists down to the
 # prompt files that actually ship in the Community build (only agentctx.txt).
 # The Pro repo keeps the full list; we patch the copy in $DEST, never the
@@ -148,16 +167,40 @@ def drop_test(text, name):
 src = drop_test(src, "test_symlink_escape_rejected")
 
 # 5. Fix the whitelist assertion: Community RPC exposes NO write tool.
-src = src.replace(
+#
+# The Pro source comment was translated to English in the 2026-09 i18n pass
+# ("write is opened up for edit-in-tree; shell/replace remain blocked over
+# RPC."). Match both the English and the legacy Vietnamese wording so the
+# patch does not silently no-op after a source translation.
+whitelist_en = (
+    '    # write is opened up for edit-in-tree; shell/replace remain blocked over RPC.\n'
+    '    assert "shell" not in watchctx.RPC_TOOLS\n'
+    '    assert "replace" not in watchctx.RPC_TOOLS\n'
+    '    assert "write" in watchctx.RPC_TOOLS\n'
+)
+whitelist_vi = (
     '    # write duoc mo cho edit-in-tree; shell/replace van bi chan qua RPC.\n'
     '    assert "shell" not in watchctx.RPC_TOOLS\n'
     '    assert "replace" not in watchctx.RPC_TOOLS\n'
-    '    assert "write" in watchctx.RPC_TOOLS\n',
-    '    # Community RPC chi cho tool doc + settings/history.\n'
+    '    assert "write" in watchctx.RPC_TOOLS\n'
+)
+whitelist_community = (
+    '    # Community RPC exposes read + settings/history tools only.\n'
     '    assert "shell" not in watchctx.RPC_TOOLS\n'
     '    assert "replace" not in watchctx.RPC_TOOLS\n'
-    '    assert "write" not in watchctx.RPC_TOOLS\n',
+    '    assert "write" not in watchctx.RPC_TOOLS\n'
 )
+src, n_en = re.subn(re.escape(whitelist_en), whitelist_community, src, count=1)
+if n_en == 0:
+    src, n_vi = re.subn(re.escape(whitelist_vi), whitelist_community, src, count=1)
+else:
+    n_vi = 0
+if n_en == 0 and n_vi == 0:
+    sys.stderr.write(
+        "test_rpc.py: whitelist assertion block not found to patch "
+        "(neither English nor Vietnamese wording matched)\n"
+    )
+    sys.exit(1)
 
 open(path, "w", encoding="utf-8").write(src)
 PY
