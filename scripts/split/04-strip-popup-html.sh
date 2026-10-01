@@ -135,13 +135,14 @@ m = re.search(
 if m:
     src = src[:m.start()] + src[m.end():]
 
-# 5. The Overview panel is the only one left, so the sub-tab wrapper
-#    classes (`stats-panel active` + `data-panel`) are dead. Rewrite the
-#    panel div to a plain container so no analytics-specific class name
-#    leaks into the Community markup.
+# 5. The Overview panel is the only one left, so the sub-tab wiring
+#    (`data-panel`, `active`) is dead. Keep the `stats-panel` class so the
+#    Community build still gets the flex-column + gap layout (defined in
+#    popup/stats.css) that spaces the summary grid from the operations row;
+#    only drop the Pro-only data-panel/active hooks.
 src = src.replace(
     '<div class="stats-panel active" data-panel="overview">',
-    '<div class="stats-overview">',
+    '<div class="stats-panel">',
 )
 src = src.replace(
     '<!-- Sub-panel: Overview -->',
