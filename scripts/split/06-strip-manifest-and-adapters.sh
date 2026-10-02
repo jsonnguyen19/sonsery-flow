@@ -98,36 +98,47 @@ for path in sys.argv[1:]:
     open(path, "w", encoding="utf-8").write(src)
 PY
 
-# adapters/chatgpt.js — strip the Pro @mention block. The Pro code is wrapped
-# in two marker comments (@runctx-mention-block + @runctx-mention-merge) so we
-# can remove it precisely (the deepseek/gemini regex above would leave helper
-# functions + CSS behind). The Community chatgpt adapter keeps only
-# matches/getBusyReason/getSendButton.
-python3 - "$EXT/adapters/chatgpt.js" <<'PY'
+# adapters/chatgpt.js, adapters/claude.js — strip the Pro @mention block.
+# The Pro code is wrapped in two marker comments (@runctx-mention-block +
+# @runctx-mention-merge) so we can remove it precisely (the deepseek/gemini
+# regex above would leave helper functions + CSS behind). The Community
+# adapters keep only matches/getBusyReason/getSendButton.
+#
+# IMPORTANT: any identifier defined inside a marker block must ONLY be
+# referenced from inside a marker block. The Community-safe fallback lives in
+# the base adapter object OUTSIDE the markers.
+#
+# Both chatgpt.js and claude.js use the same markers, so we run one generic
+# strip pass over both. Add new Pro-only @mention adapters to this list.
+python3 - "$EXT/adapters/chatgpt.js" "$EXT/adapters/claude.js" <<'PY'
 import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
+for path in sys.argv[1:]:
+    src = open(path, encoding="utf-8").read()
 
-# Drop the block between the two 'block' markers (helpers + CSS + caret/insert).
-src = re.sub(
-    r'\n?\s*// @runctx-mention-block:start[\s\S]*?// @runctx-mention-block:end\n?',
-    '\n',
-    src,
-)
+    # Drop the block between the two 'block' markers (helpers + CSS + caret/insert).
+    src = re.sub(
+        r'\n?\s*// @runctx-mention-block:start[\s\S]*?// @runctx-mention-block:end\n?',
+        '\n',
+        src,
+    )
 
-# Drop the Object.assign(...) merge of the mention capabilities.
-src = re.sub(
-    r'\n?\s*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
-    '\n',
-    src,
-)
+    # Drop the Object.assign(...) merge of the mention capabilities.
+    src = re.sub(
+        r'\n?\s*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
+        '\n',
+        src,
+    )
 
-# Belt-and-suspenders: neutralize any leftover mention comment/identifier.
-src = re.sub(r'\n\s*//[^\n]*@mention[^\n]*', '', src)
-src = re.sub(r'\n\s*supportsMention:\s*true,', '', src)
-src = re.sub(r'\n\s*//[^\n]*\bmention\b[^\n]*', '', src, flags=re.IGNORECASE)
+    # Belt-and-suspenders:
+    #   - drop a lone marker comment line (only `// @runctx-mention-*`).
+    #   - drop a stray `supportsMention: true,`.
+    # We deliberately do NOT strip every line that contains the word "mention":
+    # plain-English comments about the feature are harmless, and stripping them
+    # leaves dangling fragments of multi-line comments behind.
+    src = re.sub(r'\n[ \t]*//[ \t]*@runctx-mention-[^\n]*', '', src)
+    src = re.sub(r'\n\s*supportsMention:\s*true,', '', src)
 
-open(path, "w", encoding="utf-8").write(src)
+    open(path, "w", encoding="utf-8").write(src)
 PY
 
 # popup/helpers.js — reduce the autoCollapseSidebar supported-host list
