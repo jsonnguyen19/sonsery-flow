@@ -260,3 +260,128 @@ window.__RUNCTX__.AppAdapters.deepseek = {
     return true;
   },
 };
+
+// @runctx-pro-block:start
+// ============================================================
+// AUTO-RETRY (rate limit) — DeepSeek only
+// ============================================================
+// When DeepSeek hits a rate limit after a message is sent, the model stays
+// silent and a warning "retry" icon button (circular arrow glyph) appears
+// next to the failed message. Behaviour:
+//   1. Retry button detected -> sticky toast shown immediately.
+//   2. Every 5s -> auto-click retry + toast the attempt number.
+//   3. Button disappears (retry succeeded) -> success toast, loop stops.
+(function setupDeepSeekAutoRetry() {
+  if (!location.hostname.includes("chat.deepseek.com")) return;
+
+  const RETRY_GLYPH = "1.272 6.21348";
+  const RETRY_TOAST_ID = "runctx-ds-autoretry";
+  const RETRY_INTERVAL_MS = 5000;
+
+  const state = { attempts: 0, timerId: null, active: false };
+
+  const getRetryButton = () => {
+    const candidates = document.querySelectorAll(
+      'div[role="button"].ds-button--warning.ds-button--filled'
+    );
+    for (const btn of candidates) {
+      const d = btn.querySelector("svg path")?.getAttribute("d") || "";
+      if (d.includes(RETRY_GLYPH)) {
+        const r = btn.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return btn;
+      }
+    }
+    return null;
+  };
+
+  // React may ignore a plain .click() -> dispatch the full pointer+mouse sequence.
+  const clickRetry = (btn) => {
+    const fireMouse = (type) =>
+      btn.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+      );
+    const firePointer = (type) =>
+      btn.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+          isPrimary: true,
+        })
+      );
+    try {
+      firePointer("pointerdown");
+      fireMouse("mousedown");
+      firePointer("pointerup");
+      fireMouse("mouseup");
+      fireMouse("click");
+    } catch {
+      btn.click();
+    }
+  };
+
+  const toast = async (fn) => {
+    if (await window.__RUNCTX__.shouldShowToasts()) fn();
+  };
+
+  const stopLoop = () => {
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+    state.active = false;
+    state.attempts = 0;
+  };
+
+  const startLoop = () => {
+    state.active = true;
+    state.attempts = 0;
+    window.__RUNCTX__.Logger?.info?.("[DS-autoretry] rate limit detected, auto-retry every 5s");
+    toast(() =>
+      window.__RUNCTX__.showStickyToast(
+        RETRY_TOAST_ID,
+        "⚠️ DeepSeek bị rate limit — tự động retry mỗi 5s",
+        "warn"
+      )
+    );
+    state.timerId = setInterval(async () => {
+      const btn = getRetryButton();
+      if (!btn) {
+        // Retry succeeded -> the button is gone.
+        stopLoop();
+        window.__RUNCTX__.hideStickyToast(RETRY_TOAST_ID);
+        toast(() => window.__RUNCTX__.showToast("✅ DeepSeek retry thành công", "success"));
+        return;
+      }
+      state.attempts += 1;
+      clickRetry(btn);
+      toast(() =>
+        window.__RUNCTX__.showStickyToast(
+          RETRY_TOAST_ID,
+          "🔁 Đã click retry lần " + state.attempts + " — thử lại sau 5s nếu vẫn lỗi",
+          "warn"
+        )
+      );
+      window.__RUNCTX__.Logger?.debug?.("[DS-autoretry] clicked retry #" + state.attempts);
+    }, RETRY_INTERVAL_MS);
+  };
+
+  // Expose on the adapter (defined above) for tests / manual inspection.
+  window.__RUNCTX__.AppAdapters.deepseek.getRetryButton = getRetryButton;
+  window.__RUNCTX__.AppAdapters.deepseek._autoRetryState = state;
+
+  let checkTimer = null;
+  const check = () => {
+    if (!state.active && getRetryButton()) startLoop();
+  };
+
+  const observer = new MutationObserver(() => {
+    if (checkTimer) return;
+    checkTimer = setTimeout(() => {
+      checkTimer = null;
+      check();
+    }, 300);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+// @runctx-pro-block:end

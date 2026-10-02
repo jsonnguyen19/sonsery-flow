@@ -27,6 +27,9 @@ pro_identifiers=(
   'setupRefreshSwitchButton'
   # role subsystem now lives in services/role-manager.js (Pro-only file).
   'normalizeRoleEntry' 'handleTabUrlChange' '__RUNCTX_ROLE__'
+  # DeepSeek rate-limit auto-retry is Pro-only (@runctx-pro-block in
+  # adapters/deepseek.js). Nothing in Community may reference these.
+  'setupDeepSeekAutoRetry' 'getRetryButton' 'RETRY_TOAST_ID' 'runctx-ds-autoretry'
   # NOTE: registerSpecialType is deliberately NOT listed here. The method
   # itself lives in the shared services/payload-detector.js (Community ships
   # it), but the only caller — the "switch" registration in

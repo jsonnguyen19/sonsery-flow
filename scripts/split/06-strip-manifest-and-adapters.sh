@@ -98,6 +98,24 @@ for path in sys.argv[1:]:
     open(path, "w", encoding="utf-8").write(src)
 PY
 
+# adapters/deepseek.js — strip the Pro-only rate-limit auto-retry block.
+# The auto-retry feature (sticky toast + 5s auto-click on the retry button)
+# is Pro-only. The whole section is wrapped in @runctx-pro-block markers so
+# it can be removed precisely, leaving the Community adapter untouched.
+python3 - "$EXT/adapters/deepseek.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = re.sub(
+    r'\n?\s*// @runctx-pro-block:start[\s\S]*?// @runctx-pro-block:end\n?',
+    '\n',
+    src,
+)
+# Belt-and-suspenders: drop a lone marker comment line.
+src = re.sub(r'\n[ \t]*//[ \t]*@runctx-pro-block-[^\n]*', '', src)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # adapters/chatgpt.js, adapters/claude.js — strip the Pro @mention block.
 # The Pro code is wrapped in two marker comments (@runctx-mention-block +
 # @runctx-mention-merge) so we can remove it precisely (the deepseek/gemini
