@@ -98,6 +98,38 @@ for path in sys.argv[1:]:
     open(path, "w", encoding="utf-8").write(src)
 PY
 
+# adapters/chatgpt.js — strip the Pro @mention block. The Pro code is wrapped
+# in two marker comments (@runctx-mention-block + @runctx-mention-merge) so we
+# can remove it precisely (the deepseek/gemini regex above would leave helper
+# functions + CSS behind). The Community chatgpt adapter keeps only
+# matches/getBusyReason/getSendButton.
+python3 - "$EXT/adapters/chatgpt.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Drop the block between the two 'block' markers (helpers + CSS + caret/insert).
+src = re.sub(
+    r'\n?\s*// @runctx-mention-block:start[\s\S]*?// @runctx-mention-block:end\n?',
+    '\n',
+    src,
+)
+
+# Drop the Object.assign(...) merge of the mention capabilities.
+src = re.sub(
+    r'\n?\s*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
+    '\n',
+    src,
+)
+
+# Belt-and-suspenders: neutralize any leftover mention comment/identifier.
+src = re.sub(r'\n\s*//[^\n]*@mention[^\n]*', '', src)
+src = re.sub(r'\n\s*supportsMention:\s*true,', '', src)
+src = re.sub(r'\n\s*//[^\n]*\bmention\b[^\n]*', '', src, flags=re.IGNORECASE)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # popup/helpers.js — reduce the autoCollapseSidebar supported-host list
 # to the two Community hosts. The list is only a fast pre-check before
 # injecting the collapse script; leaving Pro hosts in leaks the full Pro
