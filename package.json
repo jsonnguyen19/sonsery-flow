@@ -17,6 +17,7 @@
     "developer-tools",
     "chrome-extension",
     "terminal",
+    "macos",
     "no-api-key",
     "cursor-alternative"
   ],
@@ -34,27 +35,27 @@
     "url": "https://jasonnguyen.website/"
   },
   "scripts": {
-    "setup": "python3 scripts/setup.py",
+    "setup": "node scripts/py.js python scripts/setup.py",
     "setup:dev": "bash scripts/setup-dev.sh",
-    "about": "python3 scripts/about.py",
-    "ssh:setup": "python3 scripts/setup-ssh-passphrase.py",
-    "ssh:show": "python3 scripts/setup-ssh-passphrase.py --show",
-    "ssh:clear": "python3 scripts/setup-ssh-passphrase.py --clear",
+    "about": "node scripts/py.js python scripts/about.py",
+    "ssh:setup": "node scripts/py.js python scripts/setup-ssh-passphrase.py",
+    "ssh:show": "node scripts/py.js python scripts/setup-ssh-passphrase.py --show",
+    "ssh:clear": "node scripts/py.js python scripts/setup-ssh-passphrase.py --clear",
     "split:community": "bash scripts/split-community.sh",
     "sync:community": "bash scripts/sync-community.sh",
-    "sync:prompts": "python3 sync-prompts.py",
+    "sync:prompts": "node scripts/py.js python sync-prompts.py",
     "ext:firefox": "bash scripts/build-firefox.sh",
-    "lint": ".venv-test/bin/ruff check .",
-    "lint:fix": ".venv-test/bin/ruff check . --fix",
-    "lint:js": "eslint runctx-extension mobile",
-    "lint:js:fix": "eslint runctx-extension mobile --fix",
-    "format": ".venv-test/bin/ruff format .",
-    "format:check": ".venv-test/bin/ruff format . --check",
+    "lint": "node scripts/py.js ruff check .",
+    "lint:fix": "node scripts/py.js ruff check . --fix",
+    "lint:js": "eslint runctx-extension mobile scripts",
+    "lint:js:fix": "eslint runctx-extension mobile scripts --fix",
+    "format": "node scripts/py.js ruff format .",
+    "format:check": "node scripts/py.js ruff format . --check",
     "format:js": "prettier --write \"runctx-extension/**/*.{js,css,html}\"",
     "format:js:check": "prettier --check \"runctx-extension/**/*.{js,css,html}\"",
-    "typecheck": ".venv-test/bin/basedpyright",
-    "test": ".venv-test/bin/python -m pytest",
-    "test:watch": ".venv-test/bin/python -m pytest -f",
+    "typecheck": "node scripts/py.js basedpyright",
+    "test": "node scripts/py.js python -m pytest",
+    "test:watch": "node scripts/py.js python -m pytest -f",
     "test:js": "vitest run",
     "test:js:watch": "vitest",
     "check": "pnpm lint && pnpm lint:js && pnpm format:check && pnpm format:js:check && pnpm typecheck && pnpm test",
@@ -71,8 +72,8 @@
       "eslint"
     ],
     "**/*.py": [
-      ".venv-test/bin/ruff check --fix",
-      ".venv-test/bin/ruff format"
+      "node scripts/py.js ruff check --fix",
+      "node scripts/py.js ruff format"
     ],
     "**/*.md": [
       "prettier --write"
