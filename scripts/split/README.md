@@ -50,4 +50,4 @@ SRC="$(pwd)" bash -c 'source scripts/split/lib.sh; DEST=$STAGE EXT=$DEST/runctx-
 1. Determine which cluster the feature belongs to (backend / popup / background / role ...).
 2. Add the strip block to the right module (`02`, `04`...`09`) — **don't** create a new module unless the feature is an independent cluster.
 3. Add the identifier to `pro_identifiers` in `12-verify.sh` so the build fails if the strip misses.
-4. Update `docs/split-1-file-classification.md` if there's a new file.
+4. Update `docs/split/1-file-classification.md` if there's a new file.

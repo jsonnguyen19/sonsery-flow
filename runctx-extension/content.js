@@ -204,7 +204,7 @@ loadState();
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 // ============================================================
-// DEEPSEEK CHAT SCRAPER (for the side panel Chat tab)
+// DEEPSEEK CHAT SCRAPER (for the mobile remote bridge)
 // ============================================================
 // Scrape a DOM snapshot of the DeepSeek chat -> sanitize -> return to popup.
 // Selectors based on DeepSeek's 2026 DOM (verified with user-provided data):
@@ -365,6 +365,7 @@ function scrapeDeepSeekChat() {
 }
 
 // Attach the scraper to the namespace so mobile-bridge.js can call it directly.
+// (The old side-panel Chat tab that also consumed this has been removed.)
 window.__RUNCTX__.scrapeDeepSeekChat = scrapeDeepSeekChat;
 
 // ============================================================

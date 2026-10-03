@@ -74,7 +74,7 @@
   }
 
   // Classify a line by its prefix to assign a color class (semantic highlight).
-  // Does NOT parse ANSI — the backend already strips it. See docs/ui-terminal-logs.md §5.1.
+  // Does NOT parse ANSI — the backend already strips it. See docs/architecture/tabs.md (Terminal tab).
   function classifyLine(line) {
     if (!line) return null;
     if (line.startsWith("✗ ")) return "term-line-error";

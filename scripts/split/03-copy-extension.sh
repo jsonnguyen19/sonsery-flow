@@ -289,7 +289,7 @@ rm -f "$DEST/scripts/build-firefox.sh"
 # services/__tests__ holds vitest unit tests for the Community extension.
 # They ship with the Community build so contributors can run `npx vitest run`
 # locally. (Plan to move this into a dedicated test/ dir at the repo root is
-# tracked in docs/split-5-checklist.md under P2.)
+# tracked in docs/split/5-checklist.md under P2.)
 
 # vitest.config.js — drop the mention/__tests__ include path. The mention/
 # directory is Pro-only and removed from Community; leaving the glob would

@@ -19,7 +19,7 @@
 # Rationale: agentctx.txt is the "soul" of the workflow. The Pro repo keeps
 # a Vietnamese copy for the author's personal use; the public Community repo
 # ships an English copy so international contributors can read/translate it.
-# See docs/split-3-workflow.md for the operator-facing walkthrough.
+# See docs/split/3-workflow.md for the operator-facing walkthrough.
 #
 # Contract (set by lib.sh + orchestrator):
 #   SRC   absolute path of the Pro repo root

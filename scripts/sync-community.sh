@@ -2,7 +2,7 @@
 # ============================================================
 # sync-community.sh — Sync core fixes from the Pro repo to the Community repo.
 # ============================================================
-# See docs/split-3-workflow.md.
+# See docs/split/3-workflow.md.
 #
 # How it works:
 #   - `split-community.sh` already knows exactly which files are Community and how
@@ -27,7 +27,7 @@ set -euo pipefail
 #   vi                   — the Vietnamese copy inherited from the Pro repo
 #   standalone           — do not touch the Community repo's agentctx.txt
 #                          (and prompts.js) at all; they are community-owned
-# See docs/split-3-workflow.md.
+# See docs/split/3-workflow.md.
 SYNC_PROMPTS_MODE="${SYNC_PROMPTS_MODE:-en}"
 export SYNC_PROMPTS_MODE
 case "$SYNC_PROMPTS_MODE" in
@@ -74,6 +74,8 @@ echo "--- files changing in $COMMUNITY_REPO ---"
 COMMUNITY_ONLY_EXCLUDES=(
   --exclude='.git/'
   --exclude='.community-synced-at'
+  # Community-owned docs — never wiped by a sync (see docs/split/3-workflow.md).
+  --exclude='docs/community/'
 )
 # In `standalone` mode the Community repo owns its prompt files: exclude them
 # from the --delete rsync so local edits survive syncs. In `en` / `vi` mode

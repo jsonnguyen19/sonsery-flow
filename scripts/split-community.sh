@@ -2,7 +2,7 @@
 # ============================================================
 # split-community.sh — Build the public Community (MIT) repo from the Pro repo.
 # ============================================================
-# See docs/split-1-file-classification.md and docs/split-3-workflow.md.
+# See docs/split/1-file-classification.md and docs/split/3-workflow.md.
 #
 # This script is a THIN ORCHESTRATOR. The actual build logic lives in
 # scripts/split/NN-*.sh, one module per feature cluster:
@@ -11,6 +11,8 @@
 #   01-copy-backend.sh          copy backend + patch test suite
 #   02-strip-backend-pro.sh     strip analytics + Pro readonly handlers
 #   03-copy-extension.sh        copy repo meta + ext tree, prune Pro files
+#   03b-seed-community-prompts.sh  seed the Community agentctx.txt (per SYNC_PROMPTS_MODE)
+#   03c-copy-docs.sh            copy docs/, prune Pro-only docs, rewrite the index
 #   04-strip-popup-html.sh      strip Pro blocks from popup.html
 #   05-strip-actions.sh         strip Pro wiring from popup action scripts
 #   06-strip-manifest-and-adapters.sh  manifest + adapters + helpers
@@ -62,6 +64,7 @@ run_module 01-copy-backend.sh
 run_module 02-strip-backend-pro.sh
 run_module 03-copy-extension.sh
 run_module 03b-seed-community-prompts.sh
+run_module 03c-copy-docs.sh
 run_module 04-strip-popup-html.sh
 run_module 05-strip-actions.sh
 run_module 06-strip-manifest-and-adapters.sh

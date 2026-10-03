@@ -3,7 +3,7 @@
 // ============================================================
 // Copy file nay khi them @mention cho site moi. KHONG nap vao manifest.
 //
-// Checklist (xem docs/features-mention.md §9):
+// Checklist (xem docs/features/mention-files.md §9):
 // 1. Xac dinh editor type (contenteditable / ProseMirror / Quill / Lexical).
 // 2. Khai getChatInput() — selector CU THE cho site, khong dung fallback chung.
 // 3. Test default caret rect — neu sai, override getCaretRect().
