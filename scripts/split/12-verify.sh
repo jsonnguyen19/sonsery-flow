@@ -67,6 +67,13 @@ pro_identifiers=(
   # reuses scrapeDeepSeekChat / sanitizeChatHtml), but must NOT ship in the
   # Community build (which does not ship the mobile remote).
   'scrapeDeepSeekChat' 'scrollAndScrapeOlder' 'findScrollContainer'
+  # License subsystem (Pro-only) — key UI + runtime gate. The Community
+  # build is the free edition with no activation path, so none of these
+  # identifiers may remain. NOTE: do NOT add the bare word 'license' —
+  # it legitimately appears in LICENSE file references.
+  'LicenseGate' 'initLicenseUI' 'licenseKeyInput' 'licenseActivateBtn'
+  'licenseDeactivateBtn' 'licenseStatusRow' 'licenseStatusText' 'licenseMeta'
+  'licenseKeyHint' 'runctx-license-blocked' 'license_instance_id'
 )
 violations=""
 for id in "${pro_identifiers[@]}"; do
@@ -86,6 +93,9 @@ pro_files=(
   "$EXT_JS/popup/skills.js" "$EXT_JS/popup/skill-editor.js" "$EXT_JS/popup/skill-store.js"
   "$EXT_JS/popup/skills-io.js" "$EXT_JS/popup/prompts.js.bak"
   "$EXT_JS/popup/roles.js" "$EXT_JS/popup/roles.css"
+  # License subsystem is Pro-only (free edition has no activation).
+  "$EXT_JS/popup/license.js" "$EXT_JS/popup/license.css"
+  "$EXT_JS/services/license-gate.js"
   "$EXT_JS/services/diff-preview-modal.js"
   "$EXT_JS/services/role-manager.js"
   "$EXT_JS/utils/diff.js"

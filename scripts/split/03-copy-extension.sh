@@ -258,6 +258,11 @@ rm -f "$EXT/adapters/qwen.js" \
 # to DeepSeek, and we don't want to ship that site-specific coupling in the
 # open-source build before we generalise it to chatgpt/claude.
 rm -f "$EXT/mobile-bridge.js" "$EXT/popup/mobile-token.js" "$EXT/popup/mobile-token.css"
+# License subsystem is Pro-only: key UI + runtime gate. The Community build
+# is the free edition and ships no activation path at all.
+rm -f "$EXT/popup/license.js" "$EXT/popup/license.css" "$EXT/services/license-gate.js"
+# Its unit test goes too — the module it covers is not shipped.
+rm -f "$EXT/services/__tests__/license-gate.test.js"
 # Pro-only brand marks:
 #   - logo-pro.svg      (header logo with the small amber star)
 #   - icons/48-pro.png  (toolbar icon: original 48.png + the same star)

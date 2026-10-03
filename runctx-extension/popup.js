@@ -26,6 +26,11 @@ if (window.__RUNCTX_POPUP__?.initTheme) {
   window.__RUNCTX_POPUP__.initTheme();
 }
 
+// Setup license UI (activate/deactivate + status)
+if (window.__RUNCTX_POPUP__?.initLicenseUI) {
+  window.__RUNCTX_POPUP__.initLicenseUI();
+}
+
 // Setup settings auto-save
 setupSettingsAutoSave();
 if (window.__RUNCTX_POPUP__?.setupPayloadQueueControls)

@@ -144,6 +144,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "RUNCTX_REFRESH_SWITCH") {
+    // License gate: this path calls handleSwitchPayload() directly (it does
+    // not go through startPayloadInterval), so it must be gated explicitly.
+    const gate = window.__RUNCTX__?.LicenseGate;
+    if (gate?.isBlocked?.()) {
+      sendResponse({ ok: false, error: gate.reason?.() || "License required" });
+      return true;
+    }
     if (pendingSwitchTick) {
       sendResponse({ ok: true, skipped: true });
       return true;
@@ -580,6 +587,14 @@ window.__RUNCTX__.getCurrentSessionId = getCurrentSessionId;
 let payloadTickRunning = false;
 let resultTickRunning = false;
 
+// Init license gate (reads storage + subscribes to changes).
+// Gate blocks the tick when status is invalid / unlicensed.
+try {
+  window.__RUNCTX__?.LicenseGate?.init?.();
+} catch {
+  /* noop */
+}
+
 // Cache own tabId once via background
 let ownTabId = null;
 try {
@@ -682,6 +697,22 @@ function startPayloadInterval() {
     }
     payloadTickRunning = true;
     try {
+      const gate = window.__RUNCTX__?.LicenseGate;
+      if (gate?.isBlocked?.()) {
+        if (gate.shouldNotifyBlocked?.()) {
+          const TOAST_ID = "runctx-license-blocked";
+          window.__RUNCTX__?.showStickyToast?.(
+            TOAST_ID,
+            "\u26a0 " + (gate.reason?.() || "License required"),
+            "error"
+          );
+          // Sticky by default; auto-hide after 8s so it doesn't linger forever.
+          setTimeout(() => {
+            window.__RUNCTX__?.hideStickyToast?.(TOAST_ID);
+          }, 8000);
+        }
+        return;
+      }
       const pinned = await isPinnedToThisTab();
       if (pinned) {
         await __RUNCTX__.PayloadWatcher.copyPayloadIfNeeded({
@@ -710,6 +741,10 @@ function startResultInterval() {
     if (resultTickRunning) return;
     resultTickRunning = true;
     try {
+      const gate = window.__RUNCTX__?.LicenseGate;
+      if (gate?.isBlocked?.()) {
+        return;
+      }
       const pinned = await isPinnedToThisTab();
       if (pinned) {
         await __RUNCTX__.ResultWatcher.pasteResultIfNeeded({

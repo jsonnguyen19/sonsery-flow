@@ -106,6 +106,7 @@
         "services/diff-preview-modal.js",
         "services/payload-watcher.js",
         "services/result-watcher.js",
+        "services/license-gate.js",
         "services/rpc-client.js",
         "mention/rpc-bridge.js",
         "mention/id-injector.js",

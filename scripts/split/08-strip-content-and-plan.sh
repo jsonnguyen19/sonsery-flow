@@ -92,6 +92,24 @@ src = src.replace('//   - popup/skills.js    (renderSkills)\n', '')
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# popup.js — drop the license init block (Pro-only; license.js is not
+# shipped, so the guard would never fire but the comment would still leak
+# the feature name).
+python3 - "$EXT/popup.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = re.sub(
+    r'\n// Setup license UI \(activate/deactivate \+ status\)\n'
+    r'if \(window\.__RUNCTX_POPUP__\?\.initLicenseUI\) \{\n'
+    r'\s*window\.__RUNCTX_POPUP__\.initLicenseUI\(\);\n'
+    r'\}\n',
+    '\n',
+    src,
+)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # popup/actions-inject.js — replace the whole dev/reviewer/agentctx
 # branch with a single agentctx branch. The dev/reviewer branches reference
 # DEV_CONTENT/REVIEWER_CONTENT, which are Pro prompt constants and no longer
@@ -252,5 +270,88 @@ if m:
         if src[j:j+1] == "\n":
             j += 1
         src = src[:start] + src[j:]
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# content.js — drop the license gate wiring (Pro-only). Three blocks:
+#   1. the LicenseGate.init() bootstrap right after the payload/result tick
+#      flags,
+#   2. the gate check inside startPayloadInterval (with the sticky toast),
+#   3. the gate check inside startResultInterval.
+# Fail loudly if any anchor is missing so a future edit can't silently
+# leak license code into the Community build.
+python3 - "$EXT/content.js" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Init block (comment + try/catch guard).
+init_re = re.compile(
+    r'\n// Init license gate \(reads storage \+ subscribes to changes\)\.\n'
+    r'// Gate blocks the tick when status is invalid / unlicensed\.\n'
+    r'try \{\n'
+    r'\s*window\.__RUNCTX__\?\.LicenseGate\?\.init\?\.\(\);\n'
+    r'\} catch \{\n'
+    r'\s*/\* noop \*/\n'
+    r'\}\n'
+)
+if not init_re.search(src):
+    sys.stderr.write('08: license init block not found in content.js\n')
+    sys.exit(1)
+src = init_re.sub('\n', src, count=1)
+
+# 2. Payload-tick gate — the larger block (with the sticky toast + setTimeout).
+#    It is immediately followed by the `const pinned = await isPinnedToThisTab();`
+#    line, so anchor on that to keep the match tight.
+# Strip order matters: the switch gate (top of file) is stripped first,
+# then the payload tick gate, then the result tick gate. The payload gate
+# uses a non-greedy match, so leaving the switch block in place would let
+# it greedily span into the wrong block.
+
+# 2. RUNCTX_REFRESH_SWITCH gate — the switch-retry path calls
+#    handleSwitchPayload() directly, bypassing the two interval ticks, so it
+#    has its own gate block. Anchored on the RUNCTX_REFRESH_SWITCH branch.
+gate_switch_re = re.compile(
+    r'\n\s*// License gate: this path calls handleSwitchPayload\(\) directly[^\n]*\n'
+    r'(?:\s*//[^\n]*\n)*'
+    r'\s*const gate = window\.__RUNCTX__\?\.LicenseGate;\n'
+    r'\s*if \(gate\?\.isBlocked\?\.\(\)\) \{\n'
+    r'\s*sendResponse\(\{ ok: false, error: gate\.reason\?\.\(\) \|\| "License required" \}\);\n'
+    r'\s*return true;\n'
+    r'\s*\}\n'
+)
+if not gate_switch_re.search(src):
+    sys.stderr.write('08: switch-retry license gate not found in content.js\n')
+    sys.exit(1)
+src = gate_switch_re.sub('\n', src, count=1)
+
+# 3. Payload-tick gate — the larger block (with the sticky toast + setTimeout).
+#    It is immediately followed by the `const pinned = await isPinnedToThisTab();`
+#    line, so anchor on that to keep the match tight.
+gate_payload_re = re.compile(
+    r'\n\s*const gate = window\.__RUNCTX__\?\.LicenseGate;\n'
+    r'\s*if \(gate\?\.isBlocked\?\.\(\)\) \{\n'
+    r'[\s\S]*?\n\s*return;\n'
+    r'\s*\}\n'
+    r'(?=\s*const pinned = await isPinnedToThisTab\(\);\n\s*if \(pinned\) \{\n'
+    r'\s*await __RUNCTX__\.PayloadWatcher\.copyPayloadIfNeeded)'
+)
+if not gate_payload_re.search(src):
+    sys.stderr.write('08: payload license gate not found in content.js\n')
+    sys.exit(1)
+src = gate_payload_re.sub('\n', src, count=1)
+
+# 4. Result-tick gate — the minimal block (plain if + return).
+gate_result_re = re.compile(
+    r'\n\s*const gate = window\.__RUNCTX__\?\.LicenseGate;\n'
+    r'\s*if \(gate\?\.isBlocked\?\.\(\)\) \{\n'
+    r'\s*return;\n'
+    r'\s*\}\n'
+)
+if not gate_result_re.search(src):
+    sys.stderr.write('08: result license gate not found in content.js\n')
+    sys.exit(1)
+src = gate_result_re.sub('\n', src, count=1)
+
 open(path, "w", encoding="utf-8").write(src)
 PY

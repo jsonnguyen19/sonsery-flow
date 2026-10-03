@@ -175,8 +175,37 @@ path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 src = re.sub(r'\s*<link[^>]*"popup/mobile-token\.css"[^>]*>\n', '\n', src)
 src = re.sub(r'\s*<script[^>]*"popup/mobile-token\.js"[^>]*></script>\n', '\n', src)
+# License section is Pro-only (free edition ships no key UI).
+src = re.sub(r'\s*<link[^>]*"popup/license\.css"[^>]*>\n', '\n', src)
+src = re.sub(r'\s*<script[^>]*"popup/license\.js"[^>]*></script>\n', '\n', src)
 m = re.search(
     r'[ \t]*<div class="section-divider">\s*<div class="section-header">Mobile Remote</div>',
+    src,
+)
+if m:
+    start = m.start()
+    i = src.find(">", start) + 1
+    depth = 1
+    while i < len(src) and depth > 0:
+        nxt_open = src.find("<div", i)
+        nxt_close = src.find("</div>", i)
+        if nxt_close == -1:
+            break
+        if nxt_open != -1 and nxt_open < nxt_close:
+            depth += 1
+            i = nxt_open + 4
+        else:
+            depth -= 1
+            i = nxt_close + 6
+    end = i
+    if src[end:end+1] == "\n":
+        end += 1
+    src = src[:start] + src[end:]
+
+# License section (Pro-only) — same depth-counter approach. It lives
+# after Mobile Remote in the Settings tab.
+m = re.search(
+    r'[ \t]*<div class="section-divider">\s*<div class="section-header">License</div>',
     src,
 )
 if m:
