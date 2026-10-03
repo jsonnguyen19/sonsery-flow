@@ -74,8 +74,6 @@ echo "--- files changing in $COMMUNITY_REPO ---"
 COMMUNITY_ONLY_EXCLUDES=(
   --exclude='.git/'
   --exclude='.community-synced-at'
-  # Community-owned docs — never wiped by a sync (see docs/split/3-workflow.md).
-  --exclude='docs/community/'
 )
 # In `standalone` mode the Community repo owns its prompt files: exclude them
 # from the --delete rsync so local edits survive syncs. In `en` / `vi` mode

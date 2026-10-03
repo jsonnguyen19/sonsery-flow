@@ -358,6 +358,17 @@ if [[ "$tab_count" != "4" ]]; then
   violations+="  - popup.html distinct data-tab count = $tab_count (expected 4)"$"\n"
 fi
 
+# Docs guard: the only docs the Community ships are docs/community/**. Any
+# other top-level entry under docs/ means a Pro-internal doc leaked in.
+if [[ -d "$DEST/docs" ]]; then
+  while IFS= read -r entry; do
+    name=$(basename "$entry")
+    if [[ "$name" != "community" ]]; then
+      violations+="  - unexpected docs entry in Community build: docs/$name"$"\n"
+    fi
+  done < <(find "$DEST/docs" -mindepth 1 -maxdepth 1)
+fi
+
 if [[ -n "$violations" ]]; then
   echo "error: Pro references remain in the Community build:" >&2
   printf '%s' "$violations" >&2
