@@ -62,6 +62,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          # Bind the pip cache key to requirements-dev.txt so that bumping
+          # ruff/basedpyright actually invalidates the cache on every OS.
+          cache-dependency-path: requirements-dev.txt
 
       - name: Create venv + install dependencies (POSIX)
         if: runner.os != 'Windows'
