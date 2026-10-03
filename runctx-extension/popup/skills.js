@@ -221,9 +221,9 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
     const injected = await helpers.injectContext(tab.id, finalText);
     if (injected) {
-      helpers.toastInTab(`✅ ${skill.label} added (${tokens} tokens)`, "success");
+      helpers.toastInTab(`${skill.label} added (${tokens} tokens)`, "success");
     } else {
-      helpers.toastInTab(`📋 ${skill.label} copied (${tokens} tokens)`, "info");
+      helpers.toastInTab(`${skill.label} copied (${tokens} tokens)`, "info");
     }
   }
 

@@ -94,14 +94,14 @@ function setupRoleButtons() {
       delete roles[tab.id];
       await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
       await renderRoleStatus();
-      toastInTab("✅ Unset Dev role", "info");
+      toastInTab("Unset Dev role", "info");
     } else {
       // Set role
       const result = await setTabRole("dev");
       if (result?.success) {
-        toastInTab("✅ Set Dev role", "success");
+        toastInTab("Set Dev role", "success");
       } else {
-        toastInTab("❌ Failed to set role", "error");
+        toastInTab("Failed to set role", "error");
       }
     }
   });
@@ -133,14 +133,14 @@ function setupRoleButtons() {
       delete roles[tab.id];
       await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
       await renderRoleStatus();
-      toastInTab("✅ Unset Reviewer role", "info");
+      toastInTab("Unset Reviewer role", "info");
     } else {
       // Set role
       const result = await setTabRole("reviewer");
       if (result?.success) {
-        toastInTab("✅ Set Reviewer role", "success");
+        toastInTab("Set Reviewer role", "success");
       } else {
-        toastInTab("❌ Failed to set role", "error");
+        toastInTab("Failed to set role", "error");
       }
     }
   });
@@ -165,9 +165,9 @@ function setupSwitchRoleButton() {
       );
     });
     if (result?.ok) {
-      toastInTab(`✅ Switched to ${target}`, "success");
+      toastInTab(`Switched to ${target}`, "success");
     } else {
-      toastInTab(`❌ ${result?.error || "Switch failed"}`, "error");
+      toastInTab(`${result?.error || "Switch failed"}`, "error");
     }
   });
 }
@@ -195,9 +195,9 @@ function setupRefreshSwitchButton() {
       });
     });
     if (result?.ok) {
-      toastInTab("🔄 Retrying switch...", "info");
+      toastInTab("Retrying switch...", "info");
     } else {
-      toastInTab(`❌ ${result?.error || "Refresh failed"}`, "error");
+      toastInTab(`${result?.error || "Refresh failed"}`, "error");
     }
   });
 }

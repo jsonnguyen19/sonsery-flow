@@ -32,7 +32,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast?.(`✅ Exported ${payload.skills.length} skill(s)`, "success");
+      toast?.(`Exported ${payload.skills.length} skill(s)`, "success");
     } catch (e) {
       toast?.(`Export failed: ${e?.message || e}`, "error");
     }
@@ -99,7 +99,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       toast?.(`Import failed: ${res.error}`, "error");
       return;
     }
-    toast?.(`✅ Imported ${res.imported}, skipped ${res.skipped}`, "success");
+    toast?.(`Imported ${res.imported}, skipped ${res.skipped}`, "success");
     return res;
   }
 

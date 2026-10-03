@@ -797,7 +797,7 @@ async function handleSwitchPayload(payload) {
     const showToastsState = await chrome.storage.local.get(["showToasts"]);
     const showToasts = showToastsState.showToasts !== false;
 
-    // Small delay before switching tabs so the "📦 Payload detected" toast
+    // Small delay before switching tabs so the "Payload detected" toast
     // (emitted by payload-watcher just before) renders on the current tab.
     // Without it, chrome.tabs.update(active) switches too fast for the user
     // to notice the detect toast.
@@ -822,7 +822,7 @@ async function handleSwitchPayload(payload) {
 
     if (result?.ok) {
       if (showToasts) {
-        window.__RUNCTX__.showToast(`✅ Switched to ${target}`, "success");
+        window.__RUNCTX__.showToast(`Switched to ${target}`, "success");
       }
       // Mark the key as processed (by id, falling back to content hash) so the
       // next tick does not re-catch this payload — even across chat changes or
@@ -837,7 +837,7 @@ async function handleSwitchPayload(payload) {
       return true;
     } else {
       if (showToasts) {
-        window.__RUNCTX__.showToast(`❌ Switch failed: ${result?.error || "unknown"}`, "error");
+        window.__RUNCTX__.showToast(`Switch failed: ${result?.error || "unknown"}`, "error");
       }
       window.__RUNCTX__.Logger?.error("Switch failed", { error: result?.error });
       return false;

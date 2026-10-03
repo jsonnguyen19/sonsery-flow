@@ -32,7 +32,7 @@ window.__RUNCTX__.PayloadDetector?.registerSpecialType?.("switch");
 async function sendRejectionFeedback({ tool, reason, files, commands }) {
   try {
     const lines = [];
-    lines.push("❌ User REJECTED the diff preview for the payload.");
+    lines.push("User REJECTED the diff preview for the payload.");
     lines.push("");
     lines.push(`Tool: ${tool}`);
     if (Array.isArray(files) && files.length) {
@@ -156,7 +156,7 @@ window.__RUNCTX__.PayloadWatcher = {
         } catch {}
         const idLabel = stableId ? String(stableId) : "no id";
         window.__RUNCTX__.showToast(
-          `📦 Payload detected: ${detectedTool} (id: ${idLabel})`,
+          `Payload detected: ${detectedTool} (id: ${idLabel})`,
           "info"
         );
       }

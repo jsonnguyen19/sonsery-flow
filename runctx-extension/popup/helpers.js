@@ -76,7 +76,7 @@ async function runInTab(func, args = []) {
       tab.url.includes("arena.ai") ||
       tab.url.includes("aistudio.google.com"));
   if (!supported) {
-    toastInTab("❌ Not on supported AI site", "error");
+    toastInTab("Not on supported AI site", "error");
     return null;
   }
   const results = await chrome.scripting.executeScript({

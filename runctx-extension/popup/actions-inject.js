@@ -49,7 +49,7 @@ function setupInjectButton() {
         contextText =
           AGENTCTX_CONTENT +
           '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-        toastInTab("⚠️ DEV_CONTENT empty, using fallback", "warn");
+        toastInTab("DEV_CONTENT empty, using fallback", "warn");
       }
     } else if (selected === "reviewer") {
       contextText = REVIEWER_CONTENT;
@@ -58,7 +58,7 @@ function setupInjectButton() {
         contextText =
           AGENTCTX_CONTENT +
           '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-        toastInTab("⚠️ REVIEWER_CONTENT empty, using fallback", "warn");
+        toastInTab("REVIEWER_CONTENT empty, using fallback", "warn");
       }
     } else {
       // agentctx (default)
@@ -84,7 +84,7 @@ Khi hoàn thành task:
 {
   "type": "done"
 }`;
-        toastInTab("⚠️ AGENTCTX_CONTENT empty, using fallback", "warn");
+        toastInTab("AGENTCTX_CONTENT empty, using fallback", "warn");
       }
     }
 
@@ -109,9 +109,9 @@ Khi hoàn thành task:
 
     const injected = await injectContext(tab.id, contextText);
     if (injected) {
-      toastInTab(`✅ ${label} (${tokens} tokens)`, "success");
+      toastInTab(`${label} (${tokens} tokens)`, "success");
     } else {
-      toastInTab(`📋 ${label} copied (${tokens} tokens)`, "info");
+      toastInTab(`${label} copied (${tokens} tokens)`, "info");
     }
   });
 }

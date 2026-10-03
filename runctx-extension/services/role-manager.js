@@ -206,7 +206,7 @@ async function handleSwitchTab(target, message) {
   urls2[target] = finalUrl;
   await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls2 });
 
-  console.log(`✅ Switched to ${target} tab:`, targetTabId);
+  console.log(`Switched to ${target} tab:`, targetTabId);
 
   // If there's a message, inject it into the chat
   if (message) {

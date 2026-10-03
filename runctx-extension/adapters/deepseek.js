@@ -338,7 +338,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
     toast(() =>
       window.__RUNCTX__.showStickyToast(
         RETRY_TOAST_ID,
-        "⚠️ DeepSeek bị rate limit — tự động retry mỗi 5s",
+        "DeepSeek rate limited — auto-retrying every 5s",
         "warn"
       )
     );
@@ -348,7 +348,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
         // Retry succeeded -> the button is gone.
         stopLoop();
         window.__RUNCTX__.hideStickyToast(RETRY_TOAST_ID);
-        toast(() => window.__RUNCTX__.showToast("✅ DeepSeek retry thành công", "success"));
+        toast(() => window.__RUNCTX__.showToast("DeepSeek retry succeeded", "success"));
         return;
       }
       state.attempts += 1;
@@ -356,7 +356,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
       toast(() =>
         window.__RUNCTX__.showStickyToast(
           RETRY_TOAST_ID,
-          "🔁 Đã click retry lần " + state.attempts + " — thử lại sau 5s nếu vẫn lỗi",
+          "Clicked retry #" + state.attempts + " — will retry again in 5s if still failing",
           "warn"
         )
       );

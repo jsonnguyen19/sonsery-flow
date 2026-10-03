@@ -1237,7 +1237,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           ? `${this.totalChars} chars`
           : `${Math.round(this.totalBytes / 1024)} KB`;
         window.__RUNCTX__.showToast?.(
-          `⚠️ Large context: ${this.fileCount} files / ${reason} inserted`,
+          `Large context: ${this.fileCount} files / ${reason} inserted`,
           "warn"
         );
       }
