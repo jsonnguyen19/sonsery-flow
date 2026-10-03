@@ -3,7 +3,7 @@ pytest>=7.4.0
 
 # Runtime deps (cho test import)
 pyyaml>=6.0
-requests>=2.28.0
+requests>=2.34.2
 
 # Mobile remote server (tests/python/test_mobile.py import mobile.server)
 websockets>=13.0
