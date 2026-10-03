@@ -258,11 +258,11 @@ window.__RUNCTX__.PayloadWatcher = {
             const showToastsRej = showToastsStateRej.showToasts !== false;
             if (showToastsRej) {
               if (feedbackSent) {
-                window.__RUNCTX__.showToast("🚫 Rejected — feedback sent to AI", "warn");
+                window.__RUNCTX__.showToast("Rejected — feedback sent to AI", "warn");
               } else {
                 const suffix = decision.reason ? ` — ${decision.reason}` : "";
                 window.__RUNCTX__.showToast(
-                  `🚫 Payload rejected${suffix} (could not send feedback)`,
+                  `Payload rejected${suffix} (could not send feedback)`,
                   "warn"
                 );
               }

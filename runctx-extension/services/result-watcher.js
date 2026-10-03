@@ -83,7 +83,7 @@ window.__RUNCTX__.ResultWatcher = {
     if (!state.enabled) {
       if (await window.__RUNCTX__.shouldShowToasts()) {
         window.__RUNCTX__.hideStickyToast("runctx-progress");
-        window.__RUNCTX__.showToast("📥 Result received", "success");
+        window.__RUNCTX__.showToast("Result received", "success");
       }
       window.__RUNCTX__.playResultSound();
       // Consume result in manual mode to prevent repeated detection
@@ -150,7 +150,7 @@ window.__RUNCTX__.ResultWatcher = {
     // show the normal result toast (respects shouldShowToasts).
     if (await window.__RUNCTX__.shouldShowToasts()) {
       window.__RUNCTX__.hideStickyToast("runctx-progress");
-      window.__RUNCTX__.showToast("📥 Result received", "success");
+      window.__RUNCTX__.showToast("Result received", "success");
     }
     window.__RUNCTX__.playResultSound();
 
