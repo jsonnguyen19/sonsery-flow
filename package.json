@@ -35,15 +35,15 @@
     "url": "https://jasonnguyen.website/"
   },
   "scripts": {
-    "setup": "node scripts/py.js python scripts/setup.py",
+    "setup": "python3 scripts/setup.py || python scripts/setup.py",
     "setup:dev": "bash scripts/setup-dev.sh",
-    "about": "node scripts/py.js python scripts/about.py",
+    "about": "python3 scripts/about.py || python scripts/about.py",
     "ssh:setup": "node scripts/py.js python scripts/setup-ssh-passphrase.py",
     "ssh:show": "node scripts/py.js python scripts/setup-ssh-passphrase.py --show",
     "ssh:clear": "node scripts/py.js python scripts/setup-ssh-passphrase.py --clear",
     "split:community": "bash scripts/split-community.sh",
     "sync:community": "bash scripts/sync-community.sh",
-    "sync:prompts": "node scripts/py.js python sync-prompts.py",
+    "sync:prompts": "python3 sync-prompts.py || python sync-prompts.py",
     "ext:firefox": "bash scripts/build-firefox.sh",
     "lint": "node scripts/py.js ruff check .",
     "lint:fix": "node scripts/py.js ruff check . --fix",
