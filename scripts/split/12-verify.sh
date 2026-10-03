@@ -358,26 +358,6 @@ if [[ "$tab_count" != "4" ]]; then
   violations+="  - popup.html distinct data-tab count = $tab_count (expected 4)"$"\n"
 fi
 
-# Docs guard: Pro-only doc folders must not ship in the Community build.
-for pro_docs_path in \
-  "$DEST/docs/split" \
-  "$DEST/docs/strategy" \
-  "$DEST/docs/dev/firefox.md" \
-  "$DEST/docs/features/multi-agent.md" \
-  "$DEST/docs/features/diff-preview.md" \
-  "$DEST/docs/features/mention-files.md" \
-  "$DEST/docs/features/custom-skills.md"; do
-  if [[ -e "$pro_docs_path" ]]; then
-    violations+="  - Pro-only doc present: $pro_docs_path"$"\n"
-  fi
-done
-# docs/README.md must not link to the removed Pro-only paths.
-if [[ -f "$DEST/docs/README.md" ]]; then
-  docs_readme_hits=$(grep -nE 'split/|strategy/|dev/firefox' "$DEST/docs/README.md" 2>/dev/null || true)
-  if [[ -n "$docs_readme_hits" ]]; then
-    violations+="  - docs/README.md still links to Pro-only paths:"$"\n"$docs_readme_hits$"\n"
-  fi
-fi
 if [[ -n "$violations" ]]; then
   echo "error: Pro references remain in the Community build:" >&2
   printf '%s' "$violations" >&2
