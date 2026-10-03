@@ -283,6 +283,68 @@ if re.search(r'\btools\.', src):
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# tests/python/test_watcher_flow.py — the watcher test drives the loop end
+# to end and asserts on the Pro-only analytics sink. `02-strip-backend-pro.sh`
+# removes runctx/analytics.py + the `_analytics` wiring from watcher.py, so the
+# copied test would fail at setup with AttributeError in the Community build.
+# Strip every analytics reference (fixture field, monkeypatch, asserts) and
+# rename the combined analytics+history resilience test to history-only.
+python3 - "$DEST/tests/python/test_watcher_flow.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Drop the analytics=[] field from the SimpleNamespace fixture.
+src = re.sub(r'\n\s*analytics=\[\],', '', src, count=1)
+
+# 2. Drop the _analytics monkeypatch line; keep the _history one.
+src = re.sub(
+    r'\n\s*monkeypatch\.setattr\(watcher_mod\._analytics, "append",[^\n]*\)',
+    '',
+    src,
+    count=1,
+)
+
+# 3. Drop the analytics asserts in the valid-payload test (keep history asserts).
+src = re.sub(
+    r'\n\s*assert len\(env\.analytics\) == 1\n'
+    r'\s*assert env\.analytics\[0\]\["tool"\] == "shell"\n'
+    r'\s*assert env\.analytics\[0\]\["success"\] is True\n'
+    r'\s*assert env\.analytics\[0\]\["payload_id"\] == 1',
+    '',
+    src,
+    count=1,
+)
+
+# 4. Drop the analytics assert in the failed-run test.
+src = re.sub(
+    r'\n\s*assert env\.analytics\[0\]\["success"\] is False',
+    '',
+    src,
+    count=1,
+)
+
+# 5. Rename the analytics+history resilience test and drop its _analytics
+#    monkeypatch (the _history one stays).
+src = src.replace(
+    "def test_watcher_survives_analytics_and_history_errors(env, monkeypatch):",
+    "def test_watcher_survives_history_errors(env, monkeypatch):",
+)
+src = re.sub(
+    r'\n\s*monkeypatch\.setattr\(watcher_mod\._analytics, "append", _boom\)',
+    '',
+    src,
+    count=1,
+)
+
+# Guard: no analytics reference may remain in the Community test copy.
+if "analytics" in src:
+    sys.stderr.write("test_watcher_flow.py: analytics reference still present after strip\n")
+    sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # Community repo does NOT need the split/sync tooling itself — those are
 # build tools of the Pro repo. Shipping them would (a) leak the full Pro
 # prompt inventory in the pro_identifiers verify array + strip rules, and
