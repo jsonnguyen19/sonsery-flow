@@ -363,7 +363,10 @@ fi
 if [[ -d "$DEST/docs" ]]; then
   while IFS= read -r entry; do
     name=$(basename "$entry")
-    if [[ "$name" != "community" ]]; then
+    # `community/` holds the public docs; `assets/` holds public image assets
+    # referenced by the README (thumbnail, diagrams). Everything else is a
+    # Pro-internal doc leak.
+    if [[ "$name" != "community" && "$name" != "assets" ]]; then
       violations+="  - unexpected docs entry in Community build: docs/$name"$"\n"
     fi
   done < <(find "$DEST/docs" -mindepth 1 -maxdepth 1)

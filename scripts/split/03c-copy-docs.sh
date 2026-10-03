@@ -23,3 +23,9 @@ if [[ -d "$SRC/docs/community" ]]; then
   mkdir -p "$DEST/docs"
   cp -R "$SRC/docs/community" "$DEST/docs/community"
 fi
+# Public image assets referenced by the README (thumbnail, diagrams). These are
+# safe for the Community build — no Pro-only content lives in docs/assets/.
+if [[ -d "$SRC/docs/assets" ]]; then
+  mkdir -p "$DEST/docs/assets"
+  cp -R "$SRC/docs/assets/." "$DEST/docs/assets/"
+fi
