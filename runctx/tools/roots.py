@@ -137,7 +137,7 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
     Validates: path must stay inside base root (no escape, no ..).
     Writes to the active-root file for get_root(ROOT_PROJECT).
     """
-    from ..utils.fs import EXCLUDED_DIRS
+    from ..utils.fs import EXCLUDED_DIRS, is_absolute_path
 
     rel = str(params.get("path", "."))
     base = _get_root(ROOT_BASE)
@@ -151,7 +151,7 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
         return [{"path": ".", "success": True, "root": str(base)}]
 
     raw = Path(rel)
-    if raw.is_absolute():
+    if is_absolute_path(rel):
         return [{"path": rel, "success": False, "error": "absolute paths are not allowed"}]
     if ".." in raw.parts:
         return [{"path": rel, "success": False, "error": "parent traversal is not allowed"}]
