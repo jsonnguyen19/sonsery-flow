@@ -49,9 +49,9 @@
   // ------------------------------------------------------------
 
   const PREFIX_EXPIRY_DAYS = {
-    "SF-PR-": null,      // lifetime
-    "SF-MT-": 365,       // 1 year
-    "SF-POC-": 60,       // demo, mid of 30-90
+    "SF-PR-": null, // lifetime
+    "SF-MT-": 365, // 1 year
+    "SF-POC-": 60, // demo, mid of 30-90
   };
 
   function log(...args) {
@@ -230,7 +230,9 @@
       ok: true,
       status: data?.valid ? "active" : "invalid",
       lastCheck: now(),
-      expiresAt: data?.license_key?.expires_at ? Date.parse(data.license_key.expires_at) : license.expiresAt,
+      expiresAt: data?.license_key?.expires_at
+        ? Date.parse(data.license_key.expires_at)
+        : license.expiresAt,
     };
   }
 
@@ -401,7 +403,8 @@
 
     const key = input.value.trim();
     if (!key) {
-      if (statusEl) statusEl.innerHTML = '<span style="color:var(--danger,#e06c6c)">Enter a key first.</span>';
+      if (statusEl)
+        statusEl.innerHTML = '<span style="color:var(--danger,#e06c6c)">Enter a key first.</span>';
       return;
     }
 

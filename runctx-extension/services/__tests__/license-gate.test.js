@@ -52,7 +52,7 @@ function makeChrome(initial = {}) {
 function loadGate(chromeStub) {
   const src = readFileSync(SRC_PATH, "utf8");
   const windowStub = {};
-  // eslint-disable-next-line no-new-func
+
   const fn = new Function("window", "chrome", src + "\n//# sourceURL=license-gate.js");
   fn(windowStub, chromeStub);
   return windowStub.__RUNCTX__.LicenseGate;
