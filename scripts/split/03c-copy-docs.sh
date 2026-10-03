@@ -8,9 +8,8 @@
 # What ships to the Community repo:
 #   docs/README.md              (rewritten for Community — see below)
 #   docs/architecture/**        (shared)
-#   docs/features/**            (shared; per-file Build: tags already say
-#                                "Pro only" — those files stay, the tag tells
-#                                the reader the feature isn't in this build)
+#   docs/features/**            (only the features that ship in Community:
+#                                analytics, bridge-rpc, subrun-manager)
 #   docs/adapters/**            (shared)
 #   docs/dev/setup.md           (shared)
 #   docs/community/**           (Community-owned; seeded empty)
@@ -19,6 +18,10 @@
 #   docs/split/**               (internal Pro/Community build process)
 #   docs/strategy/**            (pricing + competitor + landing copy)
 #   docs/dev/firefox.md         (Community does not ship the Firefox build)
+#   docs/features/multi-agent.md      )
+#   docs/features/diff-preview.md     ) 100% Pro-only features — their docs
+#   docs/features/mention-files.md    ) must not appear in the Community repo
+#   docs/features/custom-skills.md    )
 #
 # `sync-community.sh` excludes `docs/community/` from the --delete rsync, so
 # the Community repo can grow its own docs without them being wiped.
@@ -35,9 +38,17 @@ if [[ -d "$SRC/docs" ]]; then
 fi
 
 # ---------- Prune Pro-only docs ------------------------------------------
+# Folders that are internal to the Pro repo.
 rm -rf "$DEST/docs/split"
 rm -rf "$DEST/docs/strategy"
+# Single-file Pro-only docs.
 rm -f  "$DEST/docs/dev/firefox.md"
+# 100% Pro-only features — the Community build does not ship them, so their
+# docs must not appear in the Community repo either.
+rm -f  "$DEST/docs/features/multi-agent.md"
+rm -f  "$DEST/docs/features/diff-preview.md"
+rm -f  "$DEST/docs/features/mention-files.md"
+rm -f  "$DEST/docs/features/custom-skills.md"
 
 # ---------- Rewrite docs/README.md for Community --------------------------
 # The Pro index links to docs/split/**, docs/strategy/**, docs/dev/firefox.md
@@ -68,18 +79,14 @@ All Sonsery Flow docs live here, grouped by topic.
 
 ### `features/` — feature deep dives
 
-Each file starts with a **Build:** tag. Files tagged *Pro only* describe
-features that are **not** in this Community build — kept as reference.
+Each file starts with a **Build:** tag telling you whether the feature ships in
+Community, Pro, or both.
 
 | Doc | Build | Contents |
 |---|---|---|
 | [`features/bridge-rpc.md`](features/bridge-rpc.md) | Community + Pro | Synchronous read tools over HTTP |
 | [`features/analytics.md`](features/analytics.md) | Community (overview) + Pro | Stats sub-tabs |
 | [`features/subrun-manager.md`](features/subrun-manager.md) | Community (core) + Pro | Shell sub-process registry |
-| [`features/multi-agent.md`](features/multi-agent.md) | Pro only | Dev ↔ Reviewer switch |
-| [`features/diff-preview.md`](features/diff-preview.md) | Pro only | Preview changes before applying |
-| [`features/mention-files.md`](features/mention-files.md) | Pro only | `@`-mention files in the composer |
-| [`features/custom-skills.md`](features/custom-skills.md) | Pro only | User-defined skills |
 
 ### `adapters/` — web AI adapter reference
 

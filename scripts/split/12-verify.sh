@@ -362,7 +362,11 @@ fi
 for pro_docs_path in \
   "$DEST/docs/split" \
   "$DEST/docs/strategy" \
-  "$DEST/docs/dev/firefox.md"; do
+  "$DEST/docs/dev/firefox.md" \
+  "$DEST/docs/features/multi-agent.md" \
+  "$DEST/docs/features/diff-preview.md" \
+  "$DEST/docs/features/mention-files.md" \
+  "$DEST/docs/features/custom-skills.md"; do
   if [[ -e "$pro_docs_path" ]]; then
     violations+="  - Pro-only doc present: $pro_docs_path"$"\n"
   fi
