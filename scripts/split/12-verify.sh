@@ -78,6 +78,10 @@ done
 
 # Also fail if any Pro-only file slipped through.
 pro_files=(
+  # Firefox support is Pro-only — these files must not ship in Community.
+  "$EXT_JS/utils/browser-polyfill.js"
+  "$EXT_JS/utils/firefox-shim.js"
+  "$DEST/scripts/build-firefox.sh"
   "$EXT_JS/popup/project.js" "$EXT_JS/popup/terminal.js"
   "$EXT_JS/popup/skills.js" "$EXT_JS/popup/skill-editor.js" "$EXT_JS/popup/skill-store.js"
   "$EXT_JS/popup/skills-io.js" "$EXT_JS/popup/prompts.js.bak"
@@ -133,7 +137,7 @@ if [[ -d "$DEST/scripts/split" ]]; then
 fi
 # The Pro-only pnpm scripts must be gone from the Community package.json.
 if [[ -f "$DEST/package.json" ]]; then
-  for key in 'split:community' 'sync:community' 'ssh:setup' 'ssh:show' 'ssh:clear'; do
+  for key in 'split:community' 'sync:community' 'ssh:setup' 'ssh:show' 'ssh:clear' 'ext:firefox'; do
     if grep -q "\"$key\"" "$DEST/package.json"; then
       violations+="  - package.json still declares pnpm script: $key"$"\n"
     fi

@@ -51,6 +51,7 @@ for key in (
     "ssh:setup",
     "ssh:show",
     "ssh:clear",
+    "ext:firefox",
 ):
     data.get("scripts", {}).pop(key, None)
 # mobile/ is Pro-only (the mobile remote is not shipped in Community), so drop
@@ -275,6 +276,11 @@ rm -f "$DEST/scripts/setup-ssh-passphrase.py"
 # every Pro prompt constant into the Community repo even though prompts.js is
 # regenerated. Always drop it.
 rm -f "$EXT/popup/prompts.js.bak"
+# Firefox support is Pro-only. Community ships Chrome/Edge only, so drop the
+# Firefox-only helpers and the Firefox build script. The Pro repo keeps them.
+rm -f "$EXT/utils/browser-polyfill.js" \
+      "$EXT/utils/firefox-shim.js"
+rm -f "$DEST/scripts/build-firefox.sh"
 # services/__tests__ holds vitest unit tests for the Community extension.
 # They ship with the Community build so contributors can run `npx vitest run`
 # locally. (Plan to move this into a dedicated test/ dir at the repo root is

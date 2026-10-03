@@ -12,6 +12,17 @@
 # ============================================================
 
 # ---------- 4. Strip Pro references from shared Community files ---------------
+# popup.html — drop the Firefox-only polyfill <script> tag. Firefox support
+# is Pro-only; the file utils/browser-polyfill.js is removed from Community by
+# 03-copy-extension.sh, so the tag would be a dead 404 reference.
+python3 - "$EXT/popup.html" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+src = re.sub(r'\s*<script[^>]*"utils/browser-polyfill\.js"[^>]*></script>\n', '\n', src)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # popup.html — drop Pro stylesheets, scripts, and tab-content blocks.
 python3 - "$EXT/popup.html" <<'PY'
 import re, sys

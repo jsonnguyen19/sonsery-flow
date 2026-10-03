@@ -43,6 +43,7 @@
     "split:community": "bash scripts/split-community.sh",
     "sync:community": "bash scripts/sync-community.sh",
     "sync:prompts": "python3 sync-prompts.py",
+    "ext:firefox": "bash scripts/build-firefox.sh",
     "lint": ".venv-test/bin/ruff check .",
     "lint:fix": ".venv-test/bin/ruff check . --fix",
     "lint:js": "eslint runctx-extension mobile",

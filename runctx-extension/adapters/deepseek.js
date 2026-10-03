@@ -297,9 +297,7 @@ window.__RUNCTX__.AppAdapters.deepseek = {
   // React may ignore a plain .click() -> dispatch the full pointer+mouse sequence.
   const clickRetry = (btn) => {
     const fireMouse = (type) =>
-      btn.dispatchEvent(
-        new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
-      );
+      btn.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
     const firePointer = (type) =>
       btn.dispatchEvent(
         new PointerEvent(type, {
