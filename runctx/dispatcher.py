@@ -14,6 +14,7 @@ from .tools import (
     handle_git_root,
     handle_git_write,
     handle_list,
+    handle_pwd,
     handle_read_file,
     handle_roots,
     handle_search,
@@ -119,6 +120,12 @@ def _dispatch_grep(payload: Dict[str, Any]) -> Result:
     return all_success, results, None if all_success else "grep failed"
 
 
+def _dispatch_pwd(payload: Dict[str, Any]) -> Result:
+    results = handle_pwd(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "pwd failed"
+
+
 def _dispatch_roots(payload: Dict[str, Any]) -> Result:
     results = handle_roots(payload)
     all_success = all(r.get("success", False) for r in results)
@@ -193,6 +200,7 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "grep": _dispatch_grep,
     "roots": _dispatch_roots,
     "git_root": _dispatch_git_root,
+    "pwd": _dispatch_pwd,
     # History (RPC-only, does not go through the clipboard)
     "get_history": _dispatch_get_history,
     "get_history_detail": _dispatch_get_history_detail,

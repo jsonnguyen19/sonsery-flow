@@ -92,3 +92,18 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.runctx-mention-list[data-kind="command"]::before {
+  content: "Commands";
+  display: block;
+  padding: 4px 9px 6px;
+  color: #a1a1aa;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.runctx-mention-item--command {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

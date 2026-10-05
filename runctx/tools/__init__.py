@@ -27,6 +27,7 @@ from .git import (
 from .roots import (
     _is_git_repo,
     handle_git_root,
+    handle_pwd,
     handle_roots,
 )
 
@@ -39,6 +40,7 @@ __all__ = [
     "handle_git_root",
     "handle_git_write",
     "handle_list",
+    "handle_pwd",
     "handle_read_file",
     "handle_roots",
     "handle_search",
