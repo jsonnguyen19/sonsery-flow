@@ -20,6 +20,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   const WARN_FILE_COUNT = 5;
   const WARN_TOTAL_BYTES = 50 * 1024;
   const WARN_TOTAL_CHARS = 30000; // ~7500 token
+  const MAX_COMMAND_OUTPUT_CHARS = 20000;
+  const COMMANDS = ["!pwd", "!ls", "!git status"];
 
   // Map extension -> markdown language tag (covers ~20 common extensions).
   const LANG_MAP = {
@@ -200,6 +202,40 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    *   kind    = "prompt" for `@@`, "file" for `@`
    *   atLen   = trigger length (1 for `@`, 2 for `@@`)
    */
+  function parseCommandTrigger(beforeText) {
+    const text = String(beforeText || "");
+    const lineStart = text.lastIndexOf("\n") + 1;
+    const line = text.slice(lineStart);
+    const match = line.match(/(?:^|\s)(![^\n]*)$/);
+    if (!match) return { active: false, query: "", atIndex: -1, kind: "command", atLen: 0 };
+    const token = match[1];
+    const normalized = token.toLowerCase();
+    if (!COMMANDS.some((command) => command.startsWith(normalized)))
+      return { active: false, query: "", atIndex: -1, kind: "command", atLen: 0 };
+    const atIndex = lineStart + line.lastIndexOf(token);
+    return { active: true, query: token.slice(1), atIndex, kind: "command", atLen: 1 };
+  }
+
+  function filterCommands(query) {
+    const q = String(query || "")
+      .trim()
+      .toLowerCase();
+    if (!q) return COMMANDS.slice();
+    return COMMANDS.filter((cmd) => cmd.slice(1).toLowerCase().startsWith(q));
+  }
+
+  function formatCommandForInsert(command, output) {
+    const name = String(command || "");
+    let body = String(output == null ? "" : output).trimEnd();
+    if (body.length > MAX_COMMAND_OUTPUT_CHARS) {
+      body =
+        body.slice(0, MAX_COMMAND_OUTPUT_CHARS) +
+        "\n\n(output truncated at " +
+        MAX_COMMAND_OUTPUT_CHARS +
+        " characters)";
+    }
+    return name + "\n\n" + "```text\n" + body + "\n```";
+  }
   function parseMentionTrigger(beforeText) {
     const text = String(beforeText || "");
     // Scan backward: find the first '@' (closest to the caret).
@@ -426,7 +462,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           ? "Loading…"
           : kind === "prompt"
             ? "No matching prompts"
-            : "No matching files";
+            : kind === "command"
+              ? "No matching commands"
+              : "No matching files";
         this.listEl.appendChild(empty);
         return;
       }
@@ -444,6 +482,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
             // Show the prompt name with an @ prefix to distinguish it.
             row.textContent = `@${path}`;
           }
+        } else if (kind === "command") {
+          row.classList.add("runctx-mention-item--command");
+          row.textContent = path;
         } else {
           row.textContent = path;
         }
@@ -859,9 +900,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      * @param {string} item - file path OR prompt file name (e.g. "dev.txt")
      */
     _onDropdownSelect(item) {
-      if (this._savedKind === "prompt") {
-        return this._insertPrompt(item);
-      }
+      if (this._savedKind === "prompt") return this._insertPrompt(item);
+      if (this._savedKind === "command") return this._insertCommand(item);
       return this._insertFile(item);
     }
 
@@ -881,21 +921,39 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         return;
       }
       const parsed = parseMentionTrigger(before);
-      if (!parsed.active) {
+      const command = parsed.active ? { active: false } : parseCommandTrigger(before);
+      const trigger = parsed.active ? parsed : command;
+      if (!trigger.active) {
         this._closeDropdown();
         return;
       }
-      this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
+      this._openDropdown(trigger.query, trigger.kind, trigger.atLen);
     }
 
     /**
      * @param {string} query
-     * @param {"file"|"prompt"} kind
-     * @param {number} atLen - trigger length (1 for '@', 2 for '@@')
+     * @param {"file"|"prompt"|"command"} kind
+     * @param {number} atLen - trigger length (1 for '@', '@@', or '!')
      */
     _openDropdown(query, kind = "file", atLen = 1) {
       const wasVisible = this.dropdown?.isVisible();
+      const wasKind = this._savedKind;
       const isPrompt = kind === "prompt";
+      const isCommand = kind === "command";
+
+      this._savedQuery = query;
+      this._savedKind = kind;
+      this._savedAtLen = atLen;
+      this._savedRange = this._captureRange();
+
+      if (isCommand) {
+        this.dropdown.render(filterCommands(query), { kind });
+        const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
+        this.dropdown.setCaretRect(rect);
+        this.dropdown.show();
+        if (!wasVisible) this.adapter?.onDropdownOpen?.();
+        return;
+      }
 
       // cwd may have changed (watchctx) since the previous open -> force reload.
       // Only on a closed->open transition, to avoid spamming RPC per keystroke.
@@ -905,7 +963,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       // Do NOT reload when already open with the same kind: avoid the loop
       // reload->onReady->_refreshDropdownIfActive->_openDropdown->reload
       // (which causes a stuck "Loading…" if prompts/ is missing at the new pwd).
-      if (!wasVisible || kind !== this._savedKind) {
+      if (!wasVisible || kind !== wasKind) {
         if (isPrompt) this.promptIndex?.reload?.();
         else this.index?.reload?.();
       }
@@ -1006,12 +1064,19 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     _refreshDropdownIfActive() {
-      if (this.dropdown?.isVisible()) {
-        const before = getTextBeforeCaret(this.composer);
-        const parsed =
-          before != null ? parseMentionTrigger(before) : { active: false, kind: "file", atLen: 1 };
-        if (parsed.active) this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
+      if (!this.dropdown?.isVisible()) return;
+      const before = getTextBeforeCaret(this.composer);
+      if (before == null) return;
+      const mention = parseMentionTrigger(before);
+      const parsed = mention.active ? mention : parseCommandTrigger(before);
+      if (!parsed.active) return;
+      if (parsed.kind === "command") {
+        this.dropdown.render(filterCommands(parsed.query), { kind: "command" });
+        const rect = (this.adapter.getCaretRect || defaultGetCaretRect)(this.composer);
+        this.dropdown.setCaretRect(rect);
+        return;
       }
+      this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
     }
 
     async _remoteSearch(query, { replaceItems = false } = {}) {
@@ -1083,7 +1148,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           const caret = composer.selectionStart ?? composer.value.length;
           const from = Math.max(0, caret - removeLen);
           // Confirm the char at `from` is '@' (avoid deleting by mistake).
-          if (composer.value[from] !== "@") return;
+          if (composer.value[from] !== "@" && composer.value[from] !== "!") return;
           composer.setRangeText("", from, caret, "end");
           composer.dispatchEvent(
             new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" })
@@ -1110,7 +1175,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         range.setStart(start.node, start.offset);
         range.setEnd(caret.startContainer, caret.startOffset);
         // Guard: the first char of the range must be '@' (avoid deleting by mistake).
-        if (range.toString()[0] !== "@") return;
+        const first = range.toString()[0];
+        if (first !== "@" && first !== "!") return;
         range.deleteContents();
         composer.dispatchEvent(
           new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" })
@@ -1195,6 +1261,38 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      * so the prompt is sent to the AI verbatim.
      * @param {string} name - prompt file name in prompts/ (e.g. "dev.txt")
      */
+    async _insertCommand(command) {
+      this._closeDropdown();
+      if (!command || !this.rpcFn) return;
+
+      const specs = {
+        "!pwd": ["pwd", {}],
+        "!ls": ["list", { path: "." }],
+        "!git status": ["git", { action: "status" }],
+      };
+      const spec = specs[command];
+      if (!spec) return;
+
+      try {
+        const res = await this.rpcFn(spec[0], spec[1]);
+        const entry = unwrapRpcEntry(res);
+        if (!entry?.success) {
+          window.__RUNCTX__.showToast?.(`Cannot run ${command}`, "warn");
+          this._savedRange = null;
+          return;
+        }
+        let output = "";
+        if (command === "!pwd") output = entry.path || "";
+        else if (command === "!ls")
+          output = Array.isArray(entry.entries) ? entry.entries.join("\n") : "";
+        else output = entry.output || "";
+        this._commitInsert(formatCommandForInsert(command, output), command);
+      } catch {
+        window.__RUNCTX__.showToast?.(`Cannot run ${command}`, "warn");
+        this._savedRange = null;
+      }
+    }
+
     async _insertPrompt(item) {
       this._closeDropdown();
       if (!item || !this.promptIndex) return;
@@ -1256,6 +1354,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     pickFence,
     unwrapRpcEntry,
     findPositionBefore,
+    parseCommandTrigger,
+    filterCommands,
+    formatCommandForInsert,
     // Classes
     MentionController,
     MentionDropdown,

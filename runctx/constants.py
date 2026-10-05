@@ -27,6 +27,7 @@ RPC_TOOLS = {
     "write",
     "roots",
     "git_root",
+    "pwd",
     # Payload history (MVP: list/get/clear + set cap)
     "get_history",
     "get_history_detail",

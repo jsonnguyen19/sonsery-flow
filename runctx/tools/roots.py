@@ -57,6 +57,10 @@ def _is_git_repo(path: Path) -> tuple[bool, str | None]:
     return True, None
 
 
+def handle_pwd(params: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"success": True, "path": str(_get_root(ROOT_PROJECT))}]
+
+
 def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
     """List selectable roots for the Root Bar.
 

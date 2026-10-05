@@ -24,6 +24,57 @@ beforeAll(() => {
   M = globalThis.window.__RUNCTX__.Mention;
 });
 
+describe("parseCommandTrigger", () => {
+  it("triggers ! at start", () => {
+    expect(M.parseCommandTrigger("!")).toEqual({
+      active: true,
+      query: "",
+      atIndex: 0,
+      kind: "command",
+      atLen: 1,
+    });
+  });
+
+  it("triggers !git status", () => {
+    expect(M.parseCommandTrigger("hello !git status")).toEqual({
+      active: true,
+      query: "git status",
+      atIndex: 6,
+      kind: "command",
+      atLen: 1,
+    });
+  });
+
+  it("triggers partial command", () => {
+    expect(M.parseCommandTrigger("!gi").query).toBe("gi");
+    expect(M.parseCommandTrigger("!git sta").query).toBe("git sta");
+  });
+
+  it("does not trigger after a newline with unrelated text", () => {
+    expect(M.parseCommandTrigger("!pwd\nhello").active).toBe(false);
+  });
+});
+
+describe("filterCommands", () => {
+  it("lists all supported commands", () => {
+    expect(M.filterCommands("")).toEqual(["!pwd", "!ls", "!git status"]);
+  });
+
+  it("filters by prefix", () => {
+    expect(M.filterCommands("git")).toEqual(["!git status"]);
+    expect(M.filterCommands("git sta")).toEqual(["!git status"]);
+    expect(M.filterCommands("p")).toEqual(["!pwd"]);
+  });
+});
+
+describe("formatCommandForInsert", () => {
+  it("formats command output as a text fence", () => {
+    expect(M.formatCommandForInsert("!pwd", "/workspace/app")).toBe(
+      "!pwd\n\n```text\n/workspace/app\n```"
+    );
+  });
+});
+
 describe("parseMentionTrigger", () => {
   it("triggers on @ at start", () => {
     expect(M.parseMentionTrigger("@")).toEqual({

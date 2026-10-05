@@ -17,6 +17,13 @@ EXT_JS="$EXT"
 pro_identifiers=(
   'DiffPreviewModal' 'diffPreviewModal'
   'MentionController' 'MentionRpcBridge'
+  # @mention is stripped from every adapter by the generic glob pass in
+  # 06-strip-manifest-and-adapters.sh. `supportsMention` is the Pro marker
+  # flag; catching it here turns "a new adapter added @mention but forgot the
+  # marker comments" into a build error. We do NOT flag generic names like
+  # getCaretRect / insertText — those are legitimately used by other Community
+  # modules (transports/dom.js, popup/helpers.js, adapters/index.js).
+  'supportsMention' 'MentionAdapterTemplate'
   'DEV_CONTENT' 'REVIEWER_CONTENT' 'TODO_TASK_CONTENT' 'PAYLOAD_SKILL_CONTENT'
   'E2E_CRUD_SKILL_CONTENT' 'E2E_SWITCH_AGENTS_CONTENT'
   'PROJECT_CHECK_SKILL_CONTENT' 'TEST_WRITING_SKILL_CONTENT'
@@ -112,6 +119,14 @@ for f in "${pro_files[@]}"; do
 done
 if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
+fi
+
+# Pro-only marker comments must never survive the strip. If one does, it
+# means a marker block was not matched (e.g. a renamed marker) and the code
+# inside it leaked into the Community build.
+marker_hits=$(grep -rlE '@runctx-(mention|pro)-block|@runctx-mention-merge' "$EXT_JS" --include='*.js' 2>/dev/null || true)
+if [[ -n "$marker_hits" ]]; then
+  violations+="  - Pro marker comment survived strip -> $marker_hits"$"\n"
 fi
 
 # Brand asset sanity: Community must ship the plain logo + the original
@@ -261,7 +276,7 @@ done
 # `replace` tool's {path, search, replace} key in handlers.py/payload.py and
 # must NOT be matched.
 for tool in '"git_write"' '"roots"' '"git_root"' \
-            '"git"' '"stat"' '"list"' '"tree"' '"search"' '"grep"'; do
+            '"git"' '"stat"' '"list"' '"tree"' '"search"' '"grep"' '"pwd"'; do
   hits=$(grep -ln "$tool" "$BACKEND/constants.py" 2>/dev/null || true)
   if [[ -n "$hits" ]]; then
     violations+="  - backend RPC tool $tool -> $hits"$"\n"

@@ -66,95 +66,76 @@ json.dump(data, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 open(path, "a", encoding="utf-8").write("\n")
 PY
 
-# adapters (gemini.js, deepseek.js) — strip @mention support. The
-# mention/ folder is removed from the Community build, so adapters must
-# not advertise supportsMention nor call window.__RUNCTX__.Mention.*.
-python3 - "$EXT/adapters/deepseek.js" "$EXT/adapters/gemini.js" <<'PY'
-import re, sys
-for path in sys.argv[1:]:
-    src = open(path, encoding="utf-8").read()
-    # Drop the `supportsMention: true,` line (and any adjacent comment line
-    # that mentions @mention / mention support).
-    src = re.sub(r'\n\s*//[^\n]*@mention[^\n]*\n', '\n', src)
-    src = re.sub(r'\n\s*supportsMention:\s*true,', '', src)
-    # Replace the whole `window.__RUNCTX__.Mention?.<fn>?.() || null`
-    # expression with a plain `null`, so we do not leave `null || null`
-    # behind.
-    src = re.sub(
-        r'window\.__RUNCTX__\.Mention\?\.[A-Za-z_]+\?\.\(\)\s*\|\|\s*null',
-        'null',
-        src,
-    )
-    # Fallback for any remaining Mention reference.
-    src = re.sub(
-        r'window\.__RUNCTX__\.Mention\?\.[A-Za-z_]+\?\.\(\)',
-        'null',
-        src,
-    )
-    src = re.sub(
-        r'window\.__RUNCTX__\.Mention\?\.[A-Za-z_]+',
-        'null',
-        src,
-    )
-    open(path, "w", encoding="utf-8").write(src)
-PY
-
-# adapters/deepseek.js — strip the Pro-only rate-limit auto-retry block.
-# The auto-retry feature (sticky toast + 5s auto-click on the retry button)
-# is Pro-only. The whole section is wrapped in @runctx-pro-block markers so
-# it can be removed precisely, leaving the Community adapter untouched.
-python3 - "$EXT/adapters/deepseek.js" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-src = re.sub(
-    r'\n?\s*// @runctx-pro-block:start[\s\S]*?// @runctx-pro-block:end\n?',
-    '\n',
-    src,
-)
-# Belt-and-suspenders: drop a lone marker comment line.
-src = re.sub(r'\n[ \t]*//[ \t]*@runctx-pro-block-[^\n]*', '', src)
-open(path, "w", encoding="utf-8").write(src)
-PY
-
-# adapters/chatgpt.js, adapters/claude.js — strip the Pro @mention block.
-# The Pro code is wrapped in two marker comments (@runctx-mention-block +
-# @runctx-mention-merge) so we can remove it precisely (the deepseek/gemini
-# regex above would leave helper functions + CSS behind). The Community
-# adapters keep only matches/getBusyReason/getSendButton.
+# adapters/*.js — strip the Pro @mention block + Pro-only blocks.
+#
+# Every Pro-only chunk in an adapter is wrapped in marker comments so it can
+# be removed precisely by a single generic pass. A new adapter that adds
+# @mention support just needs to wrap its helpers in the SAME markers — no
+# edit to this script is required. Markers in use:
+#
+#   // @runctx-mention-block:start ... // @runctx-mention-block:end
+#       helper funcs + CSS + caret/insert used only by Pro @mention
+#   // @runctx-mention-merge:start ... // @runctx-mention-merge:end
+#       Object.assign(...) that merges the helpers into the adapter
+#   // @runctx-pro-block:start     ... // @runctx-pro-block:end
+#       any other Pro-only feature (e.g. DeepSeek auto-retry)
 #
 # IMPORTANT: any identifier defined inside a marker block must ONLY be
 # referenced from inside a marker block. The Community-safe fallback lives in
 # the base adapter object OUTSIDE the markers.
 #
-# Both chatgpt.js and claude.js use the same markers, so we run one generic
-# strip pass over both. Add new Pro-only @mention adapters to this list.
-python3 - "$EXT/adapters/chatgpt.js" "$EXT/adapters/claude.js" <<'PY'
+# The glob covers every adapter, so gemini.js / deepseek.js (which now use
+# the same markers as chatgpt.js / claude.js) are stripped automatically.
+# `nullglob` guards against a future refactor that moves the adapters dir.
+shopt -s nullglob
+adapter_files=("$EXT"/adapters/*.js)
+shopt -u nullglob
+if (( ${#adapter_files[@]} == 0 )); then
+  echo "error: 06-strip: no adapter files found under $EXT/adapters" >&2
+  exit 1
+fi
+python3 - "${adapter_files[@]}" <<'PY'
 import re, sys
 for path in sys.argv[1:]:
     src = open(path, encoding="utf-8").read()
 
-    # Drop the block between the two 'block' markers (helpers + CSS + caret/insert).
+    # 1. @mention: helpers + CSS + caret/insert.
     src = re.sub(
         r'\n?\s*// @runctx-mention-block:start[\s\S]*?// @runctx-mention-block:end\n?',
         '\n',
         src,
     )
 
-    # Drop the Object.assign(...) merge of the mention capabilities.
+    # 2. @mention: the Object.assign(...) merge into the adapter.
+    #    The lead-in comment right before the marker (`// Merge the Pro
+    #    @mention capabilities ...`) does NOT start with `@runctx-`, so it
+    #    would survive step 4 and leak the word "Pro" into the Community
+    #    build. Drop it together with the block.
+    src = re.sub(
+        r'\n?[ \t]*//[^\n]*@mention[^\n]*\n[ \t]*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
+        '\n',
+        src,
+    )
     src = re.sub(
         r'\n?\s*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
         '\n',
         src,
     )
 
-    # Belt-and-suspenders:
-    #   - drop a lone marker comment line (only `// @runctx-mention-*`).
-    #   - drop a stray `supportsMention: true,`.
-    # We deliberately do NOT strip every line that contains the word "mention":
-    # plain-English comments about the feature are harmless, and stripping them
-    # leaves dangling fragments of multi-line comments behind.
-    src = re.sub(r'\n[ \t]*//[ \t]*@runctx-mention-[^\n]*', '', src)
+    # 3. Any other Pro-only feature block (e.g. DeepSeek auto-retry).
+    src = re.sub(
+        r'\n?\s*// @runctx-pro-block:start[\s\S]*?// @runctx-pro-block:end\n?',
+        '\n',
+        src,
+    )
+
+    # 4. Belt-and-suspenders:
+    #    - drop a lone marker comment line (only `// @runctx-...`).
+    #    - drop a stray `supportsMention: true,`.
+    #    We deliberately do NOT strip every line that contains the word
+    #    "mention": plain-English comments about the feature are harmless, and
+    #    stripping them leaves dangling fragments of multi-line comments.
+    src = re.sub(r'\n[ \t]*//[ \t]*@runctx-(?:mention|pro)-[^\n]*', '', src)
     src = re.sub(r'\n\s*supportsMention:\s*true,', '', src)
 
     open(path, "w", encoding="utf-8").write(src)
