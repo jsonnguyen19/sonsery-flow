@@ -533,6 +533,12 @@ body:has(#tab-project.is-maximized) .tabs {
   line-height: 1;
 }
 
+/* Network/backend error: tint the icon red while keeping the friendly
+   empty-state layout. */
+.proj-state-empty--danger .proj-state-icon {
+  color: var(--danger);
+}
+
 .proj-state-hint {
   font-family: var(--font-mono);
   font-size: 10px;
