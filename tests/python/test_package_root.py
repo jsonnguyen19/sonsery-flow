@@ -77,10 +77,14 @@ def test_resolve_tool_path_joins_project_root(workspace):
 
 
 def test_resolve_tool_path_expands_home(workspace, monkeypatch):
-    # resolve_tool_path expands '~' and validates against the project root.
+    # resolve_tool_path expands '~'. Patch os.path.expanduser directly so the
+    # test is portable: on Windows expanduser reads USERPROFILE, not HOME.
     fake_home = workspace / "fake-home"
     fake_home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setattr(
+        "os.path.expanduser",
+        lambda p: str(p).replace("~", str(fake_home), 1),
+    )
     resolved = root_module.resolve_tool_path("~/foo")
     assert resolved == (fake_home / "foo").resolve()
 
@@ -115,8 +119,12 @@ def test_resolve_within_root_accepts_absolute_inside_root(workspace):
 
 
 def test_resolve_within_root_accepts_absolute_outside_root(workspace):
-    # Nothing is blocked by default -> /etc/passwd is accepted.
-    assert rpc_module._resolve_within_root("/etc/passwd") == Path("/etc/passwd").resolve()
+    # Nothing is blocked by default -> an absolute path outside the root is
+    # accepted. Use a path anchored on the workspace drive so it resolves the
+    # same way on POSIX and Windows.
+    outside = workspace.parent / "outside.txt"
+    outside.write_text("x", encoding="utf-8")
+    assert rpc_module._resolve_within_root(str(outside)) == outside.resolve()
 
 
 def test_resolve_within_root_allows_parent(workspace):
