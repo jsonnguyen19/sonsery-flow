@@ -143,11 +143,23 @@ def test_list_not_a_dir():
 
 
 def test_list_includes_vendor_dirs():
-    # Permissive by default: no directory is filtered out.
-    status, body = _rpc("list", {"path": "."})
-    assert status == 200
-    item = _first_data(body)
-    assert "node_modules/" in item["entries"]
+    # Permissive by default: no directory is filtered out. Ensure a vendor
+    # dir exists for the duration of the test (CI checkouts have no
+    # node_modules), then verify `list` still surfaces it.
+    from runctx import root as root_module
+
+    vendor = root_module.PACKAGE_ROOT / "node_modules"
+    created = not vendor.exists()
+    if created:
+        vendor.mkdir()
+    try:
+        status, body = _rpc("list", {"path": "."})
+        assert status == 200
+        item = _first_data(body)
+        assert "node_modules/" in item["entries"]
+    finally:
+        if created:
+            vendor.rmdir()
 
 
 # ============ SEARCH / GREP ============
