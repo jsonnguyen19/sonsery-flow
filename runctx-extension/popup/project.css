@@ -911,7 +911,8 @@ body:has(#tab-project.is-maximized) .tabs {
   display: block;
 }
 
-/* Stash list (tab Git > Stash): reuses .proj-branch-badge + .proj-branch-item spacing */
+/* Stash list (tab Git > Stash): matches the Branch list exactly — no row
+   padding so hover only highlights the content, not a padded box. */
 .proj-git-group.proj-stash-list {
   gap: var(--sp-2);
 }
@@ -919,10 +920,13 @@ body:has(#tab-project.is-maximized) .tabs {
 .proj-stash-item {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  padding: 4px 6px;
+  padding: 0;
   border-radius: var(--r-sm);
   transition: background 100ms ease;
+}
+
+.proj-stash-item.is-clickable {
+  cursor: pointer;
 }
 
 .proj-stash-item:hover {
@@ -931,8 +935,8 @@ body:has(#tab-project.is-maximized) .tabs {
 
 .proj-stash-item .proj-file-left {
   gap: 8px;
-  flex: 1;
-  min-width: 0;
+  flex: 0 1 auto;
+  padding: 0;
 }
 
 .proj-stash-subject {
