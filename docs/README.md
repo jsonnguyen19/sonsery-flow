@@ -18,7 +18,8 @@ what you need.
 |---|---|
 | [`architecture/tabs.md`](architecture/tabs.md) | Every side-panel tab: what it shows, which files implement it, Pro/Community availability |
 | [`architecture/automation-flow.md`](architecture/automation-flow.md) | The AI ↔ watchctx loop end to end: detection, dedup, clipboard, bridge, dispatch, result injection |
-| [`architecture/payload-response.md`](architecture/payload-response.md) | JSON response format returned by `watchctx` for each tool (`shell` / `read` / `replace` / `write`) |
+| [`architecture/payload-request.md`](architecture/payload-request.md) | JSON **request** payload format for each tool (`shell` / `read` / `replace` / `write`) — templates for testing |
+| [`architecture/payload-response.md`](architecture/payload-response.md) | JSON **response** format returned by `watchctx` for each tool (`shell` / `read` / `replace` / `write`) |
 
 ### `features/` — feature deep dives
 

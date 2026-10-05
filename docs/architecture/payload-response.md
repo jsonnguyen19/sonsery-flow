@@ -2,6 +2,9 @@
 
 Document describing the response format returned by `runctx_core` / `watchctx` for every tool.
 
+The matching request payload format is documented separately in
+[`payload-request.md`](payload-request.md).
+
 > **Note:** The tool-based format (`tool: shell|read|replace|write`) requires the payload to **have an `id` (integer)** — see `runctx/dispatcher.py::process_payload`. YAML payloads are also accepted (`runctx/watcher.py::_declares_runctx_tool` checks the first lines of the code fence).
 
 ---
