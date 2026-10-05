@@ -131,13 +131,12 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     const parts = [];
     // Constants come from utils/env-config.js (shared with popup).
     // Fallback keeps Node tests (no window.__RUNCTX_ENV__) working.
-    const env =
-      window.__RUNCTX_ENV__ || {
-        getShellDisplay: (v) => v,
-        getTechDisplay: (v) => v,
-        getPmDisplay: (v) => v,
-        resolveMaxResponse: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
-      };
+    const env = window.__RUNCTX_ENV__ || {
+      getShellDisplay: (v) => v,
+      getTechDisplay: (v) => v,
+      getPmDisplay: (v) => v,
+      resolveMaxResponse: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
+    };
     if (settings?.shell && settings.shell !== "auto") {
       const shellName = env.getShellDisplay(settings.shell);
       if (shellName) parts.push(`shell=${shellName}`);

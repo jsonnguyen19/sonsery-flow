@@ -99,7 +99,10 @@ function buildEnvironmentContext(settings, hostname) {
 
   // Add max response length limit if set (> 0). Phrased as a plain
   // instruction so the AI understands it as a constraint on its own reply.
-  const maxLen = window.__RUNCTX_ENV__.resolveMaxResponse(settings?.maxResponseLength, hostname || "");
+  const maxLen = window.__RUNCTX_ENV__.resolveMaxResponse(
+    settings?.maxResponseLength,
+    hostname || ""
+  );
   if (maxLen > 0) {
     parts.push(
       `every payload must include "maxResponse": ${maxLen} (estimated tokens); if a result has "truncated", send a new payload for the rest`
