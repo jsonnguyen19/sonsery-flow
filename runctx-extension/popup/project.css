@@ -570,9 +570,10 @@ body:has(#tab-project.is-maximized) .tabs {
 
 /* Branch list (tab Git > Branches): flat rows, no nested frame.
    Badge reuses the exact .proj-branch-badge style from the Status tab so
-   the two views look consistent. */
+   the two views look consistent. Spacing mirrors the Log list so branch
+   rows feel as airy as commit rows. */
 .proj-git-group.proj-branch-list {
-  gap: 4px;
+  gap: var(--sp-2);
 }
 
 .proj-branch-item {
@@ -587,8 +588,19 @@ body:has(#tab-project.is-maximized) .tabs {
   background: var(--bg-2);
 }
 
+/* Active row: pill-shaped highlight that matches the badge rounding, so the
+   green background hugs the badge instead of showing square corners.
+   The inner badge becomes transparent so only one rounded layer shows. */
 .proj-branch-item.is-current {
   background: var(--accent-soft);
+  border-radius: var(--r-full);
+  width: fit-content;
+  padding-right: 10px;
+}
+
+.proj-branch-item.is-current .proj-branch-badge {
+  background: transparent;
+  border-color: transparent;
 }
 
 .proj-branch-item .proj-file-left {
@@ -901,7 +913,7 @@ body:has(#tab-project.is-maximized) .tabs {
 
 /* Stash list (tab Git > Stash): reuses .proj-branch-badge + .proj-branch-item spacing */
 .proj-git-group.proj-stash-list {
-  gap: 4px;
+  gap: var(--sp-2);
 }
 
 .proj-stash-item {
