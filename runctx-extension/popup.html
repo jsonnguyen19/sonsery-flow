@@ -1537,6 +1537,34 @@
             </div>
           </div>
         </div>
+
+        <div class="section-divider">
+          <div class="section-header">Sync</div>
+          <div class="row">
+            <div class="label">
+              <strong>Export / Import Settings</strong>
+              <span>Save all settings to a JSON file and restore them on another machine</span>
+            </div>
+            <div class="speed-row-controls">
+              <button
+                id="settingsExportBtn"
+                class="action-btn"
+                type="button"
+                style="width: auto; padding: 5px 10px"
+              >
+                Export
+              </button>
+              <button
+                id="settingsImportBtn"
+                class="action-btn"
+                type="button"
+                style="width: auto; padding: 5px 10px"
+              >
+                Import
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="speedDetailsModal" class="speed-modal-overlay" hidden>
@@ -1584,11 +1612,11 @@
     <script src="popup/speed.js"></script>
     <script src="utils/env-config.js"></script>
     <script src="popup/settings.js"></script>
+    <script src="popup/settings-io.js"></script>
     <script src="popup/dom-utils.js"></script>
     <script src="popup/helpers.js"></script>
     <script src="popup/skill-store.js"></script>
     <script src="popup/skill-editor.js"></script>
-    <script src="popup/skills-io.js"></script>
     <script src="popup/skills.js"></script>
     <script src="popup/roles.js"></script>
     <script src="popup/project.js"></script>

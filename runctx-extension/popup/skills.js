@@ -5,7 +5,7 @@
 // - Built-in: 6 skills hard-coded in this file, not editable/deletable.
 // - My Skills: user custom skills (SkillStore, chrome.storage.local).
 //
-// Toolbar: [+ New skill] [Import JSON] [Export JSON].
+// Toolbar: [+ New skill].
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -283,31 +283,6 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     }
     mySection.appendChild(userList);
     container.appendChild(mySection);
-
-    // ---- IO toolbar ----
-    const ioBar = document.createElement("div");
-    ioBar.className = "skill-io-bar";
-
-    const importBtn = document.createElement("button");
-    importBtn.type = "button";
-    importBtn.className = "action-btn";
-    importBtn.textContent = "Import JSON";
-    importBtn.addEventListener("click", async () => {
-      await window.__RUNCTX_POPUP__.SkillsIO.importSkills();
-      renderSkills();
-    });
-
-    const exportBtn = document.createElement("button");
-    exportBtn.type = "button";
-    exportBtn.className = "action-btn";
-    exportBtn.textContent = "Export JSON";
-    exportBtn.addEventListener("click", () => {
-      window.__RUNCTX_POPUP__.SkillsIO.exportSkills();
-    });
-
-    ioBar.appendChild(importBtn);
-    ioBar.appendChild(exportBtn);
-    container.appendChild(ioBar);
   }
 
   window.__RUNCTX_POPUP__.renderSkills = renderSkills;

@@ -30,7 +30,7 @@ path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
 pro_css = ("skills", "project", "terminal", "chat")
-pro_js = ("skill-store", "skill-editor", "skills-io", "skills",
+pro_js = ("skill-store", "skill-editor", "settings-io", "skills",
           "project", "terminal", "chat", "dom-utils")
 
 for name in pro_css:
@@ -206,6 +206,34 @@ if m:
 # after Mobile Remote in the Settings tab.
 m = re.search(
     r'[ \t]*<div class="section-divider">\s*<div class="section-header">License</div>',
+    src,
+)
+if m:
+    start = m.start()
+    i = src.find(">", start) + 1
+    depth = 1
+    while i < len(src) and depth > 0:
+        nxt_open = src.find("<div", i)
+        nxt_close = src.find("</div>", i)
+        if nxt_close == -1:
+            break
+        if nxt_open != -1 and nxt_open < nxt_close:
+            depth += 1
+            i = nxt_open + 4
+        else:
+            depth -= 1
+            i = nxt_close + 6
+    end = i
+    if src[end:end+1] == "\n":
+        end += 1
+    src = src[:start] + src[end:]
+
+# Sync section (Pro-only) — bundles customSkills, which only exist in Pro.
+# Remove the whole section-divider block so Community has no dead Export/
+# Import buttons (popup/settings-io.js is deleted from Community by
+# 03-copy-extension.sh).
+m = re.search(
+    r'[ \t]*<div class="section-divider">\s*<div class="section-header">Sync</div>',
     src,
 )
 if m:

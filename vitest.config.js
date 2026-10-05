@@ -6,6 +6,7 @@ export default defineConfig({
     include: [
       "runctx-extension/mention/__tests__/**/*.test.js",
       "runctx-extension/services/__tests__/**/*.test.js",
+      "runctx-extension/popup/__tests__/**/*.test.js",
     ],
   },
 });

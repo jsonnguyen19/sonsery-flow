@@ -238,7 +238,9 @@ rm -f "$EXT/popup/project.js" "$EXT/popup/project.css" \
       "$EXT/popup/terminal.js" "$EXT/popup/terminal.css" \
       "$EXT/popup/dom-utils.js" \
       "$EXT/popup/skills.js" "$EXT/popup/skills.css" \
-      "$EXT/popup/skill-editor.js" "$EXT/popup/skill-store.js" "$EXT/popup/skills-io.js" \
+      "$EXT/popup/skill-editor.js" "$EXT/popup/skill-store.js" \
+      "$EXT/popup/settings-io.js" \
+      "$EXT/popup/__tests__/settings-io.test.js" \
       "$EXT/popup/roles.js" "$EXT/popup/roles.css" \
       "$EXT/services/diff-preview-modal.js" \
       "$EXT/services/role-manager.js" \

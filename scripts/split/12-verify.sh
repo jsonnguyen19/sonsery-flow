@@ -73,6 +73,10 @@ pro_identifiers=(
   # endpoints and their message handlers must not ship. NOTE: runctx/subruns.py
   # itself stays (watcher orphan cleanup).
   'RUNCTX_BRIDGE_SUBRUNS' '_handle_subruns_kill'
+  # Settings Sync (export/import) is Pro-only — it bundles customSkills and
+  # ships popup/settings-io.js. The Sync section in popup.html must be
+  # stripped, and neither button id may survive.
+  'settingsExportBtn' 'settingsImportBtn' 'settings-io.js' 'SettingsIO'
   # Chat scraper helpers — still present in the Pro repo (the mobile remote
   # reuses scrapeDeepSeekChat / sanitizeChatHtml), but must NOT ship in the
   # Community build (which does not ship the mobile remote).
@@ -101,7 +105,10 @@ pro_files=(
   "$DEST/scripts/build-firefox.sh"
   "$EXT_JS/popup/project.js" "$EXT_JS/popup/terminal.js"
   "$EXT_JS/popup/skills.js" "$EXT_JS/popup/skill-editor.js" "$EXT_JS/popup/skill-store.js"
-  "$EXT_JS/popup/skills-io.js" "$EXT_JS/popup/prompts.js.bak"
+  # settings-io bundles customSkills (Pro-only) + is deleted by 03-copy-extension.sh
+  "$EXT_JS/popup/settings-io.js"
+  "$EXT_JS/popup/__tests__/settings-io.test.js"
+  "$EXT_JS/popup/prompts.js.bak"
   "$EXT_JS/popup/roles.js" "$EXT_JS/popup/roles.css"
   # License subsystem is Pro-only (free edition has no activation).
   "$EXT_JS/popup/license.js" "$EXT_JS/popup/license.css"
