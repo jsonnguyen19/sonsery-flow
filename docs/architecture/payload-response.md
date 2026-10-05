@@ -126,6 +126,33 @@ Failure (matches 0 or >1 times, or the file doesn't exist):
 
 ---
 
+## maxResponse truncation
+
+When the payload has `maxResponse`, truncation triggers on the total JSON size of the result items (including metadata like `command` / `path` / `exit_code`), not on the `output` / `content` text alone. When the result exceeds the cap, the server cuts the text at line boundaries, shares the budget between items, and adds:
+
+- per item `truncated`: `{ shown_lines, total_lines, remaining_lines, remaining_tokens_est }`, plus `next_start` for `read` (line to pass as `start` in the next payload — drop the old `end`). `next_start` is omitted on a hard-cut (`shown_lines: 0`, e.g. a single huge line); in that case follow up with a narrower shell command (`sed -n 'N,100000p' file`).
+- top-level `max_response`: `{ limit_tokens, estimated_tokens_before, truncated_items, hint }`.
+
+The AI must send a new payload for the missing part. Without `maxResponse` nothing changes.
+
+```json
+{
+    "success": true,
+    "data": [
+        {
+            "path": "big.js",
+            "success": true,
+            "content": "1: ...",
+            "truncated": { "shown_lines": 120, "total_lines": 900, "remaining_lines": 780, "remaining_tokens_est": 5200, "next_start": 121 }
+        }
+    ],
+    "error": null,
+    "max_response": { "limit_tokens": 800, "estimated_tokens_before": 6000, "truncated_items": 1, "hint": "..." }
+}
+```
+
+---
+
 ## Critical errors
 
 If there's a critical error (timeout, connection, ...):

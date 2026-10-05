@@ -54,6 +54,58 @@ for _line in (
     "multi-agent switch",
 ):
     src = src.replace(_line, "")
+# Drop the whole "## Pro & Community" block (intro + comparison table +
+# "### License (Pro)"). It runs from the "## Pro & Community" heading to
+# the closing "---" that precedes "## Firefox (Pro)".
+src, n_pc = re.subn(
+    r"\n## Pro & Community\n.*?\n---\n",
+    "\n",
+    src,
+    count=1,
+    flags=re.DOTALL,
+)
+if n_pc == 0:
+    sys.stderr.write("README.md: '## Pro & Community' section not found\n")
+    sys.exit(1)
+
+# Drop the "## Firefox (Pro)" section (ends right before the next "---").
+src, n_ff = re.subn(
+    r"\n## Firefox \(Pro\)\n.*?\n---\n",
+    "\n",
+    src,
+    count=1,
+    flags=re.DOTALL,
+)
+if n_ff == 0:
+    sys.stderr.write("README.md: '## Firefox (Pro)' section not found\n")
+    sys.exit(1)
+
+# Scattered Pro references that survive the section removal.
+src = src.replace(
+    "| `./run-mobile` | Mobile remote server (Pro only; `0.0.0.0:8899`) |\n",
+    "",
+)
+src = src.replace(
+    "| `pnpm ext:firefox` | Build the Firefox folder |\n",
+    "",
+)
+src = src.replace(
+    "- Chrome 100+ / Edge 100+ (Manifest V3), or Firefox (Pro build)",
+    "- Chrome 100+ / Edge 100+ (Manifest V3)",
+)
+src = src.replace(
+    "- `runctx-extension/` — Chrome/Edge extension (Pro build)",
+    "- `runctx-extension/` — Chrome/Edge extension",
+)
+src = src.replace(
+    "- `runctx-extension-firefox/` — Firefox build output (`pnpm ext:firefox`)\n",
+    "",
+)
+src = src.replace(
+    "- `mobile/` — mobile remote server (Pro)\n",
+    "",
+)
+
 # Strip any dangling whitespace created by the removals above.
 src = re.sub(r"[ \t]+\n", "\n", src)
 src = re.sub(r"\n{3,}", "\n\n", src)
