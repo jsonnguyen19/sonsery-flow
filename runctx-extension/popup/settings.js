@@ -148,7 +148,7 @@ function buildEnvironmentContext(settings) {
   const maxLen = settings?.maxResponseLength || 0;
   if (maxLen > 0) {
     parts.push(
-      `every payload must include "maxResponse": ${maxLen} (estimated tokens); if a result has "truncated", send a new payload for the rest`,
+      `every payload must include "maxResponse": ${maxLen} (estimated tokens); if a result has "truncated", send a new payload for the rest`
     );
   }
 

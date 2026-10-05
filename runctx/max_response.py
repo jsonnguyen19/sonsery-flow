@@ -101,9 +101,7 @@ def _text_field(item: Item) -> str | None:
     return None
 
 
-def _trim_item(
-    item: Item, share: int, spec: Item | None
-) -> tuple[Item, Item | None]:
+def _trim_item(item: Item, share: int, spec: Item | None) -> tuple[Item, Item | None]:
     """Trim one result item to roughly `share` chars. Returns (item, meta|None)."""
     field = _text_field(item)
     if field is None or _json_len(item) <= share:

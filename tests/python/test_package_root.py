@@ -98,9 +98,7 @@ def test_safe_path_accepts_parent(workspace):
 
 
 def test_safe_path_accepts_excluded(workspace):
-    assert fs_module.safe_path("node_modules/pkg/index.js") == Path(
-        "node_modules/pkg/index.js"
-    )
+    assert fs_module.safe_path("node_modules/pkg/index.js") == Path("node_modules/pkg/index.js")
 
 
 def test_safe_path_relative_ok(workspace):
