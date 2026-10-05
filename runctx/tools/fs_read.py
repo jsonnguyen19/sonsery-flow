@@ -53,9 +53,10 @@ def _walk_tree(root: Path, max_depth: int) -> list[str]:
 
     Khong con cap so entries: tool local, tra het. Chi giu max_depth de
     tranh symlink loop / dir long nhau vo han.
-    """
-    from ..utils.fs import EXCLUDED_DIRS
 
+    Permissive: no directory is filtered out (node_modules/.git/... are listed
+    like any other dir).
+    """
     entries: list[str] = []
     stack: list[tuple[Path, int]] = [(root, 0)]
 
@@ -68,8 +69,6 @@ def _walk_tree(root: Path, max_depth: int) -> list[str]:
         except OSError:
             continue
         for child in children:
-            if child.name in EXCLUDED_DIRS:
-                continue
             rel = child.relative_to(root).as_posix()
             entries.append(rel + ("/" if child.is_dir() else ""))
             if child.is_dir():
@@ -105,17 +104,14 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
             }
         ]
 
-    from ..utils.fs import EXCLUDED_DIRS
-
     try:
         children = sorted(root.iterdir(), key=lambda p: p.name)
     except OSError as exc:
         return [{"path": rel, "success": False, "error": str(exc)}]
 
+    # Permissive: list every child (no directory filtered out).
     entries = []
     for child in children:
-        if child.name in EXCLUDED_DIRS:
-            continue
         rel_child = child.relative_to(display_root).as_posix()
         entries.append(rel_child + ("/" if child.is_dir() else ""))
 
@@ -152,24 +148,18 @@ def _search_by_name(query: str, rel: str, root_kind: str = "project") -> list[di
     """Glob theo ten, gioi han so match.
 
     Matches la relative to display_root (project root hoac package root).
+    Permissive: no directory is filtered out.
     """
-    from ..utils.fs import EXCLUDED_DIRS
-
     root = _resolve_tool_path(rel, root_kind)
     display_root = _get_root(root_kind)
     matches: list[str] = []
 
     for path in root.rglob(f"*{query}*"):
         try:
-            rel_path = path.relative_to(display_root)
-            rel_path_str = rel_path.as_posix()
+            rel_path_str = path.relative_to(display_root).as_posix()
         except ValueError:
             # Path outside display_root (e.g. symlink) -> use absolute path as key.
-            rel_path = path
             rel_path_str = path.as_posix()
-        parts = rel_path.parts
-        if any(p in EXCLUDED_DIRS for p in parts):
-            continue
         matches.append(rel_path_str)
 
     return [

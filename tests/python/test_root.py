@@ -91,12 +91,12 @@ def test_get_root_project_uses_active_inside_base(workspace, isolated_state):
     assert root_module.get_root(root_module.ROOT_PROJECT) == active
 
 
-def test_get_root_project_ignores_active_outside_base(workspace, isolated_state, tmp_path):
+def test_get_root_project_honors_active_outside_base(workspace, isolated_state, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     isolated_state["active"].write_text(str(outside), encoding="utf-8")
-    # active lies outside base → fallback to base
-    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
+    # Permissive: an active root outside the base is still honored.
+    assert root_module.get_root(root_module.ROOT_PROJECT) == outside
 
 
 def test_get_root_project_ignores_missing_active(workspace, isolated_state):
@@ -143,8 +143,8 @@ def test_handle_roots_lists_sub_repos(workspace):
     # plain dir
     assert paths["plain-dir"]["is_git"] is False
     assert paths["plain-dir"]["kind"] == "dir"
-    # excluded dir must be skipped
-    assert "node_modules" not in paths
+    # Permissive by default: excluded dirs are listed like any other dir.
+    assert "node_modules" in paths
 
 
 def test_handle_roots_current_reflects_active(workspace, isolated_state):
@@ -241,22 +241,32 @@ def test_handle_git_root_dot_resets(workspace, isolated_state):
     assert not isolated_state["active"].exists()
 
 
-def test_handle_git_root_rejects_parent(workspace):
+def test_handle_git_root_allows_parent(workspace, isolated_state, tmp_path):
+    # '..' is no longer blocked; the resolved dir becomes the active root.
+    parent = workspace.parent
     result = tools.handle_git_root({"path": ".."})
-    assert result[0]["success"] is False
-    assert "parent traversal" in result[0]["error"]
+    assert result[0]["success"] is True, result[0]
+    assert isolated_state["active"].read_text(encoding="utf-8") == str(parent.resolve())
 
 
-def test_handle_git_root_rejects_absolute(workspace):
-    result = tools.handle_git_root({"path": "/tmp"})
-    assert result[0]["success"] is False
-    assert "absolute" in result[0]["error"]
+def test_handle_git_root_accepts_absolute_inside_base(workspace, isolated_state):
+    target = workspace / "repo-a"
+    result = tools.handle_git_root({"path": str(target)})
+    assert result[0]["success"] is True, result[0]
 
 
-def test_handle_git_root_rejects_excluded(workspace):
+def test_handle_git_root_accepts_absolute_outside_base(workspace, isolated_state, tmp_path):
+    # Permissive: an absolute dir outside the base is accepted when it exists.
+    outside = tmp_path / "outside-dir"
+    outside.mkdir()
+    result = tools.handle_git_root({"path": str(outside)})
+    assert result[0]["success"] is True, result[0]
+
+
+def test_handle_git_root_allows_excluded(workspace, isolated_state):
+    # Permissive: excluded dirs (node_modules) are no longer blocked.
     result = tools.handle_git_root({"path": "node_modules"})
-    assert result[0]["success"] is False
-    assert "excluded" in result[0]["error"]
+    assert result[0]["success"] is True, result[0]
 
 
 def test_handle_git_root_rejects_file(workspace):
@@ -272,14 +282,14 @@ def test_handle_git_root_rejects_nonexistent(workspace):
     assert "not a directory" in result[0]["error"]
 
 
-def test_handle_git_root_rejects_symlink_escape(workspace, tmp_path):
+def test_handle_git_root_allows_symlink(workspace, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     link = workspace / "evil"
     link.symlink_to(outside)
+    # Permissive: symlinks resolve to their target and are accepted.
     result = tools.handle_git_root({"path": "evil"})
-    assert result[0]["success"] is False
-    assert "escapes" in result[0]["error"]
+    assert result[0]["success"] is True, result[0]
 
 
 # ============ rpc._resolve_within_root ============
@@ -299,20 +309,18 @@ def test_resolve_within_root_custom_base(workspace, tmp_path):
     assert resolved == (other / "sub").resolve()
 
 
-def test_resolve_within_root_rejects_escape_via_base(workspace, tmp_path):
+def test_resolve_within_root_allows_escape_via_base(workspace, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
-    # '..' is still rejected before resolve
-    with pytest.raises(rpc_module.RpcError) as exc:
-        rpc_module._resolve_within_root("../x", base_root=other)
-    assert "parent traversal" in exc.value.message
+    # Permissive: '..' resolves normally against the base.
+    resolved = rpc_module._resolve_within_root("../x", base_root=other)
+    assert resolved == (other.parent / "x").resolve()
 
 
-def test_resolve_within_root_symlink_escape_rejected(workspace, tmp_path):
+def test_resolve_within_root_symlink_resolves(workspace, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     link = workspace / "evil"
     link.symlink_to(outside)
-    with pytest.raises(rpc_module.RpcError) as exc:
-        rpc_module._resolve_within_root("evil")
-    assert "escapes" in exc.value.message
+    # Permissive: symlink resolves to its target.
+    assert rpc_module._resolve_within_root("evil") == outside.resolve()

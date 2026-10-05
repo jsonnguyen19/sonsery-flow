@@ -69,9 +69,10 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
     - each child dir: is_git (has .git), branch if any.
 
     params: {depth?: int} — only depth=1 (default) is supported.
-    """
-    from ..utils.fs import EXCLUDED_DIRS
 
+    Permissive: no directory is filtered out (node_modules/.git/... are listed
+    like any other dir).
+    """
     base = _get_root(ROOT_BASE)
     if not base.exists() or not base.is_dir():
         return [{"success": False, "error": f"base root not a directory: {base}"}]
@@ -96,8 +97,6 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
         return [{"success": False, "error": str(exc)}]
 
     for child in children:
-        if child.name in EXCLUDED_DIRS:
-            continue
         if not child.is_dir():
             continue
         # Skip symlinks pointing outside base
@@ -137,11 +136,14 @@ def handle_roots(params: dict[str, Any]) -> list[dict[str, Any]]:
 def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
     """Set the active root (sub-repo/workspace) for the session.
 
-    params: {path: str} — relative to base root. "." resets to base root.
-    Validates: path must stay inside base root (no escape, no ..).
+    params: {path: str} — relative to base root, '~' expanded, or absolute.
+    "." resets to base root. By default NOTHING is blocked; to tighten later,
+    add substrings to constants.PATH_BLOCKLIST.
     Writes to the active-root file for get_root(ROOT_PROJECT).
     """
-    from ..utils.fs import EXCLUDED_DIRS, is_absolute_path
+    import os as _os
+
+    from ..constants import PATH_BLOCKLIST
 
     rel = str(params.get("path", "."))
     base = _get_root(ROOT_BASE)
@@ -154,29 +156,30 @@ def handle_git_root(params: dict[str, Any]) -> list[dict[str, Any]]:
             return [{"path": rel, "success": False, "error": str(exc)}]
         return [{"path": ".", "success": True, "root": str(base)}]
 
-    raw = Path(rel)
-    if is_absolute_path(rel):
-        return [{"path": rel, "success": False, "error": "absolute paths are not allowed"}]
-    if ".." in raw.parts:
-        return [{"path": rel, "success": False, "error": "parent traversal is not allowed"}]
-    if any(part in EXCLUDED_DIRS for part in raw.parts):
-        excluded = next(part for part in raw.parts if part in EXCLUDED_DIRS)
-        return [
-            {
-                "path": rel,
-                "success": False,
-                "error": f"path contains excluded directory '{excluded}'",
-            }
-        ]
+    expanded = _os.path.expanduser(rel)
+    raw = Path(expanded)
 
-    target = base / raw
+    # Flexible: relative resolved against base root; '~'/absolute used as-is.
+    target = raw if raw.is_absolute() else base / raw
     try:
         resolved = target.resolve()
     except OSError as exc:
         return [{"path": rel, "success": False, "error": f"cannot resolve path: {exc}"}]
 
-    if not resolved.is_relative_to(base.resolve()):
-        return [{"path": rel, "success": False, "error": "path escapes base root"}]
+    # Opt-in blocklist (empty by default -> no blocking). Matching is a plain
+    # substring test against the resolved path — see root._path_blocklisted.
+    from ..root import _path_blocklisted
+
+    for pattern in PATH_BLOCKLIST:
+        if pattern and _path_blocklisted(str(resolved), pattern):
+            return [
+                {
+                    "path": rel,
+                    "success": False,
+                    "error": f"path is blocked by PATH_BLOCKLIST ({pattern}): {rel}",
+                }
+            ]
+
     if not resolved.is_dir():
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
 

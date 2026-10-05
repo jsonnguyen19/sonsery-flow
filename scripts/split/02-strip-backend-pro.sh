@@ -258,6 +258,35 @@ src = src.replace(
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# root.py (third pass) — neutralize the resolve_tool_path docstring's list of
+# Pro-only handler names (handle_stat / handle_read_file / handle_list /
+# handle_search). Those handlers live in runctx/tools/ (Pro package, dropped),
+# so naming them in a shipped docstring leaks the Pro surface. Done line-based
+# so it is robust to wrapping/indent changes.
+python3 - "$DEST/runctx/root.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Replace the two-line "Callers (handle_stat, handle_read_file, handle_list,
+# handle_search) ..." sentence with a generic wording (VI + EN).
+src = re.sub(
+    r'Callers \(handle_stat,\n\s*handle_read_file, handle_list, handle_search\) already catch',
+    'Callers already catch',
+    src,
+)
+src = re.sub(
+    r'Caller \(handle_stat, handle_read_file,\n\s*handle_list, handle_search\) da catch',
+    'Caller da catch',
+    src,
+)
+# Catch-all: drop any remaining Pro handler name in this file.
+for pro_name in ("handle_stat", "handle_read_file", "handle_list", "handle_search"):
+    src = re.sub(r'\b' + re.escape(pro_name) + r'\b', 'the file tools', src)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # root.py (second pass) — indentation-tolerant neutralize of leftover Pro names
 # in docstrings/comments. The exact-string replaces above miss when the indent
 # differs from what the file really has.
@@ -354,6 +383,116 @@ src = src.replace(
 src = src.replace(
     "from .root import ROOT_BASE, ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind\n",
     "from .root import ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind\n",
+)
+
+# Safety net: drop ANY remaining line that mentions `git_root` (docstrings,
+# comments). The git_root tool is Pro-only; no Community file may name it.
+# Reflow the wrapping docstring so removing a mid-sentence line does not
+# leave a dangling fragment.
+src = re.sub(
+    r"get_root\(ROOT_PROJECT\), i\.e\. active root\)\. For the git_root tool, the\n"
+    r"\s*# \(base_root is passed by the caller per root_kind: package -> PACKAGE_ROOT\)\n",
+    "get_root(ROOT_PROJECT), i.e. active root).\n",
+    src,
+)
+src = re.sub(r'\n[^\n]*git_root[^\n]*', '', src)
+src = re.sub(r'[^\n]*git_root[^\n]*\n', '', src)
+
+# Neutralize the dangling "caller passes base_root=get_root(ROOT_BASE)" line
+# in the _resolve_within_root docstring. ROOT_BASE / git_root are Pro-only
+# concepts (the Root Bar / git_root tool); the Community build must not name
+# them. Replace the whole sentence with a neutral one.
+src = re.sub(
+    r'caller passes base_root=get_root\(ROOT_BASE\)\.',
+    'the active project root).',
+    src,
+)
+src = re.sub(r'[^\n]*ROOT_BASE[^\n]*\n', '', src)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# root.py + constants.py — drop the ROOT_BASE root kind. 'base' (the watchctx
+# PWD, ignoring active-root) is a Pro-only concept: it only exists to back the
+# Root Bar / git_root tool (both stripped). Community needs just ROOT_PROJECT
+# + ROOT_PACKAGE. The base resolution is inlined into _resolve_project so the
+# shared PWD fallback keeps working.
+python3 - "$DEST/runctx/root.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Drop the `ROOT_BASE,` import from the constants import block. Indent-
+#    tolerant (any leading whitespace) so an import-block reformat does not
+#    slip past.
+src = re.sub(r'^[ \t]*ROOT_BASE,[ \t]*\n', '', src, flags=re.MULTILINE)
+
+# 2. Inline _resolve_base() into _resolve_project(): replace the call with the
+#    PWD read + fallback, so the resolver no longer depends on a stripped fn.
+src = src.replace(
+    '    base = _resolve_base()\n',
+    '    base = _read_root_file(PWD_FILE) or PACKAGE_ROOT\n',
+)
+
+# 3. Drop the whole _resolve_base() function definition. Match the def line and
+#    consume lines until the next top-level block boundary (a top-level `def `,
+#    `class `, decorator, module-level comment banner, or EOF). Robust whether
+#    the function sits mid-file or at the end.
+src = re.sub(
+    r'\ndef _resolve_base\(\) -> Path:\n'
+    r'(?:.*?\n)*?'
+    r'(?=\ndef |\nclass |\n@|\n# =+|\Z)',
+    '\n',
+    src,
+    count=1,
+)
+
+# 4. Drop the ROOT_BASE entry from the _ROOT_RESOLVERS dict (indent-tolerant).
+src = re.sub(r'^[ \t]*ROOT_BASE: _resolve_base,[ \t]*\n', '', src, flags=re.MULTILINE)
+
+# 5. Drop every line that mentions ROOT_BASE / _resolve_base (docstrings,
+#    comments, stale references). NEVER blind-replace the token: a future Pro
+#    comment describing ROOT_BASE semantics would become a WRONG statement if
+#    silently renamed to ROOT_PROJECT. Deleting the line is the safe move; the
+#    12-verify.sh pass fails the build if any mention survives.
+src = re.sub(r'^[^\n]*\bROOT_BASE\b[^\n]*\n', '', src, flags=re.MULTILINE)
+src = re.sub(r'^[^\n]*\b_resolve_base\b[^\n]*\n', '', src, flags=re.MULTILINE)
+
+# 6. Fix docstrings/comments that still describe the (removed) boundary check:
+#    the Community resolver no longer validates that an active root lives
+#    inside the base root, so the wording must match the permissive behavior.
+src = src.replace(
+    '- Logic to read + validate the active root (must live inside the base root).',
+    '- Logic to read the active root (permissive: no boundary check).',
+)
+src = src.replace(
+    '    The caller must validate that target is inside the base root BEFORE calling.\n'
+    '    This function does not validate — it only writes/deletes.',
+    '    This function does not validate — it only writes/deletes.',
+)
+
+# 7. Drop the 'base' root-kind bullet from the ROOT FACTORY comment block
+#    (the 'base' kind no longer exists in Community).
+src = re.sub(r'\n# - base:.*(?=\n)', '', src)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# constants.py — drop the ROOT_BASE constant (Pro-only root kind).
+python3 - "$DEST/runctx/constants.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Drop the `ROOT_BASE = "base"` assignment line (+ its doc comment if present).
+src = re.sub(r'\n# - base:.*\n', '\n', src)
+src = re.sub(r'\nROOT_BASE = "base"\n', '\n', src)
+
+# Neutralize the boundary wording on the active-root comment (no longer
+# enforced in Community — the resolver is permissive).
+src = src.replace(
+    '# Active root chosen by the user (must be inside base root).',
+    '# Active root chosen by the user.',
 )
 
 open(path, "w", encoding="utf-8").write(src)

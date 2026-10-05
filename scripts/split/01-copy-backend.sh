@@ -132,9 +132,12 @@ src = open(path, encoding="utf-8").read()
 # 1. Swap the generic validation tool from `git` (Pro) to a Community tool.
 src = src.replace('"tool": "git"', '"tool": "get_history"')
 
-# 2. Drop the path-validation rows (stat + path) from the param table.
+# 2. Drop the path-validation rows (stat + path) from the param table,
+#    together with any comment line immediately above them (the Pro source
+#    adds a '# Permissive by default: ...' note; leaving it behind would be a
+#    dangling comment with no rows to explain).
 src = re.sub(
-    r'\n\s*\("path_absolute".*?\n\s*\("path_traversal".*?\n\s*\("path_excluded".*?\n',
+    r'\n(?:\s*#[^\n]*\n)*\s*\("path_absolute".*?\n\s*\("path_traversal".*?\n\s*\("path_excluded".*?\n',
     '\n',
     src,
     flags=re.DOTALL,
@@ -154,17 +157,25 @@ src = re.sub(
     flags=re.DOTALL,
 )
 
-# 4. Drop the whole test_symlink_escape_rejected function.
-def drop_test(text, name):
-    pat = re.compile(r'\ndef ' + re.escape(name) + r'\(')
-    m = pat.search(text)
-    if not m:
-        return text
-    nxt = re.search(r'\n(?=(?:@|def |class |# =+\n))', text[m.end():])
-    end = m.end() + nxt.start() if nxt else len(text)
-    return text[:m.start()].rstrip() + '\n\n' + text[end:].lstrip('\n')
+# 4. Drop every test function that exercises the Pro-only `stat` RPC tool
+# (Community exposes NO path-taking tool). Match by CONTENT instead of a
+# hard-coded name so renames on the Pro side do not silently leak the test
+# into the Community build (which then fails with 403 "tool not allowed").
+def iter_top_level_tests(text):
+    pat = re.compile(r'^def (test_[A-Za-z0-9_]+)\(', re.MULTILINE)
+    matches = list(pat.finditer(text))
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        yield m.start(), end
 
-src = drop_test(src, "test_symlink_escape_rejected")
+spans = []
+for start, end in iter_top_level_tests(src):
+    block = src[start:end]
+    if '"tool": "stat"' in block or "'tool': 'stat'" in block:
+        spans.append((start, end))
+for start, end in sorted(spans, reverse=True):
+    head = src[:start].rstrip() + '\n\n'
+    src = head + src[end:].lstrip('\n')
 
 # 5. Fix the whitelist assertion: Community RPC exposes NO write tool.
 #
@@ -218,52 +229,44 @@ import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 
-# Drop the two section banners.
+# Drop the Pro-only section banners.
 src = re.sub(r'\n# =+ handle_roots =+\n', '\n', src)
 src = re.sub(r'\n# =+ handle_git_root =+\n', '\n', src)
+src = re.sub(r'\n# =+ _is_git_repo[^\n]*=+\n', '\n', src)
 
-# Drop every test function whose body calls the stripped handlers.
-# Match `def test_<name>(` at column 0, walk to the next top-level
-# `def `/`@`/`class `/`# ===` so nested defs + decorators are handled.
-def drop_test(text, name):
-    pat = re.compile(r'\ndef ' + re.escape(name) + r'\(')
-    m = pat.search(text)
-    if not m:
-        return text
-    start = m.start()
-    # Find the next top-level def/class/decorator/banner after the body.
-    nxt = re.search(r'\n(?=(?:@|def |class |# =+\n))', text[m.end():])
-    if nxt:
-        end = m.end() + nxt.start()
-    else:
-        end = len(text)
-    # Always keep a blank line between the previous block and the next one.
-    head = text[:start].rstrip() + '\n\n'
-    return head + text[end:].lstrip('\n')
+# Rebuild the file by KEEPING only the top-level `def test_*` blocks that do
+# NOT touch the Pro-only `runctx.tools` handlers. Rebuilding from a kept-list
+# (instead of splicing spans) is immune to off-by-one drift from adjacent
+# blocks. Everything between tests (helpers, fixtures, banners) is preserved
+# from the original text outside the test ranges.
+PRO_TOOL_REFS = (
+    "tools.handle_roots",
+    "tools.handle_git_root",
+    "tools._is_git_repo",
+)
 
-for name in (
-    "test_handle_roots_lists_sub_repos",
-    "test_handle_roots_current_reflects_active",
-    "test_handle_roots_base_is_git",
-    "test_handle_roots_base_missing",
-    "test_handle_roots_skips_symlink_escape",
-    "test_handle_git_root_valid_sub",
-    "test_handle_git_root_dot_resets",
-    "test_handle_git_root_rejects_parent",
-    "test_handle_git_root_rejects_absolute",
-    "test_handle_git_root_rejects_excluded",
-    "test_handle_git_root_rejects_file",
-    "test_handle_git_root_rejects_nonexistent",
-    "test_handle_git_root_rejects_symlink_escape",
-    # helper-level tests for _is_git_repo (dropped from readonly.py)
-    "test_is_git_repo_gitdir_file_valid",
-    "test_is_git_repo_gitdir_file_missing_target",
-    "test_is_git_repo_gitdir_file_empty",
-    "test_is_git_repo_gitdir_file_wrong_prefix",
-):
-    src = drop_test(src, name)
+# Header = everything before the first top-level `def test_` (imports, the
+# _git_init helper, the workspace fixture, etc.).
+first_test = re.search(r'^def test_', src, re.MULTILINE)
+if first_test is None:
+    open(path, "w", encoding="utf-8").write(src)
+    sys.exit(0)
+header = src[: first_test.start()]
+body = src[first_test.start():]
 
-open(path, "w", encoding="utf-8").write(src)
+# Split the body into top-level test blocks. A block starts at a line that
+# begins with `def test_` (column 0) and runs until the next such line.
+starts = [m.start() for m in re.finditer(r'^def test_', body, re.MULTILINE)]
+starts.append(len(body))
+kept = []
+for i in range(len(starts) - 1):
+    block = body[starts[i]: starts[i + 1]]
+    if any(ref in block for ref in PRO_TOOL_REFS):
+        continue
+    kept.append(block.rstrip() + '\n')
+
+out = header.rstrip() + '\n\n\n' + '\n'.join(kept).rstrip() + '\n'
+open(path, "w", encoding="utf-8").write(out)
 PY
 
 # tests/python/test_root.py (second pass) — once the Pro-only tests above are
@@ -274,12 +277,96 @@ import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
 src = re.sub(r'^from runctx import tools\n', '', src, flags=re.MULTILINE)
-src = src.replace('Test Root Bar feature: root resolution, roots scan, git_root setter.', 'Test root resolution (get_root, normalize_root_kind, set_active_root).')
-src = re.sub(r'\n# =+ _is_git_repo[^\n]*=+\n', '\n', src)
+# Rewrite the module docstring: drop Pro feature names (Root Bar / git_root).
+# Substring-based so a prefix/wording change does not slip past.
+src = re.sub(
+    r'^"""(?:Tests for the|Test the) Root Bar feature: root resolution, roots scan, git_root setter\.',
+    '"""Tests for root resolution (get_root, normalize_root_kind, set_active_root).',
+    src,
+    flags=re.MULTILINE,
+)
+# Catch-all: neutralize any stray Pro feature name left in this file.
+src = src.replace("Root Bar feature", "root resolution")
+src = src.replace("git_root setter", "active-root setter")
+src = src.replace("roots scan", "root scan")
 src = re.sub(r'^- tools\.handle_[a-z_]+:[^\n]*\n', '', src, flags=re.MULTILINE)
 if re.search(r'\btools\.', src):
     sys.stderr.write("test_root.py: still references tools.* after strip\n")
     sys.exit(1)
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+# tests/python/test_root.py + test_root_factory.py — drop the ROOT_BASE tests.
+# ROOT_BASE (the Pro-only 'base' root kind backing the Root Bar / git_root) is
+# stripped from the Community backend, so any test touching it (or get_root
+# ('base'), or the ROOT_KINDS == {project, package, base} assertion) would
+# fail on import/attr-access. Remove those tests from the Community copies.
+python3 - "$DEST/tests/python/test_root.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Drop every top-level test whose body mentions ROOT_BASE.
+def drop_tests_by_content(text, needles):
+    pat = re.compile(r'^def (test_[A-Za-z0-9_]+)\(', re.MULTILINE)
+    matches = list(pat.finditer(text))
+    spans = []
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        if any(n in text[m.start():end] for n in needles):
+            spans.append((m.start(), end))
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start].rstrip() + '\n\n' + text[end:].lstrip('\n')
+    return text
+
+src = drop_tests_by_content(src, ("ROOT_BASE", 'get_root("base")', "get_root('base')"))
+open(path, "w", encoding="utf-8").write(src)
+PY
+
+python3 - "$DEST/tests/python/test_root_factory.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# 1. Drop tests that assert on the 'base' kind.
+def drop_test(text, name):
+    pat = re.compile(r'\ndef ' + re.escape(name) + r'\(')
+    m = pat.search(text)
+    if not m:
+        return text
+    nxt = re.search(r'\n(?=(?:@|def |class |# =+\n))', text[m.end():])
+    end = m.end() + nxt.start() if nxt else len(text)
+    return text[: m.start()].rstrip() + '\n\n' + text[end:].lstrip('\n')
+
+src = drop_test(src, "test_get_root_dispatch_by_kind")
+
+# 2. Fix the ROOT_KINDS assertion: only project + package remain.
+src = src.replace(
+    'assert set(root_module.ROOT_KINDS) == {"project", "package", "base"}',
+    'assert set(root_module.ROOT_KINDS) == {"project", "package"}',
+)
+
+# 3. Drop tests whose body still mentions 'base' (e.g. the client-cannot-
+#    select-base boundary test).
+def drop_tests_by_content(text, needles):
+    pat = re.compile(r'^def (test_[A-Za-z0-9_]+)\(', re.MULTILINE)
+    matches = list(pat.finditer(text))
+    spans = []
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        if any(n in text[m.start():end] for n in needles):
+            spans.append((m.start(), end))
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start].rstrip() + '\n\n' + text[end:].lstrip('\n')
+    return text
+
+src = drop_tests_by_content(src, ("ROOT_BASE", 'get_root("base")', "ROOT_BASE"))
+
+# 4. Guard: no ROOT_BASE may remain in the Community test copy.
+if "ROOT_BASE" in src:
+    sys.stderr.write("test_root_factory.py: ROOT_BASE still present after strip\n")
+    sys.exit(1)
+
 open(path, "w", encoding="utf-8").write(src)
 PY
 

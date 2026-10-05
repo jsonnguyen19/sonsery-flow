@@ -156,6 +156,15 @@ KILL_FINAL_WAIT = 1.0
 # Max wait for cleanup_all (used in the watcher finally block).
 CLEANUP_TIMEOUT = 10.0
 
+# ============ PATH BLOCKLIST (opt-in, empty by default) ============
+# Substrings matched against the RESOLVED path. If any entry is contained in
+# the resolved path string, the path is rejected.
+#
+# EMPTY by default -> NOTHING is blocked (every path is allowed).
+# To tighten later: add entries here (e.g. [".ssh", ".aws", "/etc"]).
+PATH_BLOCKLIST: list[str] = []
+
+
 # ============ ROOT KINDS ============
 
 # 3 root kinds, each with a resolver (see runctx/root.py).

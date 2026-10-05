@@ -142,12 +142,12 @@ def test_list_not_a_dir():
     assert "not a directory" in body["data"][0]["error"]
 
 
-def test_list_excludes_vendor_dirs():
+def test_list_includes_vendor_dirs():
+    # Permissive by default: no directory is filtered out.
     status, body = _rpc("list", {"path": "."})
     assert status == 200
     item = _first_data(body)
-    assert "node_modules/" not in item["entries"]
-    assert ".venv/" not in item["entries"]
+    assert "node_modules/" in item["entries"]
 
 
 # ============ SEARCH / GREP ============
@@ -222,9 +222,11 @@ def test_search_no_match_ok():
         ("git", {"path": "/etc"}),
     ],
 )
-def test_path_traversal_rejected_at_rpc(tool, params):
+def test_path_accepted_at_rpc(tool, params):
+    # Permissive by default: absolute / traversal paths are accepted at RPC
+    # (path validation no longer rejects them).
     status, _body = _rpc(tool, params)
-    assert status == 400
+    assert status == 200
 
 
 # ============ ID / SHAPE ============

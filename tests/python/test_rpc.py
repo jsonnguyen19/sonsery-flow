@@ -79,9 +79,10 @@ def _rpc(req):
         ("write_missing_files", {"id": 1, "tool": "write", "params": {}}, 400),
         ("write_bad_files", {"id": 1, "tool": "write", "params": {"files": "x"}}, 400),
         ("unknown_tool", {"id": 1, "tool": "nope"}, 403),
-        ("path_absolute", {"id": 1, "tool": "stat", "params": {"path": "/etc/passwd"}}, 400),
-        ("path_traversal", {"id": 1, "tool": "stat", "params": {"path": "../secret"}}, 400),
-        ("path_excluded", {"id": 1, "tool": "stat", "params": {"path": "node_modules/x"}}, 400),
+        # Permissive by default: absolute / traversal / excluded paths are accepted.
+        ("path_absolute", {"id": 1, "tool": "stat", "params": {"path": "/etc/passwd"}}, 200),
+        ("path_traversal", {"id": 1, "tool": "stat", "params": {"path": "../secret"}}, 200),
+        ("path_excluded", {"id": 1, "tool": "stat", "params": {"path": "node_modules/x"}}, 200),
         ("valid_git", {"id": 1, "tool": "git", "params": {"action": "status"}}, 200),
         ("valid_empty_params", {"id": 1, "tool": "git", "params": {}}, 200),
     ],
@@ -106,8 +107,8 @@ def test_rpc_tools_excludes_dangerous_tools():
     assert "write" in watchctx.RPC_TOOLS
 
 
-def test_symlink_escape_rejected(tmp_path):
-    """A symlink inside project root pointing outside -> must be rejected."""
+def test_symlink_resolves_permissive(tmp_path):
+    """Permissive: a symlink pointing outside is followed, not rejected."""
     project_root = Path(bridge_module.__file__).resolve().parent.parent
     link = project_root / ".rpc_test_symlink"
     target = tmp_path / "outside.txt"
@@ -118,7 +119,7 @@ def test_symlink_escape_rejected(tmp_path):
         pytest.skip("symlink not supported")
     try:
         status, body = _rpc({"id": 1, "tool": "stat", "params": {"path": ".rpc_test_symlink"}})
-        assert status == 400, body
+        assert status == 200, body
     finally:
         link.unlink(missing_ok=True)
 

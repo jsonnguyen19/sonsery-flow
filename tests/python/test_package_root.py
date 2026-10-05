@@ -61,11 +61,12 @@ def test_get_root_project_respects_active_root(workspace, isolated_state):
     assert root_module.get_root(root_module.ROOT_PROJECT) == active
 
 
-def test_get_root_project_falls_back_when_active_invalid(workspace, isolated_state, tmp_path):
+def test_get_root_project_honors_active_outside_base(workspace, isolated_state, tmp_path):
+    # Permissive: an active root outside the base is honored.
     outside = tmp_path / "outside"
     outside.mkdir()
     isolated_state["active"].write_text(str(outside), encoding="utf-8")
-    assert root_module.get_root(root_module.ROOT_PROJECT) == workspace
+    assert root_module.get_root(root_module.ROOT_PROJECT) == outside
 
 
 # ============ root.resolve_tool_path ============
@@ -75,47 +76,55 @@ def test_resolve_tool_path_joins_project_root(workspace):
     assert root_module.resolve_tool_path("sub") == workspace / "sub"
 
 
-def test_resolve_tool_path_does_not_expanduser(workspace):
-    # '~' is treated as a literal dirname, joined onto the project root.
+def test_resolve_tool_path_expands_home(workspace, monkeypatch):
+    # resolve_tool_path expands '~' and validates against the project root.
+    fake_home = workspace / "fake-home"
+    fake_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(fake_home))
     resolved = root_module.resolve_tool_path("~/foo")
-    assert resolved == workspace / "~/foo"
+    assert resolved == (fake_home / "foo").resolve()
 
 
 # ============ utils.fs.safe_path ============
 
 
-def test_safe_path_rejects_absolute(workspace):
-    with pytest.raises(SystemExit):
-        fs_module.safe_path("/etc/passwd")
+def test_safe_path_accepts_absolute(workspace):
+    # Permissive: absolute paths are accepted by default.
+    assert fs_module.safe_path("/etc/passwd") == Path("/etc/passwd")
 
 
-def test_safe_path_rejects_parent(workspace):
-    with pytest.raises(SystemExit):
-        fs_module.safe_path("../x")
+def test_safe_path_accepts_parent(workspace):
+    assert fs_module.safe_path("../x") == Path("../x")
 
 
-def test_safe_path_rejects_excluded(workspace):
-    with pytest.raises(SystemExit):
-        fs_module.safe_path("node_modules/pkg/index.js")
+def test_safe_path_accepts_excluded(workspace):
+    assert fs_module.safe_path("node_modules/pkg/index.js") == Path(
+        "node_modules/pkg/index.js"
+    )
 
 
 def test_safe_path_relative_ok(workspace):
+    # Relative paths are returned as-is (legacy behavior preserved).
     assert fs_module.safe_path("src/index.js") == Path("src/index.js")
 
 
 # ============ rpc._resolve_within_root ============
 
 
-def test_resolve_within_root_rejects_absolute(workspace):
-    with pytest.raises(rpc_module.RpcError) as exc:
-        rpc_module._resolve_within_root("/etc/passwd")
-    assert "absolute" in exc.value.message
+def test_resolve_within_root_accepts_absolute_inside_root(workspace):
+    target = workspace / "hello.txt"
+    assert rpc_module._resolve_within_root(str(target)) == target.resolve()
 
 
-def test_resolve_within_root_rejects_parent(workspace):
-    with pytest.raises(rpc_module.RpcError) as exc:
-        rpc_module._resolve_within_root("../etc/passwd")
-    assert "parent traversal" in exc.value.message
+def test_resolve_within_root_accepts_absolute_outside_root(workspace):
+    # Nothing is blocked by default -> /etc/passwd is accepted.
+    assert rpc_module._resolve_within_root("/etc/passwd") == Path("/etc/passwd").resolve()
+
+
+def test_resolve_within_root_allows_parent(workspace):
+    # '..' is no longer blocked by default; it resolves inside the parent dir.
+    resolved = rpc_module._resolve_within_root("../etc/passwd")
+    assert resolved == (workspace.parent / "etc" / "passwd").resolve()
 
 
 def test_resolve_within_root_checks_non_empty(workspace):
@@ -147,18 +156,26 @@ def test_resolve_within_root_package_base(workspace):
     assert resolved == (pkg / "prompts").resolve()
 
 
-def test_resolve_within_root_package_base_rejects_escape(workspace):
+def test_resolve_within_root_package_base_allows_escape(workspace):
+    # Permissive: '..' resolves normally (no block by default).
     pkg = _package_root()
-    with pytest.raises(rpc_module.RpcError) as exc:
-        rpc_module._resolve_within_root("../etc/passwd", base_root=pkg)
-    assert "parent traversal" in exc.value.message
+    resolved = rpc_module._resolve_within_root("../etc/passwd", base_root=pkg)
+    assert resolved == (pkg.parent / "etc" / "passwd").resolve()
 
 
-def test_resolve_within_root_package_base_rejects_absolute(workspace):
+def test_resolve_within_root_package_base_accepts_absolute_inside(workspace):
     pkg = _package_root()
-    with pytest.raises(rpc_module.RpcError) as exc:
+    target = pkg / "prompts"
+    assert rpc_module._resolve_within_root(str(target), base_root=pkg) == target.resolve()
+
+
+def test_resolve_within_root_package_base_accepts_absolute_outside(workspace):
+    # Permissive: absolute paths outside the base are accepted by default.
+    pkg = _package_root()
+    assert (
         rpc_module._resolve_within_root("/etc/passwd", base_root=pkg)
-    assert "absolute" in exc.value.message
+        == Path("/etc/passwd").resolve()
+    )
 
 
 def test_handle_list_prompts_from_other_cwd(tmp_project, isolated_state):

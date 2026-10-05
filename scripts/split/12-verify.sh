@@ -51,6 +51,9 @@ pro_identifiers=(
   'gitStatus' 'gitDiff' 'gitStage' 'gitUnstage' 'gitDiscard'
   'gitStageAll' 'gitUnstageAll' 'gitDiscardAll' 'gitLog' 'gitBranch'
   'gitStashList' 'gitStashShow' 'gitShow' 'setGitRoot'
+  # ROOT_BASE / _resolve_base back the Root Bar + git_root tool (both Pro).
+  # Community ships only ROOT_PROJECT + ROOT_PACKAGE.
+  'ROOT_BASE' '_resolve_base'
   # diff utils is Pro-only (Project tab diff preview).
   'DiffUtils'
   # role storage keys — only written by the (now stripped) role subsystem.
@@ -195,6 +198,19 @@ if [[ -f "$DEST/sync-prompts.py" ]]; then
   done
 fi
 
+# Constants — ROOT_BASE must be gone from the Community constants.py.
+if [[ -f "$DEST/runctx/constants.py" ]]; then
+  if grep -q 'ROOT_BASE' "$DEST/runctx/constants.py"; then
+    violations+="  - constants.py still declares ROOT_BASE"$"\n"
+  fi
+fi
+# Backend root.py must not reference ROOT_BASE / _resolve_base either.
+if [[ -f "$DEST/runctx/root.py" ]]; then
+  if grep -qE 'ROOT_BASE|_resolve_base' "$DEST/runctx/root.py"; then
+    violations+="  - root.py still references ROOT_BASE/_resolve_base"$"\n"
+  fi
+fi
+
 # eslint.config.mjs — must not declare Pro prompt globals in the
 # runctxGlobals map. Catches a regression if the Pro repo adds a new
 # prompt const that the strip rule above does not know about.
@@ -286,6 +302,12 @@ done
 # import it — otherwise the Community backend fails at import time.
 if [[ -d "$BACKEND/tools" ]]; then
   violations+="  - backend dir present: runctx/tools"$'\n'
+fi
+# Explicit assertion: roots.py (handle_roots / handle_git_root / _is_git_repo)
+# MUST be dropped — it is the main consumer of the stripped ROOT_BASE kind and
+# would be a NameError at import time if it shipped.
+if [[ -f "$BACKEND/tools/roots.py" ]]; then
+  violations+="  - backend file present: runctx/tools/roots.py"$'\n'
 fi
 tools_refs=$(grep -rlE 'runctx\.tools|from \.tools|from runctx import tools|import tools' \
   "$DEST/runctx" "$DEST/tests" --include='*.py' 2>/dev/null || true)
