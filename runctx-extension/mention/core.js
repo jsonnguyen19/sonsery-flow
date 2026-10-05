@@ -120,11 +120,53 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   // to skill/test prompts).
   const ID_PROMPT_WHITELIST = new Set(["agentctx.txt", "dev.txt", "reviewer.txt"]);
 
-  function formatPromptForInsert(name, content) {
-    const body = String(content == null ? "" : content).trimEnd();
-    if (!ID_PROMPT_WHITELIST.has(String(name || ""))) {
-      return body;
+  /**
+   * Build the "[ENV: ...]" suffix from env settings — mirror of popup
+   * buildEnvironmentContext. Pure function (hostname resolved by caller).
+   * @param {object} settings - envSettings from chrome.storage
+   * @param {string} hostname - current site hostname (for "auto" maxResponse)
+   * @returns {string} "\n\n[ENV: ...]" or "" when nothing to inject
+   */
+  function buildEnvContext(settings, hostname) {
+    const parts = [];
+    // Constants come from utils/env-config.js (shared with popup).
+    // Fallback keeps Node tests (no window.__RUNCTX_ENV__) working.
+    const env =
+      window.__RUNCTX_ENV__ || {
+        getShellDisplay: (v) => v,
+        getTechDisplay: (v) => v,
+        getPmDisplay: (v) => v,
+        resolveMaxResponse: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
+      };
+    if (settings?.shell && settings.shell !== "auto") {
+      const shellName = env.getShellDisplay(settings.shell);
+      if (shellName) parts.push(`shell=${shellName}`);
     }
+    if (settings?.techStack && settings.techStack !== "auto") {
+      const techName = env.getTechDisplay(settings.techStack);
+      if (techName) parts.push(`stack=${techName}`);
+    }
+    if (settings?.packageManager && settings.packageManager !== "auto") {
+      const pmName = env.getPmDisplay(settings.packageManager);
+      if (pmName) parts.push(`pm=${pmName}`);
+    }
+    const maxLen = env.resolveMaxResponse(settings?.maxResponseLength, hostname || "");
+    if (maxLen > 0) {
+      parts.push(
+        `every payload must include "maxResponse": ${maxLen} (estimated tokens); if a result has "truncated", send a new payload for the rest`
+      );
+    }
+    if (parts.length === 0) return "";
+    return `\n\n[ENV: ${parts.join(", ")}]`;
+  }
+
+  function formatPromptForInsert(name, content, envContext) {
+    const raw = String(content == null ? "" : content).trimEnd();
+    // Non-whitelisted prompts (skills/tests) never get INIT_ID or [ENV: ...].
+    if (!ID_PROMPT_WHITELIST.has(String(name || ""))) {
+      return raw;
+    }
+    const body = raw + (envContext || "");
     // Auto-generate INIT_ID (unix ms at insert time) and append the
     // "INIT_ID = ..." line to the end of the prompt. If IdInjector is not
     // loaded -> return the raw body.
@@ -1320,7 +1362,22 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       });
       if (!ok) return;
 
-      const formatted = formatPromptForInsert(name, content);
+      // Env context (shell/stack/pm/maxResponse) for agent prompts — mirrors
+      // the popup inject button. Only whitelisted prompts get it (skills/tests
+      // stay clean). Content scripts have the "storage" permission.
+      let envContext = "";
+      if (ID_PROMPT_WHITELIST.has(String(name || ""))) {
+        try {
+          const data = await chrome.storage?.local?.get?.(["envSettings"]);
+          const envSettings = data?.envSettings;
+          if (envSettings) {
+            envContext = buildEnvContext(envSettings, location.hostname);
+          }
+        } catch {
+          envContext = "";
+        }
+      }
+      const formatted = formatPromptForInsert(name, content, envContext);
       this._commitInsert(formatted, name);
     }
 
@@ -1349,6 +1406,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     parseMentionTrigger,
     formatFileForInsert,
     formatPromptForInsert,
+    buildEnvContext,
     mapLangFromExt,
     filterIndex,
     pickFence,

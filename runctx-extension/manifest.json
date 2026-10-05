@@ -84,6 +84,7 @@
         "utils/sound.js",
         "utils/logger.js",
         "utils/diff.js",
+        "utils/env-config.js",
         "transports/clipboard.js",
         "transports/http-bridge.js",
         "adapters/chatgpt.js",

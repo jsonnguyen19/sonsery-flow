@@ -350,6 +350,22 @@ describe("formatPromptForInsert", () => {
     const src = "line1\n\nline3";
     expect(M.formatPromptForInsert("x.txt", src)).toBe(src);
   });
+
+  it("appends envContext to whitelisted prompt", () => {
+    const out = M.formatPromptForInsert("dev.txt", "You are Dev.", "\n\n[ENV: shell=Bash]");
+    expect(out).toBe("You are Dev.\n\n[ENV: shell=Bash]");
+  });
+
+  it("does NOT append envContext to non-whitelisted prompt (skill)", () => {
+    const out = M.formatPromptForInsert("dev-skill.txt", "hello", "\n\n[ENV: shell=Bash]");
+    expect(out).toBe("hello");
+    expect(out).not.toContain("[ENV:");
+  });
+
+  it("envContext empty -> no suffix added", () => {
+    const out = M.formatPromptForInsert("dev.txt", "You are Dev.", "");
+    expect(out).toBe("You are Dev.");
+  });
 });
 
 describe("unwrapRpcEntry", () => {
