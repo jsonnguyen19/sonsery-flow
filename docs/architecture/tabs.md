@@ -190,7 +190,7 @@ wrappers).
   rust / java / php / ruby / other.
 - `packageManager` — auto / npm / pnpm / yarn / pip / poetry / pipenv / dotnet /
   go mod / cargo / gradle / maven / composer / bundler / other.
-- `maxResponseLength` — 0 (unlimited) or an estimated token cap. When > 0 the prompt tells the AI to add `"maxResponse": <cap>` to every payload and the server trims results to fit (see `payload-response.md`).
+- `maxLines` — `auto` (default: 1500 on chatgpt.com, unlimited elsewhere), 0 (unlimited) or a line cap. When > 0 the prompt tells the AI to add `"maxLines": <cap>` to every payload and the server trims results to that many lines (see `payload-response.md`). Constants live in `utils/env-config.js`.
 
 Non-auto values are folded into a `[ENV: ...]` block injected with prompts
 (`buildEnvironmentContext` in `popup/settings.js`).

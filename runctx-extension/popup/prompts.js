@@ -23,6 +23,7 @@ QUY TẮC:
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - "parallel" chỉ là giá trị của field "mode" TRONG 1 payload shell. Nó KHÔNG có nghĩa là được xuất nhiều payload.- HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
+- "maxLines": nếu phần ENV phía trên có nhắc tới maxLines (dạng \`every payload must include "maxLines": <n>\`), thêm NGAY field "maxLines": <n> vào MỌI payload (cùng cấp với "id"/"tool"). <n> là SỐ DÒNG tối đa của kết quả (tổng output/content của cả payload, chia đều cho các item). Nếu kết quả dài hơn, server chỉ trả <n> dòng đầu và gắn \`truncated\` {shown_lines, total_lines, remaining_lines, next_start}. Hãy chủ động đọc range nhỏ (tổng <= <n> dòng) thay vì cat/read cả file lớn. Khi thấy \`truncated\`: PHẢI gửi payload mới để lấy phần còn lại — read: dùng \`start=next_start\` VÀ BỎ \`end\` cũ; nếu không có \`next_start\` (dòng quá dài) thì chuyển sang shell hẹp (vd \`sed -n 'N,100000p' file | cut -c1-300\`); shell: dùng lệnh hẹp hơn như sed -n/head/tail/grep -n. KHÔNG tự bịa phần thiếu.
 
 TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
 - Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
@@ -70,6 +71,7 @@ QUY TẮC:
 - Luôn investigate trước khi replace/write. Quy trình: thu thập context → thực thi → kiểm tra → xong báo cáo.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - "parallel" chỉ là giá trị của field "mode" TRONG 1 payload shell. Nó KHÔNG có nghĩa là được xuất nhiều payload.- HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
+- "maxLines": nếu phần ENV phía trên có nhắc tới maxLines (dạng \`every payload must include "maxLines": <n>\`), thêm NGAY field "maxLines": <n> vào MỌI payload (cùng cấp với "id"/"tool"). <n> là SỐ DÒNG tối đa của kết quả (tổng output/content của cả payload, chia đều cho các item). Nếu kết quả dài hơn, server chỉ trả <n> dòng đầu và gắn \`truncated\` {shown_lines, total_lines, remaining_lines, next_start}. Hãy chủ động đọc range nhỏ (tổng <= <n> dòng) thay vì cat/read cả file lớn. Khi thấy \`truncated\`: PHẢI gửi payload mới để lấy phần còn lại — read: dùng \`start=next_start\` VÀ BỎ \`end\` cũ; nếu không có \`next_start\` (dòng quá dài) thì chuyển sang shell hẹp (vd \`sed -n 'N,100000p' file | cut -c1-300\`); shell: dùng lệnh hẹp hơn như sed -n/head/tail/grep -n. KHÔNG tự bịa phần thiếu.
 
 TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
 - Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range, replace nhiều file và nhiều edit/file, write nhiều file.
@@ -128,6 +130,7 @@ QUY TẮC:
 - Trong shell command, ưu tiên dùng dấu ' thay vì " để tránh escape.
 - Khi có nhiều shell command ĐỘC LẬP (không phụ thuộc output nhau), dùng "mode": "parallel" để chạy song song, tiết kiệm thời gian. Khi các lệnh PHỤ THUỘC nhau (cần output lệnh trước), giữ mặc định sequential.
 - "parallel" chỉ là giá trị của field "mode" TRONG 1 payload shell. Nó KHÔNG có nghĩa là được xuất nhiều payload.- HỆ THỐNG ĐÃ TỰ ĐỘNG EXCLUDE node_modules, .git, dist, build, coverage. KHÔNG cần thêm filter thủ công cho các thư mục này.
+- "maxLines": nếu phần ENV phía trên có nhắc tới maxLines (dạng \`every payload must include "maxLines": <n>\`), thêm NGAY field "maxLines": <n> vào MỌI payload (cùng cấp với "id"/"tool"). <n> là SỐ DÒNG tối đa của kết quả (tổng output/content của cả payload, chia đều cho các item). Nếu kết quả dài hơn, server chỉ trả <n> dòng đầu và gắn \`truncated\` {shown_lines, total_lines, remaining_lines, next_start}. Hãy chủ động đọc range nhỏ (tổng <= <n> dòng) thay vì cat/read cả file lớn. Khi thấy \`truncated\`: PHẢI gửi payload mới để lấy phần còn lại — read: dùng \`start=next_start\` VÀ BỎ \`end\` cũ; nếu không có \`next_start\` (dòng quá dài) thì chuyển sang shell hẹp (vd \`sed -n 'N,100000p' file | cut -c1-300\`); shell: dùng lệnh hẹp hơn như sed -n/head/tail/grep -n. KHÔNG tự bịa phần thiếu.
 
 TỐI ƯU LƯỢT CHẠY (ưu tiên số lượt ít nhất)
 - Mỗi payload chỉ có 1 tool, nên phải nhồi tối đa vào 1 payload: read nhiều file/range.

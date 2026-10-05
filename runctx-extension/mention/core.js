@@ -124,7 +124,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    * Build the "[ENV: ...]" suffix from env settings — mirror of popup
    * buildEnvironmentContext. Pure function (hostname resolved by caller).
    * @param {object} settings - envSettings from chrome.storage
-   * @param {string} hostname - current site hostname (for "auto" maxResponse)
+   * @param {string} hostname - current site hostname (for "auto" maxLines)
    * @returns {string} "\n\n[ENV: ...]" or "" when nothing to inject
    */
   function buildEnvContext(settings, hostname) {
@@ -135,7 +135,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       getShellDisplay: (v) => v,
       getTechDisplay: (v) => v,
       getPmDisplay: (v) => v,
-      resolveMaxResponse: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
+      resolveMaxLines: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
+      getMaxLinesInstruction: (n) => `every payload must include "maxLines": ${n}`,
     };
     if (settings?.shell && settings.shell !== "auto") {
       const shellName = env.getShellDisplay(settings.shell);
@@ -149,12 +150,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const pmName = env.getPmDisplay(settings.packageManager);
       if (pmName) parts.push(`pm=${pmName}`);
     }
-    const maxLen = env.resolveMaxResponse(settings?.maxResponseLength, hostname || "");
-    if (maxLen > 0) {
-      parts.push(
-        `every payload must include "maxResponse": ${maxLen} (estimated tokens); if a result has "truncated", send a new payload for the rest`
-      );
-    }
+    const maxLines = env.resolveMaxLines(settings?.maxLines, hostname || "");
+    if (maxLines > 0) parts.push(env.getMaxLinesInstruction(maxLines));
     if (parts.length === 0) return "";
     return `\n\n[ENV: ${parts.join(", ")}]`;
   }
@@ -1361,7 +1358,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       });
       if (!ok) return;
 
-      // Env context (shell/stack/pm/maxResponse) for agent prompts — mirrors
+      // Env context (shell/stack/pm/maxLines) for agent prompts — mirrors
       // the popup inject button. Only whitelisted prompts get it (skills/tests
       // stay clean). Content scripts have the "storage" permission.
       let envContext = "";

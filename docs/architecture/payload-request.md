@@ -45,18 +45,18 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 
 ---
 
-## maxResponse (optional, any tool)
+## maxLines (optional, any tool)
 
 ```json
 {
     "id": 1791200100814,
     "tool": "read",
-    "maxResponse": 800,
+    "maxLines": 500,
     "files": [{ "path": "config.js" }]
 }
 ```
 
-`maxResponse`: positive integer = estimated max tokens for the result (about 4 chars per token). It is set by the extension prompt when Settings > Response > Max Response Length is not Unlimited. Only `shell` and `read` results are trimmed. See [`payload-response.md`](payload-response.md#maxresponse-truncation).
+`maxLines`: positive integer = max number of lines of text (`shell` `output` / `read` `content`) the whole result may return, shared between items. It is set by the extension prompt when Settings > Response > Max Result Lines is not Unlimited (Auto = 1500 on chatgpt.com, which refuses pasted input beyond ~2000 lines). Only `shell` and `read` results are trimmed. See [`payload-response.md`](payload-response.md#maxlines-truncation).
 
 ---
 

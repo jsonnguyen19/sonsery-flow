@@ -126,14 +126,16 @@ Failure (matches 0 or >1 times, or the file doesn't exist):
 
 ---
 
-## maxResponse truncation
+## maxLines truncation
 
-When the payload has `maxResponse`, truncation triggers on the total JSON size of the result items (including metadata like `command` / `path` / `exit_code`), not on the `output` / `content` text alone. When the result exceeds the cap, the server cuts the text at line boundaries, shares the budget between items, and adds:
+When the payload has `maxLines`, the server counts the lines of the `output` / `content` text across all result items. When the total exceeds the cap, it keeps the first lines, shares the line budget between items (small items free budget for big ones), and adds:
 
-- per item `truncated`: `{ shown_lines, total_lines, remaining_lines, remaining_tokens_est }`, plus `next_start` for `read` (line to pass as `start` in the next payload — drop the old `end`). `next_start` is omitted on a hard-cut (`shown_lines: 0`, e.g. a single huge line); in that case follow up with a narrower shell command (`sed -n 'N,100000p' file`).
-- top-level `max_response`: `{ limit_tokens, estimated_tokens_before, truncated_items, hint }`.
+- per item `truncated`: `{ shown_lines, total_lines, remaining_lines }`, plus `next_start` for `read` (line to pass as `start` in the next payload — drop the old `end`). `next_start` is omitted on a hard-cut (`shown_lines: 0`, e.g. a single huge line); in that case follow up with a narrower shell command (`sed -n 'N,100000p' file`).
+- top-level `max_lines`: `{ limit_lines, total_lines_before, truncated_items, hint }`.
 
-The AI must send a new payload for the missing part. Without `maxResponse` nothing changes.
+A secondary safety cap of 160 chars per allowed line protects against a few huge lines (e.g. a minified bundle): such a result is cut early even if its line count is under `maxLines`.
+
+The AI must send a new payload for the missing part. Without `maxLines` nothing changes.
 
 ```json
 {
@@ -143,11 +145,11 @@ The AI must send a new payload for the missing part. Without `maxResponse` nothi
             "path": "big.js",
             "success": true,
             "content": "1: ...",
-            "truncated": { "shown_lines": 120, "total_lines": 900, "remaining_lines": 780, "remaining_tokens_est": 5200, "next_start": 121 }
+            "truncated": { "shown_lines": 500, "total_lines": 900, "remaining_lines": 400, "next_start": 501 }
         }
     ],
     "error": null,
-    "max_response": { "limit_tokens": 800, "estimated_tokens_before": 6000, "truncated_items": 1, "hint": "..." }
+    "max_lines": { "limit_lines": 500, "total_lines_before": 900, "truncated_items": 1, "hint": "..." }
 }
 ```
 
