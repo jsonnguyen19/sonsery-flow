@@ -1,21 +1,6 @@
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
-// ============================================================
-// GEMINI ADAPTER
-// ============================================================
-// Composer: Quill editor `div.ql-editor[contenteditable="true"]` wrapped in
-// `rich-textarea`. Gemini also has older `textarea` fallbacks in some builds.
-
-function isVisible(el) {
-  if (!el) return false;
-  const rect = el.getBoundingClientRect();
-  const style = window.getComputedStyle(el);
-  return (
-    rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none"
-  );
-}
-
 // @runctx-mention-block:start
 // ---- Pro @mention integration ---------------------------------------
 // Gemini uses a Quill editor (`div.ql-editor[contenteditable="true"]`).
@@ -29,6 +14,15 @@ function isVisible(el) {
 //
 // Everything between the two markers is stripped from the Community build
 // by scripts/split/06-strip-manifest-and-adapters.sh.
+function isVisible(el) {
+  if (!el) return false;
+  const rect = el.getBoundingClientRect();
+  const style = window.getComputedStyle(el);
+  return (
+    rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none"
+  );
+}
+
 const GEMINI_COMPOSER_SELECTORS = [
   'div.ql-editor[contenteditable="true"]',
   'rich-textarea div[contenteditable="true"]',

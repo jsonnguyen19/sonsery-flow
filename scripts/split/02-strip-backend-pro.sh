@@ -38,6 +38,8 @@ pro_dispatch = (
     "_dispatch_git", "_dispatch_git_write", "_dispatch_stat",
     "_dispatch_list", "_dispatch_tree", "_dispatch_search",
     "_dispatch_grep", "_dispatch_roots", "_dispatch_git_root",
+    # `pwd` backs the Pro @mention `!pwd` command (mention/core.js).
+    "_dispatch_pwd",
 )
 for fn in pro_dispatch:
     src = re.sub(
@@ -58,6 +60,8 @@ for name in (
     "handle_git_write", "handle_roots", "handle_git_root",
     "handle_git", "handle_list", "handle_read_file", "handle_search",
     "handle_stat",
+    # `handle_pwd` lives in runctx/tools/roots.py (Pro package, dropped).
+    "handle_pwd",
 ):
     src = re.sub(r'\n\s*' + re.escape(name) + r',', '', src)
 
@@ -67,7 +71,7 @@ src = re.sub(r'from \.tools import \(\s*\)\n', '', src)
 # Drop the registry entries for every Pro tool.
 for tool in (
     "git", "git_write", "stat", "list", "tree", "search", "grep",
-    "roots", "git_root",
+    "roots", "git_root", "pwd",
 ):
     src = re.sub(
         r'\n\s*"' + re.escape(tool) + r'": _dispatch_[a-z_]+,',
@@ -102,7 +106,7 @@ src = open(path, encoding="utf-8").read()
 # Drop every Pro RPC tool entry from RPC_TOOLS.
 for tool in (
     "git", "git_write", "list", "tree", "search", "grep", "stat",
-    "read", "write", "roots", "git_root",
+    "read", "write", "roots", "git_root", "pwd",
 ):
     src = re.sub(r'\n\s*"' + re.escape(tool) + r'",', '', src)
 

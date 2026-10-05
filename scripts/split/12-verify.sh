@@ -276,7 +276,7 @@ done
 # `replace` tool's {path, search, replace} key in handlers.py/payload.py and
 # must NOT be matched.
 for tool in '"git_write"' '"roots"' '"git_root"' \
-            '"git"' '"stat"' '"list"' '"tree"' '"search"' '"grep"'; do
+            '"git"' '"stat"' '"list"' '"tree"' '"search"' '"grep"' '"pwd"'; do
   hits=$(grep -ln "$tool" "$BACKEND/constants.py" 2>/dev/null || true)
   if [[ -n "$hits" ]]; then
     violations+="  - backend RPC tool $tool -> $hits"$"\n"

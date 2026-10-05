@@ -107,6 +107,15 @@ for path in sys.argv[1:]:
     )
 
     # 2. @mention: the Object.assign(...) merge into the adapter.
+    #    The lead-in comment right before the marker (`// Merge the Pro
+    #    @mention capabilities ...`) does NOT start with `@runctx-`, so it
+    #    would survive step 4 and leak the word "Pro" into the Community
+    #    build. Drop it together with the block.
+    src = re.sub(
+        r'\n?[ \t]*//[^\n]*@mention[^\n]*\n[ \t]*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
+        '\n',
+        src,
+    )
     src = re.sub(
         r'\n?\s*// @runctx-mention-merge:start[\s\S]*?// @runctx-mention-merge:end\n?',
         '\n',
