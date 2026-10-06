@@ -3,6 +3,12 @@
   width: 320px;
   max-height: 260px;
   overflow-y: auto;
+  /* Slim pill scrollbar — matches the popup's global scrollbar look so the
+     mention overlay feels consistent with the rest of the extension.
+     The overlay is injected into arbitrary pages (content script), so it
+     cannot rely on popup/base.css; style the scrollbar locally here. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
   padding: 4px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
@@ -20,6 +26,28 @@
     "Segoe UI",
     Inter,
     sans-serif;
+}
+
+.runctx-mention-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.runctx-mention-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.runctx-mention-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.runctx-mention-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.runctx-mention-list::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .runctx-mention-item {

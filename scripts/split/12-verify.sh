@@ -256,6 +256,32 @@ if [[ -n "$render_skills_hits" ]]; then
   violations+="  - renderSkills() still referenced -> $render_skills_hits"$'\n'
 fi
 
+# CSS comments and selectors must not name Pro-only classes/files/tabs. The
+# scrollbar refactor moved styling into a shared base.css whose comment used
+# to mention .subrun-list (Tab Terminal, Pro), mention/mention.css (Pro
+# overlay), and the Pro-only tabs (project / skills / terminal). Those are
+# prose leaks: they tell a Community reader that Pro-only features exist.
+# Scan CSS too (the JS/HTML identifier guards above do not).
+for pro_css_ref in 'subrun-list' 'mention/mention' 'mention/mention\.css'; do
+  hits=$(grep -rlE "$pro_css_ref" "$EXT_JS" --include='*.css' 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - Pro-only CSS reference '$pro_css_ref' -> $hits"$'\n'
+  fi
+done
+# Pro-only tab names must not survive in CSS comments/selectors either. Match
+# the tab name as a standalone word so legitimate words are not caught (the
+# word 'project' also appears in unrelated contexts such as ROOT_PROJECT, so
+# anchor on a data-tab-like or bare-tab usage in CSS comments only). This
+# guard targets the tab inventory, not the many shared words — so only flag
+# when the comment clearly lists tabs (comma-joined with 'settings'/'stats'
+# neighbours) or the literal Pro tab selectors.
+for pro_tab_ref in '\.tab-project' '\.tab-skills' '\.tab-terminal' 'data-tab="project"' 'data-tab="skills"' 'data-tab="terminal"'; do
+  hits=$(grep -rlE "$pro_tab_ref" "$EXT_JS" --include='*.css' 2>/dev/null || true)
+  if [[ -n "$hits" ]]; then
+    violations+="  - Pro-only tab CSS reference '$pro_tab_ref' -> $hits"$'\n'
+  fi
+done
+
 # Site-specific Pro adapters must not be named in the ext tree (comments or
 # selectors). Community ships only chatgpt / claude / gemini / deepseek /
 # fallback, so any of the other adapter names in code/comments is a leak.

@@ -336,25 +336,8 @@ body.subrun-resizing * {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-
-.subrun-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.subrun-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.subrun-list::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: var(--r-full);
-}
-
-.subrun-list::-webkit-scrollbar-thumb:hover {
-  background: var(--text-mute);
+  /* Scrollbar styling lives globally in base.css (see GLOBAL SCROLLBAR).
+     Do not re-declare scrollbar-width/color or ::-webkit-scrollbar here. */
 }
 
 /* Clean empty state: centered icon + text, muted color. */
