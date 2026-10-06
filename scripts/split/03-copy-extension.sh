@@ -67,7 +67,7 @@ for key in ("lint:js", "lint:js:fix"):
 # Pro repo stays the source of truth but is not the published artifact).
 data.pop("private", None)
 COMMUNITY_REPO = "https://github.com/jsonnguyen19/sonsery-flow-community"
-COMMUNITY_LANDING = "https://flow.sonsery.online/"
+COMMUNITY_LANDING = "https://sonseryflow.vercel.app/"
 data["repository"] = {
     "type": "git",
     "url": "git+https://github.com/jsonnguyen19/sonsery-flow-community.git",
