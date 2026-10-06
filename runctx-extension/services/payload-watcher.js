@@ -281,9 +281,17 @@ window.__RUNCTX__.PayloadWatcher = {
       );
     }
 
-    // Analytics attribution: tell the bridge which AI this payload was copied from.
-    // Sent BEFORE the clipboard write so the watcher can read the origin in
-    // time (TTL 5s). Best-effort: errors never block the copy flow.
+    // Chat tracking: tag the next history row with this tab's conversation id.
+    // Sent BEFORE the clipboard write so the watcher can read it in time
+    // (TTL 5s). Uses its own endpoint (/chat) and message type
+    // (RUNCTX_BRIDGE_CHAT). Best-effort: errors never block the copy flow.
+    try {
+      const chatId = window.__RUNCTX__.getCurrentSessionId?.() || null;
+      chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_CHAT", chatId });
+    } catch {}
+
+    // Analytics attribution: tell the bridge which AI this payload was copied
+    // from. Best-effort: errors never block the copy flow.
     try {
       const role = window.__RUNCTX__.AdapterRegistry?.getCurrentRole?.() || "unknown";
       chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_ORIGIN", role });

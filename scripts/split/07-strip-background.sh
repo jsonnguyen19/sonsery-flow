@@ -304,9 +304,12 @@ if start_m:
 
 # 3b. Remove the READ FULL HISTORY FROM INDEXEDDB block. It contains the
 #     IDB reader (readFullHistoryFromIDB) + helpers (escapeHtml,
-#     renderMarkdownSimple, extractMessageText, getCurrentSessionId) that only
-#     serve the Pro Chat tab. End marker = the next top-level statement that
-#     is not part of this block: `let payloadTickRunning = false;`.
+#     renderMarkdownSimple, extractMessageText) that only serve the Pro Chat
+#     tab. End marker = the next top-level statement that is not part of this
+#     block: `let payloadTickRunning = false;`.
+#     NOTE: getCurrentSessionId() is intentionally NOT in this block — it is a
+#     shared feature and lives above the mobile/IDB section in Pro content.js
+#     so it survives this slice (it tags history rows with the conversation id).
 start_m = re.search(r'\n// =+\n// READ FULL HISTORY FROM INDEXEDDB', src)
 if start_m:
     start = start_m.start()

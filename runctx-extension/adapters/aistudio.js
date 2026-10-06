@@ -13,6 +13,9 @@ function isVisible(el) {
 window.__RUNCTX__.AppAdapters.aistudio = {
   matches: () => location.hostname.includes("aistudio.google.com"),
 
+  // Conversation id from the URL: /prompts/<id> or /prompt/<id> -> <id>.
+  getSessionId: () => (location.pathname.match(/\/prompts?\/([a-z0-9-]+)/i) || [])[1] || null,
+
   // @mention support — AI Studio's composer is a TEXTAREA (Angular form
   // control `promptText`), not contenteditable. So the caret is computed via
   // selectionStart/End and text is inserted via value + input event, exactly

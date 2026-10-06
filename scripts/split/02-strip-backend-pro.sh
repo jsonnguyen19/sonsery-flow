@@ -150,6 +150,8 @@ src = re.sub(
 )
 
 # Drop the POST /origin, /analytics/export, /analytics/reset routes.
+# NOTE: /chat is NOT dropped — it is the shared (Pro+Community) chat-tracking
+# endpoint that tags history rows with a conversation id.
 for route in ("/origin", "/analytics/export", "/analytics/reset"):
     src = re.sub(
         r'\n        if self\.path\.startswith\("' + re.escape(route) + r'"\):\n'
@@ -162,6 +164,7 @@ for route in ("/origin", "/analytics/export", "/analytics/reset"):
 # Drop the handler methods _handle_origin / _handle_analytics_export /
 # _handle_analytics_reset. They are indented methods on BridgeHandler; walk
 # to the next `    def ` at the same 4-space indent.
+# NOTE: _handle_chat is NOT dropped — it backs the shared /chat endpoint.
 def drop_method(text, name):
     pat = re.compile(r'\n    def ' + re.escape(name) + r'\(self\) -> None:\n')
     m = pat.search(text)

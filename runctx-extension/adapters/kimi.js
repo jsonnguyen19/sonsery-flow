@@ -13,6 +13,9 @@ function isVisible(el) {
 window.__RUNCTX__.AppAdapters.kimi = {
   matches: () => location.hostname.includes("kimi.ai") || location.hostname.includes("kimi.com"),
 
+  // Conversation id from the URL: /chat/<id> -> <id>.
+  getSessionId: () => (location.pathname.match(/\/chat\/([a-z0-9-]+)/i) || [])[1] || null,
+
   getChatInput: () => {
     const selectors = [
       'div.chat-input-editor[contenteditable="true"][data-lexical-editor="true"]',

@@ -13,6 +13,9 @@ function isVisible(el) {
 window.__RUNCTX__.AppAdapters.zai = {
   matches: () => location.hostname.includes("chat.z.ai"),
 
+  // Conversation id from the URL: /c/<id> -> <id>.
+  getSessionId: () => (location.pathname.match(/\/c\/([a-z0-9-]+)/i) || [])[1] || null,
+
   getChatInput: () => {
     const selectors = ["textarea#chat-input", "textarea", '[contenteditable="true"]'];
 

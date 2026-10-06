@@ -13,6 +13,9 @@ function isVisible(el) {
 window.__RUNCTX__.AppAdapters.qwen = {
   matches: () => location.hostname.includes("chat.qwen.ai"),
 
+  // Conversation id from the URL: /c/<uuid> -> <uuid>.
+  getSessionId: () => (location.pathname.match(/\/c\/([a-z0-9-]+)/i) || [])[1] || null,
+
   getChatInput: () => {
     const selectors = [
       "textarea.message-input-textarea",

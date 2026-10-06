@@ -432,6 +432,40 @@ if "analytics" in src:
 open(path, "w", encoding="utf-8").write(src)
 PY
 
+# tests/python/test_bridge_chat.py — the /chat endpoint + /origin
+# backward-compat tests. Community keeps /chat (shared) but strips /origin
+# (Pro-only analytics route), so drop the TestOriginBackwardCompat class.
+# The /chat tests (TestChatEndpoint) stay.
+python3 - "$DEST/tests/python/test_bridge_chat.py" <<'PY'
+import re, sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+
+# Drop `class TestOriginBackwardCompat:` through to EOF (it is the last class
+# in the file). Anchor on the class header so nothing else is touched.
+src = re.sub(
+    r'\nclass TestOriginBackwardCompat:[\s\S]*\Z',
+    '\n',
+    src,
+)
+
+# Also drop the now-unused /origin mention in the module docstring so the
+# Community copy does not reference a stripped endpoint.
+src = src.replace(
+    '- /origin with no chat_id field must NOT clear a chat id set via /chat\n'
+    '  (backward-compat: modern clients send chat_id via /chat).\n'
+    '- /origin WITH chat_id still stores it (legacy clients).\n',
+    '',
+)
+
+# Guard: no /origin reference may remain in the Community test copy.
+if "/origin" in src or "TestOriginBackwardCompat" in src:
+    sys.stderr.write("test_bridge_chat.py: /origin reference still present after strip\n")
+    sys.exit(1)
+
+open(path, "w", encoding="utf-8").write(src)
+PY
+
 # Community repo does NOT need the split/sync tooling itself — those are
 # build tools of the Pro repo. Shipping them would (a) leak the full Pro
 # prompt inventory in the pro_identifiers verify array + strip rules, and
