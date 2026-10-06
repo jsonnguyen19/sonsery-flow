@@ -114,6 +114,47 @@ src = src.replace(
     "",
 )
 
+# Replace the Pro "## Documentation" section with a Community-only one. The
+# Pro section links to `docs/architecture/`, `docs/features/`, `docs/adapters/`,
+# `docs/dev/`, `docs/split/` — none of which ship in the Community repo. The
+# Community build keeps only `docs/community/*`.
+COMMUNITY_DOCS_SECTION = """## Documentation
+
+Full docs live in [`docs/community/`](docs/community/).
+
+| Doc | What it covers |
+|---|---|
+| [`README.md`](README.md) | This file — overview + setup |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution guide |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release notes |
+| [`SECURITY.md`](SECURITY.md) | Security policy |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community code of conduct |
+| [`scripts/README.md`](scripts/README.md) | Every script in `scripts/` |
+| [`docs/community/getting-started.md`](docs/community/getting-started.md) | Install the backend + extension, run the first automation loop, day-to-day usage |
+| [`docs/community/tools.md`](docs/community/tools.md) | Payload & response format for `shell` / `read` / `replace` / `write` |
+| [`docs/community/tabs.md`](docs/community/tabs.md) | The 4 side-panel tabs and what each one does |
+| [`docs/community/adapters.md`](docs/community/adapters.md) | The 5 Community AI adapters + how to debug/add one |
+| [`docs/community/architecture.md`](docs/community/architecture.md) | How the content script, watcher, and bridge fit together |
+
+"""
+src, n_docs = re.subn(
+    r"\n## Documentation\n.*?\n---\n\n## Links\n",
+    "\n" + COMMUNITY_DOCS_SECTION + "---\n\n## Links\n",
+    src,
+    count=1,
+    flags=re.DOTALL,
+)
+if n_docs == 0:
+    sys.stderr.write("README.md: '## Documentation' section not found\n")
+    sys.exit(1)
+
+# The Contributing section points at `docs/dev/setup.md`, which does not exist
+# in the Community repo (docs/dev/ is Pro-only). Repoint it at CONTRIBUTING.md.
+src = src.replace(
+    "Contributor / dev setup (dev venv, lint, format, typecheck, tests) lives in\n[`docs/dev/setup.md`](docs/dev/setup.md). End-users never need it.",
+    "Contributor / dev setup (dev venv, lint, format, typecheck, tests) lives in\n[`CONTRIBUTING.md`](CONTRIBUTING.md). End-users never need it.",
+)
+
 # Strip any dangling whitespace created by the removals above.
 src = re.sub(r"[ \t]+\n", "\n", src)
 src = re.sub(r"\n{3,}", "\n\n", src)

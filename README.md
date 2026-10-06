@@ -300,6 +300,45 @@ No GPU, no Docker, no admin rights needed.
 
 ---
 
+## Documentation
+
+Full docs live in [`docs/`](docs/). Start with the reading-order tip in
+[`docs/README.md`](docs/README.md).
+
+| Doc | What it covers |
+|---|---|
+| [`README.md`](README.md) | This file — overview + setup |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution guide |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release notes |
+| [`SECURITY.md`](SECURITY.md) | Security policy |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community code of conduct |
+| [`scripts/README.md`](scripts/README.md) | Every script in `scripts/` |
+| [`docs/architecture/tabs.md`](docs/architecture/tabs.md) | Every side-panel tab: what it shows, which files implement it |
+| [`docs/architecture/automation-flow.md`](docs/architecture/automation-flow.md) | The AI ↔ watchctx loop end to end |
+| [`docs/architecture/payload-request.md`](docs/architecture/payload-request.md) | JSON request payload format for each tool |
+| [`docs/architecture/payload-response.md`](docs/architecture/payload-response.md) | JSON response format returned by `watchctx` |
+| [`docs/features/`](docs/features/) | Feature deep dives (bridge RPC, multi-agent, diff preview, @mention, skills, analytics, sub-run manager) |
+| [`docs/adapters/list.md`](docs/adapters/list.md) | Full adapter list + which AI to pick for which job |
+| [`docs/adapters/debugging.md`](docs/adapters/debugging.md) | How to debug an adapter when an AI site changes its DOM |
+| [`docs/dev/setup.md`](docs/dev/setup.md) | Contributor setup: `.venv-test/`, lint, format, typecheck, tests |
+| [`docs/dev/firefox.md`](docs/dev/firefox.md) | Firefox build + install + throttling tweaks |
+| [`docs/split/0-overview.md`](docs/split/0-overview.md) | Community/Pro split architecture (internal process docs) |
+
+### Community edition docs
+
+The public **Community (MIT)** build ships a smaller, end-user focused doc set
+under [`docs/community/`](docs/community/):
+
+| Doc | What it covers |
+|---|---|
+| [`docs/community/getting-started.md`](docs/community/getting-started.md) | Install the backend + extension, run the first automation loop, day-to-day usage |
+| [`docs/community/tools.md`](docs/community/tools.md) | Payload & response format for `shell` / `read` / `replace` / `write` |
+| [`docs/community/tabs.md`](docs/community/tabs.md) | The 4 side-panel tabs and what each one does |
+| [`docs/community/adapters.md`](docs/community/adapters.md) | The 5 Community AI adapters + how to debug/add one |
+| [`docs/community/architecture.md`](docs/community/architecture.md) | How the content script, watcher, and bridge fit together |
+
+---
+
 ## Links
 
 - **Website / Landing page** — <https://sonseryflow.vercel.app/>
