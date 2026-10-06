@@ -105,6 +105,14 @@ src = src.replace(
     "- `mobile/` — mobile remote server (Pro)\n",
     "",
 )
+# Pro-internal build tooling referenced from the "Repo layout" list in the
+# Contributing section. Community readers must never see these — the files
+# and the `docs/split/` folder they point at do not exist in the Community
+# repo.
+src = src.replace(
+    "- `scripts/split-community.sh` / `scripts/sync-community.sh` — Community repo\n  build + sync (see [`docs/split/3-workflow.md`](docs/split/3-workflow.md))\n",
+    "",
+)
 
 # Strip any dangling whitespace created by the removals above.
 src = re.sub(r"[ \t]+\n", "\n", src)
