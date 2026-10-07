@@ -71,9 +71,25 @@ echo "--- files changing in $COMMUNITY_REPO ---"
 # Files that live only in the Community repo and must survive a sync.
 # Add entries here if the community repo ever grows a hand-written file
 # (CONTRIBUTING.md, LICENSE-COMMUNITY, etc.) that does not exist in Pro.
+#
+# Local-only build artifacts / dev environments MUST be excluded too, otherwise
+# `rsync --delete` wipes them every sync and the next `pnpm check` fails with
+# "tool not found: .../.venv-test/bin/ruff". These dirs never exist in the
+# staging tree (they are gitignored and not built by split-community.sh).
 COMMUNITY_ONLY_EXCLUDES=(
   --exclude='.git/'
   --exclude='.community-synced-at'
+  --exclude='.venv-test/'
+  --exclude='venv/'
+  --exclude='node_modules/'
+  --exclude='.pytest_cache/'
+  --exclude='.ruff_cache/'
+  --exclude='__pycache__/'
+  --exclude='*.pyc'
+  --exclude='.state/'
+  --exclude='run'
+  --exclude='sync'
+  --exclude='run-mobile'
 )
 # In `standalone` mode the Community repo owns its prompt files: exclude them
 # from the --delete rsync so local edits survive syncs. In `en` / `vi` mode
