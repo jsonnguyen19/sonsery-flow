@@ -107,10 +107,29 @@ src = re.sub(
     flags=re.DOTALL,
 )
 
-# 3. Drop the three Pro sub-panels (bytool, byai, timeline). Each is a
+# 3. Drop the Pro sub-panels (windows, bytool, byai, timeline). Each is a
 #    `<div class="stats-panel" data-panel="X">...` closed by a balanced
-#    </div> at the same indent.
-for panel in ("bytool", "byai", "timeline"):
+#    </div> at the same indent. `windows` is the rate-limit diagnostic panel
+#    (Pro-only) — must be stripped too or it leaks into Community.
+#    Also drop the leading `<!-- Sub-panel: X ... -->` comment on the line
+#    before the panel, otherwise the comment survives as a prose leak that
+#    names the Pro feature.
+# Note: the panel *key* (used in data-panel=) differs from the label in the
+# leading comment. Map both so the strip matches `<!-- Sub-panel: By Tool -->`
+# (label with spaces) as well as the bare key form.
+panel_labels = {
+    "windows": "Windows",
+    "bytool": "By Tool",
+    "byai": "By AI",
+    "timeline": "Timeline",
+}
+for panel, label in panel_labels.items():
+    src = re.sub(
+        r'[ \t]*<!-- Sub-panel: ' + re.escape(label) + r'[^>]*-->\s*\n',
+        '',
+        src,
+        flags=re.IGNORECASE,
+    )
     m = re.search(
         r'[ \t]*<div class="stats-panel" data-panel="' + re.escape(panel) + r'">',
         src,

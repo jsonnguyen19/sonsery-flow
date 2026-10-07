@@ -231,8 +231,79 @@ def list_records(limit: int = 5000) -> list[dict[str, Any]]:
     return records[-limit:]
 
 
+WINDOW_LADDER = (
+    ("10s", 10),
+    ("30s", 30),
+    ("60s", 60),
+    ("5m", 5 * 60),
+    ("1h", 60 * 60),
+    ("8h", 8 * 60 * 60),
+    ("24h", 24 * 60 * 60),
+)
+
+
+def _window_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Rate-per-window + payload-per-session stats.
+
+    - windows: per window, count + rate/sec. Used to spot rate-limit hits
+      (e.g. too many payloads inside 10s) and bursty sessions.
+    - sessions: avg payloads per chat id (requires records to carry the
+      chat id; falls back to payload_id groups when chat id is absent).
+      If neither is present, avg_per_session is null.
+    """
+    now_ms = int(time.time() * 1000)
+    windows: dict[str, dict[str, Any]] = {}
+    for label, secs in WINDOW_LADDER:
+        cutoff = now_ms - secs * 1000
+        count = 0
+        failed = 0
+        for r in records:
+            ts = int(r.get("ts") or 0)
+            if ts < cutoff:
+                continue
+            count += 1
+            if not r.get("success"):
+                failed += 1
+        windows[label] = {
+            "seconds": secs,
+            "count": count,
+            "failed": failed,
+            "rate_per_sec": round(count / secs, 4) if secs else 0,
+        }
+
+    # Avg payloads per session. Session key preference:
+    #   1. record.chat_id (set by /chat + /origin)
+    #   2. record.payload_id fallback (still meaningful as a session proxy)
+    groups: dict[str, int] = {}
+    for r in records:
+        key = r.get("chat_id")
+        if key is None:
+            key = r.get("payload_id")
+        if key is None:
+            continue
+        k = str(key)
+        groups[k] = groups.get(k, 0) + 1
+    if groups:
+        session_count = len(groups)
+        avg_per_session = round(sum(groups.values()) / session_count, 1)
+        max_per_session = max(groups.values())
+    else:
+        session_count = 0
+        avg_per_session = None
+        max_per_session = 0
+
+    return {
+        "windows": windows,
+        "sessions": {
+            "count": session_count,
+            "avg_payloads": avg_per_session,
+            "max_payloads": max_per_session,
+        },
+    }
+
+
 def aggregate() -> dict[str, Any]:
-    """Aggregate for the UI: by_tool, by_ai, failures, 24h timeline."""
+    """Aggregate for the UI: by_tool, by_ai, failures, 24h timeline, windows."""
     with _lock:
         records = list(_load_locked())
 
@@ -308,6 +379,8 @@ def aggregate() -> dict[str, Any]:
             if not r.get("success"):
                 buckets[idx]["failed"] += 1
 
+    window_stats = _window_stats(records)
+
     return {
         "ok": True,
         "total": total,
@@ -317,6 +390,8 @@ def aggregate() -> dict[str, Any]:
         "by_ai": by_ai,
         "failure_breakdown": failure_breakdown,
         "timeline": buckets,
+        "windows": window_stats["windows"],
+        "sessions": window_stats["sessions"],
     }
 
 

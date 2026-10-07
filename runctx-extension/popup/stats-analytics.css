@@ -460,3 +460,90 @@
   padding: var(--sp-1) var(--sp-3);
   border-radius: var(--r-md);
 }
+
+/* ============ Windows panel (rate + sessions, Pro) ============ */
+/* Grid of rolling-window cells (10s/30s/60s/5m/1h/8h/24h). Uses the same
+   --sp-* rhythm as the rest of the tab, cards match .stats-card. */
+.stats-win-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.stats-win-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-3);
+  min-width: 0;
+}
+
+.stats-win-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+.stats-win-value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.stats-win-rate {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* Per-session row: three evenly-spaced cells matching the win-cell style. */
+.stats-session-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.stats-session-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-3);
+  min-width: 0;
+}
+
+.stats-session-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-mute);
+}
+
+.stats-session-value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+/* Narrow popup: collapse windows grid to 2 columns so cells stay readable
+   while keeping the same --sp-2 gap rhythm. */
+@media (max-width: 340px) {
+  .stats-win-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats-session-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

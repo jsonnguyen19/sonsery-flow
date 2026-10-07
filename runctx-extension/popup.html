@@ -1091,9 +1091,72 @@
       <div id="tab-stats" class="tab-content">
         <div class="stats-subtabs" id="statsSubtabs">
           <button class="stats-subtab-btn active" data-subtab="overview">Overview</button>
+          <button class="stats-subtab-btn" data-subtab="windows">Windows</button>
           <button class="stats-subtab-btn" data-subtab="bytool">By Tool</button>
           <button class="stats-subtab-btn" data-subtab="byai">By AI</button>
           <button class="stats-subtab-btn" data-subtab="timeline">Timeline</button>
+        </div>
+
+        <!-- Sub-panel: Windows (Pro only — rate-limit diagnostic) -->
+        <div class="stats-panel" data-panel="windows">
+          <div class="stats-section-header">PAYLOAD RATE — ROLLING WINDOWS</div>
+          <div class="stats-card">
+            <div id="statsWindowsGrid" class="stats-win-grid">
+              <div class="stats-win-cell">
+                <div class="stats-win-label">10s</div>
+                <div class="stats-win-value" data-win="10s">0</div>
+                <div class="stats-win-rate" data-winrate="10s">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">30s</div>
+                <div class="stats-win-value" data-win="30s">0</div>
+                <div class="stats-win-rate" data-winrate="30s">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">60s</div>
+                <div class="stats-win-value" data-win="60s">0</div>
+                <div class="stats-win-rate" data-winrate="60s">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">5m</div>
+                <div class="stats-win-value" data-win="5m">0</div>
+                <div class="stats-win-rate" data-winrate="5m">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">1h</div>
+                <div class="stats-win-value" data-win="1h">0</div>
+                <div class="stats-win-rate" data-winrate="1h">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">8h</div>
+                <div class="stats-win-value" data-win="8h">0</div>
+                <div class="stats-win-rate" data-winrate="8h">0/s</div>
+              </div>
+              <div class="stats-win-cell">
+                <div class="stats-win-label">24h</div>
+                <div class="stats-win-value" data-win="24h">0</div>
+                <div class="stats-win-rate" data-winrate="24h">0/s</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-section-header stats-section-header--mt">PER SESSION</div>
+          <div class="stats-card">
+            <div class="stats-session-row">
+              <div class="stats-session-cell">
+                <div class="stats-session-label">SESSIONS</div>
+                <div class="stats-session-value" id="statsSessionCount">0</div>
+              </div>
+              <div class="stats-session-cell">
+                <div class="stats-session-label">AVG / SESSION</div>
+                <div class="stats-session-value" id="statsSessionAvg">—</div>
+              </div>
+              <div class="stats-session-cell">
+                <div class="stats-session-label">MAX / SESSION</div>
+                <div class="stats-session-value" id="statsSessionMax">0</div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Sub-panel: Overview -->

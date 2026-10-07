@@ -60,12 +60,21 @@ pro_identifiers=(
   'tabUrls'
   # catch any stray role-related identifier we may have missed.
   'RUNCTX_ROLE_CHANGED'
-  # Stats analytics sub-tabs are Pro-only (By Tool / By AI / Timeline +
-  # Export/Reset). Community Stats = Overview from tokens.js only.
+  # Stats analytics sub-tabs are Pro-only (Windows / By Tool / By AI /
+  # Timeline + Export/Reset). Community Stats = Overview from tokens.js only.
   'RUNCTX_BRIDGE_ANALYTICS' 'RUNCTX_BRIDGE_ORIGIN'
   'refreshAnalytics' 'initStatsAnalytics'
   'statsByToolList' 'statsByAiList' 'statsTimelineChart'
   'statsExportCsv' 'statsExportJson' 'statsResetAnalytics'
+  # Windows (rate-limit diagnostic) sub-panel is Pro-only — its markup ids
+  # and CSS classes must not leak into Community popup.html.
+  'statsWindowsGrid' 'stats-win-grid' 'stats-win-cell'
+  'stats-win-label' 'stats-win-value' 'stats-win-rate'
+  'stats-session-row' 'stats-session-cell'
+  'statsSessionCount' 'statsSessionAvg' 'statsSessionMax'
+  'data-subtab="windows"' 'data-panel="windows"'
+  # Prose leak: the sub-panel marker comment must not survive the strip.
+  'Sub-panel: Windows'
   # git write + roots are Project-tab (Pro) features and must not be
   # reachable over the Community bridge RPC.
   'git_write' 'handle_git_write' 'handle_roots' 'handle_git_root'
@@ -262,7 +271,7 @@ fi
 # overlay), and the Pro-only tabs (project / skills / terminal). Those are
 # prose leaks: they tell a Community reader that Pro-only features exist.
 # Scan CSS too (the JS/HTML identifier guards above do not).
-for pro_css_ref in 'subrun-list' 'mention/mention' 'mention/mention\.css'; do
+for pro_css_ref in 'subrun-list' 'mention/mention' 'mention/mention\.css' 'stats-analytics\.css' 'stats-win' 'stats-session'; do
   hits=$(grep -rlE "$pro_css_ref" "$EXT_JS" --include='*.css' 2>/dev/null || true)
   if [[ -n "$hits" ]]; then
     violations+="  - Pro-only CSS reference '$pro_css_ref' -> $hits"$'\n'

@@ -5,9 +5,43 @@
 // Data comes from the bridge GET /analytics (via background RUNCTX_BRIDGE_ANALYTICS).
 
 (function () {
-  const SUBTABS = ["overview", "bytool", "byai", "timeline"];
+  const SUBTABS = ["overview", "windows", "bytool", "byai", "timeline"];
+  const PRO_ONLY_SUBTABS = ["windows", "bytool", "byai", "timeline"];
 
-  const _state = { activeSubtab: "overview", data: null };
+  const _state = { activeSubtab: "overview", data: null, isPro: false };
+
+  // ------------------------------------------------------------
+  // Pro gating
+  // ------------------------------------------------------------
+  // The analytics sub-tabs (Windows / By Tool / By AI / Timeline) are Pro-only.
+  // Community build has no license.js loaded OR an unlicensed state -> hide
+  // every Pro sub-tab and force Overview. This keeps a single source file for
+  // both editions (the split scripts only differ by which <script> is present).
+  async function detectPro() {
+    try {
+      if (typeof chrome === "undefined" || !chrome.storage?.local) return false;
+      const data = await chrome.storage.local.get(["license"]);
+      const lic = data?.license;
+      if (!lic?.key) return false;
+      return lic.status === "active" || lic.status === "expired";
+    } catch {
+      return false;
+    }
+  }
+
+  function applyProGating() {
+    const isPro = _state.isPro;
+    document.querySelectorAll(".stats-subtab-btn").forEach((btn) => {
+      const isProTab = PRO_ONLY_SUBTABS.includes(btn.dataset.subtab);
+      btn.style.display = isPro || !isProTab ? "" : "none";
+    });
+    // Actions row (export/reset) is Pro-only too.
+    const actions = document.querySelector("#tab-stats .stats-actions");
+    if (actions) actions.style.display = isPro ? "" : "none";
+    if (!isPro && _state.activeSubtab !== "overview") {
+      switchSubtab("overview");
+    }
+  }
 
   // ------------------------------------------------------------
   // Bridge helpers
@@ -117,6 +151,27 @@
     const n = Number(ms) || 0;
     if (n < 1000) return `${n}ms`;
     return `${(n / 1000).toFixed(1)}s`;
+  }
+
+  function renderWindows(data) {
+    const w = data?.windows || {};
+    Object.keys(w).forEach((label) => {
+      const cell = document.querySelector(`[data-win="${label}"]`);
+      const rate = document.querySelector(`[data-winrate="${label}"]`);
+      const info = w[label] || { count: 0, rate_per_sec: 0 };
+      if (cell) cell.textContent = (info.count || 0).toLocaleString();
+      if (rate) {
+        const rps = Number(info.rate_per_sec) || 0;
+        rate.textContent = rps >= 1 ? `${rps.toFixed(1)}/s` : `${rps.toFixed(3)}/s`;
+      }
+    });
+    const s = data?.sessions || {};
+    const cEl = document.getElementById("statsSessionCount");
+    const aEl = document.getElementById("statsSessionAvg");
+    const mEl = document.getElementById("statsSessionMax");
+    if (cEl) cEl.textContent = (s.count || 0).toLocaleString();
+    if (aEl) aEl.textContent = s.avg_payloads == null ? "—" : String(s.avg_payloads);
+    if (mEl) mEl.textContent = (s.max_payloads || 0).toLocaleString();
   }
 
   function renderSummary(data) {
@@ -270,11 +325,23 @@
     if (byAi) byAi.innerHTML = skeletonRows(3);
     const tl = document.getElementById("statsTimelineChart");
     if (tl) tl.innerHTML = `<div class="stats-skel-timeline"></div>`;
+    const winGrid = document.getElementById("statsWindowsGrid");
+    if (winGrid) {
+      winGrid.querySelectorAll(".stats-win-value").forEach((el) => (el.textContent = "—"));
+      winGrid.querySelectorAll(".stats-win-rate").forEach((el) => (el.textContent = "—"));
+    }
+    const sCount = document.getElementById("statsSessionCount");
+    const sAvg = document.getElementById("statsSessionAvg");
+    const sMax = document.getElementById("statsSessionMax");
+    if (sCount) sCount.textContent = "—";
+    if (sAvg) sAvg.textContent = "—";
+    if (sMax) sMax.textContent = "—";
   }
 
   function render(data) {
     _state.data = data;
     renderSummary(data);
+    renderWindows(data);
     renderByTool(data);
     renderByAi(data);
     renderTimeline(data);
@@ -323,9 +390,18 @@
       subtabsEl.addEventListener("click", (e) => {
         const btn = e.target.closest(".stats-subtab-btn");
         if (!btn) return;
+        // Pro gate: refuse to switch to a Pro-only sub-tab when not licensed.
+        if (!_state.isPro && PRO_ONLY_SUBTABS.includes(btn.dataset.subtab)) return;
         switchSubtab(btn.dataset.subtab);
       });
     }
+
+    // Detect Pro status, then apply gating. Async — the click handler reads
+    // _state.isPro at click time, so a late resolve is safe.
+    detectPro().then((isPro) => {
+      _state.isPro = isPro;
+      applyProGating();
+    });
 
     const exportCsv = document.getElementById("statsExportCsv");
     if (exportCsv) exportCsv.addEventListener("click", () => downloadExport("csv"));
