@@ -83,12 +83,15 @@
   min-width: 0;
 }
 
+/* CANONICAL RADIUS: the Switch/Retry buttons define the shared corner
+   radius (--r-md) for the Flow tab's action controls. Inject, Pin, and
+   the Dev/Reviewer group all match this token so borders line up. */
 .switch-role-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-2);

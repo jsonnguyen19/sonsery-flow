@@ -12,6 +12,29 @@
   gap: var(--sp-3);
 }
 
+/* Overflow guard: .tab-content is a grid whose items default to
+   min-width: auto. Wide children (the 24-column timeline, the 4-column
+   windows grid, long tool/AI labels) can then force their own border box
+   wider than the panel — the card visually "lố" past the tab padding.
+   Pin every direct child of the Stats tab to the panel width and let
+   inner scrollers/content wrap instead of pushing the border out. */
+#tab-stats > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Grid/flex wrappers that hold many fixed-ish columns must be allowed to
+   shrink below their content's intrinsic width, otherwise they expand the
+   parent card's border box. */
+.stats-win-grid,
+.stats-session-row,
+.stats-timeline,
+.stats-tl-bars,
+.stats-bar-list,
+.stats-fail-list {
+  min-width: 0;
+}
+
 /* ============ Sub-tabs ============ */
 /* Mirrors .proj-subtabs: no separate margin-bottom. */
 .stats-subtabs {
@@ -90,11 +113,18 @@
 }
 
 /* ============ Card (wrapper around bar list / fail list / timeline) ============ */
+/* min-width: 0 lets the card shrink to the panel track instead of being
+   widened by its content's intrinsic width (the timeline spans 24 columns).
+   overflow: hidden is a belt-and-braces guard so nothing can paint past the
+   rounded border box. */
 .stats-card {
   padding: var(--sp-3) var(--sp-3);
   background: var(--bg-2);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 /* ============ Bar list (By Tool / By AI) ============ */
@@ -327,6 +357,8 @@
   align-items: flex-end;
   gap: 3px;
   height: 128px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .stats-tl-col {
@@ -388,7 +420,7 @@
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-3);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--accent) 12%, var(--bg-2)),
