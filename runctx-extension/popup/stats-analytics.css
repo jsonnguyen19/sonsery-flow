@@ -53,22 +53,23 @@
 }
 
 /* ============ Panels ============ */
-/* gap --sp-2 mirrors .proj-panel — internal panel spacing rhythm. */
+/* gap --sp-3 aligns panel-internal spacing with .tab-content / .stats-grid
+   so every parent↔child gap in the Stats tab reads the same. */
 .stats-panel {
   display: none;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 .stats-panel.active {
   display: flex;
 }
 
-/* Nudge panel content down slightly to avoid hugging the sub-tab bar
-   (especially the By Tool panel, which starts with a gradient summary
-   strip — visually tighter than a panel starting with a bold text header). */
+/* Panel content sits flush with the panel gap so that the gap between
+   sub-tabs and the first box equals the gap between boxes inside the panel
+   (both --sp-3). No extra nudge: keeps every parent↔child spacing even. */
 .stats-panel.active > :first-child {
-  margin-top: var(--sp-1);
+  margin-top: 0;
 }
 
 /* ============ Section header ============ */
