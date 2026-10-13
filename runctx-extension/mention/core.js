@@ -1127,8 +1127,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       // During reload (loaded=false, loading=true): still filter on old paths
       // so the dropdown does not flash "Loading…" on every open.
       const hasCachedPaths = Array.isArray(activeIndex?.paths) && activeIndex.paths.length > 0;
-      const items =
-        hasCachedPaths || loaded ? activeIndex.filter(query, this._visibleCount) : [];
+      const items = hasCachedPaths || loaded ? activeIndex.filter(query, this._visibleCount) : [];
 
       // "Loading…" only when there is nothing to show (true first load).
       this.dropdown.render(items, { loading: isLoading && !hasCachedPaths, kind });

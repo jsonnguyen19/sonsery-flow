@@ -82,7 +82,9 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _walk_tree(root: Path, max_depth: int, max_entries: int | None = None) -> tuple[list[str], bool]:
+def _walk_tree(
+    root: Path, max_depth: int, max_entries: int | None = None
+) -> tuple[list[str], bool]:
     """BFS/DFS gioi han depth + entries. Tra (danh sach path relative, truncated).
 
     - max_depth: tranh symlink loop / dir long nhau vo han.
