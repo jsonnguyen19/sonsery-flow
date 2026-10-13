@@ -678,7 +678,7 @@ body:has(#tab-project.is-maximized) .tabs {
 .proj-git-group-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
 }
 
 .proj-git-group.is-collapsed .proj-git-group-body {
