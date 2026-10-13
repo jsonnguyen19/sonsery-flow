@@ -241,23 +241,128 @@ WINDOW_LADDER = (
     ("24h", 24 * 60 * 60),
 )
 
+# Cluster (session) split rules:
+#   - gap <= CLUSTER_GAP_SECONDS between two consecutive payloads -> same cluster.
+#   - gap >  CLUSTER_GAP_SECONDS -> cut, start a new cluster.
+# Rationale: automation payloads run back-to-back, typically < 2 min apart.
+# A longer pause means the human stepped away and came back later, which is a
+# different working session and must NOT be averaged together with the previous
+# one (otherwise a 5-minute break dilutes the rate of a fast burst).
+CLUSTER_GAP_SECONDS = 120
+# Only include clusters with at least this many payloads in the macro average,
+# to skip one-off stray payloads that would distort the average.
+CLUSTER_MIN_SIZE = 2
+
+
+def _build_clusters(records: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split records (sorted by ts ascending) into clusters by inter-payload gap.
+
+    Two consecutive records whose ts differ by <= CLUSTER_GAP_SECONDS belong to
+    the same cluster. A larger gap starts a new cluster.
+    """
+    if not records:
+        return []
+    ordered = sorted(records, key=lambda r: int(r.get("ts") or 0))
+    gap_ms = CLUSTER_GAP_SECONDS * 1000
+    clusters: list[list[dict[str, Any]]] = []
+    current: list[dict[str, Any]] = [ordered[0]]
+    prev_ts = int(ordered[0].get("ts") or 0)
+    for r in ordered[1:]:
+        ts = int(r.get("ts") or 0)
+        if ts - prev_ts <= gap_ms:
+            current.append(r)
+        else:
+            clusters.append(current)
+            current = [r]
+        prev_ts = ts
+    clusters.append(current)
+    return clusters
+
+
+def _cluster_metrics(cluster: list[dict[str, Any]]) -> dict[str, Any]:
+    """Metrics for one cluster.
+
+    duration_ms = (ts_last - ts_first) + duration_ms(last payload)
+        -> reflects how long the session actually ran, including the final
+           payload's own execution time.
+    seconds_per_payload = duration_s / count    (pace: avg seconds per payload)
+    rate_per_sec        = count / duration_s    (throughput)
+    """
+    count = len(cluster)
+    failed = sum(1 for r in cluster if not r.get("success"))
+    ts_first = int(cluster[0].get("ts") or 0)
+    ts_last = int(cluster[-1].get("ts") or 0)
+    last_duration = int(cluster[-1].get("duration_ms") or 0)
+    duration_ms = (ts_last - ts_first) + max(0, last_duration)
+    duration_s = duration_ms / 1000.0
+    seconds_per_payload = (duration_s / count) if count else 0.0
+    rate_per_sec = (count / duration_s) if duration_s > 0 else 0.0
+    return {
+        "count": count,
+        "failed": failed,
+        "ts_start": ts_first,
+        "ts_end": ts_last,
+        "duration_s": round(duration_s, 3),
+        "seconds_per_payload": round(seconds_per_payload, 3),
+        "rate_per_sec": round(rate_per_sec, 4),
+    }
+
 
 def _window_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Rate-per-window + payload-per-session stats.
+    """Cluster-based window stats + payload-per-session stats.
 
-    - windows: per window, count + rate/sec. Used to spot rate-limit hits
-      (e.g. too many payloads inside 10s) and bursty sessions.
-    - sessions: avg payloads per chat id (requires records to carry the
-      chat id; falls back to payload_id groups when chat id is absent).
-      If neither is present, avg_per_session is null.
+    Windows (10s/30s/60s/5m/1h/8h/24h) are now computed RELATIVE TO THE
+    ACTIVE CLUSTER, not the raw "now - N seconds" sliding window:
+
+      - Find the last cluster whose ts_end is within CLUSTER_GAP_SECONDS of
+        now. That is the active cluster.
+      - If no active cluster (user stopped working a while ago), every window
+        is zeroed out instead of counting a stale burst as if it were live.
+      - Inside the active cluster, each window counts payloads with
+        ts >= ts_end_of_cluster - N seconds. So 10s/30s/60s describe the tail
+        of the CURRENT burst; 5m/1h/8h/24h describe the whole active session.
+
+    This keeps the UI contract (same keys: seconds/count/failed/rate_per_sec)
+    while fixing the semantics: a long break no longer pollutes the numbers.
+
+    Also returns:
+      - clusters: detailed per-cluster list + macro-averaged aggregates
+        (avg of per-cluster averages — the "correct" average the user asked
+        for, instead of total/total which is dominated by large clusters).
+      - sessions: unchanged shape (count/avg_payloads/max_payloads), now
+        driven by clusters instead of chat_id/payload_id groups.
     """
     now_ms = int(time.time() * 1000)
+    gap_ms = CLUSTER_GAP_SECONDS * 1000
+
+    all_clusters = _build_clusters(records)
+
+    # Active cluster = last one, if its end is still within one gap of now.
+    active: list[dict[str, Any]] = []
+    if all_clusters:
+        last = all_clusters[-1]
+        ts_end = int(last[-1].get("ts") or 0) + int(last[-1].get("duration_ms") or 0)
+        if now_ms - ts_end <= gap_ms:
+            active = last
+
+    active_end_ms = 0
+    if active:
+        active_end_ms = int(active[-1].get("ts") or 0) + int(active[-1].get("duration_ms") or 0)
+
     windows: dict[str, dict[str, Any]] = {}
     for label, secs in WINDOW_LADDER:
-        cutoff = now_ms - secs * 1000
+        if not active:
+            windows[label] = {
+                "seconds": secs,
+                "count": 0,
+                "failed": 0,
+                "rate_per_sec": 0,
+            }
+            continue
+        cutoff = active_end_ms - secs * 1000
         count = 0
         failed = 0
-        for r in records:
+        for r in active:
             ts = int(r.get("ts") or 0)
             if ts < cutoff:
                 continue
@@ -271,24 +376,30 @@ def _window_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
             "rate_per_sec": round(count / secs, 4) if secs else 0,
         }
 
-    # Avg payloads per session. Session key preference:
-    #   1. record.chat_id (set by /chat + /origin)
-    #   2. record.payload_id fallback (still meaningful as a session proxy)
-    groups: dict[str, int] = {}
-    for r in records:
-        key = r.get("chat_id")
-        if key is None:
-            key = r.get("payload_id")
-        if key is None:
-            continue
-        k = str(key)
-        groups[k] = groups.get(k, 0) + 1
-    if groups:
-        session_count = len(groups)
-        avg_per_session = round(sum(groups.values()) / session_count, 1)
-        max_per_session = max(groups.values())
+    # Per-cluster metrics + macro average over clusters with count >= MIN_SIZE.
+    cluster_metrics = [_cluster_metrics(c) for c in all_clusters]
+    eligible = [m for m in cluster_metrics if m["count"] >= CLUSTER_MIN_SIZE]
+    if eligible:
+        avg_seconds_per_payload = round(
+            sum(m["seconds_per_payload"] for m in eligible) / len(eligible), 3
+        )
+        avg_rate_per_sec = round(sum(m["rate_per_sec"] for m in eligible) / len(eligible), 4)
+        avg_size = round(sum(m["count"] for m in eligible) / len(eligible), 1)
+        max_size = max(m["count"] for m in eligible)
+        avg_duration_s = round(sum(m["duration_s"] for m in eligible) / len(eligible), 3)
     else:
-        session_count = 0
+        avg_seconds_per_payload = None
+        avg_rate_per_sec = None
+        avg_size = None
+        max_size = 0
+        avg_duration_s = None
+
+    # sessions: same public shape as before, now derived from clusters.
+    session_count = len(cluster_metrics)
+    if cluster_metrics:
+        avg_per_session = round(sum(m["count"] for m in cluster_metrics) / session_count, 1)
+        max_per_session = max(m["count"] for m in cluster_metrics)
+    else:
         avg_per_session = None
         max_per_session = 0
 
@@ -298,6 +409,19 @@ def _window_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
             "count": session_count,
             "avg_payloads": avg_per_session,
             "max_payloads": max_per_session,
+        },
+        "clusters": {
+            "gap_seconds": CLUSTER_GAP_SECONDS,
+            "min_size": CLUSTER_MIN_SIZE,
+            "active": bool(active),
+            "active_size": len(active),
+            "count": session_count,
+            "items": cluster_metrics[-20:],
+            "avg_seconds_per_payload": avg_seconds_per_payload,
+            "avg_rate_per_sec": avg_rate_per_sec,
+            "avg_size": avg_size,
+            "max_size": max_size,
+            "avg_duration_s": avg_duration_s,
         },
     }
 
@@ -392,6 +516,7 @@ def aggregate() -> dict[str, Any]:
         "timeline": buckets,
         "windows": window_stats["windows"],
         "sessions": window_stats["sessions"],
+        "clusters": window_stats["clusters"],
     }
 
 
