@@ -376,6 +376,12 @@
   }
 
   async function resetAnalytics() {
+    if (
+      !confirm(
+        "Reset ALL analytics data? This clears every counter across all sub-tabs (Windows, By Tool, By AI, Timeline). This cannot be undone."
+      )
+    )
+      return;
     await bridgeReset();
     await refresh();
   }

@@ -73,9 +73,6 @@ if (window.__RUNCTX_POPUP__?.setupHistoryTab) {
   window.__RUNCTX_POPUP__.setupHistoryTab();
 }
 
-// Setup reset tokens button
-setupResetTokensButton();
-
 // Setup Project tab (Bridge RPC)
 if (window.__RUNCTX_POPUP__?.setupProjectTab) {
   window.__RUNCTX_POPUP__.setupProjectTab();

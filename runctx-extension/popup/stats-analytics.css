@@ -482,14 +482,21 @@
 }
 
 /* ============ Actions row ============ */
-/* No margin-top: the tab-content gap --sp-4 already handles spacing. */
+/* Shared across all sub-tabs — sits above .stats-subtabs.
+   No margin-bottom: #tab-stats uses a grid gap (--sp-3) that already
+   spaces rows; adding margin here would double the gap to 24px. */
 .stats-actions {
   gap: var(--sp-2);
 }
 
 .stats-actions .action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
+  box-sizing: border-box;
   font-size: var(--fs-xs);
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
 }
 

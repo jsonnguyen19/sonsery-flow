@@ -1088,6 +1088,13 @@
 
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
+        <!-- Analytics actions (shared across all sub-tabs) -->
+        <div class="btn-group stats-actions">
+          <button id="statsExportCsv" class="action-btn">Export CSV</button>
+          <button id="statsExportJson" class="action-btn">Export JSON</button>
+          <button id="statsResetAnalytics" class="action-btn danger">Reset analytics</button>
+        </div>
+
         <div class="stats-subtabs" id="statsSubtabs">
           <button class="stats-subtab-btn active" data-subtab="overview">Overview</button>
           <button class="stats-subtab-btn" data-subtab="windows">Windows</button>
@@ -1188,10 +1195,6 @@
             </div>
             <div id="avgTokens">0 avg</div>
           </div>
-
-          <div class="btn-group">
-            <button id="resetTokensBtn" class="action-btn danger">Reset session</button>
-          </div>
         </div>
 
         <!-- Sub-panel: By Tool -->
@@ -1222,13 +1225,6 @@
         <div class="stats-panel" data-panel="timeline">
           <div class="stats-section-header">LAST 24 HOURS</div>
           <div class="stats-card"><div id="statsTimelineChart" class="stats-timeline"></div></div>
-        </div>
-
-        <!-- Analytics actions -->
-        <div class="btn-group stats-actions">
-          <button id="statsExportCsv" class="action-btn">Export CSV</button>
-          <button id="statsExportJson" class="action-btn">Export JSON</button>
-          <button id="statsResetAnalytics" class="action-btn danger">Reset analytics</button>
         </div>
       </div>
 
