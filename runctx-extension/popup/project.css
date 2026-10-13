@@ -85,6 +85,16 @@
   gap: var(--sp-2);
 }
 
+/* Unify control height across Git/Files/Search rows so switching tabs
+   doesn't shift the layout. Matches input[type=text] (6px pad + border
+   + fs-sm line-height ≈ 31px). */
+.proj-row > input[type="text"],
+.proj-row > .action-btn,
+.proj-btn-group .action-btn {
+  min-height: 31px;
+  box-sizing: border-box;
+}
+
 .proj-btn-group {
   display: flex;
   gap: var(--sp-1);
@@ -93,6 +103,10 @@
 
 .proj-btn-group .action-btn {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
   padding: 5px 10px;
   font-size: var(--fs-xs);
 }
@@ -193,8 +207,15 @@
   padding: 1px;
 }
 
+/* Height tuned so the whole .proj-seg-control box (btn + wrapper
+   border 1px + padding 1px on each side = +4px) matches the 31px
+   text input / Open button in the same row. */
 .proj-seg-btn {
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 27px;
+  padding: 5px 10px;
   font-size: var(--fs-xs);
   border: none;
   background: transparent;
@@ -219,7 +240,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 3px 6px;
+  min-height: 27px;
+  min-width: 27px;
+  padding: 5px 8px;
   line-height: 1;
 }
 
@@ -228,13 +251,14 @@
 .proj-depth-select {
   display: none;
   flex: 0 0 auto;
+  min-height: 31px;
   background: var(--bg-3);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   color: var(--text);
   font-size: var(--fs-xs);
   font-family: inherit;
-  padding: 3px 6px;
+  padding: 5px 8px;
   cursor: pointer;
   transition: border-color 120ms ease;
 }
