@@ -93,6 +93,7 @@
 .proj-btn-group .action-btn {
   min-height: 31px;
   box-sizing: border-box;
+  border-radius: var(--r-md);
 }
 
 .proj-btn-group {
