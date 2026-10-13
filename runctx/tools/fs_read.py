@@ -17,8 +17,42 @@ from ..root import resolve_tool_path as _resolve_tool_path
 from ._common import _root_kind, _run
 
 # Tree traversal depth limit to avoid symlink loops / infinitely nested dirs.
-# No entry/match cap since this is a local tool; the frontend streams results.
 MAX_TREE_DEPTH = 8
+
+# Cap the number of entries returned by a recursive tree walk. Prevents
+# huge payloads (e.g. listing a home dir with many projects) that would make
+# the @mention index slow/loading forever on the client.
+MAX_TREE_ENTRIES = 5000
+
+# Directory names skipped by the recursive tree walk. These are almost always
+# noise for @mention (deps, VCS, build output, caches) and can explode the
+# entry count when the root is a multi-project folder. Match is on the exact
+# child directory name (case-insensitive).
+SKIP_DIR_NAMES = {
+    "node_modules",
+    ".git",
+    ".hg",
+    ".svn",
+    "dist",
+    "build",
+    "coverage",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    ".env",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".cache",
+    ".parcel-cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".idea",
+    ".vscode",
+    ".DS_Store",
+}
 
 
 def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -48,17 +82,18 @@ def handle_stat(params: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _walk_tree(root: Path, max_depth: int) -> list[str]:
-    """BFS/DFS gioi han depth. Tra danh sach path relative to root.
+def _walk_tree(root: Path, max_depth: int, max_entries: int | None = None) -> tuple[list[str], bool]:
+    """BFS/DFS gioi han depth + entries. Tra (danh sach path relative, truncated).
 
-    Khong con cap so entries: tool local, tra het. Chi giu max_depth de
-    tranh symlink loop / dir long nhau vo han.
+    - max_depth: tranh symlink loop / dir long nhau vo han.
+    - max_entries: cap so entry tra ve (None = khong cap). Khi bi cat,
+      truncated=True va dung walk ngay.
 
-    Permissive: no directory is filtered out (node_modules/.git/... are listed
-    like any other dir).
+    Skip cac thu muc noise (deps/VCS/build/cache) de khong lam no index.
     """
     entries: list[str] = []
     stack: list[tuple[Path, int]] = [(root, 0)]
+    truncated = False
 
     while stack:
         current, depth = stack.pop()
@@ -69,12 +104,19 @@ def _walk_tree(root: Path, max_depth: int) -> list[str]:
         except OSError:
             continue
         for child in children:
+            # Skip noise directories by exact name (case-insensitive).
+            if child.is_dir() and child.name.lower() in SKIP_DIR_NAMES:
+                continue
             rel = child.relative_to(root).as_posix()
             entries.append(rel + ("/" if child.is_dir() else ""))
+            if max_entries is not None and len(entries) >= max_entries:
+                truncated = True
+                stack = []
+                break
             if child.is_dir():
                 stack.append((child, depth + 1))
 
-    return entries
+    return entries, truncated
 
 
 def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -94,13 +136,13 @@ def handle_list(params: dict[str, Any]) -> list[dict[str, Any]]:
         return [{"path": rel, "success": False, "error": f"not a directory: {rel}"}]
 
     if recursive:
-        entries = _walk_tree(root, MAX_TREE_DEPTH)
+        entries, truncated = _walk_tree(root, MAX_TREE_DEPTH, MAX_TREE_ENTRIES)
         return [
             {
                 "path": rel,
                 "success": True,
                 "entries": entries,
-                "truncated": False,
+                "truncated": truncated,
             }
         ]
 

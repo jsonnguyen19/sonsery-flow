@@ -16,7 +16,16 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   // ===== Pure helpers (testable) =====
 
   const MAX_FILE_BYTES = 8 * 1024; // 8KB
-  const MAX_INDEX_ENTRIES = 2000;
+  const MAX_INDEX_ENTRIES = 1500;
+  // Number of results rendered per "page". The dropdown starts with one page
+  // and grows by PAGE_SIZE each time the user scrolls near the bottom.
+  // Kept well below MAX_INDEX_ENTRIES so the initial paint stays fast.
+  const PAGE_SIZE = 50;
+  // Hard timeout for the initial tree RPC. If the backend is slow (e.g. the
+  // root is a multi-project folder) we bail out instead of showing
+  // "Loading…" forever. The dropdown degrades to "No matching files" and the
+  // user can still type to trigger the remote search fallback.
+  const TREE_RPC_TIMEOUT_MS = 8000;
   const WARN_FILE_COUNT = 5;
   const WARN_TOTAL_BYTES = 50 * 1024;
   const WARN_TOTAL_CHARS = 30000; // ~7500 token
@@ -184,6 +193,34 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     } catch {
       return String(str).length;
     }
+  }
+
+  /**
+   * Reject with a timeout error if `promise` does not settle within `ms`.
+   * The underlying promise is NOT cancelled (fetch/RPC cannot be aborted
+   * here); we simply stop waiting. Callers must tolerate a late resolve.
+   * @param {Promise<any>} promise
+   * @param {number} ms
+   * @param {string} label
+   * @returns {Promise<any>}
+   */
+  function withTimeout(promise, ms, label) {
+    let timer = null;
+    return new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(label || `timeout after ${ms}ms`));
+      }, ms);
+      Promise.resolve(promise).then(
+        (v) => {
+          if (timer) clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          if (timer) clearTimeout(timer);
+          reject(e);
+        }
+      );
+    });
   }
 
   /**
@@ -454,8 +491,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
   // ===== Dropdown =====
 
   class MentionDropdown {
-    constructor({ onSelect, cssText }) {
+    constructor({ onSelect, cssText, onLoadMore }) {
       this.onSelect = onSelect;
+      this.onLoadMore = onLoadMore || null;
       this.cssText = cssText || "";
       this.host = null;
       this.shadow = null;
@@ -465,6 +503,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this.visible = false;
       this._repositionRaf = null;
       this._onReposition = () => this.scheduleReposition();
+      // Fired when the list is scrolled near the bottom -> ask for the next page.
+      this._onListScroll = () => this._maybeLoadMore();
+      this._loadingMore = false;
+      this._hasMore = true;
     }
 
     _ensureHost() {
@@ -480,16 +522,50 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       list.className = "runctx-mention-list";
       list.style.pointerEvents = "auto";
       shadow.appendChild(list);
+      list.addEventListener("scroll", this._onListScroll, { passive: true });
       document.body.appendChild(host);
       this.host = host;
       this.shadow = shadow;
       this.listEl = list;
     }
 
-    render(items, { loading = false, kind = "file" } = {}) {
+    /**
+     * Called when the user scrolls near the bottom of the list. Guards against
+     * re-entrancy (loadingMore) and against re-asking when there is nothing
+     * left (hasMore).
+     */
+    _maybeLoadMore() {
+      if (!this.onLoadMore || this._loadingMore || !this._hasMore) return;
+      const el = this.listEl;
+      if (!el) return;
+      // Threshold: load the next page when within ~40px of the bottom.
+      const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 40;
+      if (!nearBottom) return;
+      this._loadingMore = true;
+      Promise.resolve(this.onLoadMore())
+        .then((more) => {
+          // more=false -> no more pages; stop firing.
+          if (more === false) this._hasMore = false;
+        })
+        .catch(() => {})
+        .finally(() => {
+          this._loadingMore = false;
+        });
+    }
+
+    render(items, { loading = false, kind = "file", keepActiveIndex = false } = {}) {
       this._ensureHost();
       this.items = items || [];
-      this.activeIndex = 0;
+      if (!keepActiveIndex) {
+        this.activeIndex = 0;
+        // A fresh render (new query/kind) means paging restarts: allow
+        // load-more to fire again even if the previous query hit the end.
+        this._hasMore = true;
+      }
+      // Clamp activeIndex to the new list length.
+      if (this.activeIndex >= this.items.length) {
+        this.activeIndex = Math.max(0, this.items.length - 1);
+      }
       this.listEl.textContent = "";
       this.listEl.dataset.kind = kind;
 
@@ -569,6 +645,9 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (!this.host) return;
       this.visible = false;
       this.host.style.display = "none";
+      // Reset paging state so the next open starts fresh from page 1.
+      this._loadingMore = false;
+      this._hasMore = true;
       window.removeEventListener("scroll", this._onReposition, true);
       window.removeEventListener("resize", this._onReposition);
       if (this._repositionRaf) {
@@ -648,7 +727,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (this.loaded && !force) return;
       this.loading = true;
       try {
-        const res = await this.rpcFn("tree", { path: "." });
+        // Race the RPC against a hard timeout so a slow/huge tree never leaves
+        // the dropdown stuck on "Loading…".
+        const res = await withTimeout(
+          this.rpcFn("tree", { path: "." }),
+          TREE_RPC_TIMEOUT_MS,
+          "tree RPC timeout"
+        );
         const entry = unwrapRpcEntry(res);
         const entries = entry?.entries;
         if (Array.isArray(entries)) {
@@ -666,15 +751,16 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         this.failed = true;
         window.__RUNCTX__.Logger?.warn?.("[mention] tree RPC failed:", e?.message || e);
       } finally {
-        // Whether it succeeds or fails, mark it "done" so the UI is not stuck on Loading…
+        // Whether it succeeds, fails or times out, mark it "done" so the UI
+        // is not stuck on Loading…
         this.loaded = true;
         this.loading = false;
         this.onReady?.();
       }
     }
 
-    filter(query) {
-      return filterIndex(this.paths, query, 20);
+    filter(query, limit = PAGE_SIZE) {
+      return filterIndex(this.paths, query, limit);
     }
 
     /**
@@ -698,14 +784,18 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      */
     async searchRemote(query) {
       try {
-        const res = await this.rpcFn("search", { query, path: ".", mode: "name" });
+        const res = await withTimeout(
+          this.rpcFn("search", { query, path: ".", mode: "name" }),
+          TREE_RPC_TIMEOUT_MS,
+          "search RPC timeout"
+        );
         const entry = unwrapRpcEntry(res);
         const matches = entry?.matches;
         if (Array.isArray(matches)) {
           return matches.filter((e) => typeof e === "string").slice(0, 20);
         }
       } catch {
-        /* ignore */
+        /* ignore: fall back to cache-only results */
       }
       return [];
     }
@@ -786,9 +876,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
      * - User skill: "skill:<label>" (id is not used, easier for users to read)
      * Sorted: user skills first, then built-ins; each group alphabetically.
      */
-    filter(query) {
+    filter(query, limit = PAGE_SIZE) {
       const q = String(query || "").toLowerCase();
-      const limit = 20;
       const userItems = this.userSkills
         .map((s) => ({ item: USER_SKILL_PREFIX + s.label, label: s.label }))
         .filter((x) => !q || String(x.label).toLowerCase().includes(q))
@@ -854,6 +943,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._savedQuery = null;
       this._savedKind = "file";
       this._savedAtLen = 1;
+      // Paging: how many results the dropdown currently shows. Reset to
+      // PAGE_SIZE whenever the query/kind changes; grown by _loadMore().
+      this._visibleCount = PAGE_SIZE;
+      this._lastRemoteQuery = null;
       this._onInput = this._onInput.bind(this);
       this._onKeydown = this._onKeydown.bind(this);
       this._onDocMouseDown = this._onDocMouseDown.bind(this);
@@ -884,6 +977,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
       this.dropdown = new MentionDropdown({
         onSelect: (item) => this._onDropdownSelect(item),
+        onLoadMore: () => this._loadMore(),
         cssText: this.cssText,
       });
 
@@ -976,6 +1070,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     _openDropdown(query, kind = "file", atLen = 1) {
       const wasVisible = this.dropdown?.isVisible();
       const wasKind = this._savedKind;
+      const prevQuery = this._savedQuery;
       const isPrompt = kind === "prompt";
       const isCommand = kind === "command";
 
@@ -1016,13 +1111,24 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       // and during that window the selection may be cleared by React re-render.
       this._savedRange = this._captureRange();
 
+      // Reset paging when the query or kind changes so the list does not stay
+      // scrolled deep from a previous search. Uses prevQuery (captured BEFORE
+      // this._savedQuery was overwritten above) — comparing to the freshly
+      // saved value would always be equal.
+      const queryChanged = query !== prevQuery || kind !== wasKind;
+      if (queryChanged) {
+        this._visibleCount = PAGE_SIZE;
+        this._lastRemoteQuery = null;
+      }
+
       const activeIndex = isPrompt ? this.promptIndex : this.index;
       const loaded = Boolean(activeIndex?.loaded);
       const isLoading = Boolean(activeIndex?.loading);
       // During reload (loaded=false, loading=true): still filter on old paths
       // so the dropdown does not flash "Loading…" on every open.
       const hasCachedPaths = Array.isArray(activeIndex?.paths) && activeIndex.paths.length > 0;
-      const items = hasCachedPaths || loaded ? activeIndex.filter(query) : [];
+      const items =
+        hasCachedPaths || loaded ? activeIndex.filter(query, this._visibleCount) : [];
 
       // "Loading…" only when there is nothing to show (true first load).
       this.dropdown.render(items, { loading: isLoading && !hasCachedPaths, kind });
@@ -1040,6 +1146,38 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       if (!isPrompt && query.length >= 1 && (!loaded || (query.length > 3 && items.length < 5))) {
         this._remoteSearch(query, { replaceItems: !loaded });
       }
+    }
+
+    /**
+     * Grow the visible list by one page. Called by the dropdown when the user
+     * scrolls near the bottom. Returns false when there is nothing more to
+     * show (so the dropdown stops asking) — true otherwise.
+     */
+    _loadMore() {
+      const isPrompt = this._savedKind === "prompt";
+      const activeIndex = isPrompt ? this.promptIndex : this.index;
+      if (!activeIndex) return false;
+
+      const query = this._savedQuery || "";
+      // How many results are available for the current query? Cap by the
+      // actual index size so we do not loop forever when the filtered set is
+      // smaller than _visibleCount + PAGE_SIZE.
+      const totalAvailable = activeIndex.filter(query, MAX_INDEX_ENTRIES).length;
+      if (totalAvailable <= this._visibleCount) {
+        // Nothing left in the cache. Try a remote search once for this query
+        // (files only) — it may surface names that are not in the local index
+        // (e.g. the tree was truncated by MAX_TREE_ENTRIES on the server).
+        if (!isPrompt && this._lastRemoteQuery !== query) {
+          this._lastRemoteQuery = query;
+          this._remoteSearch(query, { replaceItems: false, keepCount: true });
+        }
+        return false;
+      }
+
+      this._visibleCount = Math.min(MAX_INDEX_ENTRIES, this._visibleCount + PAGE_SIZE);
+      const items = activeIndex.filter(query, this._visibleCount);
+      this.dropdown.render(items, { kind: isPrompt ? "prompt" : "file", keepActiveIndex: true });
+      return true;
     }
 
     /**
@@ -1117,17 +1255,19 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       this._openDropdown(parsed.query, parsed.kind, parsed.atLen);
     }
 
-    async _remoteSearch(query, { replaceItems = false } = {}) {
+    async _remoteSearch(query, { replaceItems = false, keepCount = false } = {}) {
       const results = await this.index.searchRemote(query);
       if (this._destroyed) return;
       // Verify the query is still valid.
       const before = getTextBeforeCaret(this.composer);
       const parsed = before != null ? parseMentionTrigger(before) : { active: false };
       if (!parsed.active || parsed.query !== query) return;
+      const limit = keepCount ? MAX_INDEX_ENTRIES : this._visibleCount;
       const merged = Array.from(
-        new Set([...(replaceItems ? [] : this.index.filter(query) || []), ...results])
-      ).slice(0, 20);
-      this.dropdown.render(merged, { kind: "file" });
+        new Set([...(replaceItems ? [] : this.index.filter(query, limit) || []), ...results])
+      ).slice(0, limit);
+      // Keep the active item when this was a load-more triggered refresh.
+      this.dropdown.render(merged, { kind: "file", keepActiveIndex: keepCount });
       this.dropdown.reposition();
     }
 
@@ -1408,6 +1548,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     pickFence,
     unwrapRpcEntry,
     findPositionBefore,
+    withTimeout,
     parseCommandTrigger,
     filterCommands,
     formatCommandForInsert,

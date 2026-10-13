@@ -107,6 +107,15 @@ src = re.sub(
     flags=re.DOTALL,
 )
 
+# 2b. Drop the leading "Analytics actions (shared across all sub-tabs)"
+#     comment. It is a Pro-only prose marker that names the (stripped)
+#     sub-tabs feature; leaving it behind is a semantic leak in Community.
+src = re.sub(
+    r'[ \t]*<!--[^>]*Analytics actions[^>]*-->\s*\n',
+    '',
+    src,
+)
+
 # 3. Drop the Pro sub-panels (windows, bytool, byai, timeline). Each is a
 #    `<div class="stats-panel" data-panel="X">...` closed by a balanced
 #    </div> at the same indent. `windows` is the rate-limit diagnostic panel

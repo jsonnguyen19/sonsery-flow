@@ -13,6 +13,7 @@ import directly from `runctx.tools` (no more readonly.py facade).
 
 from .fs_read import (
     MAX_TREE_DEPTH,
+    MAX_TREE_ENTRIES,
     handle_list,
     handle_read_file,
     handle_search,
@@ -33,6 +34,7 @@ from .roots import (
 
 __all__ = [
     "MAX_TREE_DEPTH",
+    "MAX_TREE_ENTRIES",
     "_is_git_repo",
     "_is_safe_git_ref",
     "_is_safe_stash_ref",

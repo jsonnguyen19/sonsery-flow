@@ -129,6 +129,13 @@ src = src.replace(" (used by Root Bar / git_root)", "")
 # 'Root Bar' is a Pro-only feature name; neutralize remaining mentions.
 src = src.replace("Active root chosen from the Root Bar", "Active root chosen by the user")
 src = src.replace("active-root (used by Root Bar / git_root)", "active-root")
+# @mention / @@ are Pro-only trigger syntax (the mention/ overlay is dropped
+# from Community). Neutralize the ROOT_PACKAGE docstring so the trigger
+# syntax does not leak in a shipped comment.
+src = src.replace(
+    "# - package: tool root (prompts/ @@ mentions) — independent of pwd.",
+    "# - package: tool root (prompts/) — independent of pwd.",
+)
 
 open(path, "w", encoding="utf-8").write(src)
 PY
@@ -310,6 +317,12 @@ src = src.replace(
 # the shared root.py docstrings/comments.
 src = src.replace('choosing ". (workspace)" in the Root Bar', 'choosing ". (workspace)"')
 src = src.replace('active-root (chosen by the user via the Root Bar)', 'active-root (chosen by the user)')
+# @mention / @@ are Pro-only trigger syntax; neutralize the ROOT_PACKAGE
+# docstring so the trigger syntax does not leak in a shipped comment.
+src = src.replace(
+    "# - package: tool root (prompts/ mention @@) — does NOT depend on pwd.",
+    "# - package: tool root (prompts/) — does NOT depend on pwd.",
+)
 src = re.sub(
     r"2 chỗ \(rpc\.py cho path validation, runctx\.tools cho tool execution\)\.",
     "2 chỗ.",
