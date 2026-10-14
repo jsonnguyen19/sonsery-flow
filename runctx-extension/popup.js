@@ -120,3 +120,9 @@ setInterval(render, 1000);
 // Init Stats analytics sub-tab (event binding). Safe to call early:
 // the DOM is already parsed when popup.js runs (script at the end of body).
 window.__RUNCTX_POPUP__?.initStatsAnalytics?.();
+
+// Initial token render — ensures the panel is populated on open even if
+// storage.onChanged skipped an early update before the DOM was ready.
+if (typeof renderTokenStats === "function") {
+  renderTokenStats();
+}

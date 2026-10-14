@@ -1089,7 +1089,7 @@
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
         <!-- Analytics actions (shared across all sub-tabs) -->
-        <div class="btn-group stats-actions">
+        <div class="btn-group stats-actions" id="statsActionsPro">
           <button id="statsExportCsv" class="action-btn">Export CSV</button>
           <button id="statsExportJson" class="action-btn">Export JSON</button>
           <button id="statsResetAnalytics" class="action-btn danger">Reset analytics</button>
@@ -1194,6 +1194,10 @@
               <span id="opCount">0 total operations</span>
             </div>
             <div id="avgTokens">0 avg</div>
+          </div>
+
+          <div class="stats-actions stats-actions--session">
+            <button id="statsResetSession" class="action-btn danger">Reset session</button>
           </div>
         </div>
 

@@ -66,6 +66,10 @@ pro_identifiers=(
   'refreshAnalytics' 'initStatsAnalytics'
   'statsByToolList' 'statsByAiList' 'statsTimelineChart'
   'statsExportCsv' 'statsExportJson' 'statsResetAnalytics'
+  # Pro-only id on the analytics actions block; must be stripped along with
+  # the block itself (04-strip-popup-html.sh step 4). If it leaks, the strip
+  # regex failed silently and the Pro actions block is still present.
+  'statsActionsPro'
   # Windows (rate-limit diagnostic) sub-panel is Pro-only — its markup ids
   # and CSS classes must not leak into Community popup.html.
   'statsWindowsGrid' 'stats-win-grid' 'stats-win-cell'
@@ -138,6 +142,18 @@ for f in "${pro_files[@]}"; do
 done
 if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
+fi
+
+# Positive assertions: features that MUST exist in the Community build.
+# Guards against the strip passes (04/05) accidentally eating a shared block.
+#   - #statsResetSession: Reset session button ships in BOTH editions.
+#   - bindResetSessionButton: the click handler lives in tokens.js (which
+#     every edition ships) because stats.js is Pro-only and stripped.
+if ! grep -q 'id="statsResetSession"' "$EXT_JS/popup.html" 2>/dev/null; then
+  violations+="  - missing in Community: id=\"statsResetSession\" in popup.html"$"\n"
+fi
+if ! grep -q 'bindResetSessionButton' "$EXT_JS/popup/tokens.js" 2>/dev/null; then
+  violations+="  - missing in Community: bindResetSessionButton in popup/tokens.js"$"\n"
 fi
 
 # Pro-only marker comments must never survive the strip. If one does, it

@@ -165,9 +165,23 @@ for panel, label in panel_labels.items():
     src = src[:start] + src[end:]
 
 # 4. Drop the analytics actions button group (Export CSV / Export JSON /
-#    Reset analytics).
+#    Reset analytics). The Pro-only block carries id="statsActionsPro"
+#    in the Pro repo (added so Pro gating can target it by ID). Match the
+#    opening tag by class + allow extra attributes on the same <div>, then
+#    non-greedily consume up to the first </div> (which closes this block;
+#    the inner buttons have no nested <div>).
 m = re.search(
-    r'[ \t]*<div class="btn-group stats-actions">.*?</div>\n',
+    r'[ \t]*<div class="btn-group stats-actions"[^>]*>.*?</div>\n',
+    src,
+    flags=re.DOTALL,
+)
+if m:
+    src = src[:m.start()] + src[m.end():]
+
+# 4b. Drop any leftover <div class="btn-group stats-actions" id="statsActionsPro">
+#     wrapper that survived step 4 (defensive; step 4 is expected to catch it).
+m = re.search(
+    r'[ \t]*<div class="[^"]*\bstats-actions\b[^"]*"[^>]*id="statsActionsPro"[^>]*>.*?</div>\n',
     src,
     flags=re.DOTALL,
 )

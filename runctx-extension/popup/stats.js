@@ -36,7 +36,12 @@
       btn.style.display = isPro || !isProTab ? "" : "none";
     });
     // Actions row (export/reset) is Pro-only too.
-    const actions = document.querySelector("#tab-stats .stats-actions");
+    // Only the Pro actions block (Export/Reset analytics). Target by ID to
+    // avoid ambiguity with the session-reset block, which shares the
+    // `.stats-actions` class but must stay visible for every user.
+    // (Prior selector relied on DOM structure/order and would silently break
+    // if the markup were reordered.)
+    const actions = document.getElementById("statsActionsPro");
     if (actions) actions.style.display = isPro ? "" : "none";
     if (!isPro && _state.activeSubtab !== "overview") {
       switchSubtab("overview");
@@ -417,6 +422,10 @@
 
     const resetBtn = document.getElementById("statsResetAnalytics");
     if (resetBtn) resetBtn.addEventListener("click", () => resetAnalytics());
+
+    // NOTE: #statsResetSession is wired inside popup/tokens.js (self-contained)
+    // because stats.js is Pro-only and is stripped from the Community build,
+    // while the Reset session button ships in both editions.
 
     switchSubtab("overview");
 
