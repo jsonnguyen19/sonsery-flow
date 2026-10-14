@@ -643,6 +643,24 @@ function shouldRunIntervals() {
 }
 
 function refreshActivityGate() {
+  // @runctx-pro-block:start
+  // Mention (@/@@/!) is also gated by pinned state: on a fresh pin the
+  // controller may have been torn down earlier, so re-run setup; on unpin
+  // tear it down. The hook is registered by initMention() below.
+  //
+  // This MUST run on every pin-state change and BEFORE the early-return
+  // below: the interval gate value can stay the same across a call
+  // (e.g. license change while unpinned, or stale activityActive after a
+  // content-script reinject), which would skip the mention refresh. The
+  // hook itself is idempotent (scheduleSetup is debounced, teardown is a
+  // no-op when nothing is set up).
+  try {
+    window.__RUNCTX_MENTION_REFRESH__?.();
+  } catch {
+    /* mention not initialised yet */
+  }
+  // @runctx-pro-block:end
+
   const shouldRun = shouldRunIntervals();
   if (shouldRun === activityActive) return;
   activityActive = shouldRun;
@@ -999,7 +1017,23 @@ if (chrome?.storage?.onChanged) {
     return adapter.getChatInput?.() || null;
   }
 
+  // Mention is gated by pinned state: on an unpinned tab @/@@/! stay off.
+  // cachedPinnedTabId / ownTabId are maintained by syncActivityGateFromStorage()
+  // and the RUNCTX_GET_TAB_ID reply above. Before either is known, keep mention
+  // off (conservative) — refreshActivityGate() re-invokes us once pin state is
+  // loaded, so a pinned tab still gets mention on first load.
+  function isMentionAllowed() {
+    if (ownTabId === null || cachedPinnedTabId === null) return false;
+    return cachedPinnedTabId === ownTabId;
+  }
+
   function teardownMention() {
+    // Cancel any pending debounced setup so an unpin cannot be raced by a
+    // queued scheduleSetup() from a prior pin event.
+    if (mentionDebounceId) {
+      clearTimeout(mentionDebounceId);
+      mentionDebounceId = null;
+    }
     if (mentionController) {
       try {
         mentionController.destroy();
@@ -1012,6 +1046,12 @@ if (chrome?.storage?.onChanged) {
   }
 
   async function setupMention() {
+    // Gate: only the pinned tab runs the mention controller.
+    if (!isMentionAllowed()) {
+      window.__RUNCTX__.Logger?.debug?.("[mention] tab not pinned — skipping setup");
+      teardownMention();
+      return;
+    }
     if (!window.__RUNCTX__.Mention?.MentionController) {
       window.__RUNCTX__.Logger?.warn?.("[mention] core.js not loaded — check manifest");
       return;
@@ -1070,8 +1110,28 @@ if (chrome?.storage?.onChanged) {
     }, 200);
   }
 
-  setupMention();
+  // Called by refreshActivityGate() whenever the pin state flips. When the tab
+  // becomes pinned -> set up (or re-set up) the controller; when it is unpinned
+  // -> tear it down so @/@@/! stop working until the user pins again.
+  window.__RUNCTX_MENTION_REFRESH__ = function () {
+    if (isMentionAllowed()) {
+      scheduleSetup();
+    } else {
+      teardownMention();
+    }
+  };
 
-  const observer = new MutationObserver(scheduleSetup);
+  // Initial attempt: syncActivityGateFromStorage() (fired from the
+  // RUNCTX_GET_TAB_ID reply) will call the refresh hook and do the real setup
+  // once the pin state is known. Calling here too is harmless and covers the
+  // case where pin state was already cached from a previous content-script run.
+  window.__RUNCTX_MENTION_REFRESH__();
+
+  // Only react to DOM churn while this tab is pinned: on unpinned tabs the
+  // observer would otherwise fire setupMention() (which no-ops via the gate)
+  // on every SPA mutation — wasted work per the performance rationale.
+  const observer = new MutationObserver(() => {
+    if (isMentionAllowed()) scheduleSetup();
+  });
   observer.observe(document.body, { childList: true, subtree: true });
 })();
