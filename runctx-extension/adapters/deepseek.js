@@ -401,6 +401,74 @@ Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
       check();
     }, 300);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+
+  // ============================================================
+  // PIN GATE (perf)
+  // ============================================================
+  // The auto-retry observer only runs while a tab is pinned. Rationale:
+  // auto-retry is only meaningful when automation is driving the chat; on an
+  // unpinned tab it would keep a body-wide MutationObserver alive forever for
+  // nothing. When the tab is pinned the observer attaches exactly like before
+  // and behaviour is identical. When unpinned -> observer disconnects + any
+  // running retry loop stops.
+  let isObserving = false;
+  let cachedPinnedTabId = null;
+  let ownTabId = null;
+
+  const shouldObserve = () =>
+    cachedPinnedTabId !== null && ownTabId !== null && cachedPinnedTabId === ownTabId;
+
+  function applyPinGate() {
+    const want = shouldObserve();
+    if (want && !isObserving) {
+      observer.observe(document.body, { childList: true, subtree: true });
+      isObserving = true;
+      // Immediate check in case the retry button is already in the DOM.
+      check();
+    } else if (!want && isObserving) {
+      observer.disconnect();
+      isObserving = false;
+      stopLoop();
+      try {
+        window.__RUNCTX__.hideStickyToast(RETRY_TOAST_ID);
+      } catch {
+        /* noop */
+      }
+    }
+  }
+
+  async function refreshPinGate() {
+    try {
+      const st = await chrome.storage.local.get(["pinnedTabId"]);
+      // Match content.js / terminal.js semantics: accept any non-null value.
+      // (Number.isInteger was too strict and would silently ignore a string
+      // pinnedTabId written by legacy data or another extension.)
+      cachedPinnedTabId = st?.pinnedTabId ?? null;
+    } catch {
+      cachedPinnedTabId = null;
+    }
+    applyPinGate();
+  }
+
+  // Resolve ownTabId via the background (same pattern as content.js).
+  try {
+    chrome.runtime.sendMessage({ type: "RUNCTX_GET_TAB_ID" }, async (res) => {
+      void chrome.runtime.lastError;
+      ownTabId = res?.tabId ?? null;
+      await refreshPinGate();
+    });
+  } catch {
+    /* runtime gone — nothing to do */
+  }
+
+  // React to pin/unpin immediately.
+  if (chrome?.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      if (changes.pinnedTabId) {
+        refreshPinGate();
+      }
+    });
+  }
 })();
 // @runctx-pro-block:end

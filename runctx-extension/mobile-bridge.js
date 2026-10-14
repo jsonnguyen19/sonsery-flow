@@ -578,9 +578,27 @@
     }
   }
 
-  setInterval(() => {
-    pollTick().catch(() => {});
-  }, SNAPSHOT_POLL_MS);
+  // Periodic poll — started ONLY when this tab is the pinned DeepSeek tab.
+  // Rationale (perf): previously this setInterval ran on every DeepSeek tab
+  // forever, even when nothing was pinned (pollTick returns early on `ws`
+  // closed, but the timer itself still fired every 1.5s indefinitely). Now
+  // the timer only exists while the tab is pinned; pin/unpin toggles it via
+  // syncPollTimer() below. When the tab is not pinned -> zero background
+  // timers.
+  let pollTimerId = null;
+
+  function startPollTimer() {
+    if (pollTimerId !== null) return;
+    pollTimerId = setInterval(() => {
+      pollTick().catch(() => {});
+    }, SNAPSHOT_POLL_MS);
+  }
+
+  function stopPollTimer() {
+    if (pollTimerId === null) return;
+    clearInterval(pollTimerId);
+    pollTimerId = null;
+  }
 
   // ---------- Storage bootstrap ----------
   // ONLY the currently pinned tab opens /ext (the server holds one connection).
@@ -592,6 +610,16 @@
   const OWNER_STALE_MS = 3000;
   const OWNER_HEARTBEAT_MS = 1500;
   let ownerHeartbeatTimer = null;
+
+  // Stop the owner-heartbeat timer. Called whenever this instance loses
+  // ownership (unpin, release, or another instance takes over) so that an
+  // unpinned tab has ZERO background timers (perf requirement). Idempotent.
+  function stopOwnerHeartbeat() {
+    if (ownerHeartbeatTimer) {
+      clearInterval(ownerHeartbeatTimer);
+      ownerHeartbeatTimer = null;
+    }
+  }
 
   async function readOwner() {
     try {
@@ -640,8 +668,17 @@
       if (isOwner) {
         log("no longer eligible to own bridge — releasing");
         isOwner = false;
+        // Stop the heartbeat timer: an unpinned tab must have no intervals.
+        stopOwnerHeartbeat();
         try {
           ws?.close();
+        } catch {
+          /* noop */
+        }
+        // Belt-and-suspenders: ws.close() triggers the close listener which
+        // calls stopPingWatchdog(); but if close() throws, clear it here.
+        try {
+          stopPingWatchdog();
         } catch {
           /* noop */
         }
@@ -724,14 +761,25 @@
         extToken = typeof v === "string" ? v : "";
         if (!extToken) {
           log("ext token not set — set chrome.storage.local key", TOKEN_STORAGE_KEY);
-          scheduleReconnect();
+          // Only schedule a reconnect attempt when this tab is currently the
+          // pinned DeepSeek tab. An unpinned tab has nothing to connect to and
+          // must not keep a background timer alive (perf requirement).
+          isThisPinnedTab()
+            .then((pinned) => {
+              if (pinned) scheduleReconnect();
+            })
+            .catch(() => {});
           return;
         }
         ensureConnectionState().catch(() => {});
       });
     } catch (e) {
       log("storage load failed:", e);
-      scheduleReconnect();
+      isThisPinnedTab()
+        .then((pinned) => {
+          if (pinned) scheduleReconnect();
+        })
+        .catch(() => {});
     }
   }
 
@@ -757,11 +805,17 @@
       if (changes.pinnedTabId) {
         // Pinned tab changed -> this instance's eligibility may have just
         // changed (pinned / unpinned). Update ownership first, then
-        // decide whether to open/close the WS.
+        // decide whether to open/close the WS. Also start/stop the snapshot
+        // poll timer so an unpinned tab has zero background timers.
         (async () => {
           const eligible = await isThisPinnedTab();
           await claimOwnership(eligible);
           await ensureConnectionState();
+          if (eligible) {
+            startPollTimer();
+          } else {
+            stopPollTimer();
+          }
         })().catch(() => {});
       }
     });
@@ -780,6 +834,13 @@
       if (nextId && nextId !== instanceId) {
         log("ownership transferred to another instance — releasing");
         isOwner = false;
+        // Stop all background timers: this instance is no longer the owner.
+        stopOwnerHeartbeat();
+        try {
+          stopPingWatchdog();
+        } catch {
+          /* noop */
+        }
         try {
           ws?.close();
         } catch {
@@ -814,12 +875,22 @@
   // Bootstrap.
   // claimOwnership() only runs when this instance is the pinned DeepSeek tab —
   // that way content scripts for ChatGPT/Claude/Qwen/... cannot seize OWNER_KEY.
+  //
+  // NOTE: storage.onChanged does NOT re-fire for events that happened before
+  // this listener was registered (e.g. an extension reload mid-session). That
+  // is why bootstrap re-reads pinnedTabId/owner state explicitly instead of
+  // relying on a change event to arrive.
   (async () => {
     ownTabId = await getOwnTabId();
     hookStickyToast();
     await loadAutomationState();
     const eligible = await isThisPinnedTab();
     await claimOwnership(eligible);
+    // Start the snapshot poll timer only if this tab is the pinned DeepSeek.
+    // If it is not pinned, no timer is created -> no background work at all.
+    if (eligible) {
+      startPollTimer();
+    }
     loadTokenAndConnect();
   })();
 })();

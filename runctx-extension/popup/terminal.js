@@ -260,9 +260,10 @@
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
   }
 
-  // Start background polling. Called once from init (does not wait for the
-  // terminal tab to be active). `since` is hydrated from storage BEFORE the
-  // first poll to avoid refetching the whole buffer after an extension reload.
+  // Start background polling. Called when a tab is pinned (via the gate in
+  // initPolling below) or when the user opens the terminal tab while pinned.
+  // `since` is hydrated from storage BEFORE the first poll to avoid refetching
+  // the whole buffer after an extension reload.
   async function startBackgroundPolling() {
     if (termState.running) return;
     if (!termState.hydrated) {
@@ -275,6 +276,61 @@
     await pollLog();
     if (!termState.running) return;
     scheduleNext();
+  }
+
+  // Cached pin state shared by the log + subrun gates. Updated by
+  // syncTerminalGate(). Default null = not pinned.
+  // Declared BEFORE syncTerminalGate() to avoid a temporal-dead-zone
+  // ReferenceError on the first sync call.
+  let _pinnedTabId = null;
+
+  // True when a tab is currently pinned. Used by subrun polling + the
+  // setTerminalTabActive wrapper to avoid issuing /subruns requests while
+  // nothing is pinned.
+  function isPinned() {
+    return _pinnedTabId !== null && _pinnedTabId !== undefined;
+  }
+
+  // PERF GATE: stop polling completely. Used when the pin is removed so that
+  // no /log requests hit the bridge while nothing is pinned. Safe to call
+  // multiple times. Clears the pending timer + flips the in-flight guards.
+  function stopBackgroundPolling() {
+    termState.running = false;
+    termState.tabActive = false;
+    termState.inFlight = false;
+    termState.rerunRequested = false;
+    termState.pending = [];
+    termState.pendingDropped = false;
+    if (termState.timer) {
+      clearTimeout(termState.timer);
+      termState.timer = null;
+    }
+    setLive("off", "IDLE");
+  }
+
+  // Re-evaluate the polling gate from storage. Only starts polling when a tab
+  // is pinned; stops it otherwise. Cheap: called on init + on every relevant
+  // storage change (pinnedTabId).
+  async function syncTerminalGate() {
+    let pinnedTabId = null;
+    try {
+      const st = await chrome.storage.local.get(["pinnedTabId"]);
+      pinnedTabId = st?.pinnedTabId ?? null;
+    } catch {
+      pinnedTabId = null;
+    }
+    _pinnedTabId = pinnedTabId;
+    if (!pinnedTabId) {
+      stopBackgroundPolling();
+      stopSubrunPolling();
+      return;
+    }
+    // Pinned: keep polling. If the terminal tab is active, use the fast mode.
+    await startBackgroundPolling();
+    const activeBtn = document.querySelector(".tab-btn.active");
+    if (activeBtn && activeBtn.dataset.tab === "terminal") {
+      setTerminalTabActive(true);
+    }
   }
 
   function scheduleNext() {
@@ -380,15 +436,23 @@
   window.__RUNCTX_POPUP__.stopTerminalPolling = stopTerminalPolling;
   window.__RUNCTX_POPUP__.setTerminalTabActive = setTerminalTabActive;
   window.__RUNCTX_POPUP__.startBackgroundPolling = startBackgroundPolling;
+  window.__RUNCTX_POPUP__.stopBackgroundPolling = stopBackgroundPolling;
+  window.__RUNCTX_POPUP__.syncTerminalGate = syncTerminalGate;
 
-  // Start background polling as soon as the script loads (popup opened).
-  // If the terminal tab is already active (e.g. popup restored the last tab),
-  // set it active immediately.
+  // Do NOT start polling unconditionally: perf fix. Polling is only started
+  // when a tab is pinned. `syncTerminalGate()` reads pinnedTabId and either
+  // starts (pinned) or stays stopped (not pinned). Also subscribe to storage
+  // changes so the gate reacts immediately to pin/unpin. As soon as the user
+  // pins a tab, polling resumes exactly like the old behaviour.
   function initPolling() {
-    startBackgroundPolling();
-    const activeBtn = document.querySelector(".tab-btn.active");
-    if (activeBtn && activeBtn.dataset.tab === "terminal") {
-      setTerminalTabActive(true);
+    syncTerminalGate();
+    if (chrome?.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== "local") return;
+        if (changes.pinnedTabId) {
+          syncTerminalGate();
+        }
+      });
     }
   }
   // ============================================================
@@ -801,12 +865,21 @@
     window.__RUNCTX_POPUP__.setTerminalTabActive = function (active) {
       orig(active);
       if (active) {
+        // PERF GATE: do NOT poll /subruns while nothing is pinned. Only the
+        // pinned workflow needs the subrun panel. When unpinned the panel
+        // simply stays empty (no requests).
+        if (!isPinned()) {
+          stopSubrunPolling();
+          return;
+        }
         // PERF: defer the sub-run poll to the next frame to avoid an RPC
         // collision with pollLog() just scheduled by orig(). Previously
         // startSubrunPolling() called pollSubruns() IMMEDIATELY -> 2 concurrent
         // bridge RPCs -> tab froze.
         const start = () => {
-          if (window.__RUNCTX_POPUP__ && termState.tabActive) startSubrunPolling();
+          if (window.__RUNCTX_POPUP__ && termState.tabActive && isPinned()) {
+            startSubrunPolling();
+          }
         };
         if (typeof requestAnimationFrame === "function") {
           requestAnimationFrame(start);
@@ -934,9 +1007,11 @@
   }
 
   // If the terminal tab is already active (popup restored the old state).
+  // PERF GATE: only start subrun polling when a tab is pinned. The gate is
+  // re-applied by syncTerminalGate() on init + on every pinnedTabId change.
   function initSubrun() {
     const activeBtn = document.querySelector(".tab-btn.active");
-    if (activeBtn && activeBtn.dataset.tab === "terminal") {
+    if (activeBtn && activeBtn.dataset.tab === "terminal" && isPinned()) {
       startSubrunPolling();
     }
   }

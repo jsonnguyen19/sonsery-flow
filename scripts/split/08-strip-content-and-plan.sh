@@ -273,17 +273,27 @@ if m:
 open(path, "w", encoding="utf-8").write(src)
 PY
 
-# content.js — drop the license gate wiring (Pro-only). Three blocks:
-#   1. the LicenseGate.init() bootstrap right after the payload/result tick
-#      flags,
-#   2. the gate check inside startPayloadInterval (with the sticky toast),
-#   3. the gate check inside startResultInterval.
+# content.js — drop the license gate wiring (Pro-only). Rules, applied in
+# order:
+#   0. strip any `@runctx-pro-block:start ... :end` marker blocks (generic
+#      escape hatch used by the reactive activity gate + others),
+#   1. strip the LicenseGate.init() bootstrap right after the payload/result
+#      tick flags,
+#   2. strip the RUNCTX_REFRESH_SWITCH gate (switch-retry path),
+#   3. strip the payload-tick gate inside startPayloadInterval,
+#   4. strip the result-tick gate inside startResultInterval.
 # Fail loudly if any anchor is missing so a future edit can't silently
 # leak license code into the Community build.
 python3 - "$EXT/content.js" <<'PY'
 import re, sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
+
+# 0. Strip any `@runctx-pro-block:start ... :end` marker blocks. This is the
+#    generic escape hatch used elsewhere (06-strip-manifest-and-adapters.sh);
+#    keep it here so content.js can also use markers without a dedicated rule.
+pro_block_re = re.compile(r'\n?\s*// @runctx-pro-block:start[\s\S]*?// @runctx-pro-block:end\n?')
+src = pro_block_re.sub('\n', src)
 
 # 1. Init block (comment + try/catch guard).
 init_re = re.compile(
