@@ -30,7 +30,6 @@
   // Cached license object (null = unlicensed).
   let _license = null;
   let _hydrated = false;
-  let _notifiedThisSession = false;
 
   function statusOf(license) {
     if (!license || !license.key) return "unlicensed";
@@ -77,18 +76,7 @@
       if (!(STORAGE_KEY in changes)) return;
       _license = changes[STORAGE_KEY].newValue || null;
       _hydrated = true;
-      // Reset the "notified" flag whenever the license changes so the
-      // user sees a fresh toast after fixing / breaking the key.
-      _notifiedThisSession = false;
     });
-  }
-
-  // Returns true the FIRST time the gate blocks in this session, then false.
-  // Used to fire a single toast instead of spamming every tick.
-  function shouldNotifyBlocked() {
-    if (_notifiedThisSession) return false;
-    _notifiedThisSession = true;
-    return true;
   }
 
   window.__RUNCTX__ = window.__RUNCTX__ || {};
@@ -96,6 +84,5 @@
     init,
     isBlocked,
     reason,
-    shouldNotifyBlocked,
   };
 })();

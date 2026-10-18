@@ -350,6 +350,7 @@
     const statusEl = $("licenseStatusText");
     const keyHintEl = $("licenseKeyHint");
     const metaEl = $("licenseMeta");
+    const unlicensedHint = $("licenseUnlicensedHint");
 
     if (!inputRow || !statusRow) return;
 
@@ -360,6 +361,12 @@
     inputRow.style.display = showInput ? "" : "none";
     statusRow.style.display = showInput ? "none" : "";
 
+    // Extra hint under the input when no key is stored at all.
+    if (unlicensedHint) {
+      const showUnlicensedHint = !hasKey;
+      unlicensedHint.style.display = showUnlicensedHint ? "" : "none";
+    }
+
     if (showInput) {
       if (input && license?.key && !input.value) input.value = license.key;
       if (activateBtn) activateBtn.disabled = false;
@@ -368,6 +375,9 @@
           statusEl.innerHTML =
             '<span style="color:var(--danger,#e06c6c)">Invalid key — check and try again.</span>';
         } else {
+          // No key stored yet: the #licenseUnlicensedHint below the input is the
+          // primary signal (action-oriented), so keep the status line empty here
+          // to avoid duplicating the same message in two places.
           statusEl.textContent = "";
         }
       }
@@ -413,6 +423,7 @@
 
     const license = await activateKey(key);
     renderLicenseUI(license);
+    window.__RUNCTX_POPUP__?.refreshAnalytics?.();
   }
 
   async function handleDeactivate() {
@@ -421,6 +432,7 @@
     const input = $("licenseKeyInput");
     if (input) input.value = "";
     renderLicenseUI(null);
+    window.__RUNCTX_POPUP__?.refreshAnalytics?.();
   }
 
   async function initLicenseUI() {
@@ -429,6 +441,18 @@
 
     if (activateBtn) activateBtn.addEventListener("click", handleActivate);
     if (deactivateBtn) deactivateBtn.addEventListener("click", handleDeactivate);
+
+    // Keep the license section in sync if another context (or another popup
+    // instance) changes the stored license while this popup is open.
+    try {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== "local" || !changes[STORAGE_KEY]) return;
+        renderLicenseUI(changes[STORAGE_KEY].newValue || null);
+        window.__RUNCTX_POPUP__?.refreshAnalytics?.();
+      });
+    } catch {
+      /* storage.onChanged unavailable — ignore */
+    }
 
     const input = $("licenseKeyInput");
     if (input) {

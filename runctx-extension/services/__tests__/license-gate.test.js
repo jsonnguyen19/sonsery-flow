@@ -3,8 +3,7 @@
 // ============================================================
 // Tests the logic in services/license-gate.js:
 //   - isBlocked() by status (active/expired = run, invalid/unlicensed = block)
-//   - shouldNotifyBlocked() returns true only once per "session"
-//   - storage.onChanged updates the cache and resets the notified flag
+//   - storage.onChanged updates the cache
 //   - before hydration -> never blocked (conservative)
 //
 // How to run: load license-gate.js in Node with a chrome.* stub
@@ -123,14 +122,6 @@ describe("license-gate", () => {
     expect(gate.isBlocked()).toBe(true);
   });
 
-  it("shouldNotifyBlocked returns true only once per session", async () => {
-    gate.init();
-    await flush();
-    expect(gate.shouldNotifyBlocked()).toBe(true);
-    expect(gate.shouldNotifyBlocked()).toBe(false);
-    expect(gate.shouldNotifyBlocked()).toBe(false);
-  });
-
   it("storage.onChanged updates cache in real time", async () => {
     gate.init();
     await flush();
@@ -140,19 +131,6 @@ describe("license-gate", () => {
       license: { newValue: { key: "SF-PR-x", status: "active" } },
     });
     expect(gate.isBlocked()).toBe(false);
-  });
-
-  it("storage.onChanged resets the notified flag", async () => {
-    gate.init();
-    await flush();
-    expect(gate.shouldNotifyBlocked()).toBe(true);
-    expect(gate.shouldNotifyBlocked()).toBe(false);
-
-    chromeStub._emitChange({
-      license: { newValue: { key: "SF-PR-x", status: "invalid" } },
-    });
-    // After a license change the user should be told again.
-    expect(gate.shouldNotifyBlocked()).toBe(true);
   });
 
   it("ignores onChanged from other areas (sync)", async () => {

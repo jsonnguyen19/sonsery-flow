@@ -359,6 +359,11 @@
   async function refresh() {
     // First load (no data yet) -> show skeleton to avoid a "janky box".
     if (!_state.data) renderSkeleton();
+    // Re-detect Pro on every refresh so activation/deactivation (and
+    // cross-context license changes) toggle the Pro sub-tabs immediately
+    // without requiring a popup reload.
+    _state.isPro = await detectPro();
+    applyProGating();
     const data = await bridgeAnalytics();
     render(data);
   }

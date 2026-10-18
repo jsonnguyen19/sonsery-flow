@@ -781,18 +781,10 @@ function startPayloadInterval() {
     try {
       const gate = window.__RUNCTX__?.LicenseGate;
       if (gate?.isBlocked?.()) {
-        if (gate.shouldNotifyBlocked?.()) {
-          const TOAST_ID = "runctx-license-blocked";
-          window.__RUNCTX__?.showStickyToast?.(
-            TOAST_ID,
-            "\u26a0 " + (gate.reason?.() || "License required"),
-            "error"
-          );
-          // Sticky by default; auto-hide after 8s so it doesn't linger forever.
-          setTimeout(() => {
-            window.__RUNCTX__?.hideStickyToast?.(TOAST_ID);
-          }, 8000);
-        }
+        // Silently skip the tick. The Settings panel is the single source of
+        // truth for license status (badge + hint); a per-tab toast here was
+        // easy to miss (only fired with automation ON + a queued payload) and
+        // gave the false impression the extension was "silently dead".
         return;
       }
       const pinned = await isPinnedToThisTab();

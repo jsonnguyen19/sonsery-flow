@@ -101,6 +101,12 @@ pro_identifiers=(
   'LicenseGate' 'initLicenseUI' 'licenseKeyInput' 'licenseActivateBtn'
   'licenseDeactivateBtn' 'licenseStatusRow' 'licenseStatusText' 'licenseMeta'
   'licenseKeyHint' 'runctx-license-blocked' 'license_instance_id'
+  # Hint shown below the key input when no key is stored. Lives inside the
+  # License section-divider (stripped by 04-strip-popup-html.sh) and its CSS
+  # class lives in popup/license.css (deleted by 03-copy-extension.sh). Listed
+  # here so a broken depth-counter strip fails the build instead of silently
+  # shipping the hint to Community.
+  'licenseUnlicensedHint' 'license-hint'
 )
 violations=""
 for id in "${pro_identifiers[@]}"; do
@@ -126,6 +132,9 @@ pro_files=(
   # License subsystem is Pro-only (free edition has no activation).
   "$EXT_JS/popup/license.js" "$EXT_JS/popup/license.css"
   "$EXT_JS/services/license-gate.js"
+  # Its unit tests go with it — the modules they cover are not shipped.
+  "$EXT_JS/services/__tests__/license-gate.test.js"
+  "$EXT_JS/popup/__tests__/license.test.js"
   "$EXT_JS/services/diff-preview-modal.js"
   "$EXT_JS/services/role-manager.js"
   "$EXT_JS/utils/diff.js"
