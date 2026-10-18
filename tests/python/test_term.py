@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
 
@@ -49,7 +50,12 @@ def test_run_term_stdout_and_exit_zero():
 
 
 def test_run_term_stderr_and_nonzero_exit():
-    r = term_runner.run_term("echo err 1>&2; exit 3")
+    # Windows runs PowerShell (see runctx/platform/shell.py), POSIX runs sh-like shells.
+    if sys.platform == "win32":
+        cmd = "[Console]::Error.WriteLine('err'); exit 3"
+    else:
+        cmd = "echo err 1>&2; exit 3"
+    r = term_runner.run_term(cmd)
     assert r["code"] == 3
     assert "err" in r["stderr"]
 
@@ -67,7 +73,8 @@ def test_run_term_timeout():
 
 def test_run_term_inherits_parent_env(monkeypatch):
     monkeypatch.setenv("RUNCTX_TEST_VAR", "xyz")
-    r = term_runner.run_term("echo $RUNCTX_TEST_VAR")
+    cmd = "echo $env:RUNCTX_TEST_VAR" if sys.platform == "win32" else "echo $RUNCTX_TEST_VAR"
+    r = term_runner.run_term(cmd)
     assert r["stdout"].strip() == "xyz"
 
 
