@@ -218,7 +218,7 @@ function stripLineComments(s) {
 
 describe("project.js — source guards", () => {
   it("search branch reads only the state's own query (no cache fallback)", () => {
-    const branch = sliceBetween('} else if (vt === "search")', '// else: error');
+    const branch = sliceBetween('} else if (vt === "search")', "// else: error");
     const code = stripLineComments(branch);
     // Positive: reads s.searchQuery.
     expect(code).toMatch(/const q = s\.searchQuery;/);
@@ -275,7 +275,16 @@ describe("project.js — source guards", () => {
       sliceBetween("async function refreshFromHistory", "function applyState")
     );
     // Refetched view types must be present as branches.
-    for (const vt of ["git-status", "git-diff", "git-log", "git-branch", "git-stash", "tree", "code", "search"]) {
+    for (const vt of [
+      "git-status",
+      "git-diff",
+      "git-log",
+      "git-branch",
+      "git-stash",
+      "tree",
+      "code",
+      "search",
+    ]) {
       expect(body).toMatch(new RegExp('vt === "' + vt + '"'));
     }
     // Immutable views must NOT be refetched.
