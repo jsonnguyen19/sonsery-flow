@@ -538,12 +538,23 @@
     });
   }
 
+  // History navigation now REFETCHES the underlying data instead of only
+  // replaying a frozen snapshot. This fixes the "Back returns stale data" bug:
+  // users expect the view to be current after every navigation, exactly like
+  // the Refresh button does.
+  //
+  // Design: applyState(s) is kept purely presentational (paints the cached
+  // snapshot immediately for zero perceived latency), then refreshFromHistory(s)
+  // kicks off an in-place refetch. Loaders accept { fromHistory: true } so they
+  // update the existing currentState in place (and re-render) WITHOUT pushing a
+  // new history entry — otherwise Back/Forward would pollute the stack.
   function goBack() {
     if (historyStack.length === 0) return;
     if (!confirmLeaveEdit()) return;
     forwardStack.push(currentState);
     currentState = historyStack.pop();
     applyState(currentState);
+    refreshFromHistory(currentState);
   }
 
   function goForward() {
@@ -552,6 +563,146 @@
     historyStack.push(currentState);
     currentState = forwardStack.pop();
     applyState(currentState);
+    refreshFromHistory(currentState);
+  }
+
+  // Replace the current state's render closure with fresh data pulled from the
+  // backend, then repaint in place. Keeps the history stack untouched.
+  // `patch` supplies the new render/rawText/copiedText payload.
+  function patchCurrentState(patch) {
+    if (!currentState) return;
+    Object.assign(currentState, patch);
+    if (typeof patch.render === "function") patch.render();
+    if (patch.rawText !== undefined) setRawOutput(patch.rawText);
+    if (patch.copiedText !== undefined) state.lastCopiedText = patch.copiedText;
+    syncEditButtons();
+  }
+
+  // Dispatch a refetch based on the view type of the state we just navigated to.
+  // Best-effort and silent: on RPC failure we keep the snapshot we already
+  // painted (applyState) so the user never loses context because of a flaky
+  // backend. `git-commit` / `git-stash-show` / `error` / `search`-prompt have
+  // no stable refetch source and are left untouched.
+  async function refreshFromHistory(s) {
+    if (!s) return;
+    const Rpc = window.__RUNCTX__?.RpcClient;
+    if (!Rpc) return;
+    const vt = s.viewType;
+    // Staleness guard: if the user navigated again while an RPC was in flight,
+    // `currentState` no longer points at `s` — do not patch the newer view.
+    const stillCurrent = () => currentState === s;
+    try {
+      if (vt === "git-status") {
+        const res = await Rpc.gitStatus();
+        if (!stillCurrent()) return;
+        const u = unwrapRpc(res);
+        if (!u.ok) return;
+        const parsed = parseGitStatus(u.item?.output || "");
+        cache.gitStatus = parsed;
+        // Mirror the fresh-path invalidation so expanded inline diff rows do
+        // not render from stale cache (or get stuck on "Loading diff…").
+        state.statusDiffCache.clear();
+        state.statusDiffOpen.clear();
+        patchCurrentState({
+          render: () => renderGitStatus(parsed),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: u.item?.output || "",
+        });
+      } else if (vt === "git-diff") {
+        // Replay THIS view's own mode (stored on the state), not the global
+        // `state.gitDiffMode` which tracks the most recent diff the user opened.
+        const m = s.diffMode || state.gitDiffMode;
+        if (!m) return;
+        const opts = m.all && !m.path ? { head: true } : { staged: !!m.staged };
+        const res = await Rpc.gitDiff(m.path || "", opts);
+        if (!stillCurrent()) return;
+        const u = unwrapRpc(res);
+        if (!u.ok) return;
+        const diffText = u.item?.output || "";
+        patchCurrentState({
+          render: () => renderDiffViewer(diffText, m.path || ""),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: diffText,
+        });
+      } else if (vt === "git-log") {
+        const res = await Rpc.gitLog(25);
+        if (!stillCurrent()) return;
+        const u = unwrapRpc(res);
+        if (!u.ok) return;
+        const output = u.item?.output || "";
+        cache.gitLog = output;
+        patchCurrentState({
+          render: () => renderGitLog(output),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: output,
+        });
+      } else if (vt === "git-branch") {
+        await loadGitBranch({ fromHistory: true });
+      } else if (vt === "git-stash") {
+        await loadGitStash(true, { fromHistory: true });
+      } else if (vt === "tree") {
+        // Restore the exact root this snapshot showed (the input may have been
+        // edited since), then refetch that root in place.
+        const root = s.treeRoot || state.activeTreePath || ".";
+        const pathInput = document.getElementById("projPathInput");
+        if (pathInput) pathInput.value = root;
+        state.activeTreePath = root;
+        await loadFileTree(true, { fromHistory: true });
+      } else if (vt === "code" && s.filePath) {
+        const res = await Rpc.readFile(s.filePath);
+        if (!stillCurrent()) return;
+        // Edit race: the user may have clicked Edit on the painted snapshot
+        // before this readFile landed. Do not overwrite their buffer (or a
+        // dirty edit) with the server copy — the snapshot stays as-is.
+        if (state.isEditing || state.editDirty) return;
+        const u = unwrapRpc(res);
+        if (!u.ok) return;
+        const content = u.item?.content || "";
+        const hq = s.highlightQuery || null;
+        state.viewerFilePath = s.filePath;
+        state.viewerContent = content;
+        state.viewerHighlightQuery = hq;
+        patchCurrentState({
+          render: () => renderCodeViewer(s.filePath, content, hq),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: content,
+        });
+      } else if (vt === "search") {
+        // Replay THIS view's own query. A prompt state has no searchQuery and
+        // must NOT fall back to the global cache — doing so would refetch the
+        // last query and patch its results over the prompt view (input empty
+        // but results shown). Only refetch real result views.
+        const q = s.searchQuery;
+        if (!q) return;
+        const res = await Rpc.search(q, { path: ".", mode: "content" });
+        if (!stillCurrent()) return;
+        const u = unwrapRpc(res);
+        if (!u.ok) return;
+        const data = u.item || {};
+        cache.searchResult = { query: q, data, title: s.title };
+        patchCurrentState({
+          render: () => renderSearchResults(q, data),
+          rawText: JSON.stringify(res, null, 2),
+          copiedText: (data.matches || []).join("\n"),
+        });
+      }
+      // else: error / search-prompt / git-commit / git-stash-show — no refetch.
+    } catch {
+      // Silent: keep the snapshot already painted by applyState.
+    }
+  }
+
+  // Restore the control-panel inputs that belong to a given view. Called from
+  // applyState so Back/Forward keep the inputs in sync with the rendered view.
+  // Add a case here whenever a view has its own input whose value must match
+  // the view (e.g. the search box). Tree's path/depth inputs are synced by the
+  // tree render closure itself.
+  function syncPanelInputsForState(s) {
+    if (!s) return;
+    if (s.panel === "search") {
+      const el = document.getElementById("projSearchInput");
+      if (el) el.value = s.searchQuery || "";
+    }
   }
 
   function applyState(s) {
@@ -578,6 +729,11 @@
     if (typeof s.render === "function") {
       s.render();
     }
+
+    // Sync control-panel inputs with the restored view so Back/Forward do not
+    // leave the search box (or any other input) showing a different view's
+    // value than what is actually rendered.
+    syncPanelInputsForState(s);
 
     // Keep the MD preview button visibility/active state aligned with the
     // view being restored (Back/Forward navigation).
@@ -1434,6 +1590,9 @@
     }
     // Remember mode so Refresh button can replay the exact same request.
     state.gitDiffMode = { path, staged, all, label };
+    // Also store it on the pushed state so Back/Forward can replay THIS diff's
+    // own mode instead of the most recent one opened.
+    const diffMode = { path, staged, all };
 
     showLoading(`Fetching diff ${label}...`);
     try {
@@ -1449,6 +1608,7 @@
           title: `Diff: <strong>${escapeHtml(label)}</strong>`,
           fileLabel: `Diff: ${label}`,
           viewType: "git-diff",
+          diffMode,
           render: () => renderDiffViewer(diffText, path),
           rawText: JSON.stringify(res, null, 2),
           copiedText: diffText,
@@ -1684,13 +1844,15 @@
     }
   }
 
-  async function loadGitBranch() {
+  async function loadGitBranch({ fromHistory = false } = {}) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
-    showLoading("Fetching git branches...");
+    const target = fromHistory ? currentState : null;
+    if (!fromHistory) showLoading("Fetching git branches...");
     try {
       const res = await Rpc.gitBranch();
-      setRawOutput(res);
+      if (fromHistory && currentState !== target) return;
+      if (!fromHistory) setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
         const output = u.item?.output || "";
@@ -1716,7 +1878,7 @@
           const vis = document.getElementById("projVisualView");
           if (vis) vis.innerHTML = html;
         };
-        pushState({
+        const patch = {
           panel: "git",
           gitAction: "projGitBranchBtn",
           navLabel: "Git Branches",
@@ -1725,12 +1887,14 @@
           render: renderBranches,
           rawText: JSON.stringify(res, null, 2),
           copiedText: output,
-        });
-      } else {
+        };
+        if (fromHistory) patchCurrentState(patch);
+        else pushState(patch);
+      } else if (!fromHistory) {
         showGitError(u.error, u.item?.output);
       }
     } catch (e) {
-      showError(e.message);
+      if (!fromHistory) showError(e.message);
     }
   }
 
@@ -1775,12 +1939,13 @@
     });
   }
 
-  async function loadGitStash(forceRefresh = false) {
+  async function loadGitStash(forceRefresh = false, { fromHistory = false } = {}) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
+    const target = fromHistory ? currentState : null;
 
     if (!forceRefresh && cache.gitStash) {
-      pushState({
+      const patch = {
         panel: "git",
         gitAction: "projGitStashBtn",
         navLabel: "Git Stash",
@@ -1788,19 +1953,22 @@
         viewType: "git-stash",
         render: () => renderGitStash(cache.gitStash),
         copiedText: cache.gitStash,
-      });
+      };
+      if (fromHistory) patchCurrentState(patch);
+      else pushState(patch);
       return;
     }
 
-    showLoading("Fetching git stash...");
+    if (!fromHistory) showLoading("Fetching git stash...");
     try {
       const res = await Rpc.gitStashList();
-      setRawOutput(res);
+      if (fromHistory && currentState !== target) return;
+      if (!fromHistory) setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
         const output = u.item?.output || "";
         cache.gitStash = output;
-        pushState({
+        const patch = {
           panel: "git",
           gitAction: "projGitStashBtn",
           navLabel: "Git Stash",
@@ -1809,12 +1977,14 @@
           render: () => renderGitStash(output),
           rawText: JSON.stringify(res, null, 2),
           copiedText: output,
-        });
-      } else {
+        };
+        if (fromHistory) patchCurrentState(patch);
+        else pushState(patch);
+      } else if (!fromHistory) {
         showGitError(u.error, u.item?.output);
       }
     } catch (e) {
-      showError(e.message);
+      if (!fromHistory) showError(e.message);
     }
   }
 
@@ -2087,9 +2257,10 @@
     currentState.copiedText = snapEntries.join("\n");
   }
 
-  async function loadFileTree(forceRefresh = false) {
+  async function loadFileTree(forceRefresh = false, { fromHistory = false } = {}) {
     const Rpc = window.__RUNCTX__?.RpcClient;
     if (!Rpc) return;
+    const target = fromHistory ? currentState : null;
     const pathInput = document.getElementById("projPathInput");
     const rootPath = (pathInput?.value || "").trim() || ".";
 
@@ -2099,11 +2270,12 @@
       const snapCollapsed = new Set(state.treeCollapsedDirs);
       const snapDepth = state.activeDepth;
       const depthLabel = snapDepth === 0 ? "All" : `Level ${snapDepth}`;
-      pushState({
+      const patch = {
         panel: "files",
         navLabel: "File Tree",
         title: `<strong>${escapeHtml(snapRoot)}</strong> (${depthLabel})`,
         viewType: "tree",
+        treeRoot: snapRoot,
         render: () => {
           state.activeTreePath = snapRoot;
           state.treeEntries = snapEntries;
@@ -2124,7 +2296,9 @@
         },
         rawText,
         copiedText: snapEntries.join("\n"),
-      });
+      };
+      if (fromHistory) patchCurrentState(patch);
+      else pushState(patch);
     };
 
     // Cache hit only when cached root matches the requested root.
@@ -2134,14 +2308,18 @@
       return;
     }
 
-    showLoading(`Loading tree for '${rootPath}'...`);
+    if (!fromHistory) showLoading(`Loading tree for '${rootPath}'...`);
     try {
       // Smart dispatch: the input may be a directory (load tree) or a file
       // (open its content directly). Stat first to decide, then fall back to
       // tree if stat is unavailable so behaviour never regresses.
       const statRes = await Rpc.stat(rootPath);
+      if (fromHistory && currentState !== target) return;
       const su = unwrapRpc(statRes);
       if (su.ok && su.item?.type === "file") {
+        // Directory replaced by a file between visits — do not hijack the
+        // restored view or push a new history entry on a history refetch.
+        if (fromHistory) return;
         setRawOutput(statRes);
         await loadFileContent(rootPath);
         return;
@@ -2156,12 +2334,16 @@
         if (pathInputEl) pathInputEl.value = ".";
         state.activeTreePath = ".";
         cache.tree = null;
-        return await loadFileTree(true);
+        // Forward the flag so the fallback patches in place instead of
+        // pushState-ing a fresh '.' tree (which would clear forward history).
+        return await loadFileTree(true, { fromHistory });
       }
       // If stat failed because the path does not exist / is not accessible,
       // surface a clear error and keep the Files panel active so the UI does
       // not silently fall back to a stale view.
       if (!su.ok && su.error) {
+        // Silent on history refetch: keep the snapshot painted by applyState.
+        if (fromHistory) return;
         setRawOutput(statRes);
         pushErrorState("files", "File Tree", su.error);
         return;
@@ -2170,18 +2352,21 @@
       // Only update activeTreePath once we know we are showing a directory.
       state.activeTreePath = rootPath;
       const res = await Rpc.tree(rootPath);
-      setRawOutput(res);
+      if (fromHistory && currentState !== target) return;
+      if (!fromHistory) setRawOutput(res);
       const u = unwrapRpc(res);
       if (u.ok) {
         state.treeEntries = u.item?.entries || [];
         cache.tree = { root: rootPath, entries: state.treeEntries };
-        state.treeCollapsedDirs.clear();
+        // On history refetch, preserve the user's expand/collapse choices so
+        // returning to the tree does not suddenly expand everything.
+        if (!fromHistory) state.treeCollapsedDirs.clear();
         pushTreeState(state.treeEntries.slice(), rootPath, JSON.stringify(res, null, 2));
-      } else {
+      } else if (!fromHistory) {
         pushErrorState("files", "File Tree", u.error);
       }
     } catch (e) {
-      pushErrorState("files", "File Tree", e.message);
+      if (!fromHistory) pushErrorState("files", "File Tree", e.message);
     }
   }
 
@@ -2333,6 +2518,7 @@
           navLabel: `Search: ${query}`,
           title,
           viewType: "search",
+          searchQuery: query,
           render: () => renderSearchResults(query, data),
           rawText: JSON.stringify(res, null, 2),
           copiedText: (data.matches || []).join("\n"),
@@ -3043,12 +3229,20 @@
           loadFileTree(false);
         } else if (panel === "search") {
           if (cache.searchResult) {
+            // Snapshot the cached result into the state so Back/Forward replay
+            // this exact query's data, not whatever the live cache holds later.
+            const snapQuery = cache.searchResult.query;
+            const snapData = cache.searchResult.data;
+            const snapTitle = cache.searchResult.title;
             pushState({
               panel: "search",
-              navLabel: `Search: ${cache.searchResult.query}`,
-              title: cache.searchResult.title,
+              navLabel: `Search: ${snapQuery}`,
+              title: snapTitle,
               viewType: "search",
-              render: () => renderSearchResults(cache.searchResult.query, cache.searchResult.data),
+              searchQuery: snapQuery,
+              render: () => renderSearchResults(snapQuery, snapData),
+              rawText: JSON.stringify(snapData, null, 2),
+              copiedText: (snapData.matches || []).join("\n"),
             });
           } else {
             // No previous search yet: show the prompt instead of leaving the

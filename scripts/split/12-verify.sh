@@ -136,6 +136,9 @@ pro_files=(
   # settings-io bundles customSkills (Pro-only) + is deleted by 03-copy-extension.sh
   "$EXT_JS/popup/settings-io.js"
   "$EXT_JS/popup/__tests__/settings-io.test.js"
+  # Covers Pro-only popup/project.js; project.js is deleted in Community, so
+  # this test must not ship (it would readFileSync a missing file and fail).
+  "$EXT_JS/popup/__tests__/project-history.test.js"
   "$EXT_JS/popup/prompts.js.bak"
   "$EXT_JS/popup/roles.js" "$EXT_JS/popup/roles.css"
   # License subsystem is Pro-only (free edition has no activation).

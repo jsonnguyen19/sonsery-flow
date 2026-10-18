@@ -94,6 +94,7 @@ constants / bridge / rpc / root / watcher.
 | File | Notes |
 |---|---|
 | `popup/project.js` + `project.css` | Project tab — git panel, file tree, search, viewer |
+| `popup/__tests__/project-history.test.js` | Tests for the Project tab history navigation — deleted with `project.js` (it reads that file at load) |
 | `popup/roles.js` + `roles.css` | Role tab — set Dev/Reviewer + multi-agent switch |
 | `popup/terminal.js` + `terminal.css` | Terminal tab — log viewer, sub-run panel |
 | `popup/skills.js` + `skills.css` | Skills tab |
