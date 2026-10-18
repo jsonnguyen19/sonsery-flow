@@ -86,6 +86,15 @@ pro_identifiers=(
   # endpoints and their message handlers must not ship. NOTE: runctx/subruns.py
   # itself stays (watcher orphan cleanup).
   'RUNCTX_BRIDGE_SUBRUNS' '_handle_subruns_kill'
+  # Interactive terminal (Pro-only): term / term_kill RPC + confirm modal +
+  # UI denylist + interactive input/run/kill block. Stripped by
+  # 07b-strip-term.sh. The interactive identifiers below catch a regression
+  # where the terminal.js block marker was renamed/removed but the code inside
+  # it still shipped (the marker-only check would silently pass).
+  'termConfirmModal' '__RUNCTX_TERM_DENYLIST__' 'TERM_RPC_TOOLS' 'runctx-term-block'
+  'submitCommand' 'killActive' 'confirmDenylist' 'callTermKill' 'callTerm'
+  'TERM_HISTORY_KEY' 'TERM_ACTIVE_SUB_KEY' 'TERM_WARNED_KEY'
+  'termInteractive' 'termInputBar' 'termRunBtn' 'termKillBtn' 'termStatus'
   # Settings Sync (export/import) is Pro-only — it bundles customSkills and
   # ships popup/settings-io.js. The Sync section in popup.html must be
   # stripped, and neither button id may survive.
@@ -151,6 +160,52 @@ for f in "${pro_files[@]}"; do
 done
 if [[ -d "$EXT_JS/mention" ]]; then
   violations+="  - dir present: $EXT_JS/mention"$"\n"
+fi
+
+# Enforce requirement: tests/python/conftest.py must be IDENTICAL between
+# Pro and Community. Any Pro-only fixture that leaks into conftest.py would
+# otherwise be silently copied (this was the root cause of a past blocker —
+# the subruns-registry fixture). $SRC is the Pro repo root (exported by
+# split-community.sh).
+#
+# Loud preflight (docs/split/4-rules.md #7): fail if any input is missing, so
+# this gate can never silently short-circuit when $SRC/$DEST is unset or the
+# files moved. A silently-skipped identity check is worse than no check.
+if [[ -z "${SRC:-}" ]]; then
+  violations+="  - 12-verify: SRC is unset; cannot enforce conftest identity"$"\n"
+elif [[ ! -f "$SRC/tests/python/conftest.py" ]]; then
+  violations+="  - 12-verify: missing $SRC/tests/python/conftest.py"$"\n"
+elif [[ ! -f "$DEST/tests/python/conftest.py" ]]; then
+  violations+="  - 12-verify: missing $DEST/tests/python/conftest.py"$"\n"
+elif ! diff -q "$DEST/tests/python/conftest.py" "$SRC/tests/python/conftest.py" >/dev/null 2>&1; then
+  violations+="  - tests/python/conftest.py differs between Pro and Community"$"\n"
+fi
+
+# Interactive terminal (Pro-only) backend + UI files must not ship, and no
+# term marker / tool may survive in the Community backend.
+for f in "$DEST/runctx/term_runner.py" "$DEST/tests/python/test_term.py" "$EXT_JS/popup/term-denylist.js"; do
+  if [[ -f "$f" ]]; then
+    violations+="  - Pro term file present: $f"$"\n"
+  fi
+done
+term_py_hits=$(grep -rlE 'runctx-pro-block:term|RPC_TERM_TOOLS|_dispatch_term|term_runner|_check_term_auth' "$DEST/runctx" "$DEST/tests" --include='*.py' 2>/dev/null || true)
+if [[ -n "$term_py_hits" ]]; then
+  violations+="  - Pro term reference in backend -> $term_py_hits"$"\n"
+fi
+
+# JS markers: background.js ships in Community, so its @runctx-term-block
+# MUST be stripped by 07b. Finding one means the strip silently missed it.
+term_js_markers=$(grep -rlE '@runctx-term-block' "$EXT_JS" --include='*.js' 2>/dev/null || true)
+if [[ -n "$term_js_markers" ]]; then
+  violations+="  - Pro term JS marker survived -> $term_js_markers"$"\n"
+fi
+# HTML markers: defensive only. 04 deletes the whole #tab-terminal div (which
+# holds the only HTML marker) before this runs, so an empty result is the
+# normal path. A hit here means BOTH 04 and 07b's belt-and-suspenders strip
+# regressed simultaneously.
+term_html_markers=$(grep -rlE '@runctx-term-block' "$EXT_JS" --include='*.html' 2>/dev/null || true)
+if [[ -n "$term_html_markers" ]]; then
+  violations+="  - Pro term HTML marker survived -> $term_html_markers"$"\n"
 fi
 
 # Positive assertions: features that MUST exist in the Community build.

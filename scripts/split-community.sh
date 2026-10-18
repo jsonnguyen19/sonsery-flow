@@ -69,6 +69,7 @@ run_module 04-strip-popup-html.sh
 run_module 05-strip-actions.sh
 run_module 06-strip-manifest-and-adapters.sh
 run_module 07-strip-background.sh
+run_module 07b-strip-term.sh
 run_module 08-strip-content-and-plan.sh
 run_module 09-strip-tab-role.sh
 run_module 10-rebrand-readme.sh

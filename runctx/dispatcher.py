@@ -141,6 +141,66 @@ def _dispatch_git_root(payload: Dict[str, Any]) -> Result:
 # ============ HISTORY (RPC-only, does not go through the clipboard) ============
 
 
+# @runctx-pro-block:term begin
+def _dispatch_term(payload: Dict[str, Any]) -> Result:
+    """Interactive terminal tool (RPC-only, auth-gated upstream).
+
+    Params: {cmd, cwd?, timeout_ms?, sub_id?}. Response is a single
+    item with {code, stdout, stderr, duration_ms, sub_id, killed, timed_out}.
+
+    History side-effect: each run appends one row tagged '[term]' so the
+    History tab shows the command + result like any other payload run. The
+    chat_id is left None (term runs are not tied to an AI conversation).
+    """
+    from .term_runner import TermError, run_term
+
+    cmd = payload.get("cmd")
+    if not isinstance(cmd, str) or not cmd.strip():
+        return False, [], "term: 'cmd' must be a non-empty string"
+    try:
+        result = run_term(
+            cmd,
+            cwd=payload.get("cwd"),
+            timeout_ms=payload.get("timeout_ms"),
+            sub_id=payload.get("sub_id"),
+        )
+    except TermError as exc:
+        return False, [], f"term: {exc.message}"
+    # History side-effect (best-effort: append() swallows IO errors).
+    try:
+        out = (result.get("stdout") or "").strip()
+        err = (result.get("stderr") or "").strip()
+        preview = (out + ("\n" + err if err else "")).strip()
+        _history.append(
+            payload_id=None,
+            tool="term",
+            payload_preview=f"[term] {cmd}",
+            result_preview=preview or f"exit {result.get('code')}",
+            status="success" if result.get("code") == 0 else "error",
+            duration_ms=int(result.get("duration_ms") or 0),
+        )
+    except Exception:
+        pass
+    return True, [result], None
+
+
+def _dispatch_term_kill(payload: Dict[str, Any]) -> Result:
+    sub_id = payload.get("sub_id")
+    if not isinstance(sub_id, str) or not sub_id:
+        return False, [], "term_kill: 'sub_id' must be a non-empty string"
+    from .term_runner import TermError, kill_term
+
+    try:
+        result = kill_term(sub_id)
+    except TermError as exc:
+        return False, [], f"term_kill: {exc.message}"
+    ok = bool(result.get("ok"))
+    return ok, [result], None if ok else result.get("reason", "kill failed")
+
+
+# @runctx-pro-block:term end
+
+
 def _dispatch_get_history(payload: Dict[str, Any]) -> Result:
     limit = payload.get("limit", 50)
     offset = payload.get("offset", 0)
@@ -204,6 +264,10 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "roots": _dispatch_roots,
     "git_root": _dispatch_git_root,
     "pwd": _dispatch_pwd,
+    # @runctx-pro-block:term begin
+    "term": _dispatch_term,
+    "term_kill": _dispatch_term_kill,
+    # @runctx-pro-block:term end
     # History (RPC-only, does not go through the clipboard)
     "get_history": _dispatch_get_history,
     "get_history_detail": _dispatch_get_history_detail,

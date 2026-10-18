@@ -345,6 +345,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    // @runctx-term-block begin
+    // Term tools are side-panel only: content-script adapters (sender.tab
+    // set) must never reach them. The bridge also requires an extension Origin.
+    const TERM_RPC_TOOLS = new Set(["term", "term_kill"]);
+    if (TERM_RPC_TOOLS.has(tool) && sender?.tab !== undefined) {
+      sendResponse({ error: "forbidden: term tools are side-panel only" });
+      return true;
+    }
+    // @runctx-term-block end
+
     proxyBridgeRequest("/rpc", {
       method: "POST",
       body: JSON.stringify({ id: reqId, tool, params }),

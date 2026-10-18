@@ -325,7 +325,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.send_json({"error": err}, status=400)
             return
 
-        status, response = handle_rpc_request(request)
+        # Forward the Origin so rpc.py can gate extension-only tools.
+        origin = self.headers.get("Origin")
+        status, response = handle_rpc_request(request, origin=origin)
         self.send_json(response, status=status)
 
     def do_OPTIONS(self) -> None:

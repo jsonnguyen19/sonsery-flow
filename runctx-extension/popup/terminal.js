@@ -93,7 +93,8 @@
   function appendLines(lines) {
     const out = $("termOutput");
     const empty = $("termEmpty");
-    const viewport = $("termViewport");
+    // Scroll target moved to #termScroll when the interactive shell was added.
+    const viewport = $("termScroll");
     if (!out || !lines || !lines.length) return;
 
     const wasNearBottom = viewport ? isNearBottom(viewport) : true;
@@ -256,7 +257,7 @@
     if (hadDropped) appendBanner("…older log lines dropped (buffer cap)…");
     appendLines(lines);
     // After flushing, always jump to the bottom so the user sees the latest.
-    const viewport = $("termViewport");
+    const viewport = $("termScroll");
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
   }
 
@@ -388,41 +389,11 @@
     setTerminalTabActive(false);
   }
 
-  function forceRefresh() {
-    pollLog();
-  }
-
-  function scrollToBottom() {
-    const viewport = $("termViewport");
-    if (viewport) viewport.scrollTop = viewport.scrollHeight;
-    termState.autoScroll = true;
-  }
-
-  function clearView() {
-    const out = $("termOutput");
-    const empty = $("termEmpty");
-    if (out) out.textContent = "";
-    if (empty) empty.style.display = "";
-    // Do not reset termState.since — avoids refetching the whole buffer.
-    // Also do not remove SINCE_KEY from local storage — same reason.
-  }
-
   function bindControls() {
-    const refresh = $("termRefreshBtn");
-    const bottom = $("termBottomBtn");
-    const clear = $("termClearBtn");
-    const viewport = $("termViewport");
-
-    if (refresh) refresh.addEventListener("click", forceRefresh);
-    if (bottom) bottom.addEventListener("click", scrollToBottom);
-    if (clear) clear.addEventListener("click", clearView);
-
-    if (viewport) {
-      viewport.addEventListener("scroll", () => {
-        // If the user scrolled up (no longer near the bottom) -> disable auto-scroll
-        termState.autoScroll = isNearBottom(viewport);
-      });
-    }
+    // Clear/Kill/Collapse are bound once in bindInteractiveTerminal(). The
+    // scroll listener is also bound there (against #termScroll). This function
+    // is kept as a no-op hook so the DOMContentLoaded wiring below still has
+    // a stable target if we add tab-level controls later.
   }
 
   if (document.readyState === "loading") {
@@ -1025,5 +996,700 @@
     document.addEventListener("DOMContentLoaded", initPolling);
   } else {
     initPolling();
+  }
+
+  // ============================================================
+  // INTERACTIVE TERMINAL — input, run, kill, history, collapse
+  // ============================================================
+  // MVP: non-streaming. We call the `term` RPC once per submit and render
+  // the whole {stdout, stderr, code, duration_ms} response at the end. The
+  // `● running · Xs` line is a client-side pulse while waiting. Streaming
+  // (SSE) + stdin + PTY are phase 2 — see TODO below.
+  //
+  // Auth: none. The background only forwards term / term_kill from the side
+  // panel (sender.tab undefined) and the bridge only accepts an extension
+  // Origin for them. Pro-only: the whole tab is stripped from Community.
+  //
+  // Rehydrate: submit stores chrome.storage.session["termActiveSub"] = {
+  //   sub_id, cmd, started_at}. On resolve/kill we remove it. On popup init
+  //   we read it; if present we render a running state + poll term_kill on
+  //   the kill button. If the backend no longer has the sub (not_found) we
+  //   flip to idle + show a banner.
+
+  // TODO phase 2: replace the single-response `term` call with an SSE /
+  //   streaming endpoint that pushes stdout/stderr chunks as they arrive,
+  //   plus a stdin channel + PTY alloc (so vim/top/ssh work).
+
+  const TERM_HISTORY_KEY = "termHistory";
+  const TERM_HISTORY_CAP = 100;
+  const TERM_ACTIVE_SUB_KEY = "termActiveSub";
+  const TERM_WARNED_KEY = "termWarned";
+  const TERM_RUNNING_TICK_MS = 200;
+  const TERM_INPUT_MAX_ROWS = 4;
+
+  // idle | running | error | readonly
+  const termUi = {
+    state: "idle",
+    activeSubId: null,
+    activeStartedAt: 0,
+    runningTimer: null,
+    lastStatusText: "idle",
+    lastStatusCls: "",
+    history: [],
+    historyIdx: -1, // -1 = editing a fresh line
+    historyDraft: "", // saved in-progress line when navigating history
+  };
+
+  function termEl(id) {
+    return document.getElementById(id);
+  }
+
+  function termIsRunning() {
+    return termUi.state === "running";
+  }
+
+  function setStatus(text, cls) {
+    const el = termEl("termStatus");
+    if (!el) return;
+    if (el.textContent !== text) el.textContent = text;
+    const base = "term-status";
+    const want = cls ? base + " " + cls : base;
+    if (el.className !== want) el.className = want;
+    termUi.lastStatusText = text;
+    termUi.lastStatusCls = cls || "";
+  }
+
+  // Append one styled line to #termOutput. `cls` is optional (semantic class).
+  function termAppendLine(text, cls) {
+    const out = termEl("termOutput");
+    const empty = termEl("termEmpty");
+    const scroll = termEl("termScroll");
+    if (!out) return;
+    const wasNearBottom = scroll ? isNearBottom(scroll) : true;
+    const span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = text + "\n";
+    out.appendChild(span);
+    if (empty) empty.style.display = "none";
+    if (scroll && wasNearBottom) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function termClearOutput() {
+    const out = termEl("termOutput");
+    const empty = termEl("termEmpty");
+    if (out) out.textContent = "";
+    if (empty) empty.style.display = "";
+    // Clear does NOT touch the polling `since` or history — only the view.
+  }
+
+  function autoResizeInput() {
+    const ta = termEl("termInput");
+    if (!ta) return;
+    const cs = getComputedStyle(ta);
+    const lineHeight = parseFloat(cs.lineHeight) || 18;
+    const padTop = parseFloat(cs.paddingTop) || 0;
+    const padBottom = parseFloat(cs.paddingBottom) || 0;
+    const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    const oneLine = lineHeight + padTop + padBottom + borderY;
+    const maxH = lineHeight * TERM_INPUT_MAX_ROWS + padTop + padBottom + borderY;
+    // Measure the natural content height. Setting height to the 1-line value
+    // first keeps scrollHeight honest (no leftover large height from a
+    // previous multi-line value).
+    ta.style.height = oneLine + "px";
+    const natural = ta.scrollHeight;
+    const next = Math.min(Math.max(natural, oneLine), maxH);
+    ta.style.height = next + "px";
+  }
+
+  function syncControls() {
+    const input = termEl("termInput");
+    const runBtn = termEl("termRunBtn");
+    const killBtn = termEl("termKillBtn");
+    const running = termIsRunning();
+    const readonly = termUi.state === "readonly";
+
+    if (input) {
+      input.disabled = running || readonly;
+      input.placeholder = running
+        ? "Running… Ctrl+C to stop"
+        : readonly
+          ? "Read-only (missing permission or token)"
+          : "Enter command…";
+    }
+    if (runBtn) runBtn.disabled = running || readonly;
+    if (killBtn) killBtn.disabled = !running;
+  }
+
+  function startRunningTick() {
+    stopRunningTick();
+    termUi.activeStartedAt = Date.now();
+    const startedAt = termUi.activeStartedAt;
+    setStatus("running", "is-running");
+    termAppendLine("● running · 0.0s", "term-line-running");
+    const tick = () => {
+      const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      // Update the last running line in place (do not append every tick).
+      const out = termEl("termOutput");
+      if (!out) return;
+      const last = out.lastElementChild;
+      if (last && last.classList && last.classList.contains("term-line-running")) {
+        last.textContent = `● running · ${secs}s\n`;
+      }
+    };
+    termUi.runningTimer = setInterval(tick, TERM_RUNNING_TICK_MS);
+  }
+
+  function stopRunningTick() {
+    if (termUi.runningTimer) {
+      clearInterval(termUi.runningTimer);
+      termUi.runningTimer = null;
+    }
+  }
+
+  // Remove the trailing running line (the pulse) before appending the result.
+  function stripRunningLine() {
+    const out = termEl("termOutput");
+    if (!out) return;
+    const last = out.lastElementChild;
+    if (last && last.classList && last.classList.contains("term-line-running")) {
+      out.removeChild(last);
+    }
+  }
+
+  function setStateIdle(opts) {
+    stopRunningTick();
+    stripRunningLine();
+    termUi.state = "idle";
+    termUi.activeSubId = null;
+    termUi.activeStartedAt = 0;
+    clearActiveSub();
+    syncControls();
+    const input = termEl("termInput");
+    if (input && !(opts && opts.noFocus)) input.focus();
+    if (!(opts && opts.keepStatus)) setStatus("idle", "");
+  }
+
+  function setStateError() {
+    stopRunningTick();
+    stripRunningLine();
+    termUi.state = "error";
+    termUi.activeSubId = null;
+    termUi.activeStartedAt = 0;
+    clearActiveSub();
+    syncControls();
+    setStatus("error", "is-error");
+    const input = termEl("termInput");
+    if (input) input.focus();
+  }
+
+  function setStateRunning(subId, cmd, startedAt) {
+    termUi.state = "running";
+    termUi.activeSubId = subId || null;
+    termUi.activeStartedAt = startedAt || Date.now();
+    syncControls();
+    startRunningTick();
+  }
+
+  function setStateReadonly(msg) {
+    stopRunningTick();
+    termUi.state = "readonly";
+    syncControls();
+    setStatus("readonly", "is-error");
+    if (msg) termAppendLine("⚠ " + msg, "term-line-warn");
+  }
+
+  // ---- Active sub rehydrate ---------------------------------------
+
+  async function loadActiveSub() {
+    try {
+      const data = await chrome.storage.session.get([TERM_ACTIVE_SUB_KEY]);
+      const v = data?.[TERM_ACTIVE_SUB_KEY];
+      if (v && v.sub_id) return v;
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  function saveActiveSub(subId, cmd) {
+    if (!subId) return;
+    const payload = { sub_id: subId, cmd: cmd || "", started_at: Date.now() };
+    try {
+      chrome.storage.session.set({ [TERM_ACTIVE_SUB_KEY]: payload }).catch(() => {});
+    } catch {
+      // ignore
+    }
+  }
+
+  function clearActiveSub() {
+    try {
+      chrome.storage.session.remove([TERM_ACTIVE_SUB_KEY]).catch(() => {});
+    } catch {
+      // ignore
+    }
+  }
+
+  // ---- History -----------------------------------------------------
+
+  async function loadHistory() {
+    try {
+      const data = await chrome.storage.local.get([TERM_HISTORY_KEY]);
+      const v = data?.[TERM_HISTORY_KEY];
+      if (Array.isArray(v)) {
+        termUi.history = v.filter((x) => typeof x === "string");
+      }
+    } catch {
+      termUi.history = [];
+    }
+  }
+
+  function pushHistory(cmd) {
+    const clean = String(cmd || "");
+    if (!clean.trim()) return;
+    // De-dupe consecutive duplicates to keep the list useful.
+    if (termUi.history[termUi.history.length - 1] !== clean) {
+      termUi.history.push(clean);
+    }
+    if (termUi.history.length > TERM_HISTORY_CAP) {
+      termUi.history = termUi.history.slice(-TERM_HISTORY_CAP);
+    }
+    termUi.historyIdx = -1;
+    termUi.historyDraft = "";
+    try {
+      chrome.storage.local
+        .set({ [TERM_HISTORY_KEY]: termUi.history })
+        .catch((e) => console.warn("[term] history save failed:", e));
+    } catch (e) {
+      console.warn("[term] history save failed:", e);
+    }
+  }
+
+  function historyPrev(currentValue) {
+    if (!termUi.history.length) return null;
+    if (termUi.historyIdx === -1) {
+      termUi.historyDraft = currentValue;
+      termUi.historyIdx = termUi.history.length - 1;
+    } else if (termUi.historyIdx > 0) {
+      termUi.historyIdx--;
+    } else {
+      return null;
+    }
+    return termUi.history[termUi.historyIdx];
+  }
+
+  function historyNext() {
+    if (termUi.historyIdx === -1) return null;
+    if (termUi.historyIdx < termUi.history.length - 1) {
+      termUi.historyIdx++;
+      return termUi.history[termUi.historyIdx];
+    }
+    termUi.historyIdx = -1;
+    return termUi.historyDraft;
+  }
+
+  // ---- RPC helpers -------------------------------------------------
+
+  function rpcCall(tool, params) {
+    // term / term_kill are side-panel only: the background rejects them
+    // when sender.tab is set.
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ type: "RUNCTX_BRIDGE_RPC", tool, params }, (res) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (res?.error) {
+          reject(new Error(res.error));
+          return;
+        }
+        resolve(res);
+      });
+    });
+  }
+
+  function callTerm(cmd, subId) {
+    return rpcCall("term", { cmd, sub_id: subId });
+  }
+
+  function callTermKill(subId) {
+    return rpcCall("term_kill", { sub_id: subId });
+  }
+
+  // ---- Submit / kill ----------------------------------------------
+
+  // Open the confirm modal; resolves true if the user chose "Run anyway".
+  function confirmDenylist(cmd, reason) {
+    return new Promise((resolve) => {
+      const modal = termEl("termConfirmModal");
+      const cmdEl = termEl("termConfirmCmd");
+      const reasonEl = termEl("termConfirmReason");
+      const cancelBtn = termEl("termConfirmCancel");
+      const runBtn = termEl("termConfirmRun");
+      const closeBtn = termEl("termConfirmClose");
+      if (!modal || !cancelBtn || !runBtn) {
+        resolve(false);
+        return;
+      }
+      if (cmdEl) cmdEl.textContent = cmd;
+      if (reasonEl) {
+        reasonEl.textContent =
+          "Command bị chặn bởi denylist: " +
+          (reason || "destructive pattern") +
+          ". Chạy nếu bạn chắc chắn.";
+      }
+      modal.hidden = false;
+      // Cancel focused by default (safer).
+      cancelBtn.focus();
+
+      const cleanup = () => {
+        modal.hidden = true;
+        cancelBtn.removeEventListener("click", onCancel);
+        runBtn.removeEventListener("click", onRun);
+        if (closeBtn) closeBtn.removeEventListener("click", onCancel);
+        document.removeEventListener("keydown", onKey);
+      };
+      const onCancel = () => {
+        cleanup();
+        resolve(false);
+      };
+      const onRun = () => {
+        cleanup();
+        resolve(true);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") onCancel();
+      };
+      cancelBtn.addEventListener("click", onCancel);
+      runBtn.addEventListener("click", onRun);
+      if (closeBtn) closeBtn.addEventListener("click", onCancel);
+      document.addEventListener("keydown", onKey);
+    });
+  }
+
+  async function submitCommand(rawCmd) {
+    const cmd = String(rawCmd || "").trim();
+    if (!cmd) return;
+    if (termIsRunning()) return;
+    if (termUi.state === "readonly") return;
+
+    // UI denylist check.
+    const deny = window.__RUNCTX_TERM_DENYLIST__;
+    if (deny && typeof deny.checkCommand === "function") {
+      const verdict = deny.checkCommand(cmd);
+      if (verdict && verdict.blocked) {
+        const ok = await confirmDenylist(cmd, verdict.reason);
+        if (!ok) return;
+      }
+    }
+
+    const input = termEl("termInput");
+    if (input) input.value = "";
+    autoResizeInput();
+    pushHistory(cmd);
+
+    termAppendLine("❯ " + cmd, "term-line-echo");
+    const newSubId =
+      (typeof crypto !== "undefined" && crypto.randomUUID && crypto.randomUUID()) ||
+      "term-" + Date.now();
+    setStateRunning(newSubId, cmd);
+    saveActiveSub(newSubId, cmd);
+    syncControls();
+
+    try {
+      const res = await callTerm(cmd, newSubId);
+      if (!res?.ok) {
+        const errMsg = res?.data?.error || res?.error || "term call failed";
+        stopRunningTick();
+        stripRunningLine();
+        termAppendLine("✗ " + errMsg, "term-line-error");
+        setStateError();
+        return;
+      }
+
+      const body = res.data || {};
+      // The dispatcher returns {success, data:[result], error}. The background
+      // proxy passes the raw bridge JSON, so pick the first item.
+      let result = null;
+      if (Array.isArray(body.data)) result = body.data[0];
+      else if (body.data && typeof body.data === "object") result = body.data;
+      else if (body.code !== undefined) result = body;
+
+      if (!result) {
+        stopRunningTick();
+        stripRunningLine();
+        termAppendLine("✗ empty term response", "term-line-error");
+        setStateError();
+        return;
+      }
+
+      // If the server returned a sub_id after we already started, record it
+      // so a popup reload can rehydrate.
+      if (result.sub_id) saveActiveSub(result.sub_id, cmd);
+
+      stopRunningTick();
+      stripRunningLine();
+
+      const out = (result.stdout || "").replace(/\s+$/, "");
+      const err = (result.stderr || "").replace(/\s+$/, "");
+      if (out) termAppendLine(out, "term-line-stdout");
+      if (err) termAppendLine(err + "  [stderr]", "term-line-stderr");
+
+      const code = result.code;
+      const dur = result.duration_ms || 0;
+      const exitLine = `exit ${code} · ${dur}ms${result.timed_out ? " · timed out" : ""}${
+        result.killed ? " · killed" : ""
+      }`;
+      if (code === 0) {
+        termAppendLine(exitLine, "term-line-exit-ok");
+        setStateIdle({ keepStatus: false });
+        setStatus("ok", "is-ok");
+        setTimeout(() => {
+          if (termUi.state === "idle") setStatus("idle", "");
+        }, 2000);
+      } else {
+        termAppendLine(exitLine, "term-line-exit-fail");
+        setStateError();
+      }
+    } catch (e) {
+      stopRunningTick();
+      stripRunningLine();
+      termAppendLine("✗ " + (e?.message || "network error"), "term-line-error");
+      // Network error / proxy failure: setStateError clears activeSubId, so
+      // the Kill button stops working even though the backend may still be
+      // running the process (we lost the sub_id handle). Accepted MVP
+      // behavior: the user must wait for the backend timeout (or reload the
+      // popup and hit the Sub-runs panel directly). Phase 2 streaming will
+      // keep a reconnectable sub_id, removing this limitation.
+      setStateError();
+    } finally {
+      syncControls();
+    }
+  }
+
+  async function killActive() {
+    if (!termIsRunning()) return;
+    const subId = termUi.activeSubId;
+    try {
+      if (subId) {
+        const res = await callTermKill(subId);
+        const notFound =
+          res?.data?.error === "not_found" ||
+          res?.data?.data?.[0]?.reason === "not_found" ||
+          res?.data?.reason === "not_found";
+        if (res?.ok === false || notFound) {
+          if (!notFound) throw new Error("kill failed");
+          termAppendLine("✗ Process no longer exists", "term-line-warn");
+        }
+      }
+    } catch (e) {
+      console.warn("[term] kill failed:", e);
+    }
+    stopRunningTick();
+    stripRunningLine();
+    termAppendLine("✗ killed", "term-line-exit-fail");
+    setStateIdle({ keepStatus: true });
+    setStatus("idle", "");
+  }
+
+  // ---- First-run warning ------------------------------------------
+
+  async function maybeShowFirstRunBanner() {
+    try {
+      const data = await chrome.storage.local.get([TERM_WARNED_KEY]);
+      if (data?.[TERM_WARNED_KEY]) return;
+      termAppendLine(
+        "⚠ Terminal runs real commands in the workspace. Verify before pressing Enter.",
+        "term-line-warn"
+      );
+      await chrome.storage.local.set({ [TERM_WARNED_KEY]: true });
+    } catch {
+      // ignore
+    }
+  }
+
+  // ---- Key handling ------------------------------------------------
+
+  function onInputKeydown(e) {
+    const ta = e.target;
+    if (!ta || ta.id !== "termInput") return;
+    if (termIsRunning()) {
+      // Ctrl+C while running = kill.
+      if (e.key === "c" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        killActive();
+      }
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submitCommand(ta.value);
+      return;
+    }
+    if (e.key === "l" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      termClearOutput();
+      return;
+    }
+    if (e.key === "c" && (e.ctrlKey || e.metaKey)) {
+      // Idle Ctrl+C = clear input (terminal convention).
+      if (ta.value) {
+        e.preventDefault();
+        ta.value = "";
+        autoResizeInput();
+      }
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      const atFirstLine = ta.selectionStart === 0 && ta.selectionEnd === 0;
+      if (!atFirstLine && ta.value.includes("\n")) return;
+      const prev = historyPrev(ta.value);
+      if (prev !== null) {
+        e.preventDefault();
+        ta.value = prev;
+        // Place caret at end.
+        requestAnimationFrame(() => {
+          ta.selectionStart = ta.selectionEnd = ta.value.length;
+          autoResizeInput();
+        });
+      }
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      const atLast = ta.selectionStart === ta.value.length;
+      if (!atLast) return;
+      const next = historyNext();
+      if (next !== null) {
+        e.preventDefault();
+        ta.value = next;
+        requestAnimationFrame(() => {
+          ta.selectionStart = ta.selectionEnd = ta.value.length;
+          autoResizeInput();
+        });
+      }
+      return;
+    }
+  }
+
+  // Focus #termInput only when it is actually editable (idle, not running,
+  // not readonly). An unfocused textarea shows no caret at all -> the input
+  // looks broken after a reload.
+  function focusInput() {
+    const input = termEl("termInput");
+    if (!input) return;
+    if (input.disabled) return;
+    if (termUi.state !== "idle" && termUi.state !== "error") return;
+    // requestAnimationFrame: the popup may still be laying out right after
+    // DOMContentLoaded; focusing too early can be dropped by the browser.
+    const doFocus = () => {
+      if (input.disabled) return;
+      input.focus();
+      // Place the caret at the end (empty -> start).
+      const len = input.value.length;
+      try {
+        input.selectionStart = input.selectionEnd = len;
+      } catch {
+        // ignore (some browsers throw on detached elements)
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(doFocus);
+    } else {
+      setTimeout(doFocus, 0);
+    }
+  }
+
+  // ---- Bind -------------------------------------------------------
+
+  function bindInteractiveTerminal() {
+    const form = termEl("termInputBar");
+    const input = termEl("termInput");
+    const clearBtn = termEl("termClearBtn");
+    const killBtn = termEl("termKillBtn");
+    const scroll = termEl("termScroll");
+
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (termIsRunning()) return;
+        submitCommand(input ? input.value : "");
+      });
+    }
+    if (input) {
+      input.addEventListener("keydown", onInputKeydown);
+      input.addEventListener("input", () => {
+        autoResizeInput();
+        // Reset history navigation on manual edit.
+        termUi.historyIdx = -1;
+      });
+    }
+    if (clearBtn) clearBtn.addEventListener("click", () => termClearOutput());
+    if (killBtn) killBtn.addEventListener("click", () => killActive());
+
+    // Track scroll position for auto-scroll: reuse the shared logic but on
+    // #termScroll instead of #termViewport (the wrapper now owns the scroll).
+    if (scroll) {
+      scroll.addEventListener("scroll", () => {
+        termState.autoScroll = isNearBottom(scroll);
+      });
+    }
+
+    // visibilitychange: stop accepting input while the popup is hidden.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        // Do not kill the process; just refuse new submits until visible.
+        // We only flip idle/error -> readonly; a running process keeps its
+        // state (kill still reachable from the toolbar when visible).
+        if (termUi.state === "idle" || termUi.state === "error") {
+          termUi.wasReadonlyOnHide = termUi.state;
+          setStateReadonly("Terminal locked while popup is hidden.");
+        }
+      } else if (termUi.state === "readonly" && termUi.wasReadonlyOnHide) {
+        // Restore the state we were in before hiding (idle or error).
+        if (termUi.wasReadonlyOnHide === "error") {
+          setStateError();
+        } else {
+          setStateIdle({ noFocus: true });
+        }
+        termUi.wasReadonlyOnHide = null;
+        // Re-focus so the caret is visible again after the popup is shown.
+        focusInput();
+      }
+    });
+  }
+
+  async function initInteractiveTerminal() {
+    bindInteractiveTerminal();
+    await loadHistory();
+    await maybeShowFirstRunBanner();
+
+    // Rehydrate: if a sub was active, render running state and try to keep
+    // the kill path alive. We cannot reattach stdout (MVP non-streaming), so
+    // we just show the command + pulse + a note.
+    const active = await loadActiveSub();
+    if (active && active.sub_id) {
+      termAppendLine("❯ " + (active.cmd || "(unknown)"), "term-line-echo");
+      termUi.state = "running";
+      termUi.activeSubId = active.sub_id;
+      termUi.activeStartedAt = active.started_at || Date.now();
+      syncControls();
+      startRunningTick();
+      // Probe the backend: if the sub is gone, term_kill returns not_found
+      // only on kill. We do a cheap check by calling term_kill in a way that
+      // only reflects existence — but that would kill it. So we only probe
+      // when the user clicks Kill, and surface not_found then.
+    }
+
+    if (termUi.state === "idle") setStatus("idle", "");
+    syncControls();
+    autoResizeInput();
+    // Focus the input on init so the blinking caret is visible immediately
+    // after a reload (an unfocused textarea shows no caret at all).
+    focusInput();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initInteractiveTerminal);
+  } else {
+    initInteractiveTerminal();
   }
 })();

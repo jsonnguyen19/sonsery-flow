@@ -184,7 +184,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -3px;
+  /* Keep the handle INSIDE the panel: a negative bottom pushed the grip
+     below the panel border and onto the terminal input bar, which looked
+     like a stray "3 dots" control in the middle of the UI. */
+  bottom: 0;
   height: 6px;
   cursor: ns-resize;
   display: flex;
@@ -195,13 +198,14 @@
 }
 
 .subrun-resize-handle::before {
-  /* Larger hit area for easier dragging, no visual impact */
+  /* Larger hit area for easier dragging, no visual impact.
+     Clamped inside the panel so the hit zone never overlaps the input bar. */
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: -4px;
-  bottom: -4px;
+  top: -3px;
+  bottom: 0;
 }
 
 .subrun-resize-grip {
@@ -552,4 +556,220 @@ body.subrun-resizing * {
 .subrun-count {
   color: var(--text-mute);
   font-weight: 400;
+}
+
+/* ============================================================ */
+/* INTERACTIVE TERMINAL — input bar + toolbar + echo/exit lines */
+/* (appended; old rules above are untouched)                    */
+/* ============================================================ */
+
+.term-interactive {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* The scroll wrapper is the auto-scroll target in JS. The inner
+   .term-viewport keeps its existing styling + id for backwards
+   compatibility with the log viewer code. */
+/* #termScroll is the auto-scroll target (per spec). It owns the scroll;
+   the inner .term-viewport keeps its border/padding but does not scroll on
+   its own (no nested scrollbars). */
+.term-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-0);
+}
+
+.term-scroll .term-viewport {
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  min-height: 100%;
+}
+
+/* ---- Input bar ---------------------------------------------------- */
+
+.term-input-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.term-input-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.term-prompt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--accent);
+  user-select: none;
+}
+
+/* Override input[type=text] defaults from common.css. The textarea is
+   auto-grown by JS up to 4 rows, then scrolls internally. */
+.term-input-bar .term-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  outline: none;
+  /* Start at exactly one line; JS grows it up to 4 rows. */
+  height: calc(1.5em);
+  max-height: calc(1.5em * 4);
+  overflow-y: auto;
+  /* Blinking caret must always be visible: on reload the textarea is empty,
+     so without an explicit caret color some themes render it near-invisible. */
+  caret-color: var(--accent);
+}
+
+.term-input-bar .term-input::placeholder {
+  color: var(--text-mute);
+}
+
+.term-input-bar .term-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.term-run-btn {
+  flex-shrink: 0;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+}
+
+.term-run-btn svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+/* ---- Toolbar ----------------------------------------------------- */
+
+.term-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.term-spacer {
+  flex: 1;
+}
+
+.term-status {
+  color: var(--text-dim);
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+
+.term-status.is-running {
+  color: var(--warning);
+}
+
+.term-status.is-ok {
+  color: var(--success);
+}
+
+.term-status.is-error {
+  color: var(--danger);
+}
+
+.term-tool-btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  /* Match the project's standard .action-btn border tone */
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text);
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.term-tool-btn:hover:not(:disabled) {
+  background: var(--bg-3);
+  border-color: var(--border-strong);
+}
+
+.term-tool-btn.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--border);
+}
+
+.term-tool-btn.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+/* ---- Echo / exit / running lines -------------------------------- */
+
+#termOutput .term-line-echo {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+#termOutput .term-line-exit-ok {
+  color: var(--success);
+}
+
+#termOutput .term-line-exit-fail {
+  color: var(--danger);
+}
+
+#termOutput .term-line-stdout {
+  color: var(--text-dim);
+}
+
+#termOutput .term-line-stderr {
+  color: var(--danger);
+}
+
+#termOutput .term-line-running {
+  color: var(--warning);
+  animation: termPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes termPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }

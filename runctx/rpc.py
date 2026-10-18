@@ -112,6 +112,31 @@ def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
 # ============ REQUEST VALIDATION ============
 
 
+# @runctx-pro-block:term begin
+def _is_extension_origin(origin: Optional[str]) -> bool:
+    """True for a chrome/firefox extension page Origin (never an AI site)."""
+    return isinstance(origin, str) and origin.startswith(
+        ("chrome-extension://", "moz-extension://")
+    )
+
+
+def _check_term_auth(tool: str, origin: Optional[str]) -> None:
+    """Restrict the terminal tools to extension pages (403 otherwise).
+
+    Content-script adapters run in the AI site origin, so they can never
+    call these tools.
+    """
+    from .constants import RPC_TERM_TOOLS
+
+    if tool not in RPC_TERM_TOOLS:
+        return
+    if not _is_extension_origin(origin):
+        raise RpcError(403, "term tools require an extension origin")
+
+
+# @runctx-pro-block:term end
+
+
 def _flatten_request(request: Any) -> Dict[str, Any]:
     """Validate the request, flatten params -> payload for process_payload.
 
@@ -162,16 +187,26 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
 # ============ MAIN ENTRY ============
 
 
-def handle_rpc_request(request: Any) -> Tuple[int, Dict[str, Any]]:
+def handle_rpc_request(
+    request: Any,
+    *,
+    origin: Optional[str] = None,
+) -> Tuple[int, Dict[str, Any]]:
     """Entry for bridge.py.
+
+    origin: Origin header of the HTTP request. Only consulted by tools that
+    are restricted to extension pages.
 
     Returns (http_status, body_dict).
     - 400: malformed / override / invalid path
-    - 403: tool not in the whitelist
+    - 403: tool not in the whitelist, or origin not allowed for the tool
     - 200: success or the tool failed (success=false)
     """
     try:
         payload = _flatten_request(request)
+        # @runctx-pro-block:term begin
+        _check_term_auth(str(payload.get("tool", "")), origin)
+        # @runctx-pro-block:term end
     except RpcError as exc:
         return exc.status, {"error": exc.message}
     except Exception as exc:
