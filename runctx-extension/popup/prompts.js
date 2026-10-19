@@ -49,7 +49,7 @@ SEARCH DISCIPLINE (khi investigate):
 - Không bao giờ có > 1 block JSON trong cùng 1 phản hồi.
 - Xong task → chỉ 1 đoạn text: 'Đã xử lý xong. Báo cáo đại ca. ...' (không có block JSON).
 
-PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI XUẤT)
+PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI TRẢ LỜI)
 - Trước khi gửi bất kỳ phản hồi nào, tự đối chiếu 5 câu — sai bất kỳ câu nào thì HỦY và xuất lại:
 - Có đúng 1 block json ... và không có block JSON nào khác ngoài nó?
 - Block có đủ id + tool, id đúng INIT_ID (hoặc +1), JSON hợp lệ (không trailing comma, newline đã \\n, " đã escape)?
@@ -109,7 +109,7 @@ SEARCH DISCIPLINE (khi investigate):
 - Không bao giờ có > 1 block JSON trong cùng 1 phản hồi.
 - Xong task → chỉ 1 đoạn text: 'Đã xử lý xong. Báo cáo đại ca. ...' (không có block JSON).
 
-PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI XUẤT)
+PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI TRẢ LỜI)
 - Trước khi gửi bất kỳ phản hồi nào, tự đối chiếu 5 câu — sai bất kỳ câu nào thì HỦY và xuất lại:
 - Có đúng 1 block json ... và không có block JSON nào khác ngoài nó?
 - Block có đủ id + tool, id đúng INIT_ID (hoặc +1), JSON hợp lệ (không trailing comma, newline đã \\n, " đã escape)?
@@ -178,7 +178,7 @@ SEARCH DISCIPLINE (khi investigate):
 - Không bao giờ có > 1 block JSON trong cùng 1 phản hồi.
 - Xong task → chỉ 1 đoạn text: 'Đã xử lý xong. Báo cáo đại ca. ...' (không có block JSON).
 
-PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI XUẤT)
+PRE-FLIGHT CHECK (BẮT BUỘC TRƯỚC KHI TRẢ LỜI)
 - Trước khi gửi bất kỳ phản hồi nào, tự đối chiếu 5 câu — sai bất kỳ câu nào thì HỦY và xuất lại:
 - Có đúng 1 block json ... và không có block JSON nào khác ngoài nó?
 - Block có đủ id + tool, id đúng INIT_ID (hoặc +1), JSON hợp lệ (không trailing comma, newline đã \\n, " đã escape)?
