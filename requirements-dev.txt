@@ -3,7 +3,7 @@ pytest>=7.4.0
 pytest-cov>=5.0.0
 
 # Runtime deps (cho test import)
-pyyaml>=6.0
+pyyaml>=6.0.3
 requests>=2.28.0
 
 # Mobile remote server (tests/python/test_mobile.py import mobile.server)
