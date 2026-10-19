@@ -15,4 +15,4 @@ websockets>=13.0
 ruff==0.16.9
 
 # Type checker
-basedpyright>=1.40.0; python_version >= "3.10"
+basedpyright>=1.40.2; python_version >= "3.10"
