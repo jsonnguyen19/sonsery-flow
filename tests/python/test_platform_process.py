@@ -59,7 +59,7 @@ class TestIsGroupAlive:
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "is_linux", lambda: True)
         # killpg(0) must be a no-op for the scan branch to run.
-        monkeypatch.setattr(p.os, "killpg", lambda *a, **k: None)
+        monkeypatch.setattr(p, "_killpg", lambda *a, **k: None)
         monkeypatch.setattr(p, "group_has_live_process", lambda pgid: True)
         assert p.is_group_alive(os.getpid()) is True
 
@@ -67,29 +67,27 @@ class TestIsGroupAlive:
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "is_linux", lambda: True)
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
         )
         assert p.is_group_alive(999_999) is False
 
     def test_linux_permission_error_means_alive(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "is_linux", lambda: True)
-        monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(PermissionError())
-        )
+        monkeypatch.setattr(p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(PermissionError()))
         assert p.is_group_alive(1) is True
 
     def test_linux_proc_unreadable_treated_as_alive(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "is_linux", lambda: True)
-        monkeypatch.setattr(p.os, "killpg", lambda *a, **k: None)
+        monkeypatch.setattr(p, "_killpg", lambda *a, **k: None)
         monkeypatch.setattr(p, "group_has_live_process", lambda pgid: None)
         assert p.is_group_alive(1) is True
 
     def test_posix_macos_path(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "is_linux", lambda: False)
-        monkeypatch.setattr(p.os, "killpg", lambda *a, **k: None)
+        monkeypatch.setattr(p, "_killpg", lambda *a, **k: None)
         assert p.is_group_alive(1) is True
 
 
@@ -137,14 +135,14 @@ class TestKillGroup:
     def test_posix_ok(self, monkeypatch: pytest.MonkeyPatch):
         calls: list[tuple[int, int]] = []
         monkeypatch.setattr(p, "is_windows", lambda: False)
-        monkeypatch.setattr(p.os, "killpg", lambda pid, sig: calls.append((pid, sig)))
+        monkeypatch.setattr(p, "_killpg", lambda pid, sig: calls.append((pid, sig)))
         assert p.kill_group(42, signal.SIGKILL) is True
         assert calls == [(42, signal.SIGKILL)]
 
     def test_already_dead_is_success(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
         )
         assert p.kill_group(999_999) is True
 

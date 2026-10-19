@@ -16,6 +16,10 @@ import time
 from .system import is_linux, is_windows
 from .zombie import group_has_live_process, is_zombie
 
+# Indirection so tests can monkeypatch killpg even on platforms
+# (e.g. Windows) where os.killpg does not exist.
+_killpg = getattr(os, "killpg", None)
+
 # Windows kernel32 constants
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _PROCESS_TERMINATE = 0x0001
@@ -91,8 +95,10 @@ def _is_group_alive_windows(pgid: int) -> bool:
 
 def _is_group_alive_linux(pgid: int) -> bool:
     """Linux: check group exists + scan /proc excluding zombies."""
+    if _killpg is None:
+        return False
     try:
-        os.killpg(pgid, 0)
+        _killpg(pgid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
@@ -110,8 +116,10 @@ def _is_group_alive_linux(pgid: int) -> bool:
 
 def _is_group_alive_posix(pgid: int) -> bool:
     """macOS / BSD: no /proc, fallback to killpg 0."""
+    if _killpg is None:
+        return False
     try:
-        os.killpg(pgid, 0)
+        _killpg(pgid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
@@ -189,8 +197,10 @@ def _kill_group_windows(pgid: int, sig: int) -> bool:
 
 
 def _kill_group_posix(pgid: int, sig: int) -> bool:
+    if _killpg is None:
+        return False
     try:
-        os.killpg(pgid, sig)
+        _killpg(pgid, sig)
         return True
     except ProcessLookupError:
         return True  # Already dead -> treat as success.

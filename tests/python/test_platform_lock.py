@@ -1,11 +1,13 @@
 """Unit tests cho runctx/platform/lock.py.
 
 Chi test dispatcher shape + POSIX path (chay tren Linux CI). Windows path
-(msvcrt) khong the chay tren Linux, chi assert no-raise khi release.
+(msvcrt) khong the chay tren Linux, nen stub msvcrt qua sys.modules.
 """
 
 from __future__ import annotations
 
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,19 @@ def fh(tmp_path: Path):
         f.close()
     except Exception:
         pass
+
+
+@pytest.fixture
+def fake_msvcrt(monkeypatch: pytest.MonkeyPatch):
+    """Stub msvcrt.locking — msvcrt khong ton tai tren Linux/macOS CI."""
+    calls: list[tuple[int, int, int]] = []
+    fake = types.SimpleNamespace(
+        LK_NBLCK=2,
+        LK_UNLCK=0,
+        locking=lambda fd, mode, n: calls.append((fd, mode, n)),
+    )
+    monkeypatch.setitem(sys.modules, "msvcrt", fake)  # type: ignore[arg-type]
+    return calls
 
 
 class TestPosixLock:
@@ -46,15 +61,19 @@ class TestPosixLock:
         lock_mod.release_lock(fh, windows=False)
 
 
-class TestDispatcherOnly:
-    def test_acquire_windows_raises_on_linux(self, fh):
-        # msvcrt khong ton tai tren Linux -> ImportError.
-        with pytest.raises(ImportError):
-            lock_mod.acquire_lock(fh, windows=True)
+class TestDispatcherWindows:
+    def test_acquire_windows_uses_msvcrt(self, fh, fake_msvcrt):
+        lock_mod.acquire_lock(fh, windows=True)
+        assert fake_msvcrt and fake_msvcrt[0][1] == 2  # LK_NBLCK
 
-    def test_release_windows_safe_on_linux(self, fh):
-        # Best-effort: ImportError (subclass cua Exception, khong phai OSError)
-        # -> thuc te release_lock chi catch OSError, nen ImportError se raise.
-        # Test nay assert hanh vi THAT (khong che giau loi he thong).
-        with pytest.raises(ImportError):
-            lock_mod.release_lock(fh, windows=True)
+    def test_release_windows_uses_msvcrt(self, fh, fake_msvcrt):
+        lock_mod.release_lock(fh, windows=True)
+        assert fake_msvcrt and fake_msvcrt[0][1] == 0  # LK_UNLCK
+
+    def test_release_windows_swallows_oserror(self, fh, monkeypatch: pytest.MonkeyPatch):
+        def boom(*a, **k):
+            raise OSError("release failed")
+
+        fake = types.SimpleNamespace(LK_NBLCK=2, LK_UNLCK=0, locking=boom)
+        monkeypatch.setitem(sys.modules, "msvcrt", fake)  # type: ignore[arg-type]
+        lock_mod.release_lock(fh, windows=True)  # khong raise

@@ -2,11 +2,13 @@
 
 Test dispatcher + helper content + warn_file_permission + chmod_executable.
 Khong goi keyring that (secret-tool / security).
+Chmod/stat duoc monkeypatch de chay on dinh tren moi OS (ke ca Windows CI).
 """
 
 from __future__ import annotations
 
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -43,19 +45,21 @@ class TestHelperContent:
 class TestChmodExecutable:
     def test_posix_sets_700(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(ap, "is_windows", lambda: False)
+        calls: list[tuple[Path, int]] = []
+        monkeypatch.setattr(Path, "chmod", lambda self, mode: calls.append((self, mode)))
         p = tmp_path / "helper.sh"
         p.write_text("#!/bin/sh\n", encoding="utf-8")
         ap.chmod_executable(p)
-        mode = p.stat().st_mode & 0o777
-        assert mode == 0o700
+        assert calls == [(p, 0o700)]
 
     def test_windows_noop(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(ap, "is_windows", lambda: True)
+        calls: list[object] = []
+        monkeypatch.setattr(Path, "chmod", lambda self, mode: calls.append((self, mode)))
         p = tmp_path / "helper.bat"
         p.write_text("@echo off\n", encoding="utf-8")
-        before = p.stat().st_mode
         ap.chmod_executable(p)
-        assert p.stat().st_mode == before
+        assert calls == []
 
 
 # ============ warn_file_permission ============
@@ -68,7 +72,9 @@ class TestWarnFilePermission:
         monkeypatch.setattr(ap, "is_windows", lambda: False)
         p = tmp_path / "secret"
         p.write_text("x", encoding="utf-8")
-        os.chmod(p, 0o644)
+        # Gia lap st_mode = 0o644 ma khong phu thuoc FS that.
+        fake_stat = os.stat_result((stat.S_IFREG | 0o644, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        monkeypatch.setattr(Path, "stat", lambda self: fake_stat)
         ap.warn_file_permission(p)
         err = capsys.readouterr().err
         assert "WARN" in err
@@ -80,7 +86,8 @@ class TestWarnFilePermission:
         monkeypatch.setattr(ap, "is_windows", lambda: False)
         p = tmp_path / "secret"
         p.write_text("x", encoding="utf-8")
-        os.chmod(p, 0o600)
+        fake_stat = os.stat_result((stat.S_IFREG | 0o600, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        monkeypatch.setattr(Path, "stat", lambda self: fake_stat)
         ap.warn_file_permission(p)
         assert capsys.readouterr().err == ""
 

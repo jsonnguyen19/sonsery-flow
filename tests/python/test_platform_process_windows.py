@@ -259,33 +259,29 @@ class TestDispatcherWindows:
 
 class TestPosixExtraBranches:
     def test_is_group_alive_linux_generic_exception(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(p, "is_windows", lambda: False)
-        monkeypatch.setattr(p, "is_linux", lambda: True)
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
         )
         assert p._is_group_alive_linux(1) is False
 
     def test_is_group_alive_posix_generic_exception(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
         )
         assert p._is_group_alive_posix(1) is False
 
     def test_is_group_alive_posix_process_lookup(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(ProcessLookupError())
         )
         assert p._is_group_alive_posix(1) is False
 
     def test_is_group_alive_posix_permission(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(PermissionError())
-        )
+        monkeypatch.setattr(p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(PermissionError()))
         assert p._is_group_alive_posix(1) is True
 
     def test_kill_group_posix_generic_exception(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
-            p.os, "killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
+            p, "_killpg", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("weird"))
         )
         assert p._kill_group_posix(1, p.SIGTERM) is False
