@@ -136,8 +136,8 @@ class TestKillGroup:
         calls: list[tuple[int, int]] = []
         monkeypatch.setattr(p, "is_windows", lambda: False)
         monkeypatch.setattr(p, "_killpg", lambda pid, sig: calls.append((pid, sig)))
-        assert p.kill_group(42, signal.SIGKILL) is True
-        assert calls == [(42, signal.SIGKILL)]
+        assert p.kill_group(42, p.SIGKILL) is True
+        assert calls == [(42, p.SIGKILL)]
 
     def test_already_dead_is_success(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(p, "is_windows", lambda: False)

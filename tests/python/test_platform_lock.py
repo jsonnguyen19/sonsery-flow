@@ -6,6 +6,7 @@ Chi test dispatcher shape + POSIX path (chay tren Linux CI). Windows path
 
 from __future__ import annotations
 
+import os
 import sys
 import types
 from pathlib import Path
@@ -13,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from runctx.platform import lock as lock_mod
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="fcntl is POSIX-only")
 
 
 @pytest.fixture
@@ -40,10 +43,12 @@ def fake_msvcrt(monkeypatch: pytest.MonkeyPatch):
 
 
 class TestPosixLock:
+    @posix_only
     def test_acquire_and_release(self, fh):
         lock_mod.acquire_lock(fh, windows=False)
         lock_mod.release_lock(fh, windows=False)
 
+    @posix_only
     def test_acquire_twice_different_files(self, tmp_path: Path):
         f1 = open(tmp_path / "a", "a+")
         f2 = open(tmp_path / "b", "a+")
@@ -56,6 +61,7 @@ class TestPosixLock:
             f1.close()
             f2.close()
 
+    @posix_only
     def test_release_without_acquire_is_safe(self, fh):
         # best-effort: khong raise ke ca khi chua acquire.
         lock_mod.release_lock(fh, windows=False)
