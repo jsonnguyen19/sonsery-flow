@@ -96,9 +96,10 @@ class TestRootHelpers:
         got = root_mod.resolve_tool_path("a/b.txt", "project")
         assert got == tmp_path / "a/b.txt"
 
-    def test_resolve_tool_path_absolute_kept(self):
-        got = root_mod.resolve_tool_path("/etc/hosts")
-        assert got == Path("/etc/hosts")
+    def test_resolve_tool_path_absolute_kept(self, tmp_path: Path):
+        target = tmp_path / "hosts"
+        got = root_mod.resolve_tool_path(str(target))
+        assert got == target
 
     def test_resolve_tool_path_blocklist_rejects(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

@@ -77,7 +77,9 @@ class TestTermRunnerEdges:
         calls: list[tuple[int, int]] = []
         monkeypatch.setattr(tr, "is_windows", lambda: False)
         monkeypatch.setattr(tr, "get_pgid", lambda pid: pid)
-        monkeypatch.setattr(tr.os, "killpg", lambda pgid, sig: calls.append((pgid, sig)))
+        monkeypatch.setattr(
+            tr.os, "killpg", lambda pgid, sig: calls.append((pgid, sig)), raising=False
+        )
         monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
         tr._kill_group(4242)
         assert (4242, tr.SIGTERM) in calls
@@ -91,7 +93,9 @@ class TestTermRunnerEdges:
             raise RuntimeError("no pgid")
 
         monkeypatch.setattr(tr, "get_pgid", boom)
-        monkeypatch.setattr(tr.os, "killpg", lambda pgid, sig: calls.append((pgid, sig)))
+        monkeypatch.setattr(
+            tr.os, "killpg", lambda pgid, sig: calls.append((pgid, sig)), raising=False
+        )
         monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
         tr._kill_group(999)
         assert (999, tr.SIGTERM) in calls
