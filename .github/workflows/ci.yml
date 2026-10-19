@@ -5,11 +5,30 @@ on:
     branches: [main, master, develop]
   pull_request:
     branches: [main, master, develop]
+  workflow_dispatch:
+
+# Cancel superseded runs on the same ref (PR / force-push). Never cancel main.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Least privilege: CI only needs to read the repo.
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  FORCE_COLOR: '1'
 
 jobs:
   js-checks:
-    name: JS (extension)
+    name: JS (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
 
     steps:
       - uses: actions/checkout@v4
@@ -19,10 +38,10 @@ jobs:
         with:
           version: 9
 
-      - name: Setup Node
+      - name: Setup Node ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: pnpm
 
       - name: Install dependencies
@@ -34,25 +53,72 @@ jobs:
       - name: Prettier check
         run: pnpm format:js:check
 
-  python-checks:
-    name: Python (${{ matrix.os }} / ${{ matrix.python-version }})
+      - name: Vitest
+        run: pnpm test:js
+
+  # Lint / format / types do not depend on OS or Python version, so run them once
+  # instead of in every matrix cell (saves CI minutes, faster feedback).
+  python-quality:
+    name: Python lint / format / types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements.txt
+
+      - name: Create venv + install dependencies
+        run: |
+          python -m venv .venv-test
+          .venv-test/bin/pip install --upgrade pip
+          .venv-test/bin/pip install -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: .venv-test/bin/ruff check . --output-format=github
+
+      - name: Ruff format check
+        run: .venv-test/bin/ruff format . --check
+
+      - name: BasedPyright type check
+        run: .venv-test/bin/basedpyright
+
+      - name: Version sync (package.json / extension manifest / pyproject)
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          ext=$(node -p "require('./runctx-extension/manifest.json').version")
+          py=$(.venv-test/bin/python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "package.json=$pkg extension=$ext pyproject=$py"
+          if [ "$pkg" != "$ext" ] || [ "$pkg" != "$py" ]; then
+            echo '::error::Version mismatch between package.json, runctx-extension/manifest.json and pyproject.toml'
+            exit 1
+          fi
+
+  python-tests:
+    name: Pytest (${{ matrix.os }} / py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.10", "3.11", "3.12"]
-        exclude:
-          # macOS + Windows: chi can 1 version moi OS de tiet kiem CI minutes.
-          # Linux: chay full matrix de bat loi version-specific.
-          - os: macos-latest
-            python-version: "3.10"
-          - os: macos-latest
-            python-version: "3.11"
-          - os: windows-latest
-            python-version: "3.10"
-          - os: windows-latest
-            python-version: "3.11"
+        # Linux: full range, including 3.8 (the declared minimum in pyproject/README).
+        # macOS + Windows: one modern version each to save CI minutes
+        # (macos-latest is arm64, where Python 3.8 is not available).
+        include:
+          - { os: ubuntu-latest, python-version: '3.8' }
+          - { os: ubuntu-latest, python-version: '3.10' }
+          - { os: ubuntu-latest, python-version: '3.11' }
+          - { os: ubuntu-latest, python-version: '3.12' }
+          - { os: ubuntu-latest, python-version: '3.13' }
+          - { os: macos-latest, python-version: '3.12' }
+          - { os: windows-latest, python-version: '3.12' }
 
     steps:
       - uses: actions/checkout@v4
@@ -62,9 +128,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          # Bind the pip cache key to requirements-dev.txt so that bumping
-          # ruff/basedpyright actually invalidates the cache on every OS.
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements.txt
 
       - name: Create venv + install dependencies (POSIX)
         if: runner.os != 'Windows'
@@ -81,43 +147,60 @@ jobs:
           .venv-test/Scripts/pip install --upgrade pip
           .venv-test/Scripts/pip install -r requirements-dev.txt
 
-      - name: Ruff lint (POSIX)
-        if: runner.os != 'Windows'
-        run: .venv-test/bin/ruff check .
+      - name: Pytest + coverage (Linux / py3.12)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: .venv-test/bin/python -m pytest -v --cov=runctx --cov=mobile --cov-report=term-missing --cov-report=xml
 
-      - name: Ruff lint (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: .venv-test/Scripts/ruff check .
-
-      - name: Ruff format check (POSIX)
-        if: runner.os != 'Windows'
-        run: .venv-test/bin/ruff format . --check
-
-      - name: Ruff format check (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: .venv-test/Scripts/ruff format . --check
-
-      - name: BasedPyright type check (POSIX)
-        if: runner.os != 'Windows'
-        run: .venv-test/bin/basedpyright
-
-      - name: BasedPyright type check (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: .venv-test/Scripts/basedpyright
+      - name: Upload coverage report
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Pytest (POSIX)
-        if: runner.os != 'Windows'
+        if: runner.os == 'macOS' || (runner.os == 'Linux' && matrix.python-version != '3.12')
         run: .venv-test/bin/python -m pytest -v
 
       - name: Pytest (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        # KNOWN ISSUE: GitHub Actions windows-latest runner hits a sourceless
-        # KeyboardInterrupt after the suite finishes (617 passed, 24 skipped),
-        # making pytest exit 1. Tests pass; the exit code is a runner artifact.
-        # Mark informational until the runner issue resolves.
-        continue-on-error: true
-        run: .venv-test/Scripts/python -m pytest -v
+        # KNOWN ISSUE: the windows-latest runner raises a sourceless KeyboardInterrupt
+        # AFTER the suite finishes, so pytest exits 1 even when every test passed.
+        # Instead of continue-on-error (which hides REAL failures), read the junit
+        # report: pass only if the suite ran and has 0 failures / 0 errors.
+        run: |
+          .venv-test/Scripts/python -m pytest -v --junitxml=junit.xml
+          $code = $LASTEXITCODE
+          if ($code -eq 0) { exit 0 }
+          if (-not (Test-Path junit.xml)) {
+            Write-Host 'junit.xml missing: pytest crashed before finishing'
+            exit $code
+          }
+          [xml]$report = Get-Content junit.xml
+          $suite = $report.SelectSingleNode('//testsuite')
+          $bad = [int]$suite.GetAttribute('failures') + [int]$suite.GetAttribute('errors')
+          if ($bad -eq 0) {
+            Write-Host 'Suite is green; ignoring runner-level exit code.'
+            exit 0
+          }
+          Write-Host "$bad failing test(s)"
+          exit $code
+
+  # Single stable status for branch protection: require only 'CI OK' instead of
+  # every matrix cell (cells can be renamed/added without touching repo settings).
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [js-checks, python-quality, python-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any required job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+      - name: All required jobs passed
+        run: echo 'All required jobs passed'

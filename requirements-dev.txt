@@ -1,5 +1,6 @@
 # Test
 pytest>=7.4.0
+pytest-cov>=5.0.0
 
 # Runtime deps (cho test import)
 pyyaml>=6.0
