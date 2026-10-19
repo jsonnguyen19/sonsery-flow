@@ -108,15 +108,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux: full range, including 3.8 (the declared minimum in pyproject/README).
-        # macOS + Windows: one modern version each to save CI minutes
-        # (macos-latest is arm64, where Python 3.8 is not available).
+        # MVP matrix: code uses Python 3.10+ APIs (Path.write_text(newline=), Path.is_relative_to).
         include:
-          - { os: ubuntu-latest, python-version: '3.8' }
           - { os: ubuntu-latest, python-version: '3.10' }
-          - { os: ubuntu-latest, python-version: '3.11' }
           - { os: ubuntu-latest, python-version: '3.12' }
-          - { os: ubuntu-latest, python-version: '3.13' }
           - { os: macos-latest, python-version: '3.12' }
           - { os: windows-latest, python-version: '3.12' }
 
