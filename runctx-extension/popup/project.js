@@ -454,9 +454,35 @@
       `;
       return;
     }
+    // Classify low-level backend errors (e.g. "stat failed", "not found",
+    // "no such file") into a friendly empty-state instead of dumping raw
+    // strings into the hint. Falls back to a generic message otherwise.
+    const raw = String(msg || "").trim();
+    const low = raw.toLowerCase();
+    if (
+      low.includes("stat failed") ||
+      low.includes("not found") ||
+      low.includes("no such file") ||
+      low.includes("does not exist") ||
+      low.includes("enoent")
+    ) {
+      vis.innerHTML = `
+        <div class="proj-state-empty">
+          <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+          <div>Path not found.</div>
+          <div class="proj-state-hint">This path doesn't exist or is not accessible. Pick another path above and try again.</div>
+        </div>
+      `;
+      return;
+    }
+    // Generic error: reuse the polished empty-state layout (icon + title +
+    // hint) so every failure looks consistent — no raw "⚠️" text banner.
+    const detail = raw || "Unexpected backend error.";
     vis.innerHTML = `
-      <div class="proj-state-error">
-        <span>⚠️ ${escapeHtml(msg)}</span>
+      <div class="proj-state-empty proj-state-empty--danger">
+        <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
+        <div>Something went wrong.</div>
+        <div class="proj-state-hint">${escapeHtml(detail.split("\n")[0].slice(0, 200))}</div>
       </div>
     `;
   }
