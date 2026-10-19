@@ -470,7 +470,7 @@
         <div class="proj-state-empty">
           <span class="proj-state-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
           <div>Path not found.</div>
-          <div class="proj-state-hint">This path doesn't exist or is not accessible. Pick another path above and try again.</div>
+          <div class="proj-state-hint">This path does not exist or is not accessible. Pick another path above and try again.</div>
         </div>
       `;
       return;
