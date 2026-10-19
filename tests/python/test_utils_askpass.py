@@ -1,9 +1,9 @@
-"""Unit tests cho runctx/utils/askpass.py.
+"""Unit tests for runctx/utils/askpass.py.
 
 Coverage: is_auth_command (regex), _from_env, _from_file (missing/valid/empty/
 exception + warn), get_passphrase (priority env > file > keyring), ensure_helper
-(mkdir/rewrite/same content/failure), setup_env (skip khi đã có/không có
-helper/DISPLAY), _cli_main (có/không passphrase).
+(mkdir/rewrite/same content/failure), setup_env (skip when helper/DISPLAY already
+set or absent), _cli_main (with/without passphrase).
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ class TestIsAuthCommand:
         ],
     )
     def test_no_match(self, cmd: str):
-        # Lưu ý: 'echo ssh' không match vì 'ssh' phải ở đầu segment.
+        # Note: 'echo ssh' does not match because 'ssh' must be at the segment start.
         assert ap.is_auth_command(cmd) is False
 
     def test_non_str(self):

@@ -1,10 +1,10 @@
-"""Unit tests cho runctx/core_main.py (entrypoint runctx_core).
+"""Unit tests for runctx/core_main.py (entrypoint runctx_core).
 
-Coverage: usage error (<3 argv), input file read error, happy path write
-output JSON, maxLines passthrough (from apply_max_lines), BATCH_DONE print.
+Coverage: usage error (<3 argv), input file read error, happy path write of
+the output JSON, maxLines passthrough (from apply_max_lines), BATCH_DONE print.
 
-Stub load_payload / process_payload / apply_max_lines để test orchestration,
-không cần spawn process.
+Stub load_payload / process_payload / apply_max_lines to test orchestration
+without spawning a process.
 """
 
 from __future__ import annotations

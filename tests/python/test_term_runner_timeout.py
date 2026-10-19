@@ -1,8 +1,8 @@
-"""Test riêng cho timeout + kill path của run_term (tách file để tránh flaky).
+"""Dedicated tests for run_term's timeout + kill path (split file to avoid flakiness).
 
-Dùng `sleep` thật với timeout rất ngắn để chắc chắn nhánh
-`subprocess.TimeoutExpired` được chạm. Nếu `sh`/`sleep` không có trên hệ thống
-thì skip.
+Uses a real `sleep` with a very short timeout so the `subprocess.TimeoutExpired`
+branch is guaranteed to be hit. Skipped when `sh`/`sleep` is not available on the
+system.
 """
 
 from __future__ import annotations

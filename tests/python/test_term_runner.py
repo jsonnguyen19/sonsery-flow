@@ -1,13 +1,13 @@
-"""Unit tests cho runctx/term_runner.py.
+"""Unit tests for runctx/term_runner.py.
 
 Coverage: _resolve_cwd (default/valid/escape/not-dir/bad str/expanduser),
 _validate_cmd (empty/too-long/ok), _validate_timeout (default/bool/non-int/
 <=0/clamp max/ok), _truncate (empty/under/over), _base_env, run_term happy
-path với shell thật (`echo hi`) + timeout + spawn fail, kill_term
+path with a real shell (`echo hi`) + timeout + spawn fail, kill_term
 (empty/missing/found).
 
-Không dùng subprocess thật cho happy path nếu có thể — nhưng `sh` luôn có trên
-Linux CI, nên dùng để kiểm chứng end-to-end.
+Avoid a real subprocess for the happy path where possible — but `sh` is always
+available on Linux CI, so it is used for end-to-end verification.
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ class TestResolveCwd:
             raise RuntimeError("no root")
 
         monkeypatch.setattr(tr, "get_root", boom)
-        # Fallback về cwd hiện tại.
+        # Falls back to the current cwd.
         result = tr._resolve_cwd(None)
         assert isinstance(result, Path)
 
@@ -149,7 +149,7 @@ class TestBaseEnv:
     def test_contains_parent(self):
         env = tr._base_env()
         assert isinstance(env, dict)
-        # PATH luôn có trên mọi OS hợp lý.
+        # PATH is always present on any reasonable OS.
         assert "PATH" in env or sys.platform == "win32"
 
 

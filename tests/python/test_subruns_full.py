@@ -1,7 +1,7 @@
-"""Unit tests cho runctx/subruns.py — phần registry + kill flow chưa cover.
+"""Unit tests for runctx/subruns.py — registry + kill flow not yet covered.
 
-Bổ sung cho test_subruns.py (file cũ) và test_term.py (spawn thật).
-Test ở đây stub is_group_alive / kill_group để kiểm soát nhánh.
+Supplements test_subruns.py (old file) and test_term.py (real spawn).
+Tests here stub is_group_alive / kill_group to control the branch taken.
 """
 
 from __future__ import annotations
@@ -94,11 +94,11 @@ class TestRegistry:
         assert ids == ["1:0", "1:1", "2:0"]
 
     def test_list_all_fallback_sort_on_bad_sub_id(self):
-        # sub_id không theo format -> fallback key (1, started_at, 0).
+        # sub_id not in the expected format -> fallback key (1, started_at, 0).
         _register("weird-id", payload_id=None)
         _register("1:0")
         ids = [r["sub_id"] for r in subruns.list_all()]
-        # entry format chuẩn (key 0) đứng trước fallback (key 1).
+        # A well-formed entry (key 0) comes before the fallback one (key 1).
         assert ids.index("1:0") < ids.index("weird-id")
 
 
@@ -151,8 +151,8 @@ class TestKillOne:
     def test_sigkill_after_grace(self, monkeypatch: pytest.MonkeyPatch):
         _register()
         calls: list[tuple[int, int]] = []
-        # Giả lập: pre-check + grace loop đều thấy alive, SAU SIGKILL thấy dead.
-        # kill_group(SIGKILL) sẽ set state -> is_group_alive trả False.
+        # Simulate: pre-check + grace loop all see alive, DEAD after SIGKILL.
+        # kill_group(SIGKILL) flips state -> is_group_alive returns False.
         state = {"sigkilled": False}
 
         def fake_alive(pgid: int) -> bool:
@@ -164,8 +164,8 @@ class TestKillOne:
                 state["sigkilled"] = True
             return True
 
-        # time.time(): luôn tăng dần, mỗi lần gọi nhảy 100s -> grace loop
-        # luôn thoát ngay lần check đầu tiên.
+        # time.time(): monotonically increasing, jumps 100s per call -> the
+        # grace loop always exits on its first check.
         clock = {"v": 0.0}
 
         def fake_time() -> float:
@@ -186,7 +186,7 @@ class TestKillOne:
         monkeypatch.setattr(subruns, "is_group_alive", lambda pgid: True)
         monkeypatch.setattr(subruns, "kill_group", lambda pgid, sig: True)
         monkeypatch.setattr(subruns.time, "sleep", lambda _s: None)
-        # deadline loop phải kết thúc ngay -> dùng time.time tăng dần.
+        # The deadline loop must finish immediately -> use an increasing time.time.
         t = {"v": 0.0}
 
         def fake_time() -> float:
@@ -226,10 +226,10 @@ class TestBulkOps:
 
     def test_cleanup_all_timeout_breaks(self, monkeypatch: pytest.MonkeyPatch):
         _register()
-        # time.time luon >= deadline ngay từ đầu
+        # time.time is already >= deadline from the start
         monkeypatch.setattr(subruns.time, "time", lambda: 1e9)
         subruns.cleanup_all(timeout=0.0)
-        # File vẫn bị xoá trong finally.
+        # The file is still deleted in the finally block.
         assert not subruns.SUBUNS_FILE.exists()
 
     def test_prune_stale_skips_done(self):
@@ -247,7 +247,7 @@ class TestBulkOps:
         assert "1:0" in out["killed"]
 
     def test_prune_stale_missing_sub_id(self):
-        # Ghi đè file trực tiếp với entry thiếu sub_id.
+        # Overwrite the file directly with an entry missing sub_id.
         subruns.SUBUNS_FILE.write_text(
             json.dumps({"version": 1, "subruns": [{"status": "running"}]}),
             encoding="utf-8",

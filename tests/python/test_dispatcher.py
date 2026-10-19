@@ -1,11 +1,11 @@
-"""Unit tests cho runctx/dispatcher.py.
+"""Unit tests for runctx/dispatcher.py.
 
 Coverage: process_payload (id validation, unknown tool, exception swallow) +
-validation branches của từng `_dispatch_*` (missing params, type-check, fallback
-message). Các handler nặng (shell/read/replace/write/git/...) được stub để test
-chỉ dispatch logic + error shaping.
+validation branches of each `_dispatch_*` (missing params, type-check, fallback
+message). Heavy handlers (shell/read/replace/write/git/...) are stubbed so the
+test focuses on dispatch logic + error shaping.
 
-Không chạy IO thật, không gọi git/network.
+No real IO, no git/network calls.
 """
 
 from __future__ import annotations

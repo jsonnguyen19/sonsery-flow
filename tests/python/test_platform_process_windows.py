@@ -1,6 +1,6 @@
-"""Tests cho các nhánh WINDOWS của runctx/platform/process.py.
+"""Tests for the WINDOWS branches of runctx/platform/process.py.
 
-Chạy được trên Linux CI bằng cách stub `ctypes.WinDLL` + `subprocess.run`.
+Runs on Linux CI by stubbing `ctypes.WinDLL` + `subprocess.run`.
 Coverage: _open_handle_windows, _close_handle_windows, _is_pid_alive_windows,
 _is_group_alive_windows, _kill_pid_windows, _kill_group_windows,
 _terminate_pid_windows (OpenProcess ok + still alive + dead + exception),
@@ -54,7 +54,7 @@ class _FakeKernel32:
 
 
 def _install_fake_ctypes(monkeypatch: pytest.MonkeyPatch, kernel32: _FakeKernel32) -> None:
-    """Cài ctypes.WinDLL giả trả về kernel32 cho mọi lần gọi."""
+    """Install a fake ctypes.WinDLL that returns kernel32 for every call."""
     fake_ctypes = types.SimpleNamespace(WinDLL=lambda *a, **k: kernel32)
     monkeypatch.setitem(sys.modules, "ctypes", fake_ctypes)  # type: ignore[arg-type]
 
@@ -88,7 +88,7 @@ class TestOpenCloseHandle:
     def test_close_raises_swallowed(self, monkeypatch: pytest.MonkeyPatch):
         k = _FakeKernel32(close_raises=True)
         _install_fake_ctypes(monkeypatch, k)
-        p._close_handle_windows(123)  # không raise
+        p._close_handle_windows(123)  # must not raise
 
 
 # ============ _is_pid_alive_windows ============
@@ -223,7 +223,7 @@ class TestTerminatePidWindows:
             raise OSError("still failing")
 
         monkeypatch.setattr(p.subprocess, "run", boom)
-        # Không raise dù cả 2 lần taskkill fail.
+        # Must not raise even when both taskkill attempts fail.
         p._terminate_pid_windows(42)
         assert "WARN" in capsys.readouterr().out
 
@@ -254,7 +254,7 @@ class TestDispatcherWindows:
         assert called == [42]
 
 
-# ============ extra POSIX branches chưa cover ============
+# ============ extra POSIX branches not yet covered ============
 
 
 class TestPosixExtraBranches:

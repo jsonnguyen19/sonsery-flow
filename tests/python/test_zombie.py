@@ -22,7 +22,7 @@ class TestReadStatLinux:
         stat = tmp_path / "stat"
         stat.write_text("1234 (bash) Z 1 100 100 0 -1\n", encoding="utf-8")
         monkeypatch.setattr(z, "open", lambda p, **k: open(stat, encoding="utf-8"), raising=False)
-        # Direct read từ /proc path đã monkeypatch qua fake open.
+        # Direct read from the /proc path, monkeypatched via fake open.
         result = z._read_stat_linux(1234)
         assert result == ("Z", 100)
 
@@ -162,7 +162,7 @@ class TestGroupHasLiveProcess:
         monkeypatch.setattr(z.os, "listdir", lambda p: ["1234"])
 
         def fake_stat(pid):
-            return ("R", 999)  # khác pgid
+            return ("R", 999)  # different pgid
 
         monkeypatch.setattr(z, "_read_stat_linux", fake_stat)
         assert z.group_has_live_process(100) is False

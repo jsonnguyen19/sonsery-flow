@@ -1,7 +1,7 @@
-"""Unit tests cho runctx/rpc.py.
+"""Unit tests for runctx/rpc.py.
 
-Bổ sung cho test_rpc.py (chỉ cover handle_rpc_request happy path).
-Coverage thêm: _resolve_within_root, _validate_params_paths,
+Supplements test_rpc.py (which only covers the handle_rpc_request happy path).
+Extra coverage: _resolve_within_root, _validate_params_paths,
 _is_extension_origin, _check_term_auth, _flatten_request error branches,
 handle_rpc_request error branches, validate_request_only.
 """
@@ -68,7 +68,7 @@ class TestResolveWithinRoot:
 
 class TestValidateParamsPaths:
     def test_git_root(self, project_root: Path):
-        # Không raise khi path hợp lệ.
+        # Must not raise for a valid path.
         rpc._validate_params_paths("git_root", {"path": "sub"})
 
     def test_read_with_package_root(self, project_root: Path):
@@ -119,7 +119,7 @@ class TestTermAuth:
         assert exc_info.value.status == 403
 
     def test_check_term_auth_ignored_for_other_tools(self):
-        # Không raise với tool không phải term.
+        # Must not raise for a non-term tool.
         rpc._check_term_auth("read", None)
 
 
@@ -181,8 +181,8 @@ class TestFlattenRequest:
         assert payload["start"] == 1
 
     def test_validate_params_raises_wrapped(self, project_root: Path):
-        # Gây exception không phải RpcError từ _validate_params_paths
-        # -> wrap thành RpcError(400).
+        # Raise a non-RpcError exception from _validate_params_paths
+        # -> must be wrapped into RpcError(400).
         import runctx.rpc as rp
 
         original = rp._validate_params_paths

@@ -1,10 +1,10 @@
-"""Unit tests cho runctx/tools/roots.py.
+"""Unit tests for runctx/tools/roots.py.
 
 Coverage: _is_git_repo (normal/worktree/unborn/missing target), handle_pwd,
 handle_roots (base root missing, symlink-out skip, dot-dir skip, git vs dir),
 handle_git_root (reset '.', blocklist, not-a-dir, absolute, relative).
 
-Không chạy git thật (stub _run), nhưng dùng tmp_path làm base root thật.
+No real git is run (stub _run), but tmp_path is used as the real base root.
 """
 
 from __future__ import annotations
@@ -137,7 +137,7 @@ class TestHandleRoots:
         (base / ".gitdir").mkdir()
 
         def fake_is_git(p: Path):
-            # .gitdir là git repo (bất thường nhưng hợp lệ), .hidden thì không.
+            # .gitdir is a git repo (unusual but valid), .hidden is not.
             return (p.name == ".gitdir", None)
 
         monkeypatch.setattr(roots_tool, "_is_git_repo", fake_is_git)

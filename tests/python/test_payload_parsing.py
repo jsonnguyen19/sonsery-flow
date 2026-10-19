@@ -1,10 +1,11 @@
-"""Unit tests cho runctx/payload.py.
+"""Unit tests for runctx/payload.py.
 
 Covers: invalid_result, per-tool validators (shell/read/replace/write),
 parse_runctx_payload (fence, RUNCTX_RESULT, YAML/JSON, id, tool, validators,
 max_lines), load_payload (strip fence + yaml/json fallback).
 
-Đây là parser strict ở biên — sai một case = user copy payload hỏng.
+This is the strict parser at the boundary — a single wrong case = user copies
+a broken payload.
 """
 
 from __future__ import annotations
@@ -220,13 +221,13 @@ class TestParseRunctxPayload:
         assert "commands" in err
 
     def test_max_lines_violation(self):
-        # 'maxLines' cần integer dương — validate_max_lines sẽ bắt lỗi.
+        # 'maxLines' must be a positive integer — validate_max_lines rejects it.
         text = '```json\nid: 1\ntool: shell\ncommands: [ls]\nmaxLines: "abc"\n```'
         _, err = pl.parse_runctx_payload(text)
         assert err
 
     def test_json_payload(self):
-        # JSON hợp lệ cũng là YAML hợp lệ -> parse qua safe_load.
+        # Valid JSON is also valid YAML -> parsed via safe_load.
         text = '```json\n{"id": 1, "tool": "write", "files": [{"path": "a", "content": "x"}]}\n```'
         data, err = pl.parse_runctx_payload(text)
         assert err == ""

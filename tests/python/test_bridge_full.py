@@ -1,12 +1,12 @@
-"""Unit tests cho runctx/bridge.py — phần chưa cover bởi test_bridge.py.
+"""Unit tests for runctx/bridge.py — parts not covered by test_bridge.py.
 
-Chiến lược:
-- Test helper thuần (_read_root_file, _get_watch_state, _cors_headers, _try_bind,
-  _write_port_file, start_bridge_server) trực tiếp.
-- Test handler qua HTTP thật trên ThreadingHTTPServer cổng ngẫu nhiên
-  (localhost) — nhanh, ổn định, không cần mock socket.
+Strategy:
+- Test pure helpers directly (_read_root_file, _get_watch_state, _cors_headers,
+  _try_bind, _write_port_file, start_bridge_server).
+- Test the handler over real HTTP on a random-port ThreadingHTTPServer
+  (localhost) — fast, stable, no socket mocking needed.
 
-Các endpoint được cover: GET /log, /subruns, /analytics, /state,
+Endpoints covered: GET /log, /subruns, /analytics, /state,
 POST /chat, /origin, /analytics/export, /analytics/reset, /subruns/kill, /rpc,
 /shutdown, OPTIONS, send_json CORS, log_message no-op.
 """
@@ -130,18 +130,18 @@ class TestTryBindAndPortFile:
         assert f.read_text(encoding="utf-8") == "8080"
 
     def test_write_port_file_oserror(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        # BRIDGE_PORT_FILE trỏ tới thư mục (không phải file) -> write raise OSError
-        # -> swallow, không raise.
+        # BRIDGE_PORT_FILE points at a directory (not a file) -> write raises
+        # OSError -> swallowed, not re-raised.
         d = tmp_path / "d"
         d.mkdir()
         monkeypatch.setattr(b, "BRIDGE_PORT_FILE", d, raising=False)
-        b._write_port_file(8080)  # không raise
+        b._write_port_file(8080)  # must not raise
 
 
 class TestStartBridgeServer:
     def test_fallback_scan(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        # _try_bind fail cổng 0 nhưng ok cổng 1 -> start_bridge_server phải
-        # fallback và trả server.
+        # _try_bind fails on port 0 but works on port 1 -> start_bridge_server
+        # must fall back and return the server.
         calls: list[int] = []
 
         class FakeServer:
@@ -245,7 +245,7 @@ class TestPostChat:
             assert e.code == 400
 
     def test_missing_content_length(self, bridge_server: str):
-        # Gửi POST không có body -> _read_body raise "empty request body".
+        # POST with no body -> _read_body raises "empty request body".
         req = urllib.request.Request(f"{bridge_server}/chat", method="POST")
         try:
             urllib.request.urlopen(req, timeout=3)
@@ -310,7 +310,7 @@ class TestPostAnalytics:
 
 class TestPostSubrunsKill:
     def test_kill_all(self, bridge_server: str, monkeypatch: pytest.MonkeyPatch):
-        # Không được gọi kill_all thật (sẽ kill process thật trong registry).
+        # Must not call the real kill_all (it would kill real processes in the registry).
         from runctx import subruns as _subruns
 
         monkeypatch.setattr(_subruns, "kill_all", lambda: {"ok": True, "killed": [], "failed": []})
@@ -397,7 +397,7 @@ class TestPostRpc:
         assert "error" in json.loads(body)
 
     def test_origin_forwarded(self, bridge_server: str):
-        # 'term' cần origin extension; gửi origin lạ -> 403.
+        # 'term' requires the extension origin; sending a foreign origin -> 403.
         status, body, _ = _post(
             f"{bridge_server}/rpc",
             {"id": 1, "tool": "term", "params": {"cmd": "ls"}},
@@ -408,9 +408,9 @@ class TestPostRpc:
 
 class TestPostShutdown:
     def test_shutdown_returns_204(self, bridge_server: str, monkeypatch: pytest.MonkeyPatch):
-        # KHÔNG được để os.kill chạy thật (sẽ giết test runner).
-        # Patch b.os.kill thành no-op; thread vẫn chạy nhưng không gửi signal.
-        # Phải khôi phục nguyên state -> dùng monkeypatch (tự revert).
+        # os.kill MUST NOT run for real (it would kill the test runner).
+        # Patch b.os.kill to a no-op; the thread still runs but sends no signal.
+        # The original state must be restored -> use monkeypatch (auto-revert).
         killed: list[tuple] = []
 
         def fake_kill(*a, **k):
@@ -419,16 +419,16 @@ class TestPostShutdown:
         monkeypatch.setattr(b.os, "kill", fake_kill, raising=False)
         status, _, _ = _post(f"{bridge_server}/shutdown")
         assert status == 204
-        # _kill sleeps 0.1s trước khi gọi os.kill -> cho thread kịp chạy.
+        # _kill sleeps 0.1s before calling os.kill -> give the thread time to run.
         import time as _t
 
         deadline = _t.time() + 1.0
         while not killed and _t.time() < deadline:
             _t.sleep(0.02)
-        assert killed, "_kill thread chưa gọi os.kill trong 1s"
+        assert killed, "_kill thread did not call os.kill within 1s"
 
     def test_shutdown_kill_swallows_exception(self, monkeypatch: pytest.MonkeyPatch):
-        # _kill chạy trong thread thật nhưng os.kill raise -> fallback os._exit.
+        # _kill runs in a real thread but os.kill raises -> fall back to os._exit.
         class FakeHandler:
             def __init__(self):
                 self.sent = []
@@ -467,6 +467,6 @@ class TestPostShutdown:
 
 class TestMiscHandler:
     def test_log_message_noop(self):
-        # Không có self thực, gọi unbound với object tối thiểu.
+        # No real self — call unbound with a minimal object.
         h = object.__new__(b.BridgeHandler)
-        b.BridgeHandler.log_message(h, "ignored %s", 1)  # không raise
+        b.BridgeHandler.log_message(h, "ignored %s", 1)  # must not raise

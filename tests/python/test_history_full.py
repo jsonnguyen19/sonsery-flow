@@ -1,4 +1,4 @@
-"""Unit tests cho runctx/history.py — phần chưa cover bởi test_history_chat.py.
+"""Unit tests for runctx/history.py — parts not covered by test_history_chat.py.
 
 Coverage: cap config (_read_cap/set_cap/get_cap), current chat id + TTL,
 atomic write + corrupt-load, append (rotate, cap, truncate), list_rows
@@ -70,12 +70,12 @@ class TestCap:
         assert h.get_cap() == 100
 
     def test_set_cap_trims_existing_rows(self):
-        # Append nhiều hơn MIN_CAP để có cái để trim.
+        # Append more than MIN_CAP so there is something to trim.
         n = C.MIN_CAP + 5
         for i in range(n):
             _append(payload_id=i)
         assert len(h.list_rows()["rows"]) == n
-        # Giảm cap xuống MIN_CAP -> trim ngay (cache đã load).
+        # Lower the cap to MIN_CAP -> trimmed right away (cache already loaded).
         h.set_cap(C.MIN_CAP)
         assert len(h.list_rows()["rows"]) == C.MIN_CAP
 
@@ -124,7 +124,7 @@ class TestAppend:
     def test_append_caps_payload_and_result(self):
         big = "a" * (C.HISTORY_FULL_CHARS + 100)
         _append(payload_preview=big, result_preview=big)
-        # get_row trả full row (đã bị cap lưu file).
+        # get_row returns the full row (already capped when stored to disk).
         full = h.get_row(1)
         assert full is not None
         assert len(full["payload"]) == C.HISTORY_FULL_CHARS
