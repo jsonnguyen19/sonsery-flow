@@ -51,7 +51,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         content:
           typeof PAYLOAD_SKILL_CONTENT !== "undefined"
             ? PAYLOAD_SKILL_CONTENT
-            : "# Payload Generator\n\n## PAYLOAD TYPES\n- shell: run shell commands\n- read: read files (with optional range)\n- replace: edit files (search and replace)\n- write: create/overwrite files\n\n## RULES\n- Each payload must have id (Unix timestamp ms)\n- Read exact source before replace\n- Search must match exactly once\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK",
+            : "# Payload Generator\n\n## PAYLOAD TYPES\n- shell: run shell commands\n- read: read files (with optional range)\n- replace: edit files (search and replace)\n- write: create/overwrite files\n- delete: remove files (or dirs with recursive: true)\n\n## RULES\n- Each payload must have id (Unix timestamp ms)\n- Read exact source before replace\n- Search must match exactly once\n- FINAL OUTPUT = EXACTLY ONE JSON CODE BLOCK",
         source: "builtin",
       },
       {
