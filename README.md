@@ -159,7 +159,7 @@ Copy the **Extension path** it prints. Then:
 4. **Copy this ready-made payload** and send it in the chat:
 
 ```json
-{ "id": 1791016717000, "op": "shell", "mode": "sequential", "commands": ["pwd"] }
+{ "id": 1791016717000, "action": "run_step", "strategy": "sequence", "tasks": ["pwd"] }
 ```
 
 > Bump the `id` to any newer millisecond timestamp (e.g. `Date.now()`) if the

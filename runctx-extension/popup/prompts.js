@@ -334,7 +334,7 @@ LƯỢT 10 - CLEANUP / REPORT:
 - Báo cáo: Đã xử lý xong. Báo cáo đại ca. <tóm tắt số file, số lượt, kết quả verify>
 
 QUY TẮC BẮT BUỘC:
-- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, có id + op.
+- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, có id + action.
 - Chờ kết quả lượt trước rồi mới chạy lượt sau (không gộp nhiều lượt vào 1 response trừ khi đại ca cho phép).
 - Trước mỗi lượt ghi/xóa/sửa: phải có context từ lượt trước (đã investigate).
 - Nếu đại ca đổi số file hoặc số lượt: giữ nguyên pattern, chỉ scale số lượng.
@@ -365,7 +365,7 @@ Khi đại ca giao task kiểu:
 PHẠM VI MẶC ĐỊNH:
 - Số lượt: 10 (DEV mở đầu, REVIEWER đáp, luân phiên)
 - Mỗi lượt = 1 payload duy nhất, chờ kết quả rồi mới sang lượt kế.
-- Lệnh switch CHỈ có 4 field: id, op, target, message. KHÔNG thêm field khác.
+- Lệnh switch CHỈ có 4 field: id, action, target, message. KHÔNG thêm field khác.
 - Toàn bộ ngữ cảnh (task, vai, lượt, luật, yêu cầu switch lại) PHẢI nằm trong "message".
 
 NGỮ CẢNH BẮT BUỘC NẰM TRONG MESSAGE:
@@ -391,7 +391,7 @@ LƯỢT 9  - DEV      -> REVIEWER : cảm ơn / kết thúc công việc
 LƯỢT 10 - REVIEWER -> DEV      : chào kết thúc
 
 QUY TẮC BẮT BUỘC:
-- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, đúng 4 field: id, op, target, message.
+- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, đúng 4 field: id, action, target, message.
 - id là số nguyên unique tuyệt đối (Unix timestamp ms tại đúng thời điểm sinh).
 - Chờ kết quả lượt trước rồi mới chạy lượt sau.
 - Người nhận (target) khi nhận được switch PHẢI switch lại cho đối tác, đúng vai, đúng lượt kế tiếp.

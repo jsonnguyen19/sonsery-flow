@@ -1449,7 +1449,7 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     ensureStyles();
     removeModal();
 
-    const tool = parsed.op || parsed.type || "replace";
+    const tool = window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) || parsed.type || "replace";
 
     const root = el("div", { id: MODAL_ROOT_ID });
     const modal = el("div", { class: "rdfx-modal" });

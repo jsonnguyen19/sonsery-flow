@@ -7,7 +7,11 @@ Some recent model versions and harnesses use their own internal function-calling
 - The model confuses our payload with its own native tool calls and starts emitting internal markup instead of plain JSON.
 - The model may treat the payload as a file operation of its own harness and misbehave.
 
-The fix is to rename the field that carries the action name to something neutral, while keeping the action values (`shell`, `read`, `replace`, `write`) unchanged so the model still remembers them well.
+The fix is to rename the field that carries the action name to something neutral, while keeping the canonical action values (`shell`, `read`, `replace`, `write`) unchanged so the model still remembers them well.
+
+> **Note:** the canonical key was first renamed `tool` -> `op`. The external names the AI
+> actually sees are now configurable in `runctx/payload_schema.json` (`op` -> `action`,
+> `shell` -> `run_step`, ...). See "Configurable schema" below.
 
 ## What changed
 
@@ -25,7 +29,29 @@ Before:
 
 The old `tool` key is **no longer accepted** for clipboard payloads (no backward-compat shim). A payload with `tool` is rejected with `Unknown payload format. Missing 'op' field.` or ignored by the watcher.
 
-`op` was chosen over `action` because `action` is already used inside RPC params (`git`, `git_write`).
+`op` was chosen as the **canonical** key (not `action`) because `action` is already used inside RPC params (`git`, `git_write`). The external name the AI writes is configurable and is currently `action`.
+
+## Configurable schema (external names)
+
+Canonical names are internal and never change (`op`, `shell`, `read`, `replace`, `write`,
+`commands`, `files`, `mode`). The names the AI sees are configured in
+`runctx/payload_schema.json` and mapped to canonical at the parse boundary by
+`runctx/schema.py::normalize_payload` (Python) and
+`runctx-extension/services/payload-detector.js::normalizePayload` (extension).
+
+Current mapping:
+
+| Canonical | External (AI sees) |
+| --- | --- |
+| `op` | `action` |
+| `shell` / `read` / `replace` / `write` | `run_step` / `fetch_data` / `patch_data` / `commit_data` |
+| `commands` / `files` | `tasks` / `items` |
+| `mode` | `strategy` |
+| `sequential` / `parallel` | `sequence` / `parallel` |
+
+To rename anything: edit `runctx/payload_schema.json`, run `python3 sync-prompts.py`
+(regenerates `runctx-extension/services/payload-schema.js`), update `prompts/*.txt`,
+reload the extension, restart `watchctx`.
 
 ## Single source of truth
 
