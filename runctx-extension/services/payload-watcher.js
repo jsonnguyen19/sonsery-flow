@@ -166,7 +166,7 @@ window.__RUNCTX__.PayloadWatcher = {
     //
     // IMPORTANT: a switch payload is NEVER copied to the clipboard, whether
     // onSwitch succeeds or fails. Reason:
-    //   - watchctx only understands tools shell|read|replace|write, not `switch`.
+    //   - watchctx only understands tools shell|read|replace|write|delete, not `switch`.
     //   - If a switch fails and the payload falls into the clipboard -> watchctx
     //     publishes invalid_result -> the extension injects "Invalid payload"
     //     into the composer -> the AI thinks it errored -> regenerates a new

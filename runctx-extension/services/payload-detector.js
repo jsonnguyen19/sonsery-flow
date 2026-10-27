@@ -11,7 +11,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // The real names are configurable: see runctx/payload_schema.json.
 // External key / action names come from runctx/payload_schema.json (generated into
 // services/payload-schema.js by sync-prompts.py, loaded before this file). Internal code
-// always uses the canonical names: op, shell|read|replace|write|switch, commands, files, mode.
+// always uses the canonical names: op, shell|read|replace|write|delete|switch, commands, files, mode.
 const PAYLOAD_SCHEMA = window.__RUNCTX__.PayloadSchema || {
   keys: { op: "op", mode: "mode", commands: "commands", files: "files", maxLines: "maxLines" },
   item_keys: {
@@ -21,8 +21,16 @@ const PAYLOAD_SCHEMA = window.__RUNCTX__.PayloadSchema || {
     search: "search",
     replace: "replace",
     content: "content",
+    recursive: "recursive",
   },
-  ops: { shell: "shell", read: "read", replace: "replace", write: "write", switch: "switch" },
+  ops: {
+    shell: "shell",
+    read: "read",
+    replace: "replace",
+    write: "write",
+    delete: "delete",
+    switch: "switch",
+  },
   modes: { sequential: "sequential", parallel: "parallel" },
 };
 
@@ -73,11 +81,11 @@ function normalizePayload(parsed) {
 }
 
 function getPayloadOp(parsed) {
-  // Returns the CANONICAL action (shell|read|replace|write|switch), whatever the AI wrote.
+  // Returns the CANONICAL action (shell|read|replace|write|delete|switch), whatever the AI wrote.
   return parsed && typeof parsed === "object" ? normalizePayload(parsed).op : undefined;
 }
 
-const RUNCTX_TOOLS = ["shell", "read", "replace", "write"];
+const RUNCTX_TOOLS = ["shell", "read", "replace", "write", "delete"];
 
 // Special payload types registered by feature modules (e.g. "switch" from
 // the multi-agent workflow). Modules push their type here at load time, so

@@ -1,11 +1,11 @@
-"""Tool handlers: shell, read, replace, write."""
+"""Tool handlers: shell, read, replace, write, delete."""
 
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 from . import subruns
 from .shell_runner import run_shell
-from .utils.fs import read_file_range, read_text, safe_path, write_text
+from .utils.fs import delete_path, read_file_range, read_text, safe_path, write_text
 
 
 def _print_section(label: str) -> None:
@@ -140,5 +140,31 @@ def handle_write(files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         write_text(path, content)
         print(f"OK: wrote {path}")
         results.append(_ok(path, message=f"Wrote {path}"))
+
+    return results
+
+
+def handle_delete(files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Delete files (and directories when 'recursive': true)."""
+    results = []
+    for item in files:
+        path = safe_path(str(item["path"]))
+        recursive = bool(item.get("recursive", False))
+
+        _print_section(f"DELETE: {path}")
+
+        try:
+            delete_path(path, recursive=recursive)
+        except FileNotFoundError:
+            print(f"ERROR: missing file: {path}")
+            results.append(_file_not_found(path))
+            continue
+        except (IsADirectoryError, NotADirectoryError, OSError) as exc:
+            print(f"ERROR: {exc}")
+            results.append(_fail(path, str(exc)))
+            continue
+
+        print(f"OK: deleted {path}")
+        results.append(_ok(path, message=f"Deleted {path}"))
 
     return results

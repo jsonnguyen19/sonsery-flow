@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import history as _history
 from .constants import PAYLOAD_KEY
-from .handlers import handle_read, handle_replace, handle_shell, handle_write
+from .handlers import handle_delete, handle_read, handle_replace, handle_shell, handle_write
 from .schema import ext_key, ext_op_key
 from .tools import (
     handle_git,
@@ -70,6 +70,15 @@ def _dispatch_write(payload: Dict[str, Any]) -> Result:
         return False, [], f"Write tool requires '{ext_key('files')}' array"
     results = handle_write(files)
     return True, results, None
+
+
+def _dispatch_delete(payload: Dict[str, Any]) -> Result:
+    files = payload.get("files", [])
+    if not files:
+        return False, [], f"Delete tool requires '{ext_key('files')}' array"
+    results = handle_delete(files)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "Some deletes failed"
 
 
 def _dispatch_git(payload: Dict[str, Any]) -> Result:
@@ -255,6 +264,7 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "read": _dispatch_read,
     "replace": _dispatch_replace,
     "write": _dispatch_write,
+    "delete": _dispatch_delete,
     # Read-only tools (RPC)
     "git": _dispatch_git,
     "git_write": _dispatch_git_write,

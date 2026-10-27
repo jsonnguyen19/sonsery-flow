@@ -89,6 +89,24 @@ class TestParseRunctxPayload:
         assert data is None
         assert "only" in err.lower()
 
+    def test_delete_valid(self):
+        payload = json.dumps({"id": 1, "op": "delete", "files": [{"path": "a.txt"}]})
+        data, err = watchctx.parse_runctx_payload(payload)
+        assert err == ""
+        assert data["op"] == "delete"
+
+    def test_delete_extra_key_rejected(self):
+        payload = json.dumps({"id": 1, "op": "delete", "files": [{"path": "a", "extra": 1}]})
+        data, _err = watchctx.parse_runctx_payload(payload)
+        assert data is None
+
+    def test_delete_recursive_not_bool_rejected(self):
+        payload = json.dumps(
+            {"id": 1, "op": "delete", "files": [{"path": "a", "recursive": "yes"}]}
+        )
+        data, _err = watchctx.parse_runctx_payload(payload)
+        assert data is None
+
     def test_write_extra_key_rejected(self):
         payload = json.dumps(
             {

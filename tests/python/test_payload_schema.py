@@ -34,6 +34,7 @@ class TestDefaultFile:
         assert s.ops["read"] == "fetch_data"
         assert s.ops["replace"] == "patch_data"
         assert s.ops["write"] == "commit_data"
+        assert s.ops["delete"] == "delete_data"
         assert s.modes["sequential"] == "sequence"
 
     def test_ext_helpers(self):
@@ -120,6 +121,15 @@ class TestParseWithRealSchema:
         assert err == ""
         assert data["op"] == "shell"
         assert data["commands"] == ["pwd"]
+
+    def test_delete_data_items(self):
+        text = json.dumps(
+            {"id": 9, "action": "delete_data", "items": [{"path": "a", "recursive": True}]}
+        )
+        data, err = parse_runctx_payload(text)
+        assert err == ""
+        assert data["op"] == "delete"
+        assert data["files"] == [{"path": "a", "recursive": True}]
 
     def test_patch_data_items(self):
         text = json.dumps(

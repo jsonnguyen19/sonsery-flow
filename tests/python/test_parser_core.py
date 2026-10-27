@@ -70,6 +70,21 @@ class TestProcessPayload:
         assert ok is True
         assert (tmp_project / "w.txt").exists()
 
+    def test_delete_dispatch(self, tmp_project):
+        p = tmp_project / "d.txt"
+        p.write_text("x\n", encoding="utf-8")
+        ok, _data, _err = core.process_payload(
+            {"id": 1, "op": "delete", "files": [{"path": "d.txt"}]}
+        )
+        assert ok is True
+        assert not p.exists()
+
+    def test_delete_missing_returns_false(self):
+        ok, _data, _err = core.process_payload(
+            {"id": 1, "op": "delete", "files": [{"path": "nope.txt"}]}
+        )
+        assert ok is False
+
     def test_unknown_tool_fails(self):
         ok, _data, _err = core.process_payload({"id": 1, "op": "nonexistent"})
         assert ok is False

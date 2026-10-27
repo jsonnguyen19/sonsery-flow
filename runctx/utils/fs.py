@@ -1,6 +1,7 @@
 """Filesystem helpers: safe_path, read/write text, read_file_range."""
 
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Optional
@@ -53,6 +54,29 @@ def safe_path(value: str) -> Path:
                 sys.exit(1)
 
     return result
+
+
+def delete_path(path: Path, recursive: bool = False) -> None:
+    """Delete a file, or a directory (recursive must be True for dirs).
+
+    Raises FileNotFoundError if the path does not exist, IsADirectoryError
+    if a directory is passed without recursive=True, and NotADirectoryError
+    if recursive=True is passed on a plain file (caller bug, fail loud).
+    """
+    # Symlinks are always unlinked, regardless of 'recursive' (never follow them).
+    if path.is_symlink():
+        path.unlink()
+        return
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {path}")
+    if path.is_dir():
+        if not recursive:
+            raise IsADirectoryError(f"Path is a directory (set 'recursive': true): {path}")
+        shutil.rmtree(path)
+        return
+    if recursive:
+        raise NotADirectoryError(f"Path is not a directory: {path}")
+    path.unlink()
 
 
 def read_text(path: Path) -> str:

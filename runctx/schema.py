@@ -44,8 +44,8 @@ SCHEMA_ENV = "RUNCTX_PAYLOAD_SCHEMA"
 # Canonical (internal) vocabulary. Never renamed: only the external side changes.
 OP = "op"
 TOP_KEYS = ("op", "mode", "commands", "files", "maxLines")
-ITEM_KEYS = ("path", "start", "end", "search", "replace", "content")
-OPS = ("shell", "read", "replace", "write")
+ITEM_KEYS = ("path", "start", "end", "search", "replace", "content", "recursive")
+OPS = ("shell", "read", "replace", "write", "delete")
 MODES = ("sequential", "parallel")
 # Extension-only action names (not run by the backend) that the schema may also name.
 EXTRA_OPS = ("switch",)

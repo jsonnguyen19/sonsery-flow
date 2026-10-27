@@ -13,6 +13,7 @@ the entry point when invoked directly as a CLI.
 from runctx.core_main import main
 from runctx.dispatcher import process_payload
 from runctx.handlers import (
+    handle_delete,
     handle_read,
     handle_replace,
     handle_shell,
@@ -30,6 +31,7 @@ from runctx.utils.fs import (
 from runctx.utils.output import normalize_output
 
 __all__ = [
+    "handle_delete",
     "handle_read",
     "handle_replace",
     "handle_shell",

@@ -14,7 +14,13 @@ function setupManualControls() {
       // Runs inside the page (executeScript): cannot reach window.__RUNCTX__, so the key
       // is duplicated here. Keep in sync with runctx/payload_schema.json (keys.op + ops).
       const RUNCTX_PAYLOAD_KEY = "action";
-      const RUNCTX_PAYLOAD_TOOLS = ["run_step", "fetch_data", "patch_data", "commit_data"];
+      const RUNCTX_PAYLOAD_TOOLS = [
+        "run_step",
+        "fetch_data",
+        "patch_data",
+        "commit_data",
+        "delete_data",
+      ];
       function cleanCodeBlock(text) {
         return text
           .replace(/^```[\w]*\n?/, "")

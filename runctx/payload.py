@@ -114,11 +114,31 @@ def _validate_write(data: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _validate_delete(data: Dict[str, Any]) -> Optional[str]:
+    files = data.get("files")
+    if not isinstance(files, list) or not files:
+        return f"Delete tool must include a non-empty {ext_key('files')} array"
+    for index, item in enumerate(files):
+        if not isinstance(item, dict):
+            return f"Delete item #{index + 1} must be an object"
+        allowed = {"path", "recursive"}
+        if not set(item.keys()).issubset(allowed):
+            return f"Delete item #{index + 1} must contain only path and recursive"
+        if "path" not in item:
+            return f"Delete item #{index + 1} must include 'path'"
+        if not isinstance(item["path"], str) or not item["path"].strip():
+            return f"Delete item #{index + 1} 'path' must be a non-empty string"
+        if "recursive" in item and not isinstance(item["recursive"], bool):
+            return f"Delete item #{index + 1} 'recursive' must be a boolean"
+    return None
+
+
 _TOOL_VALIDATORS: Dict[str, Validator] = {
     "shell": _validate_shell,
     "read": _validate_read,
     "replace": _validate_replace,
     "write": _validate_write,
+    "delete": _validate_delete,
 }
 
 

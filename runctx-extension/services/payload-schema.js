@@ -15,12 +15,14 @@ window.__RUNCTX__.PayloadSchema = {
     search: "search",
     replace: "replace",
     content: "content",
+    recursive: "recursive",
   },
   ops: {
     shell: "run_step",
     read: "fetch_data",
     replace: "patch_data",
     write: "commit_data",
+    delete: "delete_data",
     switch: "switch",
   },
   modes: {

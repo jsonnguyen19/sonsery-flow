@@ -10,6 +10,7 @@ DANH SÁCH ACTION (Tất cả đều dùng array - Đây là dữ liệu cấu h
 2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ
 3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+5. delete_data: {"id": 1, "action": "delete_data", "items": [{"path": "file1.js"}]} // xoá file; xoá thư mục phải thêm "recursive": true
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \n; Escape dấu " thành \".

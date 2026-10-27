@@ -84,6 +84,61 @@ class TestHandleWrite:
         assert results[0]["success"] is True
 
 
+class TestHandleDelete:
+    def test_delete_file(self, tmp_project):
+        p = tmp_project / "f.txt"
+        p.write_text("x\n", encoding="utf-8")
+        results = core.handle_delete([{"path": "f.txt"}])
+        assert results[0]["success"] is True
+        assert not p.exists()
+
+    def test_delete_missing_file(self):
+        results = core.handle_delete([{"path": "nope.txt"}])
+        assert results[0]["success"] is False
+        assert "not found" in results[0]["error"].lower()
+
+    def test_delete_dir_without_recursive_fails(self, tmp_project):
+        d = tmp_project / "adir"
+        d.mkdir()
+        (d / "a.txt").write_text("x\n", encoding="utf-8")
+        results = core.handle_delete([{"path": "adir"}])
+        assert results[0]["success"] is False
+        assert d.exists()
+
+    def test_delete_dir_recursive(self, tmp_project):
+        d = tmp_project / "adir"
+        d.mkdir()
+        (d / "a.txt").write_text("x\n", encoding="utf-8")
+        results = core.handle_delete([{"path": "adir", "recursive": True}])
+        assert results[0]["success"] is True
+        assert not d.exists()
+
+    def test_delete_symlink_to_dir_recursive_ok(self, tmp_project):
+        d = tmp_project / "adir"
+        d.mkdir()
+        (d / "a.txt").write_text("x\n", encoding="utf-8")
+        link = tmp_project / "link"
+        try:
+            link.symlink_to(d, target_is_directory=True)
+        except OSError:
+            import pytest as _pytest
+
+            _pytest.skip("symlink not supported")
+        # Symlink is unlinked, never followed; target dir stays intact.
+        results = core.handle_delete([{"path": "link", "recursive": True}])
+        assert results[0]["success"] is True
+        assert not link.exists() and not link.is_symlink()
+        assert d.exists() and (d / "a.txt").exists()
+
+    def test_delete_multiple(self, tmp_project):
+        (tmp_project / "a.txt").write_text("a", encoding="utf-8")
+        (tmp_project / "b.txt").write_text("b", encoding="utf-8")
+        results = core.handle_delete([{"path": "a.txt"}, {"path": "b.txt"}])
+        assert all(r["success"] for r in results)
+        assert not (tmp_project / "a.txt").exists()
+        assert not (tmp_project / "b.txt").exists()
+
+
 class TestHandleShell:
     def test_shell_echo(self):
         results = core.handle_shell(["echo hello_test"])

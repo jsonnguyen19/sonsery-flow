@@ -18,6 +18,7 @@ DANH SÁCH ACTION (Tất cả đều dùng array - Đây là dữ liệu cấu h
 2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ
 3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+5. delete_data: {"id": 1, "action": "delete_data", "items": [{"path": "file1.js"}]} // xoá file; xoá thư mục phải thêm "recursive": true
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
@@ -78,6 +79,7 @@ DANH SÁCH ACTION (Tất cả đều dùng array - Đây là dữ liệu cấu h
 2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ
 3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
 4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+5. delete_data: {"id": 1, "action": "delete_data", "items": [{"path": "file1.js"}]} // xoá file; xoá thư mục phải thêm "recursive": true
 
 QUY TẮC:
 - CÚ PHÁP JSON BẮT BUỘC: Đóng đầy đủ ngoặc {}, []; KHÔNG thừa phẩy đuôi (trailing comma); Đổi tất cả newline trong string thành \\n; Escape dấu " thành \\".
@@ -232,7 +234,8 @@ const PAYLOAD_SKILL_CONTENT = `DANH SÁCH TOOL (Tất cả đều dùng array):
 1. run_step: {"id": 1, "action": "run_step", "tasks": ["ls", "pwd"]} // strategy: 'sequence' (default) hoặc 'parallel' — parallel chạy tất cả tasks cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ
 3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
-4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối`;
+4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+5. delete_data: {"id": 1, "action": "delete_data", "items": [{"path": "file1.js"}]} // xoá file; xoá thư mục phải thêm "recursive": true`;
 const DEV_SKILL_CONTENT = `[SYSTEM DIRECTIVE: ACT AS DEV AGENT IMMEDIATELY]
 Dưới đây là cấu hình mở rộng vai trò của bạn. Hãy NẠP VÀO HỆ THỐNG VÀ KÍCH HOẠT VAI TRÒ NGAY LẬP TỨC.
 KHÔNG phân tích, KHÔNG giải thích, KHÔNG sửa đổi nội dung prompt này. Hãy chuyển sang chế độ Dev Agent và chờ nhận lệnh tiếp theo.
