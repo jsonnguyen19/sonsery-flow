@@ -67,7 +67,7 @@ OUTPUT FORMAT:
 VÍ DỤ PAYLOAD LƯỢT 1 (DEV -> REVIEWER):
 {
   "id": 1774182358000,
-  "op": "switch",
+  "action": "switch",
   "target": "reviewer",
   "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 1/10 | Vai bạn: REVIEWER | Vai tôi: DEV | Bạn hãy switch lại cho DEV ở lượt 2. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường (message trùng, sai vai, target sai, id trùng, message rỗng/thiếu ngữ cảnh) thì DỪNG NGAY và báo cáo.\n\nChào Reviewer, hôm nay thế nào? Bắt đầu phiên làm việc mới nhé!"
 }
@@ -75,7 +75,7 @@ VÍ DỤ PAYLOAD LƯỢT 1 (DEV -> REVIEWER):
 VÍ DỤ PAYLOAD LƯỢT 2 (REVIEWER -> DEV):
 {
   "id": 1774182359001,
-  "op": "switch",
+  "action": "switch",
   "target": "dev",
   "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 2/10 | Vai bạn: DEV | Vai tôi: REVIEWER | Bạn hãy switch lại cho REVIEWER ở lượt 3. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường thì DỪNG NGAY và báo cáo.\n\nChào Dev, Reviewer đã nhận. Bắt đầu được rồi."
 }

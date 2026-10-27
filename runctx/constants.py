@@ -11,11 +11,12 @@ from pathlib import Path
 
 # ============ TOOLS ============
 
-# Payload key that carries the action name: {"id": 1, "op": "shell", ...}.
-# Intentionally NOT "tool"/"action": "tool" collides with the native function-calling
-# vocabulary of some models/harnesses, and "action" collides with RPC params (git).
-# Single source of truth for the backend. Keep in sync with PAYLOAD_KEY in
-# runctx-extension/services/payload-detector.js and with prompts/*.txt.
+# Payload key that carries the action name, INTERNAL canonical form: {"id": 1, "op": "shell", ...}.
+# The names the AI sees are configurable in runctx/payload_schema.json ("action"/"run_step"/...)
+# and mapped to these canonical names by runctx/schema.py::normalize_payload at the parse
+# boundary, so all backend code keeps reading PAYLOAD_KEY and shell|read|replace|write.
+# "tool" is avoided on purpose: it collides with the native function-calling vocabulary of
+# some models/harnesses.
 PAYLOAD_KEY = "op"
 
 RUNCTX_TOOLS = {"shell", "read", "replace", "write"}

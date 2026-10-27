@@ -7,12 +7,74 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // and pick the latest runctx payload.
 
 // Key that carries the action name in a payload: {"id": 1, "op": "shell", ...}.
-// Intentionally NOT "tool"/"action" (collides with models' native function-calling
-// vocabulary). Keep in sync with runctx/constants.py::PAYLOAD_KEY and prompts/*.txt.
-const PAYLOAD_KEY = "op";
+// "tool" is avoided on purpose (collides with models' native function-calling vocabulary).
+// The real names are configurable: see runctx/payload_schema.json.
+// External key / action names come from runctx/payload_schema.json (generated into
+// services/payload-schema.js by sync-prompts.py, loaded before this file). Internal code
+// always uses the canonical names: op, shell|read|replace|write|switch, commands, files, mode.
+const PAYLOAD_SCHEMA = window.__RUNCTX__.PayloadSchema || {
+  keys: { op: "op", mode: "mode", commands: "commands", files: "files", maxLines: "maxLines" },
+  item_keys: {
+    path: "path",
+    start: "start",
+    end: "end",
+    search: "search",
+    replace: "replace",
+    content: "content",
+  },
+  ops: { shell: "shell", read: "read", replace: "replace", write: "write", switch: "switch" },
+  modes: { sequential: "sequential", parallel: "parallel" },
+};
+
+// Name of the key that carries the action in the payload the AI writes (e.g. "action").
+const PAYLOAD_KEY = PAYLOAD_SCHEMA.keys.op;
+// canonical action -> name the AI writes
+const OP_TO_EXTERNAL = PAYLOAD_SCHEMA.ops;
+
+function invertMap(map) {
+  const out = Object.create(null);
+  for (const [canonical, external] of Object.entries(map || {})) out[external] = canonical;
+  return out;
+}
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const TOP_REV = invertMap({ ...PAYLOAD_SCHEMA.keys, path: PAYLOAD_SCHEMA.item_keys.path });
+const ITEM_REV = invertMap(PAYLOAD_SCHEMA.item_keys);
+const MODE_REV = invertMap(PAYLOAD_SCHEMA.modes);
+const EXTERNAL_TO_OP = invertMap(PAYLOAD_SCHEMA.ops);
+
+// Rename keys to canonical names; drop a canonical name that is no longer an external one
+// (e.g. a legacy "op"/"commands" after the schema renamed them).
+function renameKeys(obj, rev) {
+  const canonicalNames = new Set(Object.values(rev));
+  const out = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (hasOwn(rev, key)) out[rev[key]] = value;
+    else if (!canonicalNames.has(key)) out[key] = value;
+  }
+  return out;
+}
+
+// External payload -> canonical payload (same contract as runctx/schema.py::normalize_payload).
+// Unknown action => op undefined. Non-objects are returned untouched.
+function normalizePayload(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return parsed;
+  const out = renameKeys(parsed, TOP_REV);
+  const rawOp = parsed[PAYLOAD_KEY];
+  if (typeof rawOp === "string") {
+    out.op = hasOwn(EXTERNAL_TO_OP, rawOp) ? EXTERNAL_TO_OP[rawOp] : undefined;
+  }
+  if (typeof out.mode === "string" && hasOwn(MODE_REV, out.mode)) out.mode = MODE_REV[out.mode];
+  if (Array.isArray(out.files)) {
+    out.files = out.files.map((item) =>
+      item && typeof item === "object" && !Array.isArray(item) ? renameKeys(item, ITEM_REV) : item
+    );
+  }
+  return out;
+}
 
 function getPayloadOp(parsed) {
-  return parsed && typeof parsed === "object" ? parsed[PAYLOAD_KEY] : undefined;
+  // Returns the CANONICAL action (shell|read|replace|write|switch), whatever the AI wrote.
+  return parsed && typeof parsed === "object" ? normalizePayload(parsed).op : undefined;
 }
 
 const RUNCTX_TOOLS = ["shell", "read", "replace", "write"];
@@ -27,7 +89,8 @@ const RUNCTX_SPECIAL_TYPES = [];
 function hasRunctxToolDeclaration(payload) {
   // Check for tool-based payload (plus any registered special types)
   const allTools = [...RUNCTX_TOOLS, ...RUNCTX_SPECIAL_TYPES];
-  const hasTool = allTools.some((tool) => {
+  const hasTool = allTools.some((canonicalTool) => {
+    const tool = OP_TO_EXTERNAL[canonicalTool] || canonicalTool;
     const jsonToolWithSpace = `"${PAYLOAD_KEY}": "${tool}"`;
     const jsonToolNoSpace = `"${PAYLOAD_KEY}":"${tool}"`;
     const singleQuoteToolWithSpace = `'${PAYLOAD_KEY}': '${tool}'`;
@@ -273,6 +336,7 @@ window.__RUNCTX__.PayloadDetector = {
   getLastPayloadBlock,
   PAYLOAD_KEY,
   getPayloadOp,
+  normalizePayload,
 
   // Feature modules (e.g. the multi-agent switch workflow) call this at load
   // time to register their payload type so detection picks it up. The

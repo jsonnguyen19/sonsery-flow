@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import history as _history
 from .constants import PAYLOAD_KEY
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
+from .schema import ext_key, ext_op_key
 from .tools import (
     handle_git,
     handle_git_root,
@@ -34,7 +35,7 @@ Result = Tuple[bool, List[Any], Optional[str]]
 def _dispatch_shell(payload: Dict[str, Any]) -> Result:
     commands = payload.get("commands", [])
     if not commands:
-        return False, [], "Shell tool requires 'commands' array"
+        return False, [], f"Shell tool requires '{ext_key('commands')}' array"
     mode = payload.get("mode", "sequential")
     payload_id = payload.get("id")
     results = handle_shell(commands, payload_id=payload_id, mode=mode)
@@ -48,7 +49,7 @@ def _dispatch_read(payload: Dict[str, Any]) -> Result:
         return all_success, results, None if all_success else "read failed"
     files = payload.get("files", [])
     if not files:
-        return False, [], "Read tool requires 'files' array or 'path' string"
+        return False, [], f"Read tool requires '{ext_key('files')}' array or 'path' string"
     results = handle_read(files)
     all_success = all(r.get("success", False) for r in results)
     return all_success, results, None if all_success else "Some files failed to read"
@@ -57,7 +58,7 @@ def _dispatch_read(payload: Dict[str, Any]) -> Result:
 def _dispatch_replace(payload: Dict[str, Any]) -> Result:
     files = payload.get("files", [])
     if not files:
-        return False, [], "Replace tool requires 'files' array"
+        return False, [], f"Replace tool requires '{ext_key('files')}' array"
     results = handle_replace(files)
     all_success = all(r.get("success", False) for r in results)
     return all_success, results, None if all_success else "Some replacements failed"
@@ -66,7 +67,7 @@ def _dispatch_replace(payload: Dict[str, Any]) -> Result:
 def _dispatch_write(payload: Dict[str, Any]) -> Result:
     files = payload.get("files", [])
     if not files:
-        return False, [], "Write tool requires 'files' array"
+        return False, [], f"Write tool requires '{ext_key('files')}' array"
     results = handle_write(files)
     return True, results, None
 
@@ -300,7 +301,7 @@ def process_payload(payload: Dict[str, Any], *, _internal: bool = False) -> Resu
                     return False, [], "Payload 'id' must be an integer"
             return _TOOL_HANDLERS[tool](payload)
 
-        return False, [], f"Unknown payload format. Missing '{PAYLOAD_KEY}' field."
+        return False, [], f"Unknown payload format. Missing '{ext_op_key()}' field."
 
     except Exception as e:
         return False, [], str(e)

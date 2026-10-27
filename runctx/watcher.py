@@ -44,6 +44,7 @@ from .platform.clipboard import (
     start_clipboard_listener,
 )
 from .runner import run_runctx
+from .schema import ext_op, ext_op_key
 from .state import set_latest_result
 from .ui import (
     print_banner,
@@ -65,12 +66,14 @@ def _declares_runctx_tool(text: str) -> bool:
     """Strict check: tool declaration phai nam trong N dong dau tien."""
     cleaned = extract_code_fence(text)
     first_lines = "\n".join(cleaned.splitlines()[:_TOOL_DECL_PREVIEW_LINES])
-    for tool in RUNCTX_TOOLS:
+    key = ext_op_key()
+    for canonical in RUNCTX_TOOLS:
+        tool = ext_op(canonical)
         for pattern in (
-            f'"{PAYLOAD_KEY}": "{tool}"',
-            f'"{PAYLOAD_KEY}":"{tool}"',
-            f"{PAYLOAD_KEY}: {tool}",
-            f"{PAYLOAD_KEY}:  {tool}",
+            f'"{key}": "{tool}"',
+            f'"{key}":"{tool}"',
+            f"{key}: {tool}",
+            f"{key}:  {tool}",
         ):
             if pattern in first_lines:
                 return True

@@ -44,6 +44,14 @@ _HINT = (
 Item = Dict[str, Any]
 
 
+def _hint() -> str:
+    """_HINT written with the action names the AI actually uses (runctx/schema.py)."""
+    from .schema import ext_op
+
+    hint = _HINT.replace("(read:", f"({ext_op('read')}:")
+    return hint.replace("shell: sed", f"{ext_op('shell')}: sed")
+
+
 def _valid(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
@@ -180,6 +188,6 @@ def apply_max_lines(payload: Any, items: Any) -> tuple[Any, Item | None]:
         "limit_lines": limit,
         "total_lines_before": before,
         "truncated_items": cut,
-        "hint": _HINT,
+        "hint": _hint(),
     }
     return trimmed, notice

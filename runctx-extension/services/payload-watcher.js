@@ -202,9 +202,12 @@ window.__RUNCTX__.PayloadWatcher = {
     try {
       const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
       if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
-        const parsedForPreview = JSON.parse(stablePayload.payload);
-        const previewTool =
-          window.__RUNCTX__.PayloadDetector.getPayloadOp(parsedForPreview) || parsedForPreview.type;
+        // Canonical form (op/commands/files/mode) so the modal never depends on schema names.
+
+        const parsedForPreview = window.__RUNCTX__.PayloadDetector.normalizePayload(
+          JSON.parse(stablePayload.payload)
+        );
+        const previewTool = parsedForPreview.op || parsedForPreview.type;
         const needsPreview =
           previewTool === "replace" ||
           previewTool === "write" ||
