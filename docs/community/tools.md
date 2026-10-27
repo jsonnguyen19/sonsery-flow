@@ -7,9 +7,9 @@ Every payload must have:
 
 - `id` — an integer (millisecond Unix timestamp). Missing/wrong type → the
   payload is rejected as invalid.
-- `tool` — one of `shell`, `read`, `replace`, `write`.
+- `op` — one of `shell`, `read`, `replace`, `write`.
 
-YAML payloads are also accepted (`tool: shell` on its own line).
+YAML payloads are also accepted (`op: shell` on its own line).
 
 ---
 
@@ -20,7 +20,7 @@ Run one or more shell commands.
 ```json
 {
   "id": 1791016717000,
-  "tool": "shell",
+  "op": "shell",
   "mode": "sequential",
   "commands": ["ls", "pwd"]
 }
@@ -45,7 +45,7 @@ Read one file or several.
 ```json
 {
   "id": 1791016717001,
-  "tool": "read",
+  "op": "read",
   "files": [
     { "path": "src/app.js", "start": 10, "end": 40 },
     { "path": "package.json" }
@@ -55,7 +55,7 @@ Read one file or several.
 
 - `files[].path` required; `start` / `end` are 1-based, optional (omit to read
   the whole file).
-- A single-path form is also accepted: `{ "id": …, "tool": "read", "path": "…" }`.
+- A single-path form is also accepted: `{ "id": …, "op": "read", "path": "…" }`.
 
 Result item: `{ path, success, content }` (or `{ path, success: false, error }`).
 
@@ -68,7 +68,7 @@ Search-and-replace inside a file. The `search` string must match **exactly once*
 ```json
 {
   "id": 1791016717002,
-  "tool": "replace",
+  "op": "replace",
   "files": [
     { "path": "src/app.js", "search": "const API = 'old'", "replace": "const API = 'new'" }
   ]
@@ -90,7 +90,7 @@ Write full file contents. A trailing newline is appended automatically.
 ```json
 {
   "id": 1791016717003,
-  "tool": "write",
+  "op": "write",
   "files": [
     { "path": "notes.txt", "content": "hello\n" }
   ]

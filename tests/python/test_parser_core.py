@@ -7,16 +7,16 @@ import runctx_core as core
 
 class TestLoadPayload:
     def test_json_payload(self):
-        raw = '{"tool": "shell", "commands": ["ls"]}'
-        assert core.load_payload(raw)["tool"] == "shell"
+        raw = '{"op": "shell", "commands": ["ls"]}'
+        assert core.load_payload(raw)["op"] == "shell"
 
     def test_yaml_payload(self):
-        raw = "tool: shell\ncommands:\n  - ls\n"
-        assert core.load_payload(raw)["tool"] == "shell"
+        raw = "op: shell\ncommands:\n  - ls\n"
+        assert core.load_payload(raw)["op"] == "shell"
 
     def test_code_fence_wrapped(self):
-        raw = '```json\n{"tool": "read"}\n```'
-        assert core.load_payload(raw)["tool"] == "read"
+        raw = '```json\n{"op": "read"}\n```'
+        assert core.load_payload(raw)["op"] == "read"
 
     def test_invalid_payload_exits(self):
         with pytest.raises(SystemExit):
@@ -25,27 +25,27 @@ class TestLoadPayload:
 
 class TestProcessPayload:
     def test_shell_dispatch(self, tmp_project):
-        ok, data, err = core.process_payload({"id": 1, "tool": "shell", "commands": ["echo hi"]})
+        ok, data, err = core.process_payload({"id": 1, "op": "shell", "commands": ["echo hi"]})
         assert ok is True
         assert err is None
         assert data[0]["exit_code"] == 0
 
     def test_shell_empty_commands_fails(self):
-        ok, _data, err = core.process_payload({"id": 1, "tool": "shell", "commands": []})
+        ok, _data, err = core.process_payload({"id": 1, "op": "shell", "commands": []})
         assert ok is False
         assert err is not None
         assert "commands" in err.lower()
 
     def test_read_dispatch(self, sample_file):
         ok, _data, err = core.process_payload(
-            {"id": 1, "tool": "read", "files": [{"path": sample_file.name}]}
+            {"id": 1, "op": "read", "files": [{"path": sample_file.name}]}
         )
         assert ok is True
         assert err is None
 
     def test_read_missing_returns_false(self):
         ok, _data, err = core.process_payload(
-            {"id": 1, "tool": "read", "files": [{"path": "nope.txt"}]}
+            {"id": 1, "op": "read", "files": [{"path": "nope.txt"}]}
         )
         assert ok is False
         assert err is not None
@@ -56,7 +56,7 @@ class TestProcessPayload:
         ok, _data, _err = core.process_payload(
             {
                 "id": 1,
-                "tool": "replace",
+                "op": "replace",
                 "files": [{"path": "f.txt", "search": "abc", "replace": "xyz"}],
             }
         )
@@ -65,13 +65,28 @@ class TestProcessPayload:
 
     def test_write_dispatch(self, tmp_project):
         ok, _data, _err = core.process_payload(
-            {"id": 1, "tool": "write", "files": [{"path": "w.txt", "content": "x"}]}
+            {"id": 1, "op": "write", "files": [{"path": "w.txt", "content": "x"}]}
         )
         assert ok is True
         assert (tmp_project / "w.txt").exists()
 
+    def test_delete_dispatch(self, tmp_project):
+        p = tmp_project / "d.txt"
+        p.write_text("x\n", encoding="utf-8")
+        ok, _data, _err = core.process_payload(
+            {"id": 1, "op": "delete", "files": [{"path": "d.txt"}]}
+        )
+        assert ok is True
+        assert not p.exists()
+
+    def test_delete_missing_returns_false(self):
+        ok, _data, _err = core.process_payload(
+            {"id": 1, "op": "delete", "files": [{"path": "nope.txt"}]}
+        )
+        assert ok is False
+
     def test_unknown_tool_fails(self):
-        ok, _data, _err = core.process_payload({"id": 1, "tool": "nonexistent"})
+        ok, _data, _err = core.process_payload({"id": 1, "op": "nonexistent"})
         assert ok is False
 
     def test_unknown_format_fails(self):
@@ -85,13 +100,13 @@ class TestProcessPayloadRequiresId:
     """Tool-based format MUST have 'id' (in sync with watchctx.parse_runctx_payload)."""
 
     def test_shell_missing_id_fails(self):
-        ok, _data, err = core.process_payload({"tool": "shell", "commands": ["ls"]})
+        ok, _data, err = core.process_payload({"op": "shell", "commands": ["ls"]})
         assert ok is False
         assert err is not None
         assert "id" in err.lower()
 
     def test_read_missing_id_fails(self):
-        ok, _data, err = core.process_payload({"tool": "read", "files": [{"path": "a.txt"}]})
+        ok, _data, err = core.process_payload({"op": "read", "files": [{"path": "a.txt"}]})
         assert ok is False
         assert err is not None
         assert "id" in err.lower()
@@ -99,7 +114,7 @@ class TestProcessPayloadRequiresId:
     def test_replace_missing_id_fails(self):
         ok, _data, err = core.process_payload(
             {
-                "tool": "replace",
+                "op": "replace",
                 "files": [{"path": "a.txt", "search": "x", "replace": "y"}],
             }
         )
@@ -109,21 +124,21 @@ class TestProcessPayloadRequiresId:
 
     def test_write_missing_id_fails(self):
         ok, _data, err = core.process_payload(
-            {"tool": "write", "files": [{"path": "a.txt", "content": "x"}]}
+            {"op": "write", "files": [{"path": "a.txt", "content": "x"}]}
         )
         assert ok is False
         assert err is not None
         assert "id" in err.lower()
 
     def test_id_not_int_fails(self):
-        ok, _data, err = core.process_payload({"id": "abc", "tool": "shell", "commands": ["ls"]})
+        ok, _data, err = core.process_payload({"id": "abc", "op": "shell", "commands": ["ls"]})
         assert ok is False
         assert err is not None
         assert "integer" in err.lower()
 
     def test_id_bool_fails(self):
         # In Python, bool is a subclass of int -> need careful handling
-        ok, _data, _err = core.process_payload({"id": True, "tool": "shell", "commands": ["ls"]})
+        ok, _data, _err = core.process_payload({"id": True, "op": "shell", "commands": ["ls"]})
         # bool is treated as a valid int in many contexts, but we accept it
         # (or reject — this test records the current behavior)
         assert isinstance(ok, bool)

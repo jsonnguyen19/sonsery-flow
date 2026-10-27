@@ -54,8 +54,8 @@ class TestStripCodeFence:
         assert fence_mod.strip_code_fence(text) == '{"a": 1}'
 
     def test_fenced_yaml(self):
-        text = "```yaml\nid: 1\ntool: shell\n```"
-        assert fence_mod.strip_code_fence(text) == "id: 1\ntool: shell"
+        text = "```yaml\nid: 1\nop: shell\n```"
+        assert fence_mod.strip_code_fence(text) == "id: 1\nop: shell"
 
     def test_fenced_bash(self):
         text = "```bash\necho hi\n```"

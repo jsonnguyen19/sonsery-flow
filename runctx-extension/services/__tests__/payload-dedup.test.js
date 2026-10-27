@@ -103,7 +103,7 @@ describe("computePayloadKey", () => {
 
   it("falls back to hash when id is null", () => {
     const h = loadDedupHarness();
-    const k = h.computePayloadKey('{"tool":"shell"}', null);
+    const k = h.computePayloadKey('{"op":"shell"}', null);
     expect(k.startsWith("h:")).toBe(true);
   });
 
@@ -121,8 +121,8 @@ describe("computePayloadKey", () => {
 
   it("is stable across calls (same input -> same key)", () => {
     const h = loadDedupHarness();
-    const k1 = h.computePayloadKey('{"tool":"shell"}', null);
-    const k2 = h.computePayloadKey('{"tool":"shell"}', null);
+    const k1 = h.computePayloadKey('{"op":"shell"}', null);
+    const k2 = h.computePayloadKey('{"op":"shell"}', null);
     expect(k1).toBe(k2);
   });
 
@@ -207,12 +207,12 @@ describe("REGRESSION — bug goc: dedup theo 1 hash cuoi bi lua", () => {
     const h = loadDedupHarness();
 
     // Buoc 1: chat 1 -> payload id=1 duoc xu ly.
-    h.markPayloadProcessed(h.computePayloadKey('{"tool":"switch","id":1}', 1));
+    h.markPayloadProcessed(h.computePayloadKey('{"op":"switch","id":1}', 1));
 
     // Buoc 2: doi sang chat 2 (khong lam gi queue).
 
     // Buoc 3: quay lai chat 1, DOM lai tra ve payload id=1.
-    const key = h.computePayloadKey('{"tool":"switch","id":1}', 1);
+    const key = h.computePayloadKey('{"op":"switch","id":1}', 1);
     expect(h.hasProcessedPayload(key)).toBe(true);
   });
 
@@ -223,11 +223,11 @@ describe("REGRESSION — bug goc: dedup theo 1 hash cuoi bi lua", () => {
     const A = loadDedupHarness();
 
     // Tab A xu ly id=1.
-    A.markPayloadProcessed(A.computePayloadKey('{"tool":"switch","id":1}', 1));
+    A.markPayloadProcessed(A.computePayloadKey('{"op":"switch","id":1}', 1));
 
     // Tab A "nghi" trong luc tab B chay (queue cua A khong bi dung toi).
     // Khi A tick lai -> payload cuoi DOM van la id=1.
-    const key = A.computePayloadKey('{"tool":"switch","id":1}', 1);
+    const key = A.computePayloadKey('{"op":"switch","id":1}', 1);
     expect(A.hasProcessedPayload(key)).toBe(true);
   });
 

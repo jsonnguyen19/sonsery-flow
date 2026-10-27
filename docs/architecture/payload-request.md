@@ -3,7 +3,7 @@
 Request payload samples for `shell` / `read` / `replace` / `write`.
 Response format: [`payload-response.md`](payload-response.md).
 
-Every payload needs `id` (integer) + `tool`. YAML also accepted.
+Every payload needs `id` (integer) + `op`. YAML also accepted.
 
 ---
 
@@ -20,7 +20,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100810,
-    "tool": "shell",
+    "op": "shell",
     "mode": "sequential",
     "commands": ["ls", "pwd"]
 }
@@ -29,7 +29,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100810,
-    "tool": "shell",
+    "op": "shell",
     "mode": "parallel",
     "commands": [
         "pwd",
@@ -50,7 +50,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100814,
-    "tool": "read",
+    "op": "read",
     "maxLines": 500,
     "files": [{ "path": "config.js" }]
 }
@@ -65,7 +65,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100811,
-    "tool": "read",
+    "op": "read",
     "files": [
         { "path": "config.js", "start": 10, "end": 25 },
         { "path": "package.json" }
@@ -74,7 +74,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```
 
 ```json
-{ "id": 1791200100811, "tool": "read", "path": "package.json" }
+{ "id": 1791200100811, "op": "read", "path": "package.json" }
 ```
 
 `start` / `end` 1-based, optional. ❌ `/etc/hosts`, `~/notes.txt`, `../x`, `node_modules/x`.
@@ -86,7 +86,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100812,
-    "tool": "replace",
+    "op": "replace",
     "files": [
         { "path": "file1.js", "search": "old", "replace": "new" }
     ]
@@ -102,7 +102,7 @@ Every payload needs `id` (integer) + `tool`. YAML also accepted.
 ```json
 {
     "id": 1791200100813,
-    "tool": "write",
+    "op": "write",
     "files": [
         { "path": "file1.js", "content": "export const x = 1;\n" }
     ]

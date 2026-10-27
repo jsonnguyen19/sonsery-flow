@@ -31,10 +31,10 @@ class TestDeclaresRunctxTool:
     @pytest.mark.parametrize(
         "text",
         [
-            "id: 1\ntool: shell\ncommands: [ls]",
-            '{"id": 1, "tool": "shell", "commands": ["ls"]}',
-            '{"id":1,"tool":"read","files":[{"path":"a"}]}',
-            "```json\nid: 1\ntool: write\nfiles: []\n```",
+            "id: 1\nop: shell\ncommands: [ls]",
+            '{"id": 1, "op": "shell", "commands": ["ls"]}',
+            '{"id":1,"op":"read","files":[{"path":"a"}]}',
+            "```json\nid: 1\nop: write\nfiles: []\n```",
         ],
     )
     def test_recognized_in_first_lines(self, text: str):
@@ -42,11 +42,11 @@ class TestDeclaresRunctxTool:
 
     def test_tool_declaration_buried_deep_not_recognized(self):
         # Tool line is on line 5+, beyond TOOL_DECL_PREVIEW_LINES (3).
-        text = "line1\nline2\nline3\nline4\ntool: shell"
+        text = "line1\nline2\nline3\nline4\nop: shell"
         assert watcher_mod._declares_runctx_tool(text) is False
 
     def test_unknown_tool_rejected(self):
-        assert watcher_mod._declares_runctx_tool("tool: bogus") is False
+        assert watcher_mod._declares_runctx_tool("op: bogus") is False
 
     def test_empty(self):
         assert watcher_mod._declares_runctx_tool("") is False
@@ -59,18 +59,18 @@ class TestDeclaresRunctxTool:
 
 class TestExtractPayloadId:
     def test_json_payload(self):
-        text = '{"id": 42, "tool": "shell", "commands": ["ls"]}'
+        text = '{"id": 42, "op": "shell", "commands": ["ls"]}'
         assert watcher_mod._extract_payload_id(text) == 42
 
     def test_yaml_payload(self):
-        assert watcher_mod._extract_payload_id("id: 7\ntool: shell") == 7
+        assert watcher_mod._extract_payload_id("id: 7\nop: shell") == 7
 
     def test_fenced_payload(self):
-        text = "```json\nid: 5\ntool: shell\n```"
+        text = "```json\nid: 5\nop: shell\n```"
         assert watcher_mod._extract_payload_id(text) == 5
 
     def test_missing_id_returns_none(self):
-        assert watcher_mod._extract_payload_id("tool: shell") is None
+        assert watcher_mod._extract_payload_id("op: shell") is None
 
     def test_malformed_returns_none(self):
         assert watcher_mod._extract_payload_id("::: not yaml :::") is None
@@ -98,21 +98,21 @@ class TestUnlinkQuiet:
 
 class TestWillNeedTty:
     def test_non_shell_payload_false(self):
-        payload = '{"tool": "read", "files": [{"path": "a"}]}'
+        payload = '{"op": "read", "files": [{"path": "a"}]}'
         assert runner_mod._will_need_tty(payload) is False
 
     def test_shell_without_auth_cmd_false(self):
-        payload = '{"tool": "shell", "commands": ["echo hi"]}'
+        payload = '{"op": "shell", "commands": ["echo hi"]}'
         assert runner_mod._will_need_tty(payload) is False
 
     def test_shell_with_auth_and_no_passphrase_true(self, monkeypatch: pytest.MonkeyPatch):
-        payload = '{"tool": "shell", "commands": ["git push"]}'
+        payload = '{"op": "shell", "commands": ["git push"]}'
         monkeypatch.setattr(runner_mod.askpass, "is_auth_command", lambda c: True)
         monkeypatch.setattr(runner_mod.askpass, "get_passphrase", lambda: None)
         assert runner_mod._will_need_tty(payload) is True
 
     def test_shell_with_auth_and_passphrase_false(self, monkeypatch: pytest.MonkeyPatch):
-        payload = '{"tool": "shell", "commands": ["git push"]}'
+        payload = '{"op": "shell", "commands": ["git push"]}'
         monkeypatch.setattr(runner_mod.askpass, "is_auth_command", lambda c: True)
         monkeypatch.setattr(runner_mod.askpass, "get_passphrase", lambda: "secret")
         assert runner_mod._will_need_tty(payload) is False
@@ -124,11 +124,11 @@ class TestWillNeedTty:
         assert runner_mod._will_need_tty("just a string") is False
 
     def test_commands_not_list_returns_false(self):
-        payload = '{"tool": "shell", "commands": "echo hi"}'
+        payload = '{"op": "shell", "commands": "echo hi"}'
         assert runner_mod._will_need_tty(payload) is False
 
     def test_fenced_payload(self, monkeypatch: pytest.MonkeyPatch):
-        payload = '```json\n{"tool": "shell", "commands": ["git push"]}\n```'
+        payload = '```json\n{"op": "shell", "commands": ["git push"]}\n```'
         monkeypatch.setattr(runner_mod.askpass, "is_auth_command", lambda c: True)
         monkeypatch.setattr(runner_mod.askpass, "get_passphrase", lambda: None)
         assert runner_mod._will_need_tty(payload) is True

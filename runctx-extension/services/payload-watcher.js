@@ -152,7 +152,10 @@ window.__RUNCTX__.PayloadWatcher = {
         let detectedTool = "unknown";
         try {
           const parsedDetect = JSON.parse(stablePayload.payload);
-          detectedTool = parsedDetect.tool || parsedDetect.type || "unknown";
+          detectedTool =
+            window.__RUNCTX__.PayloadDetector.getPayloadOp(parsedDetect) ||
+            parsedDetect.type ||
+            "unknown";
         } catch {}
         const idLabel = stableId ? String(stableId) : "no id";
         window.__RUNCTX__.showToast(`Payload detected: ${detectedTool} (id: ${idLabel})`, "info");
@@ -163,7 +166,7 @@ window.__RUNCTX__.PayloadWatcher = {
     //
     // IMPORTANT: a switch payload is NEVER copied to the clipboard, whether
     // onSwitch succeeds or fails. Reason:
-    //   - watchctx only understands tools shell|read|replace|write, not `switch`.
+    //   - watchctx only understands tools shell|read|replace|write|delete, not `switch`.
     //   - If a switch fails and the payload falls into the clipboard -> watchctx
     //     publishes invalid_result -> the extension injects "Invalid payload"
     //     into the composer -> the AI thinks it errored -> regenerates a new
@@ -174,7 +177,10 @@ window.__RUNCTX__.PayloadWatcher = {
     // use #refreshSwitchBtn for a manual retry.
     try {
       const parsed = JSON.parse(stablePayload.payload);
-      if (parsed.type === "switch" || parsed.tool === "switch") {
+      if (
+        parsed.type === "switch" ||
+        window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) === "switch"
+      ) {
         if (onSwitch) {
           await onSwitch(stablePayload.payload);
         }
@@ -196,8 +202,12 @@ window.__RUNCTX__.PayloadWatcher = {
     try {
       const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
       if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
-        const parsedForPreview = JSON.parse(stablePayload.payload);
-        const previewTool = parsedForPreview.tool || parsedForPreview.type;
+        // Canonical form (op/commands/files/mode) so the modal never depends on schema names.
+
+        const parsedForPreview = window.__RUNCTX__.PayloadDetector.normalizePayload(
+          JSON.parse(stablePayload.payload)
+        );
+        const previewTool = parsedForPreview.op || parsedForPreview.type;
         const needsPreview =
           previewTool === "replace" ||
           previewTool === "write" ||

@@ -194,7 +194,7 @@ function detectShellReasons(cmd) {
 function analyzeShellPayload(parsed) {
   const empty = { dangerous: false, reasons: [] };
   if (!parsed) return empty;
-  const tool = parsed.tool || parsed.type;
+  const tool = window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) || parsed.type;
   if (tool !== "shell") return empty;
   const rawCommands = parsed.commands;
   if (!Array.isArray(rawCommands) || !rawCommands.length) return empty;
@@ -220,7 +220,7 @@ function isDangerousShellPayload(parsed) {
 // - shell: uses `shellCommands` (separate layout, not a file diff).
 async function computeDiffForPayload(parsed) {
   const Diff = window.__RUNCTX__.DiffUtils;
-  const tool = parsed.tool || parsed.type;
+  const tool = window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) || parsed.type;
 
   // ---- SHELL: separate layout, each command is a terminal card ----
   if (tool === "shell") {
@@ -1449,7 +1449,7 @@ function showDiffPreview({ parsed, onApprove, onReject }) {
     ensureStyles();
     removeModal();
 
-    const tool = parsed.tool || parsed.type || "replace";
+    const tool = window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) || parsed.type || "replace";
 
     const root = el("div", { id: MODAL_ROOT_ID });
     const modal = el("div", { class: "rdfx-modal" });

@@ -49,7 +49,7 @@ Payload shape (recognised by `payload-watcher.js`):
 { "type": "switch", "target": "dev" | "reviewer", "message": "..." }
 ```
 
-(or `{ "tool": "switch", ... }` — both are accepted.)
+(or `{ "op": "switch", ... }` — both are accepted.)
 
 Handling:
 

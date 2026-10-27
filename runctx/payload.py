@@ -14,8 +14,9 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import yaml
 
-from .constants import RUNCTX_TOOLS
+from .constants import PAYLOAD_KEY, RUNCTX_TOOLS
 from .max_lines import validate_max_lines
+from .schema import ext_key, ext_mode, ext_op_key, normalize_payload
 from .utils.fence import extract_code_fence, strip_code_fence
 
 
@@ -43,11 +44,14 @@ Validator = Callable[[Dict[str, Any]], Optional[str]]
 def _validate_shell(data: Dict[str, Any]) -> Optional[str]:
     commands = data.get("commands")
     if not isinstance(commands, list) or not commands:
-        return "Shell tool must include a non-empty commands array"
+        return f"Shell tool must include a non-empty {ext_key('commands')} array"
     # `mode` is optional. Only 'sequential' (default) or 'parallel' are accepted.
     mode = data.get("mode")
     if mode is not None and mode not in ("sequential", "parallel"):
-        return f"Shell 'mode' must be 'sequential' or 'parallel' (got {mode!r})"
+        return (
+            f"Shell '{ext_key('mode')}' must be '{ext_mode('sequential')}' or "
+            f"'{ext_mode('parallel')}' (got {mode!r})"
+        )
     for index, cmd in enumerate(commands):
         if not isinstance(cmd, str) or not cmd.strip():
             return f"Shell command #{index + 1} must be a non-empty string"
@@ -59,7 +63,7 @@ def _validate_shell(data: Dict[str, Any]) -> Optional[str]:
 def _validate_read(data: Dict[str, Any]) -> Optional[str]:
     files = data.get("files")
     if not isinstance(files, list) or not files:
-        return "Read tool must include a non-empty files array"
+        return f"Read tool must include a non-empty {ext_key('files')} array"
     for index, item in enumerate(files):
         if not isinstance(item, dict):
             return f"Read item #{index + 1} must be an object"
@@ -79,7 +83,7 @@ def _validate_read(data: Dict[str, Any]) -> Optional[str]:
 def _validate_replace(data: Dict[str, Any]) -> Optional[str]:
     files = data.get("files")
     if not isinstance(files, list) or not files:
-        return "Replace tool must include a non-empty files array"
+        return f"Replace tool must include a non-empty {ext_key('files')} array"
     for index, item in enumerate(files):
         if not isinstance(item, dict):
             return f"Replace item #{index + 1} must be an object"
@@ -97,7 +101,7 @@ def _validate_replace(data: Dict[str, Any]) -> Optional[str]:
 def _validate_write(data: Dict[str, Any]) -> Optional[str]:
     files = data.get("files")
     if not isinstance(files, list) or not files:
-        return "Write tool must include a non-empty files array"
+        return f"Write tool must include a non-empty {ext_key('files')} array"
     for index, item in enumerate(files):
         if not isinstance(item, dict):
             return f"Write item #{index + 1} must be an object"
@@ -110,11 +114,31 @@ def _validate_write(data: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _validate_delete(data: Dict[str, Any]) -> Optional[str]:
+    files = data.get("files")
+    if not isinstance(files, list) or not files:
+        return f"Delete tool must include a non-empty {ext_key('files')} array"
+    for index, item in enumerate(files):
+        if not isinstance(item, dict):
+            return f"Delete item #{index + 1} must be an object"
+        allowed = {"path", "recursive"}
+        if not set(item.keys()).issubset(allowed):
+            return f"Delete item #{index + 1} must contain only path and recursive"
+        if "path" not in item:
+            return f"Delete item #{index + 1} must include 'path'"
+        if not isinstance(item["path"], str) or not item["path"].strip():
+            return f"Delete item #{index + 1} 'path' must be a non-empty string"
+        if "recursive" in item and not isinstance(item["recursive"], bool):
+            return f"Delete item #{index + 1} 'recursive' must be a boolean"
+    return None
+
+
 _TOOL_VALIDATORS: Dict[str, Validator] = {
     "shell": _validate_shell,
     "read": _validate_read,
     "replace": _validate_replace,
     "write": _validate_write,
+    "delete": _validate_delete,
 }
 
 
@@ -135,15 +159,19 @@ def parse_runctx_payload(text: str) -> Tuple[Optional[Dict], str]:
     if not isinstance(data, dict):
         return None, "Payload root must be an object"
 
+    # External names (payload_schema.json) -> canonical names, once, at the boundary.
+    raw_op = data.get(ext_op_key())
+    data = normalize_payload(data)
+
     # Check for required id field
     if "id" not in data:
         return None, "Payload must include an 'id' field"
     if not isinstance(data["id"], int):
         return None, "Payload 'id' must be an integer"
 
-    tool = data.get("tool")
+    tool = data.get(PAYLOAD_KEY)
     if tool not in RUNCTX_TOOLS:
-        return None, f"Unsupported or missing tool: {tool!r}"
+        return None, f"Unsupported or missing {ext_op_key()!r}: {raw_op!r}"
 
     error = _TOOL_VALIDATORS[tool](data) or validate_max_lines(data)
     if error:
@@ -157,10 +185,10 @@ def load_payload(raw: str) -> Dict[str, Any]:
     """Parse YAML/JSON payload from clipboard."""
     text = strip_code_fence(raw)
     try:
-        return yaml.safe_load(text) or {}
+        return normalize_payload(yaml.safe_load(text) or {})
     except Exception as yaml_exc:
         try:
-            return json.loads(text)
+            return normalize_payload(json.loads(text))
         except Exception:
             print(f"ERROR: Invalid runctx payload: {yaml_exc}")
             sys.exit(1)

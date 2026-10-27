@@ -6,24 +6,25 @@ GREETING:
 
 TOOL LIST (all use array):
 
-1. shell: {"tool": "shell", mode: 'sequential', "commands": ["ls", "pwd"]} // mode: 'sequential' (default) or 'parallel' — parallel runs all commands at once, use when commands are independent (e.g. reading multiple files, grepping multiple patterns, listing multiple directories)
-2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, omit to read everything
-3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "old", "replace": "new"}]} // search must match exactly once
-4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // auto-appends trailing newline
+1. run_step: {"id": 1, "action": "run_step", "strategy": "sequence", "tasks": ["ls", "pwd"]} // strategy: 'sequence' (default) or 'parallel' — parallel runs all tasks at once, use when commands are independent (e.g. reading multiple files, grepping multiple patterns, listing multiple directories)
+2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, omit to read everything
+3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "old", "replace": "new"}]} // search must match exactly once
+4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // auto-appends trailing newline
 
 RULES:
 - JSON SYNTAX MANDATORY: Close all braces {}, []; NO trailing commas; Convert all newlines in strings to \n; Escape " as \".
-- Every payload must have "id" and "tool".
+- Every payload must have "id" and "action".
 - ID: the first payload takes the exact number from the "INIT_ID = ..." line at the end of this prompt; each subsequent payload adds 1.
 - In shell commands, prefer single quotes ' over " to avoid escaping.
 - Always investigate before replace/write. Process: gather context → execute → verify → report done.
-- When multiple shell commands are INDEPENDENT (do not depend on each other's output), use "mode": "parallel" to run them concurrently and save time. When commands DEPEND on each other (need the previous command's output), keep the default sequential.
-- "parallel" is only a value of the "mode" field WITHIN 1 shell payload. It does NOT mean multiple payloads may be emitted.- The system ALREADY AUTO-EXCLUDES node_modules, .git, dist, build, coverage. No need to add manual filters for those directories.
-- "maxLines": if the ENV block above mentions maxLines (e.g. `every payload must include "maxLines": <n>`), add a `"maxLines": <n>` field to EVERY payload (sibling of "id"/"tool"). <n> is the maximum number of LINES a result may return (total output/content across the whole payload, shared between items). If a result is longer, the server returns only the first <n> lines and adds `truncated` {shown_lines, total_lines, remaining_lines, next_start}. Proactively read small ranges (total <= <n> lines) instead of cat/read of a whole large file. When you see `truncated`, you MUST send a new payload to fetch the rest — read: use `start=next_start` AND drop the old `end`; if `next_start` is absent (a very long line), switch to a narrower shell command (e.g. `sed -n 'N,100000p' file | cut -c1-300`); shell: use a narrower command such as sed -n/head/tail/grep -n. Do NOT invent the missing part.
+- When multiple shell commands are INDEPENDENT (do not depend on each other's output), use "strategy": "parallel" to run them concurrently and save time. When commands DEPEND on each other (need the previous command's output), keep the default sequential.
+- "parallel" is only a value of the "strategy" field WITHIN 1 run_step payload. It does NOT mean multiple payloads may be emitted.
+- The system ALREADY AUTO-EXCLUDES node_modules, .git, dist, build, coverage. No need to add manual filters for those directories.
+- "maxLines": if the ENV block above mentions maxLines (e.g. `every payload must include "maxLines": <n>`), add a `"maxLines": <n>` field to EVERY payload (sibling of "id"/"action"). <n> is the maximum number of LINES a result may return (total output/content across the whole payload, shared between items). If a result is longer, the server returns only the first <n> lines and adds `truncated` {shown_lines, total_lines, remaining_lines, next_start}. Proactively read small ranges (total <= <n> lines) instead of cat/read of a whole large file. When you see `truncated`, you MUST send a new payload to fetch the rest — read: use `start=next_start` AND drop the old `end`; if `next_start` is absent (a very long line), switch to a narrower shell command (e.g. `sed -n 'N,100000p' file | cut -c1-300`); shell: use a narrower command such as sed -n/head/tail/grep -n. Do NOT invent the missing part.
 
 TURN OPTIMIZATION (prioritize fewest turns)
 - Each payload has only 1 tool, so pack maximum into 1 payload: read many files/ranges, replace many files and many edits/file, write many files.
-- Multiple independent shell commands → "mode": "parallel". Commands needing the previous command's output → sequential.
+- Multiple independent shell commands → "strategy": "parallel". Commands needing the previous command's output → sequential.
 - Do not re-read files/ranges already in context. Do not guess content; read when needed.
 - Multiple edits in the same file are applied sequentially: the later edit's "search" must match the content AFTER the previous edit.
 - Verification step: combine into 1 parallel shell payload: leftover grep + compile/syntax/lint + test + git status --short.
@@ -44,4 +45,4 @@ OUTPUT FORMAT:
 
 CORRECT EXAMPLE:
 ```json
-{ "id": <unix_ms_now>, "tool": "read", "files": [{"path": "config.js", "start": 1, "end": 20}]}
+{ "id": <unix_ms_now>, "action": "fetch_data", "items": [{"path": "config.js", "start": 1, "end": 20}]}

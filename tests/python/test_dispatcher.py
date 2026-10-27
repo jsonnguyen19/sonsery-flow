@@ -22,18 +22,18 @@ from runctx import history as history_mod
 
 class TestProcessPayloadCore:
     def test_unknown_format_returns_error(self):
-        ok, data, err = d.process_payload({"tool": "bogus"})
+        ok, data, err = d.process_payload({"op": "bogus"})
         assert ok is False
         assert data == []
         assert "Unknown" in err or "unknown" in err
 
     def test_missing_id_rejected(self):
-        ok, data, err = d.process_payload({"tool": "write", "files": []})
+        ok, data, err = d.process_payload({"op": "write", "files": []})
         assert ok is False
         assert "id" in err
 
     def test_non_int_id_rejected(self):
-        ok, data, err = d.process_payload({"id": "abc", "tool": "write", "files": []})
+        ok, data, err = d.process_payload({"id": "abc", "op": "write", "files": []})
         assert ok is False
         assert "integer" in err
 
@@ -43,7 +43,7 @@ class TestProcessPayloadCore:
         handlers = dict(d._TOOL_HANDLERS)
         handlers["write"] = lambda payload: (True, [{"ok": True}], None)
         monkeypatch.setattr(d, "_TOOL_HANDLERS", handlers)
-        ok, data, err = d.process_payload({"tool": "write", "files": []}, _internal=True)
+        ok, data, err = d.process_payload({"op": "write", "files": []}, _internal=True)
         assert ok is True
         assert err is None
         assert data == [{"ok": True}]
@@ -55,7 +55,7 @@ class TestProcessPayloadCore:
         handlers = dict(d._TOOL_HANDLERS)
         handlers["write"] = boom
         monkeypatch.setattr(d, "_TOOL_HANDLERS", handlers)
-        ok, data, err = d.process_payload({"id": 1, "tool": "write", "files": []})
+        ok, data, err = d.process_payload({"id": 1, "op": "write", "files": []})
         assert ok is False
         assert data == []
         assert "kaboom" in err

@@ -73,7 +73,7 @@ def _rpc(req):
         ("params_str", {"id": 1, "tool": "git", "params": "x"}, 400),
         ("id_false", {"id": False, "tool": "git"}, 400),
         ("params_override_id", {"id": 1, "tool": "git", "params": {"id": 2}}, 400),
-        ("params_override_tool", {"id": 1, "tool": "git", "params": {"tool": "x"}}, 400),
+        ("params_override_tool", {"id": 1, "tool": "git", "params": {"op": "x"}}, 400),
         ("disallowed_shell", {"id": 1, "tool": "shell"}, 403),
         ("disallowed_replace", {"id": 1, "tool": "replace"}, 403),
         ("write_missing_files", {"id": 1, "tool": "write", "params": {}}, 400),

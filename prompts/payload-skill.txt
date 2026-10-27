@@ -1,6 +1,7 @@
 DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
-2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
-3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
-4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+1. run_step: {"id": 1, "action": "run_step", "tasks": ["ls", "pwd"]} // strategy: 'sequence' (default) hoặc 'parallel' — parallel chạy tất cả tasks cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
+2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ
+3. patch_data: {"id": 1, "action": "patch_data", "items": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
+4. commit_data: {"id": 1, "action": "commit_data", "items": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+5. delete_data: {"id": 1, "action": "delete_data", "items": [{"path": "file1.js"}]} // xoá file; xoá thư mục phải thêm "recursive": true

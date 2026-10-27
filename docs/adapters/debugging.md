@@ -92,7 +92,7 @@ Must return an array of text from code blocks in the DOM. If **empty** despite c
 window.__RUNCTX__.PayloadDetector.getLastPayloadBlock()
 ```
 
-Must return a JSON string with a runctx `"tool"` / `"type"`. If `null` despite `getCodeBlocks()` returning blocks → that block does not contain a tool declaration → check whether the AI actually returns runctx JSON (sometimes the AI returns markdown prose).
+Must return a JSON string with a runctx `"op"` / `"type"`. If `null` despite `getCodeBlocks()` returning blocks → that block does not contain a tool declaration → check whether the AI actually returns runctx JSON (sometimes the AI returns markdown prose).
 
 ---
 
@@ -107,7 +107,7 @@ Qwen renders code blocks with **Monaco editor**, NOT `<pre>/<code>`:
   <div class="qwen-markdown-code-editor-viewport">
     <div class="monaco-editor">
       <div class="view-lines">
-        <div class="view-line"><span>{"id": 1, "tool": "read"}</span></div>
+        <div class="view-line"><span>{"id": 1, "op": "read"}</span></div>
         <div class="view-line"><span>  ...</span></div>
       </div>
     </div>

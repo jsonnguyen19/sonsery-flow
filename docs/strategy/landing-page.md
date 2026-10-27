@@ -120,7 +120,7 @@ Inherited from the extension for consistency (see `ui-0-checklist.md` §1):
 │  │ [browser mockup]      [terminal mock] │ │
 │  │                                       │ │
 │  │  You: refactor this    $ watchctx     │ │
-│  │  AI: {tool: shell...}  Running...     │ │
+│  │  AI: {op: shell...}  Running...     │ │
 │  │                        ✓ done         │ │
 │  │  AI: got result...                    │ │
 │  │                                       │ │

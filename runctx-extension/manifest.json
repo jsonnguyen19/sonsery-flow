@@ -102,6 +102,7 @@
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",
+        "services/payload-schema.js",
         "services/payload-detector.js",
         "services/payload-stability.js",
         "services/diff-preview-modal.js",

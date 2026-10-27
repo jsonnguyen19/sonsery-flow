@@ -11,7 +11,15 @@ from pathlib import Path
 
 # ============ TOOLS ============
 
-RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
+# Payload key that carries the action name, INTERNAL canonical form: {"id": 1, "op": "shell", ...}.
+# The names the AI sees are configurable in runctx/payload_schema.json ("action"/"run_step"/...)
+# and mapped to these canonical names by runctx/schema.py::normalize_payload at the parse
+# boundary, so all backend code keeps reading PAYLOAD_KEY and shell|read|replace|write|delete.
+# "tool" is avoided on purpose: it collides with the native function-calling vocabulary of
+# some models/harnesses.
+PAYLOAD_KEY = "op"
+
+RUNCTX_TOOLS = {"shell", "read", "replace", "write", "delete"}
 
 # Separate whitelist for Bridge RPC. Do NOT reuse RUNCTX_TOOLS because that
 # set includes write/dangerous tools (shell, replace, write). RPC is read-only.

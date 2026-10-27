@@ -45,3 +45,19 @@ def isolated_state(tmp_path, monkeypatch):
         "active": active_file,
         "dir": tmp_path,
     }
+
+
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _identity_payload_schema(monkeypatch):
+    # Backend tests build payloads with the canonical names (op/shell/commands/files). Use the
+    # identity schema so they test backend logic, not the configured names. The env var is also
+    # inherited by subprocesses (runctx_core.py). test_payload_schema.py covers the real file.
+    from runctx import schema
+
+    monkeypatch.setenv(schema.SCHEMA_ENV, "identity")
+    schema.reset_schema()
+    yield
+    schema.reset_schema()

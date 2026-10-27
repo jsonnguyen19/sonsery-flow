@@ -22,7 +22,9 @@ from typing import Tuple
 
 import yaml
 
+from .constants import PAYLOAD_KEY
 from .platform.clipboard import set_clipboard
+from .schema import normalize_payload
 from .state import append_log
 from .utils import askpass
 from .utils.fence import extract_code_fence
@@ -54,7 +56,8 @@ def _will_need_tty(payload: str) -> bool:
         return False
     if not isinstance(parsed, dict):
         return False
-    if parsed.get("tool") != "shell":
+    parsed = normalize_payload(parsed)
+    if parsed.get(PAYLOAD_KEY) != "shell":
         return False
     commands = parsed.get("commands")
     if not isinstance(commands, list):

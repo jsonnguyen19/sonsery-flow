@@ -1,0 +1,30 @@
+{
+  "_comment": "SINGLE SOURCE OF TRUTH for payload names. Left = internal canonical name (do not change), right = name the AI sees. After editing: python3 sync-prompts.py, update prompts/*.txt, reload the extension, restart watchctx.",
+  "keys": {
+    "op": "action",
+    "mode": "strategy",
+    "commands": "tasks",
+    "files": "items",
+    "maxLines": "maxLines"
+  },
+  "item_keys": {
+    "path": "path",
+    "start": "start",
+    "end": "end",
+    "search": "search",
+    "replace": "replace",
+    "content": "content"
+  },
+  "ops": {
+    "shell": "run_step",
+    "read": "fetch_data",
+    "replace": "patch_data",
+    "write": "commit_data",
+    "delete": "delete_data",
+    "switch": "switch"
+  },
+  "modes": {
+    "sequential": "sequence",
+    "parallel": "parallel"
+  }
+}
