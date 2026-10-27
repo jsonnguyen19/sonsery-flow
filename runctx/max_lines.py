@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from .constants import PAYLOAD_KEY
+
 __all__ = ["apply_max_lines", "get_max_lines", "validate_max_lines"]
 
 MAX_LINES_KEY = "maxLines"
@@ -141,7 +143,7 @@ def apply_max_lines(payload: Any, items: Any) -> tuple[Any, Item | None]:
     limit = get_max_lines(payload)
     if not limit or not isinstance(items, list):
         return items, None
-    tool = payload.get("tool")
+    tool = payload.get(PAYLOAD_KEY)
     if tool not in _TRIMMABLE_TOOLS:
         return items, None
 

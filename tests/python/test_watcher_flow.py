@@ -32,7 +32,7 @@ posix_only = pytest.mark.skipif(sys.platform == "win32", reason="requires a POSI
 
 
 def _payload(payload_id: int = 1, command: str = "echo hi") -> str:
-    return json.dumps({"id": payload_id, "tool": "shell", "commands": [command]})
+    return json.dumps({"id": payload_id, "op": "shell", "commands": [command]})
 
 
 def _drain(q: queue.Queue) -> None:
@@ -203,7 +203,7 @@ def test_watcher_does_not_rerun_last_payload_after_restart(env):
 
 
 def test_watcher_invalid_payload_publishes_error_once(env):
-    bad = json.dumps({"tool": "shell", "commands": ["echo hi"]})
+    bad = json.dumps({"op": "shell", "commands": ["echo hi"]})
     env.script = ["", bad, bad]
     _run_watcher()
     assert env.runs == []
@@ -215,7 +215,7 @@ def test_watcher_invalid_payload_publishes_error_once(env):
 
 
 def test_watcher_silently_ignores_previous_result_marker(env):
-    env.script = ["", 'RUNCTX_RESULT\n{"tool": "shell"}']
+    env.script = ["", 'RUNCTX_RESULT\n{"op": "shell"}']
     _run_watcher()
     assert env.runs == []
     assert env.published == []
@@ -294,22 +294,22 @@ def test_watcher_event_driven_mode_then_falls_back_to_polling(env):
 
 
 def test_declares_runctx_tool_variants():
-    assert watcher_mod._declares_runctx_tool('{"tool": "read", "id": 1}') is True
-    assert watcher_mod._declares_runctx_tool('{"tool":"write"}') is True
-    assert watcher_mod._declares_runctx_tool("tool: shell\nid: 1") is True
+    assert watcher_mod._declares_runctx_tool('{"op": "read", "id": 1}') is True
+    assert watcher_mod._declares_runctx_tool('{"op":"write"}') is True
+    assert watcher_mod._declares_runctx_tool("op: shell\nid: 1") is True
     assert watcher_mod._declares_runctx_tool("hello world") is False
-    assert watcher_mod._declares_runctx_tool('{"tool": "git"}') is False
+    assert watcher_mod._declares_runctx_tool('{"op": "git"}') is False
 
 
 def test_declares_runctx_tool_only_checks_first_lines():
-    late = '{\n  "id": 1,\n  "x": 2,\n  "tool": "shell"\n}'
-    early = '{\n  "tool": "shell",\n  "id": 1\n}'
+    late = '{\n  "id": 1,\n  "x": 2,\n  "op": "shell"\n}'
+    early = '{\n  "op": "shell",\n  "id": 1\n}'
     assert watcher_mod._declares_runctx_tool(late) is False
     assert watcher_mod._declares_runctx_tool(early) is True
 
 
 def test_extract_payload_id():
-    assert watcher_mod._extract_payload_id('{"id": 7, "tool": "shell"}') == 7
+    assert watcher_mod._extract_payload_id('{"id": 7, "op": "shell"}') == 7
     assert watcher_mod._extract_payload_id("{{{ not yaml") is None
     assert watcher_mod._extract_payload_id("[1, 2]") is None
 
@@ -431,7 +431,7 @@ def test_will_need_tty_false_when_passphrase_available(monkeypatch):
 def test_will_need_tty_false_for_non_auth_or_non_shell(monkeypatch):
     monkeypatch.setattr(runner_mod.askpass, "get_passphrase", lambda: None)
     assert runner_mod._will_need_tty(_payload(1, "ls -la")) is False
-    read_payload = json.dumps({"id": 1, "tool": "read", "files": [{"path": "a.txt"}]})
+    read_payload = json.dumps({"id": 1, "op": "read", "files": [{"path": "a.txt"}]})
     assert runner_mod._will_need_tty(read_payload) is False
     assert runner_mod._will_need_tty("{{{ not yaml") is False
     assert runner_mod._will_need_tty("[1, 2]") is False

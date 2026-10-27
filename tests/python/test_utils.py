@@ -25,8 +25,8 @@ class TestStripCodeFence:
         assert core.strip_code_fence("hello") == "hello"
 
     def test_json_fence_extracted(self):
-        raw = '```json\n{"tool": "shell"}\n```'
-        assert core.strip_code_fence(raw) == '{"tool": "shell"}'
+        raw = '```json\n{"op": "shell"}\n```'
+        assert core.strip_code_fence(raw) == '{"op": "shell"}'
 
     def test_fence_without_lang(self):
         raw = "```\nhello\n```"

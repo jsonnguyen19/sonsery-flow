@@ -11,6 +11,9 @@ function setupManualControls() {
   copyBtn.addEventListener("click", async () => {
     copyBtn.disabled = true;
     const payload = await runInTab(() => {
+      // Runs inside the page (executeScript): cannot reach window.__RUNCTX__, so the key
+      // is duplicated here. Keep in sync with PAYLOAD_KEY in services/payload-detector.js.
+      const RUNCTX_PAYLOAD_KEY = "op";
       const RUNCTX_PAYLOAD_TOOLS = ["shell", "read", "replace", "write"];
       function cleanCodeBlock(text) {
         return text
@@ -24,7 +27,9 @@ function setupManualControls() {
         try {
           const parsed = JSON.parse(payload);
           return (
-            !!parsed && typeof parsed === "object" && RUNCTX_PAYLOAD_TOOLS.includes(parsed.tool)
+            !!parsed &&
+            typeof parsed === "object" &&
+            RUNCTX_PAYLOAD_TOOLS.includes(parsed[RUNCTX_PAYLOAD_KEY])
           );
         } catch {
           return false;

@@ -168,7 +168,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         let isSwitch = false;
         try {
           const parsed = JSON.parse(payload);
-          isSwitch = parsed.type === "switch" || parsed.tool === "switch";
+          isSwitch =
+            parsed.type === "switch" ||
+            window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) === "switch";
         } catch {
           // not JSON
         }
@@ -863,7 +865,11 @@ async function isPinnedToThisTab() {
 async function handleSwitchPayload(payload) {
   try {
     const parsed = JSON.parse(payload);
-    if (parsed.type !== "switch" && parsed.tool !== "switch") return false;
+    if (
+      parsed.type !== "switch" &&
+      window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) !== "switch"
+    )
+      return false;
 
     const target = parsed.target;
     const message = parsed.message || "";

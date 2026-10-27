@@ -11,6 +11,13 @@ from pathlib import Path
 
 # ============ TOOLS ============
 
+# Payload key that carries the action name: {"id": 1, "op": "shell", ...}.
+# Intentionally NOT "tool"/"action": "tool" collides with the native function-calling
+# vocabulary of some models/harnesses, and "action" collides with RPC params (git).
+# Single source of truth for the backend. Keep in sync with PAYLOAD_KEY in
+# runctx-extension/services/payload-detector.js and with prompts/*.txt.
+PAYLOAD_KEY = "op"
+
 RUNCTX_TOOLS = {"shell", "read", "replace", "write"}
 
 # Separate whitelist for Bridge RPC. Do NOT reuse RUNCTX_TOOLS because that

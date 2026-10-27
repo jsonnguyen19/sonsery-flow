@@ -55,9 +55,9 @@ class TestMain:
     ):
         inp = tmp_path / "in.json"
         out = tmp_path / "out.json"
-        inp.write_text("id: 1\ntool: shell\ncommands: [ls]\n", encoding="utf-8")
+        inp.write_text("id: 1\nop: shell\ncommands: [ls]\n", encoding="utf-8")
 
-        monkeypatch.setattr(cm, "load_payload", lambda raw: {"id": 1, "tool": "shell"})
+        monkeypatch.setattr(cm, "load_payload", lambda raw: {"id": 1, "op": "shell"})
         monkeypatch.setattr(cm, "process_payload", lambda data: (True, [{"ok": True}], None))
         monkeypatch.setattr(cm, "apply_max_lines", lambda data, items: (items, None))
 
@@ -72,7 +72,7 @@ class TestMain:
     def test_happy_path_with_max_lines(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         inp = tmp_path / "in.json"
         out = tmp_path / "out.json"
-        inp.write_text("id: 1\ntool: shell\n", encoding="utf-8")
+        inp.write_text("id: 1\nop: shell\n", encoding="utf-8")
 
         notice: dict[str, Any] = {"shown_lines": 10, "total_lines": 100}
         monkeypatch.setattr(cm, "load_payload", lambda raw: {"id": 1})

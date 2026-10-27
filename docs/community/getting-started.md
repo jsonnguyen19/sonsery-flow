@@ -134,7 +134,7 @@ Copy the **Extension path**. Then:
 4. **Copy this ready-made payload** and send it in the chat:
 
 ```json
-{ "id": 1791016717000, "tool": "shell", "mode": "sequential", "commands": ["pwd"] }
+{ "id": 1791016717000, "op": "shell", "mode": "sequential", "commands": ["pwd"] }
 ```
 
 > Bump the `id` to any newer millisecond timestamp (e.g. `Date.now()`) if the
@@ -199,7 +199,7 @@ Setup is done once. This section is what you actually do **every session**.
 
 Click **Inject context** in the Flow tab. This drops the `agentctx` prompt into
  the chat composer — it is the contract that teaches the AI the payload protocol
-(`id`, `tool`, `shell` / `read` / `replace` / `write`, how to reply). Without
+(`id`, `op`, `shell` / `read` / `replace` / `write`, how to reply). Without
 this step the AI has no idea what a "payload" is.
 
 - **DeepSeek** — inject directly in a normal chat. DeepSeek keeps the context

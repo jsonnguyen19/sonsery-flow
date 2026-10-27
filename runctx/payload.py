@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import yaml
 
-from .constants import RUNCTX_TOOLS
+from .constants import PAYLOAD_KEY, RUNCTX_TOOLS
 from .max_lines import validate_max_lines
 from .utils.fence import extract_code_fence, strip_code_fence
 
@@ -141,9 +141,9 @@ def parse_runctx_payload(text: str) -> Tuple[Optional[Dict], str]:
     if not isinstance(data["id"], int):
         return None, "Payload 'id' must be an integer"
 
-    tool = data.get("tool")
+    tool = data.get(PAYLOAD_KEY)
     if tool not in RUNCTX_TOOLS:
-        return None, f"Unsupported or missing tool: {tool!r}"
+        return None, f"Unsupported or missing {PAYLOAD_KEY!r}: {tool!r}"
 
     error = _TOOL_VALIDATORS[tool](data) or validate_max_lines(data)
     if error:

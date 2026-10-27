@@ -52,7 +52,7 @@ LƯỢT 10 - CLEANUP / REPORT:
 - Báo cáo: Đã xử lý xong. Báo cáo đại ca. <tóm tắt số file, số lượt, kết quả verify>
 
 QUY TẮC BẮT BUỘC:
-- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, có id + tool.
+- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, có id + op.
 - Chờ kết quả lượt trước rồi mới chạy lượt sau (không gộp nhiều lượt vào 1 response trừ khi đại ca cho phép).
 - Trước mỗi lượt ghi/xóa/sửa: phải có context từ lượt trước (đã investigate).
 - Nếu đại ca đổi số file hoặc số lượt: giữ nguyên pattern, chỉ scale số lượng.

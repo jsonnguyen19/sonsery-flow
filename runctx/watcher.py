@@ -19,6 +19,7 @@ from .constants import (
     CHARS_PER_TOKEN,
     LAST_INPUT_HASH_FILE,
     LAST_OUTPUT_HASH_FILE,
+    PAYLOAD_KEY,
     PID_FILE,
     PWD_FILE,
     RUNCTX_TOOLS,
@@ -66,10 +67,10 @@ def _declares_runctx_tool(text: str) -> bool:
     first_lines = "\n".join(cleaned.splitlines()[:_TOOL_DECL_PREVIEW_LINES])
     for tool in RUNCTX_TOOLS:
         for pattern in (
-            f'"tool": "{tool}"',
-            f'"tool":"{tool}"',
-            f"tool: {tool}",
-            f"tool:  {tool}",
+            f'"{PAYLOAD_KEY}": "{tool}"',
+            f'"{PAYLOAD_KEY}":"{tool}"',
+            f"{PAYLOAD_KEY}: {tool}",
+            f"{PAYLOAD_KEY}:  {tool}",
         ):
             if pattern in first_lines:
                 return True
@@ -281,7 +282,9 @@ def main() -> int:
                     # Best-effort: write analytics; must not crash the watcher loop.
                     try:
                         _tool_name_an = (
-                            parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
+                            parsed_payload.get(PAYLOAD_KEY)
+                            if isinstance(parsed_payload, dict)
+                            else None
                         )
                         _payload_id_an = (
                             parsed_payload.get("id") if isinstance(parsed_payload, dict) else None
@@ -305,7 +308,9 @@ def main() -> int:
                     # Best-effort: write history; must not crash the watcher loop.
                     try:
                         _tool_name = (
-                            parsed_payload.get("tool") if isinstance(parsed_payload, dict) else None
+                            parsed_payload.get(PAYLOAD_KEY)
+                            if isinstance(parsed_payload, dict)
+                            else None
                         )
                         _history.append(
                             payload_id=parsed_payload.get("id")

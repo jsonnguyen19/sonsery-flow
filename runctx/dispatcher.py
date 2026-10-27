@@ -8,6 +8,7 @@ Uses dict-dispatch (not an if-else chain) for readability and extensibility.
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import history as _history
+from .constants import PAYLOAD_KEY
 from .handlers import handle_read, handle_replace, handle_shell, handle_write
 from .tools import (
     handle_git,
@@ -287,7 +288,7 @@ def process_payload(payload: Dict[str, Any], *, _internal: bool = False) -> Resu
     _internal=True when called from the old format convert -> skips the id check.
     """
     try:
-        tool = payload.get("tool")
+        tool = payload.get(PAYLOAD_KEY)
 
         # New format: tool-based
         if tool in _TOOL_HANDLERS:
@@ -299,7 +300,7 @@ def process_payload(payload: Dict[str, Any], *, _internal: bool = False) -> Resu
                     return False, [], "Payload 'id' must be an integer"
             return _TOOL_HANDLERS[tool](payload)
 
-        return False, [], "Unknown payload format. Missing 'tool' field."
+        return False, [], f"Unknown payload format. Missing '{PAYLOAD_KEY}' field."
 
     except Exception as e:
         return False, [], str(e)

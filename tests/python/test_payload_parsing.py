@@ -194,44 +194,44 @@ class TestParseRunctxPayload:
         assert "root must be an object" in err
 
     def test_missing_id(self):
-        text = "```json\ntool: shell\ncommands: [ls]\n```"
+        text = "```json\nop: shell\ncommands: [ls]\n```"
         _, err = pl.parse_runctx_payload(text)
         assert "'id'" in err
 
     def test_non_int_id(self):
-        text = "```json\nid: abc\ntool: shell\ncommands: [ls]\n```"
+        text = "```json\nid: abc\nop: shell\ncommands: [ls]\n```"
         _, err = pl.parse_runctx_payload(text)
         assert "integer" in err
 
     def test_unknown_tool(self):
-        text = "```json\nid: 1\ntool: bogus\n```"
+        text = "```json\nid: 1\nop: bogus\n```"
         _, err = pl.parse_runctx_payload(text)
         assert "Unsupported" in err
 
     def test_valid_shell(self):
-        text = "```json\nid: 1\ntool: shell\ncommands: [ls]\n```"
+        text = "```json\nid: 1\nop: shell\ncommands: [ls]\n```"
         data, err = pl.parse_runctx_payload(text)
         assert err == ""
         assert data["id"] == 1
         assert data["commands"] == ["ls"]
 
     def test_invalid_shell_propagates(self):
-        text = "```json\nid: 1\ntool: shell\ncommands: []\n```"
+        text = "```json\nid: 1\nop: shell\ncommands: []\n```"
         _, err = pl.parse_runctx_payload(text)
         assert "commands" in err
 
     def test_max_lines_violation(self):
         # 'maxLines' must be a positive integer — validate_max_lines rejects it.
-        text = '```json\nid: 1\ntool: shell\ncommands: [ls]\nmaxLines: "abc"\n```'
+        text = '```json\nid: 1\nop: shell\ncommands: [ls]\nmaxLines: "abc"\n```'
         _, err = pl.parse_runctx_payload(text)
         assert err
 
     def test_json_payload(self):
         # Valid JSON is also valid YAML -> parsed via safe_load.
-        text = '```json\n{"id": 1, "tool": "write", "files": [{"path": "a", "content": "x"}]}\n```'
+        text = '```json\n{"id": 1, "op": "write", "files": [{"path": "a", "content": "x"}]}\n```'
         data, err = pl.parse_runctx_payload(text)
         assert err == ""
-        assert data["tool"] == "write"
+        assert data["op"] == "write"
 
 
 # ============ load_payload ============
@@ -239,10 +239,10 @@ class TestParseRunctxPayload:
 
 class TestLoadPayload:
     def test_plain_yaml(self):
-        assert pl.load_payload("id: 1\ntool: shell\n") == {"id": 1, "tool": "shell"}
+        assert pl.load_payload("id: 1\nop: shell\n") == {"id": 1, "op": "shell"}
 
     def test_fenced(self):
-        text = "```json\nid: 2\ntool: read\nfiles: [{path: a}]\n```"
+        text = "```json\nid: 2\nop: read\nfiles: [{path: a}]\n```"
         d = pl.load_payload(text)
         assert d["id"] == 2
 

@@ -9,7 +9,7 @@ from runctx import core_main
 from runctx.max_lines import apply_max_lines, get_max_lines, validate_max_lines
 from runctx.payload import parse_runctx_payload
 
-SHELL = {"tool": "shell", "maxLines": 100}
+SHELL = {"op": "shell", "maxLines": 100}
 
 
 def _lines(count: int, start: int = 1) -> str:
@@ -39,13 +39,13 @@ class TestValidate:
 
 class TestParse:
     def test_rejects_bad_value(self):
-        text = json.dumps({"id": 1, "tool": "shell", "maxLines": 0, "commands": ["ls"]})
+        text = json.dumps({"id": 1, "op": "shell", "maxLines": 0, "commands": ["ls"]})
         data, err = parse_runctx_payload(text)
         assert data is None
         assert "maxLines" in err
 
     def test_accepts_valid_value(self):
-        text = json.dumps({"id": 1, "tool": "shell", "maxLines": 1500, "commands": ["ls"]})
+        text = json.dumps({"id": 1, "op": "shell", "maxLines": 1500, "commands": ["ls"]})
         data, err = parse_runctx_payload(text)
         assert err == ""
         assert data is not None
@@ -55,7 +55,7 @@ class TestParse:
 class TestApply:
     def test_no_limit_is_noop(self):
         items = [{"command": "x", "exit_code": 0, "output": _lines(2000)}]
-        assert apply_max_lines({"tool": "shell"}, items) == (items, None)
+        assert apply_max_lines({"op": "shell"}, items) == (items, None)
 
     def test_under_limit_is_noop(self):
         items = [{"command": "x", "exit_code": 0, "output": _lines(50)}]
@@ -78,7 +78,7 @@ class TestApply:
 
     def test_read_reports_next_start(self):
         payload = {
-            "tool": "read",
+            "op": "read",
             "maxLines": 50,
             "files": [{"path": "a.txt", "start": 10, "end": 2009}],
         }
@@ -91,7 +91,7 @@ class TestApply:
 
     def test_budget_is_shared_between_items(self):
         items = [{"path": f"f{i}", "success": True, "content": _lines(1000)} for i in range(3)]
-        payload = {"tool": "read", "maxLines": 300, "files": [{"path": f"f{i}"} for i in range(3)]}
+        payload = {"op": "read", "maxLines": 300, "files": [{"path": f"f{i}"} for i in range(3)]}
         out, notice = _apply(payload, items)
         assert notice["truncated_items"] == 3
         shown = [item["truncated"]["shown_lines"] for item in out]
@@ -109,11 +109,11 @@ class TestApply:
     def test_write_and_replace_never_trimmed(self):
         items = [{"path": "a", "success": True, "output": _lines(500)}]
         for tool in ("write", "replace"):
-            assert apply_max_lines({"tool": tool, "maxLines": 10}, items) == (items, None)
+            assert apply_max_lines({"op": tool, "maxLines": 10}, items) == (items, None)
 
     def test_items_without_text_are_untouched(self):
         items = [{"path": "a", "success": False, "error": "File not found: a" + "!" * 5000}]
-        payload = {"tool": "read", "maxLines": 10}
+        payload = {"op": "read", "maxLines": 10}
         assert apply_max_lines(payload, items) == (items, None)
 
     def test_char_cap_cuts_few_very_long_lines(self):
@@ -135,7 +135,7 @@ class TestApply:
 
     def test_read_hard_cut_omits_next_start(self):
         # next_start would point back at the same line and loop forever.
-        payload = {"tool": "read", "maxLines": 100, "files": [{"path": "min.js"}]}
+        payload = {"op": "read", "maxLines": 100, "files": [{"path": "min.js"}]}
         items = [{"path": "min.js", "success": True, "content": "x" * 50000}]
         out, _ = _apply(payload, items)
         meta = out[0]["truncated"]
@@ -155,14 +155,14 @@ class TestCoreMain:
         return json.loads(out_file.read_text(encoding="utf-8"))
 
     def test_notice_added_when_cut(self, tmp_path, monkeypatch):
-        payload = {"id": 1, "tool": "shell", "maxLines": 100, "commands": ["seq 1 2000"]}
+        payload = {"id": 1, "op": "shell", "maxLines": 100, "commands": ["seq 1 2000"]}
         result = self._run(tmp_path, monkeypatch, payload)
         assert result["max_lines"]["limit_lines"] == 100
         assert "max_response" not in result
         assert "truncated" in result["data"][0]
 
     def test_unlimited_without_field(self, tmp_path, monkeypatch):
-        payload = {"id": 1, "tool": "shell", "commands": ["seq 1 2000"]}
+        payload = {"id": 1, "op": "shell", "commands": ["seq 1 2000"]}
         result = self._run(tmp_path, monkeypatch, payload)
         assert "max_lines" not in result
         assert "truncated" not in result["data"][0]

@@ -152,7 +152,10 @@ window.__RUNCTX__.PayloadWatcher = {
         let detectedTool = "unknown";
         try {
           const parsedDetect = JSON.parse(stablePayload.payload);
-          detectedTool = parsedDetect.tool || parsedDetect.type || "unknown";
+          detectedTool =
+            window.__RUNCTX__.PayloadDetector.getPayloadOp(parsedDetect) ||
+            parsedDetect.type ||
+            "unknown";
         } catch {}
         const idLabel = stableId ? String(stableId) : "no id";
         window.__RUNCTX__.showToast(`Payload detected: ${detectedTool} (id: ${idLabel})`, "info");
@@ -174,7 +177,10 @@ window.__RUNCTX__.PayloadWatcher = {
     // use #refreshSwitchBtn for a manual retry.
     try {
       const parsed = JSON.parse(stablePayload.payload);
-      if (parsed.type === "switch" || parsed.tool === "switch") {
+      if (
+        parsed.type === "switch" ||
+        window.__RUNCTX__.PayloadDetector.getPayloadOp(parsed) === "switch"
+      ) {
         if (onSwitch) {
           await onSwitch(stablePayload.payload);
         }
@@ -197,7 +203,8 @@ window.__RUNCTX__.PayloadWatcher = {
       const PreviewModal = window.__RUNCTX__.DiffPreviewModal;
       if (PreviewModal && PreviewModal.isDiffPreviewEnabled()) {
         const parsedForPreview = JSON.parse(stablePayload.payload);
-        const previewTool = parsedForPreview.tool || parsedForPreview.type;
+        const previewTool =
+          window.__RUNCTX__.PayloadDetector.getPayloadOp(parsedForPreview) || parsedForPreview.type;
         const needsPreview =
           previewTool === "replace" ||
           previewTool === "write" ||

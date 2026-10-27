@@ -23,7 +23,7 @@ class TestExtractCodeFence:
 
 class TestParseRunctxPayload:
     def _make(self, **kwargs):
-        base = {"id": 123, "tool": "shell", "commands": ["ls"]}
+        base = {"id": 123, "op": "shell", "commands": ["ls"]}
         base.update(kwargs)
         return json.dumps(base)
 
@@ -31,38 +31,38 @@ class TestParseRunctxPayload:
         data, err = watchctx.parse_runctx_payload(self._make())
         assert data is not None
         assert err == ""
-        assert data["tool"] == "shell"
+        assert data["op"] == "shell"
 
     def test_missing_id_rejected(self):
-        payload = json.dumps({"tool": "shell", "commands": ["ls"]})
+        payload = json.dumps({"op": "shell", "commands": ["ls"]})
         data, err = watchctx.parse_runctx_payload(payload)
         assert data is None
         assert "id" in err.lower()
 
     def test_id_not_int_rejected(self):
-        payload = json.dumps({"id": "abc", "tool": "shell", "commands": ["ls"]})
+        payload = json.dumps({"id": "abc", "op": "shell", "commands": ["ls"]})
         data, err = watchctx.parse_runctx_payload(payload)
         assert data is None
         assert "integer" in err.lower()
 
     def test_unknown_tool_rejected(self):
-        payload = json.dumps({"id": 1, "tool": "nope"})
+        payload = json.dumps({"id": 1, "op": "nope"})
         data, _err = watchctx.parse_runctx_payload(payload)
         assert data is None
 
     def test_shell_empty_commands_rejected(self):
-        payload = json.dumps({"id": 1, "tool": "shell", "commands": []})
+        payload = json.dumps({"id": 1, "op": "shell", "commands": []})
         data, _err = watchctx.parse_runctx_payload(payload)
         assert data is None
 
     def test_shell_multiline_command_rejected(self):
-        payload = json.dumps({"id": 1, "tool": "shell", "commands": ["a\nb"]})
+        payload = json.dumps({"id": 1, "op": "shell", "commands": ["a\nb"]})
         data, err = watchctx.parse_runctx_payload(payload)
         assert data is None
         assert "single-line" in err.lower()
 
     def test_read_missing_path_rejected(self):
-        payload = json.dumps({"id": 1, "tool": "read", "files": [{"start": 1}]})
+        payload = json.dumps({"id": 1, "op": "read", "files": [{"start": 1}]})
         data, _err = watchctx.parse_runctx_payload(payload)
         assert data is None
 
@@ -70,7 +70,7 @@ class TestParseRunctxPayload:
         payload = json.dumps(
             {
                 "id": 1,
-                "tool": "read",
+                "op": "read",
                 "files": [{"path": "a.txt", "start": 5, "end": 2}],
             }
         )
@@ -81,7 +81,7 @@ class TestParseRunctxPayload:
         payload = json.dumps(
             {
                 "id": 1,
-                "tool": "replace",
+                "op": "replace",
                 "files": [{"path": "a", "search": "x", "replace": "y", "extra": 1}],
             }
         )
@@ -93,7 +93,7 @@ class TestParseRunctxPayload:
         payload = json.dumps(
             {
                 "id": 1,
-                "tool": "write",
+                "op": "write",
                 "files": [{"path": "a", "content": "x", "extra": 1}],
             }
         )
@@ -114,7 +114,7 @@ class TestParseRunctxPayload:
         assert data is None
 
     def test_code_fence_wrapped_ok(self):
-        payload = '```json\n{"id": 1, "tool": "shell", "commands": ["ls"]}\n```'
+        payload = '```json\n{"id": 1, "op": "shell", "commands": ["ls"]}\n```'
         data, _err = watchctx.parse_runctx_payload(payload)
         assert data is not None
 

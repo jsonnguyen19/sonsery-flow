@@ -156,7 +156,7 @@ class TestFlattenRequest:
     def test_params_none_ok(self, project_root: Path):
         payload = rpc._flatten_request({"id": 1, "tool": "read", "params": None})
         assert payload["id"] == 1
-        assert payload["tool"] == "read"
+        assert payload["op"] == "read"
 
     def test_params_id_override(self):
         with pytest.raises(rpc.RpcError):
@@ -164,7 +164,7 @@ class TestFlattenRequest:
 
     def test_params_tool_override(self):
         with pytest.raises(rpc.RpcError):
-            rpc._flatten_request({"id": 1, "tool": "read", "params": {"tool": "write"}})
+            rpc._flatten_request({"id": 1, "tool": "read", "params": {"op": "write"}})
 
     def test_tool_not_allowed(self):
         with pytest.raises(rpc.RpcError) as exc_info:
@@ -176,7 +176,7 @@ class TestFlattenRequest:
             {"id": 5, "tool": "read", "params": {"path": "a.py", "start": 1}}
         )
         assert payload["id"] == 5
-        assert payload["tool"] == "read"
+        assert payload["op"] == "read"
         assert payload["path"] == "a.py"
         assert payload["start"] == 1
 

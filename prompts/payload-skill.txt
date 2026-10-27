@@ -1,6 +1,6 @@
 DANH SÁCH TOOL (Tất cả đều dùng array):
 
-1. shell: {"tool": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
-2. read: {"tool": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
-3. replace: {"tool": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
-4. write: {"tool": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối
+1. shell: {"op": "shell", "commands": ["ls", "pwd"]} // mode: 'sequential' (default) hoặc 'parallel' — parallel chạy tất cả commands cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
+2. read: {"op": "read", "files": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì đọc hết
+3. replace: {"op": "replace", "files": [{"path": "file1.js", "search": "cũ", "replace": "mới"}]} // search match đúng 1 lần
+4. write: {"op": "write", "files": [{"path": "file1.js", "content": "..."}]} // tự thêm newline cuối

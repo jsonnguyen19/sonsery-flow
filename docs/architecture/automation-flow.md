@@ -82,7 +82,7 @@ attribute the payload to a specific AI (analytics).
 `watchctx`:
 
 - Watches the clipboard (`platform/clipboard.py`: poll + event).
-- Parses with `payload.py::parse_runctx_payload`. Only payloads whose `tool`
+- Parses with `payload.py::parse_runctx_payload`. Only payloads whose `op`
   declaration appears in the first `TOOL_DECL_PREVIEW_LINES` lines of a code
   fence are accepted.
 - Requires an integer `id` on the payload; missing/wrong type →

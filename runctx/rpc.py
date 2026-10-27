@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from .constants import RPC_TOOLS
+from .constants import PAYLOAD_KEY, RPC_TOOLS
 from .dispatcher import process_payload
 from .root import ROOT_BASE, ROOT_PACKAGE, ROOT_PROJECT, normalize_root_kind
 from .root import get_root as _get_root
@@ -140,7 +140,9 @@ def _check_term_auth(tool: str, origin: Optional[str]) -> None:
 def _flatten_request(request: Any) -> Dict[str, Any]:
     """Validate the request, flatten params -> payload for process_payload.
 
-    Payload shape: {id, tool, **params}. params cannot override id/tool.
+    Payload shape: {id, <PAYLOAD_KEY>, **params}. params cannot override id/<PAYLOAD_KEY>.
+    The RPC wire envelope keeps the 'tool' field (internal extension <-> bridge
+    protocol, never shown to an AI); only the flattened payload uses PAYLOAD_KEY.
     Raises RpcError(400) when invalid.
     """
     if not isinstance(request, dict):
@@ -163,8 +165,8 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
     # params cannot override id/tool
     if "id" in params:
         raise RpcError(400, "'params' must not contain 'id'")
-    if "tool" in params:
-        raise RpcError(400, "'params' must not contain 'tool'")
+    if PAYLOAD_KEY in params:
+        raise RpcError(400, f"'params' must not contain '{PAYLOAD_KEY}'")
 
     # Whitelist check
     if tool not in RPC_TOOLS:
@@ -179,7 +181,7 @@ def _flatten_request(request: Any) -> Dict[str, Any]:
     except Exception as exc:
         raise RpcError(400, f"invalid params: {exc}") from exc
 
-    payload: Dict[str, Any] = {"id": req_id, "tool": tool}
+    payload: Dict[str, Any] = {"id": req_id, PAYLOAD_KEY: tool}
     payload.update(params)
     return payload
 
@@ -205,7 +207,7 @@ def handle_rpc_request(
     try:
         payload = _flatten_request(request)
         # @runctx-pro-block:term begin
-        _check_term_auth(str(payload.get("tool", "")), origin)
+        _check_term_auth(str(payload.get(PAYLOAD_KEY, "")), origin)
         # @runctx-pro-block:term end
     except RpcError as exc:
         return exc.status, {"error": exc.message}

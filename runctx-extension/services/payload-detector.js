@@ -6,6 +6,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // Pure detection logic: scan code blocks in latest assistant message
 // and pick the latest runctx payload.
 
+// Key that carries the action name in a payload: {"id": 1, "op": "shell", ...}.
+// Intentionally NOT "tool"/"action" (collides with models' native function-calling
+// vocabulary). Keep in sync with runctx/constants.py::PAYLOAD_KEY and prompts/*.txt.
+const PAYLOAD_KEY = "op";
+
+function getPayloadOp(parsed) {
+  return parsed && typeof parsed === "object" ? parsed[PAYLOAD_KEY] : undefined;
+}
+
 const RUNCTX_TOOLS = ["shell", "read", "replace", "write"];
 
 // Special payload types registered by feature modules (e.g. "switch" from
@@ -19,11 +28,11 @@ function hasRunctxToolDeclaration(payload) {
   // Check for tool-based payload (plus any registered special types)
   const allTools = [...RUNCTX_TOOLS, ...RUNCTX_SPECIAL_TYPES];
   const hasTool = allTools.some((tool) => {
-    const jsonToolWithSpace = `"tool": "${tool}"`;
-    const jsonToolNoSpace = `"tool":"${tool}"`;
-    const singleQuoteToolWithSpace = `'tool': '${tool}'`;
-    const singleQuoteToolNoSpace = `'tool':'${tool}'`;
-    const yamlTool = new RegExp(`^tool:\\s*${tool}\\s*$`, "m");
+    const jsonToolWithSpace = `"${PAYLOAD_KEY}": "${tool}"`;
+    const jsonToolNoSpace = `"${PAYLOAD_KEY}":"${tool}"`;
+    const singleQuoteToolWithSpace = `'${PAYLOAD_KEY}': '${tool}'`;
+    const singleQuoteToolNoSpace = `'${PAYLOAD_KEY}':'${tool}'`;
+    const yamlTool = new RegExp(`^${PAYLOAD_KEY}:\\s*${tool}\\s*$`, "m");
 
     return (
       payload.includes(jsonToolWithSpace) ||
@@ -59,9 +68,9 @@ function looksLikeRunctxPayload(text) {
   const payload = window.__RUNCTX__.HashUtils.cleanCodeBlock(text);
   if (!payload) return false;
   if (!(
-    payload.includes('"tool"') ||
-    payload.includes("'tool'") ||
-    /^tool:\\s*/m.test(payload) ||
+    payload.includes(`"${PAYLOAD_KEY}"`) ||
+    payload.includes(`'${PAYLOAD_KEY}'`) ||
+    new RegExp(`^${PAYLOAD_KEY}:\\s*`, "m").test(payload) ||
     payload.includes('"type"') ||
     payload.includes("'type'") ||
     /^type:\\s*/m.test(payload)
@@ -262,6 +271,8 @@ window.__RUNCTX__.PayloadDetector = {
   getCodeBlocks,
   getPayloadId,
   getLastPayloadBlock,
+  PAYLOAD_KEY,
+  getPayloadOp,
 
   // Feature modules (e.g. the multi-agent switch workflow) call this at load
   // time to register their payload type so detection picks it up. The
