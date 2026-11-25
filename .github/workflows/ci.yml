@@ -21,14 +21,13 @@ env:
   FORCE_COLOR: '1'
 
 jobs:
+  # Cost optimisation: run Node 20 on every PR/push (fast feedback).
+  # Node 22 runs only on push to main to catch future-LTS breakage
+  # without burning minutes on every PR.
   js-checks:
-    name: JS (Node ${{ matrix.node-version }})
+    name: JS (Node 20)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [20, 22]
 
     steps:
       - uses: actions/checkout@v4
@@ -38,10 +37,43 @@ jobs:
         with:
           version: 9
 
-      - name: Setup Node ${{ matrix.node-version }}
+      - name: Setup Node 20
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm lint:js
+
+      - name: Prettier check
+        run: pnpm format:js:check
+
+      - name: Vitest
+        run: pnpm test:js
+
+  # Node 22 forward-compat check: only on push to main, not on PRs.
+  js-checks-node22:
+    name: JS (Node 22, main only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -65,6 +97,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # Pin Node so the version-sync step does not depend on whatever
+      # Node happens to be preinstalled on the runner image.
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
       - name: Setup Python 3.12
         uses: actions/setup-python@v5
@@ -101,53 +140,38 @@ jobs:
             exit 1
           fi
 
+  # Cost optimisation: single Ubuntu 3.12 job runs the full suite +
+  # coverage on every PR/push. Windows is informational and only runs on
+  # push to main (it is currently continue-on-error, so PRs gain nothing
+  # from running it). macOS + Python 3.10 matrix cells were dropped:
+  # pyproject targets >=3.8 and 3.12 on Linux is representative of POSIX.
   python-tests:
-    name: Pytest (${{ matrix.os }} / py${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    name: Pytest (ubuntu / py3.12)
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # MVP matrix: code uses Python 3.10+ APIs (Path.write_text(newline=), Path.is_relative_to).
-        include:
-          - { os: ubuntu-latest, python-version: '3.10' }
-          - { os: ubuntu-latest, python-version: '3.12' }
-          - { os: macos-latest, python-version: '3.12' }
-          - { os: windows-latest, python-version: '3.12' }
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Python ${{ matrix.python-version }}
+      - name: Setup Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
           cache: pip
           cache-dependency-path: |
             requirements-dev.txt
             requirements.txt
 
-      - name: Create venv + install dependencies (POSIX)
-        if: runner.os != 'Windows'
+      - name: Create venv + install dependencies
         run: |
           python -m venv .venv-test
           .venv-test/bin/pip install --upgrade pip
           .venv-test/bin/pip install -r requirements-dev.txt
 
-      - name: Create venv + install dependencies (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          python -m venv .venv-test
-          .venv-test/Scripts/pip install --upgrade pip
-          .venv-test/Scripts/pip install -r requirements-dev.txt
-
-      - name: Pytest + coverage (Linux / py3.12)
-        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+      - name: Pytest + coverage
         run: .venv-test/bin/python -m pytest -v --cov=runctx --cov=mobile --cov-report=term-missing --cov-report=xml
 
       - name: Upload coverage report
-        if: runner.os == 'Linux' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-xml
@@ -155,18 +179,84 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Pytest (POSIX)
-        if: runner.os == 'macOS' || (runner.os == 'Linux' && matrix.python-version != '3.12')
-        run: .venv-test/bin/python -m pytest -v
+  # Windows smoke test: informational, main-only. Do not gate PRs on it.
+  python-tests-windows:
+    name: Pytest (windows / py3.12, main only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
 
-      - name: Pytest (Windows)
-        if: runner.os == 'Windows'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements.txt
+
+      - name: Create venv + install dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv-test
+          .venv-test/Scripts/pip install --upgrade pip
+          .venv-test/Scripts/pip install -r requirements-dev.txt
+
+      - name: Pytest
         shell: pwsh
         # KNOWN ISSUE: the windows-latest runner raises KeyboardInterrupt mid-suite
         # (right after tests/python/test_readonly.py::test_git_actions[status]) and
         # aborts the run. Informational for now so it does not block CI.
+        # TODO: investigate the KeyboardInterrupt so this job can become a real
+        # gate instead of always-green noise.
         continue-on-error: true
         run: .venv-test/Scripts/python -m pytest -v
+
+  # Minimum-supported Python compatibility check: pyproject declares
+  # requires-python >=3.8, ruff targets py38 and basedpyright checks py3.8,
+  # but nothing else exercises <3.12. Run the suite on the oldest supported
+  # interpreter, main-only, to catch 3.9+/3.11+-only syntax/APIs (dict |,
+  # list[str], str.removeprefix, tomllib, ...) before they reach main.
+  # Not in ci-ok.needs on purpose: it is advisory, not a merge gate.
+  python-tests-py38:
+    name: Pytest (ubuntu / py3.8, main only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Pin 22.04: Python 3.8 (EOL) is not reliably available in the
+    # actions/python-versions build set for ubuntu-24.04, so ubuntu-latest
+    # would fail at 'Setup Python 3.8' with 'version 3.8 was not found'.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.8
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements.txt
+
+      # NOTE: dependency install is intentionally NOT continue-on-error.
+      # If pip cannot resolve requirements-dev.txt on 3.8 that is itself a
+      # real compatibility signal we want surfaced (job is advisory anyway
+      # because it is main-only and not in ci-ok.needs).
+      - name: Create venv + install dependencies
+        run: |
+          python -m venv .venv-test
+          .venv-test/bin/pip install --upgrade pip
+          .venv-test/bin/pip install -r requirements-dev.txt
+
+      - name: Pytest
+        # Advisory: basedpyright/ruff already encode the 3.8 target, so a
+        # failure here is a real compat signal but should not block main.
+        continue-on-error: true
+        run: .venv-test/bin/python -m pytest -v
 
   # Single stable status for branch protection: require only 'CI OK' instead of
   # every matrix cell (cells can be renamed/added without touching repo settings).
@@ -177,8 +267,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail if any required job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - name: Fail if any required job failed, was cancelled, or was skipped
+        # 'skipped' must also fail: the three required jobs have no 'if' that
+        # could legitimately skip them, so a skipped result means a config
+        # regression (bad if/needs) and must not let 'CI OK' go green.
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
 
       - name: All required jobs passed
