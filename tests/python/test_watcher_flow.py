@@ -302,10 +302,15 @@ def test_declares_runctx_tool_variants():
 
 
 def test_declares_runctx_tool_only_checks_first_lines():
-    late = '{\n  "id": 1,\n  "x": 2,\n  "op": "shell"\n}'
+    # Action key beyond TOOL_DECL_PREVIEW_LINES (12) is ignored.
+    filler = ",\n".join(f'  "x{i}": {i}' for i in range(14))
+    late = '{\n' + filler + ',\n  "op": "shell"\n}'
     early = '{\n  "op": "shell",\n  "id": 1\n}'
+    # Optional keys (id, maxLines) before the action key must still be accepted.
+    with_max_lines = '{\n  "id": 1,\n  "maxLines": 1000,\n  "op": "shell"\n}'
     assert watcher_mod._declares_runctx_tool(late) is False
     assert watcher_mod._declares_runctx_tool(early) is True
+    assert watcher_mod._declares_runctx_tool(with_max_lines) is True
 
 
 def test_extract_payload_id():

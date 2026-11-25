@@ -40,9 +40,16 @@ class TestDeclaresRunctxTool:
     def test_recognized_in_first_lines(self, text: str):
         assert watcher_mod._declares_runctx_tool(text) is True
 
+    def test_tool_declaration_after_maxlines_recognized(self):
+        # Regression: optional top-level keys (id + maxLines) before the action key
+        # push the action to line 4+. It must still be recognized, otherwise the
+        # watcher silently ignores the payload.
+        text = '{\n  "id": 1,\n  "maxLines": 1000,\n  "op": "shell",\n  "commands": ["ls"]\n}'
+        assert watcher_mod._declares_runctx_tool(text) is True
+
     def test_tool_declaration_buried_deep_not_recognized(self):
-        # Tool line is on line 5+, beyond TOOL_DECL_PREVIEW_LINES (3).
-        text = "line1\nline2\nline3\nline4\nop: shell"
+        # Tool line is beyond TOOL_DECL_PREVIEW_LINES (12).
+        text = "\n".join(f"line{i}" for i in range(1, 14)) + "\nop: shell"
         assert watcher_mod._declares_runctx_tool(text) is False
 
     def test_unknown_tool_rejected(self):
