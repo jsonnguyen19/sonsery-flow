@@ -30,7 +30,8 @@
   white-space: nowrap;
 }
 
-.skill-header-btn {
+/* Compound selector: buttons.css loads later and sets .action-btn { width: 100% }. */
+.action-btn.skill-header-btn {
   width: auto;
   flex: 0 0 auto;
   padding: 3px 10px;
@@ -104,12 +105,13 @@
   opacity: 0.95;
 }
 
-.skill-header-btn--context {
+.action-btn.skill-header-btn--context {
   border-color: var(--success-border);
   color: var(--success-fg);
 }
 
-.skill-header-btn--context:hover {
+.action-btn.skill-header-btn--context:hover:not(:disabled) {
+  border-color: var(--success-border);
   background: var(--success-bg);
 }
 
