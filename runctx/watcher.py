@@ -3,6 +3,7 @@
 import json
 import os
 import queue
+import re
 import sys
 import time
 from pathlib import Path
@@ -56,6 +57,7 @@ from .ui import (
     print_result_footer,
     print_result_header,
     print_status,
+    print_warn,
 )
 from .utils.fence import extract_code_fence
 from .utils.hash import read_hash, sha, write_hash
@@ -63,21 +65,33 @@ from .utils.process import shutdown_old_watchctx
 
 
 def _declares_runctx_tool(text: str) -> bool:
-    """Strict check: tool declaration phai nam trong N dong dau tien."""
+    """Is this clipboard text meant to be a payload?
+
+    Parseable text is judged by its top-level keys, so key order, spacing and
+    length do not matter. Broken or prose-wrapped payloads fall back to a regex
+    so the parser can report the error instead of staying silent.
+    """
     cleaned = extract_code_fence(text)
-    first_lines = "\n".join(cleaned.splitlines()[:_TOOL_DECL_PREVIEW_LINES])
     key = ext_op_key()
-    for canonical in RUNCTX_TOOLS:
-        tool = ext_op(canonical)
-        for pattern in (
-            f'"{key}": "{tool}"',
-            f'"{key}":"{tool}"',
-            f"{key}: {tool}",
-            f"{key}:  {tool}",
-        ):
-            if pattern in first_lines:
-                return True
-    return False
+    if key not in cleaned:
+        return False
+    tools = [ext_op(canonical) for canonical in RUNCTX_TOOLS]
+    try:
+        data = yaml.safe_load(cleaned)
+    except Exception:
+        data = None
+    if isinstance(data, dict):
+        value = data.get(key)
+        if isinstance(value, str) and value in tools:
+            return True
+        # Has id + action but the action is wrong: let the parser report it.
+        return key in data and "id" in data
+
+    if not cleaned.startswith("{"):
+        cleaned = "\n".join(cleaned.splitlines()[:_TOOL_DECL_PREVIEW_LINES])
+    names = "|".join(re.escape(tool) for tool in tools)
+    pattern = rf"""(["']?){re.escape(key)}\1\s*:\s*(["']?)(?:{names})\b"""
+    return re.search(pattern, cleaned) is not None
 
 
 def _extract_payload_id(text: str) -> Optional[Any]:
@@ -201,6 +215,7 @@ def main() -> int:
 
     last_input_hash = read_hash(LAST_INPUT_HASH_FILE) or sha(get_clipboard())
     last_output_hash = read_hash(LAST_OUTPUT_HASH_FILE)
+    seen_hash = ""
 
     try:
         while True:
@@ -220,8 +235,14 @@ def main() -> int:
 
                 current_hash = sha(text)
 
+                if current_hash != seen_hash:
+                    # Re-copied right after our result: say why nothing runs.
+                    if current_hash == last_input_hash and seen_hash == last_output_hash:
+                        print_warn("Skipped: same payload as last time. Change 'id' to rerun.")
+                    seen_hash = current_hash
+
                 if text and current_hash != last_input_hash and current_hash != last_output_hash:
-                    # Strict check: valid tool declaration must be at the very beginning lines
+                    # Ignore clipboard text that is not meant to be a payload
                     if not _declares_runctx_tool(text):
                         last_input_hash = current_hash
                         write_hash(LAST_INPUT_HASH_FILE, current_hash)

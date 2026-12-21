@@ -99,10 +99,8 @@ BRIDGE_PORT_FILE = STATE_DIR / "watchctx.bridge-port"
 
 # ============ WATCHER ============
 
-# Number of leading lines checked to detect a tool declaration (strict check).
-# Must be large enough for optional top-level keys placed before the action key
-# (e.g. id + maxLines + action). With 3, a payload that has maxLines pushes the
-# action to line 4, gets silently ignored by the watcher (no error, no run).
+# Leading lines searched for a tool declaration when the clipboard text cannot be
+# parsed and does not start with '{' (e.g. prose around a payload).
 TOOL_DECL_PREVIEW_LINES = 12
 # Payload preview length printed to console before running
 PAYLOAD_PREVIEW_CHARS = 1200

@@ -301,14 +301,16 @@ def test_declares_runctx_tool_variants():
     assert watcher_mod._declares_runctx_tool('{"op": "git"}') is False
 
 
-def test_declares_runctx_tool_only_checks_first_lines():
-    # Action key beyond TOOL_DECL_PREVIEW_LINES (12) is ignored.
+def test_declares_runctx_tool_ignores_key_position_and_spacing():
+    assert watcher_mod._declares_runctx_tool('{"id": 1, "op" : \n "shell"}') is True
+    assert watcher_mod._declares_runctx_tool('{"id": 1, "op": "shel"}') is True
+    assert watcher_mod._declares_runctx_tool('{"id": 1, "op": "shell",}}') is True
     filler = ",\n".join(f'  "x{i}": {i}' for i in range(14))
     late = "{\n" + filler + ',\n  "op": "shell"\n}'
     early = '{\n  "op": "shell",\n  "id": 1\n}'
     # Optional keys (id, maxLines) before the action key must still be accepted.
     with_max_lines = '{\n  "id": 1,\n  "maxLines": 1000,\n  "op": "shell"\n}'
-    assert watcher_mod._declares_runctx_tool(late) is False
+    assert watcher_mod._declares_runctx_tool(late) is True
     assert watcher_mod._declares_runctx_tool(early) is True
     assert watcher_mod._declares_runctx_tool(with_max_lines) is True
 
