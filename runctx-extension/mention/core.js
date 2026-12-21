@@ -587,10 +587,10 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         const row = document.createElement("div");
         row.className = "runctx-mention-item";
         if (kind === "prompt") {
-          // User skill has a "skill:" prefix -> distinct color + clean label.
+          // User skill has a "skill:" prefix -> distinct color + clean lowercase handle.
           if (typeof path === "string" && path.startsWith("skill:")) {
             row.classList.add("runctx-mention-item--prompt", "runctx-mention-item--user-skill");
-            row.textContent = `@${path.slice("skill:".length)}  (user)`;
+            row.textContent = `@${path.slice("skill:".length)}`;
           } else {
             row.classList.add("runctx-mention-item--prompt");
             // Show the prompt name with an @ prefix to distinguish it.
@@ -857,7 +857,14 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           this.userSkills = Array.isArray(arr)
             ? arr
                 .filter((s) => s && typeof s.id === "string" && typeof s.label === "string")
-                .map((s) => ({ id: s.id, label: s.label, content: s.content || "" }))
+                .map((s) => ({
+                  id: s.id,
+                  label: s.label,
+                  // Handle is the lowercase @@ key. Older skills (no handle) fall
+                  // back to their label so the trigger still works.
+                  handle: typeof s.handle === "string" && s.handle ? s.handle : s.label,
+                  content: s.content || "",
+                }))
             : [];
         } catch (e) {
           window.__RUNCTX__.Logger?.warn?.("[mention] load custom skills failed:", e?.message || e);
@@ -879,7 +886,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     filter(query, limit = PAGE_SIZE) {
       const q = String(query || "").toLowerCase();
       const userItems = this.userSkills
-        .map((s) => ({ item: USER_SKILL_PREFIX + s.label, label: s.label }))
+        .map((s) => ({ item: USER_SKILL_PREFIX + s.handle, label: s.handle }))
         .filter((x) => !q || String(x.label).toLowerCase().includes(q))
         .sort((a, b) => a.label.localeCompare(b.label));
       const builtinItems = filterIndex(this.paths, query, limit).map((p) => ({
@@ -906,13 +913,26 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     }
 
     /**
-     * Find a user skill by label (used when the item has USER_SKILL_PREFIX).
-     * @param {string} label
-     * @returns {{id:string,label:string,content:string}|null}
+     * Find a user skill by handle (used when the item has USER_SKILL_PREFIX).
+     * @param {string} handle
+     * @returns {{id:string,label:string,handle:string,content:string}|null}
+     */
+    findUserSkillByHandle(handle) {
+      const h = String(handle || "").toLowerCase();
+      return this.userSkills.find((s) => String(s.handle).toLowerCase() === h) || null;
+    }
+
+    /**
+     * Back-compat alias: old callers looked skills up by label.
+     * Matches handle first (new key), then label (legacy skills).
      */
     findUserSkillByLabel(label) {
       const l = String(label || "").toLowerCase();
-      return this.userSkills.find((s) => String(s.label).toLowerCase() === l) || null;
+      return (
+        this.userSkills.find((s) => String(s.handle).toLowerCase() === l) ||
+        this.userSkills.find((s) => String(s.label).toLowerCase() === l) ||
+        null
+      );
     }
 
     isUserSkillItem(item) {
@@ -1477,15 +1497,15 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       // User skill: item has the "skill:<label>" prefix -> read content from the
       // index, do NOT call the read RPC on prompts/. Inject raw content (no fence).
       if (this.promptIndex.isUserSkillItem?.(item)) {
-        const label = this.promptIndex.userSkillLabelOf(item);
-        const skill = this.promptIndex.findUserSkillByLabel?.(label);
+        const handle = this.promptIndex.userSkillLabelOf(item);
+        const skill = this.promptIndex.findUserSkillByHandle?.(handle);
         if (!skill) {
-          window.__RUNCTX__.showToast?.(`Skill not found: ${label}`, "warn");
+          window.__RUNCTX__.showToast?.(`Skill not found: ${handle}`, "warn");
           this._savedRange = null;
           return;
         }
         const rawUser = String(skill.content || "").trimEnd();
-        this._commitInsert(rawUser, label);
+        this._commitInsert(rawUser, handle);
         return;
       }
 

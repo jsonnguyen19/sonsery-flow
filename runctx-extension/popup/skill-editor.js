@@ -1,7 +1,8 @@
 // ============================================================
 // SKILL EDITOR — modal CRUD for user custom skills (minimal)
 // ============================================================
-// Only 2 fields: Label + Content. Description derived from first 40 chars of content.
+// Fields: Label + Handle (@@ key) + Content. Description derived from first 40 chars of content.
+// The Handle auto-follows Label (lowercase kebab) until the user edits it manually.
 // Usage: SkillEditor.open({ mode: 'create'|'edit', skill?, onSaved? })
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
@@ -29,6 +30,11 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
             <input id="skillLabelInput" type="text" maxlength="40" placeholder="Team Conventions" />
           </div>
           <div class="skill-field">
+            <label for="skillHandleInput">Handle (@@)</label>
+            <input id="skillHandleInput" type="text" maxlength="32" placeholder="team-conventions" />
+            <div class="skill-field-hint">Used as @@handle in chat. Lowercase a-z, 0-9 and '-' only. Auto-follows Label until you edit it.</div>
+          </div>
+          <div class="skill-field">
             <label for="skillContentInput">Content</label>
             <textarea id="skillContentInput" rows="12" placeholder="# Skill content..."></textarea>
           </div>
@@ -53,8 +59,24 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     const cancelBtn = _modalEl.querySelector('[data-action="cancel"]');
     const saveBtn = _modalEl.querySelector('[data-action="save"]');
     const labelInput = _modalEl.querySelector("#skillLabelInput");
+    const handleInput = _modalEl.querySelector("#skillHandleInput");
     const contentInput = _modalEl.querySelector("#skillContentInput");
     const errorEl = _modalEl.querySelector("#skillError");
+
+    // Auto-follow: keep handle in sync with label until the user edits the handle.
+    let _handleTouched = false;
+    labelInput.addEventListener("input", () => {
+      if (_handleTouched) return;
+      const store = window.__RUNCTX_POPUP__.SkillStore;
+      handleInput.value = store?.deriveHandle ? store.deriveHandle(labelInput.value) : "";
+    });
+    handleInput.addEventListener("input", () => {
+      _handleTouched = handleInput.value.trim() !== "";
+    });
+    // Expose a reset hook so open() can clear the touched flag.
+    _modalEl.__resetHandleTouched = () => {
+      _handleTouched = false;
+    };
 
     function close() {
       _modalEl.hidden = true;
@@ -80,6 +102,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       const content = contentInput.value;
       const input = {
         label: labelInput.value,
+        handle: handleInput.value,
         // Description derived from content (first 40 chars, single line).
         description: String(content || "")
           .replace(/\s+/g, " ")
@@ -112,21 +135,25 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     _opts = opts || {};
 
     const labelInput = modal.querySelector("#skillLabelInput");
+    const handleInput = modal.querySelector("#skillHandleInput");
     const contentInput = modal.querySelector("#skillContentInput");
     const titleEl = modal.querySelector("#skillModalTitle");
     const errorEl = modal.querySelector("#skillError");
     const saveBtn = modal.querySelector('[data-action="save"]');
 
     errorEl.hidden = true;
+    modal.__resetHandleTouched?.();
 
     if (_opts.mode === "edit" && _opts.skill) {
       titleEl.textContent = "Edit skill";
       labelInput.value = _opts.skill.label || "";
+      handleInput.value = _opts.skill.handle || "";
       contentInput.value = _opts.skill.content || "";
       saveBtn.textContent = "Save";
     } else {
       titleEl.textContent = "New skill";
       labelInput.value = "";
+      handleInput.value = "";
       contentInput.value = "";
       saveBtn.textContent = "Create";
     }

@@ -6,6 +6,7 @@
 //   {
 //     id: 'user:<slug>',
 //     label: string,
+//     handle: string,        // lowercase handle used for @@ trigger (no spaces)
 //     description: string,
 //     content: string,
 //     source: 'user',
@@ -25,6 +26,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   const MAX_CONTENT_BYTES = 8 * 1024; // 8KB
   const MAX_TOTAL_BYTES = 500 * 1024; // 500KB
   const MAX_LABEL_LEN = 40;
+  const MAX_HANDLE_LEN = 32;
   const MAX_DESC_LEN = 120;
 
   function byteLength(str) {
@@ -44,6 +46,54 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
     return s || "skill";
+  }
+
+  /**
+   * Derive a @@ handle from a label: lowercase, accent-stripped, kebab-case.
+   * Keeps only [a-z0-9-]. Empty input -> "skill".
+   */
+  function deriveHandle(label) {
+    const s = String(label || "")
+      .toLowerCase()
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    return (s || "skill").slice(0, MAX_HANDLE_LEN);
+  }
+
+  /**
+   * Validate a user-provided handle. Returns {ok, error?, value?}.
+   */
+  function validateHandle(raw) {
+    const h = String(raw == null ? "" : raw)
+      .trim()
+      .toLowerCase();
+    if (!h) return { ok: false, error: "Handle is required" };
+    if (h.length > MAX_HANDLE_LEN) {
+      return { ok: false, error: `Handle too long (max ${MAX_HANDLE_LEN})` };
+    }
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(h)) {
+      return { ok: false, error: "Handle must be lowercase a-z, 0-9 and '-' only" };
+    }
+    return { ok: true, value: h };
+  }
+
+  /**
+   * Pick a unique handle within the user scope (ignore editingId).
+   */
+  function makeHandle(label, existing, editingId) {
+    const base = deriveHandle(label);
+    const taken = new Set(
+      (Array.isArray(existing) ? existing : [])
+        .filter((s) => s && s.id !== editingId)
+        .map((s) => String(s.handle || "").toLowerCase())
+    );
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base}-${n}`)) n++;
+    return `${base}-${n}`.slice(0, MAX_HANDLE_LEN);
   }
 
   function makeId(label, existingIds) {
@@ -83,6 +133,26 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     if (label.length > MAX_LABEL_LEN) {
       return { ok: false, error: `Label too long (max ${MAX_LABEL_LEN})` };
     }
+
+    // Handle: if provided, validate it; if omitted/empty, derive from label.
+    const existingList = Array.isArray(opts.existing) ? opts.existing : [];
+    const editingId = opts.editingId || null;
+    let handle;
+    const rawHandle = input?.handle == null ? "" : String(input.handle).trim();
+    if (rawHandle) {
+      const hv = validateHandle(rawHandle);
+      if (!hv.ok) return hv;
+      handle = hv.value;
+    } else {
+      handle = makeHandle(label, existingList, editingId);
+    }
+
+    // Handle must be unique within user scope (ignore editingId).
+    const hClash = existingList.find(
+      (s) =>
+        s && s.id !== editingId && String(s.handle || "").toLowerCase() === handle.toLowerCase()
+    );
+    if (hClash) return { ok: false, error: `Handle already exists: "${handle}"` };
     if (description.length > MAX_DESC_LEN) {
       return { ok: false, error: `Description too long (max ${MAX_DESC_LEN})` };
     }
@@ -96,14 +166,12 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     }
 
     // Label must be unique within user scope (ignore editingId).
-    const existing = Array.isArray(opts.existing) ? opts.existing : [];
-    const editingId = opts.editingId || null;
-    const clash = existing.find(
+    const clash = existingList.find(
       (s) => s && s.id !== editingId && String(s.label).toLowerCase() === label.toLowerCase()
     );
     if (clash) return { ok: false, error: `Label already exists: "${label}"` };
 
-    return { ok: true, normalized: { label, description, content } };
+    return { ok: true, normalized: { label, handle, description, content } };
   }
 
   /**
@@ -126,6 +194,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     const skill = {
       id,
       label: v.normalized.label,
+      handle: v.normalized.handle,
       description: v.normalized.description,
       content: v.normalized.content,
       source: "user",
@@ -161,6 +230,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     const updated = {
       ...list[idx],
       label: v.normalized.label,
+      handle: v.normalized.handle,
       description: v.normalized.description,
       content: v.normalized.content,
       updatedAt: Date.now(),
@@ -228,9 +298,16 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         continue;
       }
 
+      // Handle: use the raw handle when valid, otherwise derive from label.
+      let handle;
+      const hv = validateHandle(raw.handle);
+      if (hv.ok) handle = hv.value;
+      else handle = makeHandle(label, Array.from(byId.values()), null);
+
       const skill = {
         id,
         label,
+        handle,
         description: String(raw.description || "").slice(0, MAX_DESC_LEN),
         content,
         source: "user",
@@ -267,8 +344,12 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     MAX_SKILLS,
     MAX_CONTENT_BYTES,
     MAX_LABEL_LEN,
+    MAX_HANDLE_LEN,
     MAX_DESC_LEN,
     slugify,
+    deriveHandle,
+    validateHandle,
+    makeHandle,
     getAll,
     create,
     update,

@@ -111,7 +111,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     if (skill.source === "user") {
       const tag = document.createElement("span");
       tag.className = "skill-tag-user";
-      tag.textContent = "(user)";
+      tag.textContent = skill.handle ? `@@${skill.handle}` : "(user)";
       labelText.appendChild(document.createTextNode(" "));
       labelText.appendChild(tag);
     }
