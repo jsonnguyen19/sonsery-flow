@@ -1277,6 +1277,15 @@ function renderFileBlock(fileInfo) {
   // Click the header to collapse/expand (skips clicks on the more button).
   head.addEventListener("click", () => {
     wrapper.classList.toggle("collapsed");
+    // Keep the toggle-all button icon/tooltip in sync with what is rendered.
+    const root = wrapper.closest(`#${MODAL_ROOT_ID}`);
+    const toggleAllBtn = root?.querySelector(".rdfx-toggle-all");
+    if (toggleAllBtn) {
+      const fileEls = Array.from(root.querySelectorAll(".rdfx-file"));
+      const anyCollapsed = fileEls.some((f) => f.classList.contains("collapsed"));
+      toggleAllBtn.classList.toggle("is-collapsed", !anyCollapsed);
+      toggleAllBtn.title = anyCollapsed ? "Expand all" : "Collapse all";
+    }
   });
 
   return wrapper;
@@ -1322,13 +1331,15 @@ function renderSummaryInto(summaryBar, body, files) {
   toggleAllBtn.addEventListener("click", () => {
     const fileEls = Array.from(body.querySelectorAll(".rdfx-file"));
     if (!fileEls.length) return;
-    // If ALL are collapsed -> expand all; otherwise collapse all.
-    const allCollapsed = fileEls.every((f) => f.classList.contains("collapsed"));
-    const collapseAll = !allCollapsed;
+    // If any file is collapsed -> expand all; if all are expanded -> collapse all.
+    const anyCollapsed = fileEls.some((f) => f.classList.contains("collapsed"));
+    const collapseAll = !anyCollapsed;
     for (const f of fileEls) {
       f.classList.toggle("collapsed", collapseAll);
     }
-    toggleAllBtn.classList.toggle("is-collapsed", collapseAll);
+    // After toggling: all expanded => next action is collapse (show collapse icon),
+    // otherwise => next action is expand (show expand icon).
+    toggleAllBtn.classList.toggle("is-collapsed", !collapseAll);
     toggleAllBtn.title = collapseAll ? "Expand all" : "Collapse all";
   });
 

@@ -1073,16 +1073,18 @@
           t.classList.toggle("is-collapsed", isCollapsed);
           t.classList.toggle("is-expanded", !isCollapsed);
         }
+        syncStatusToggleAll();
       });
     });
 
-    // Expand/collapse all: 1 toggle button cho ca group lan inline diff tung file.
+    // Expand/collapse all: single toggle button covers both group headers and
+    // each file's inline diff.
+    syncStatusToggleAll();
     vis.querySelectorAll("[data-status-action='toggle-groups']").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const anyExpanded = state.statusCollapsed.size > 0;
-        const collapseAll = !anyExpanded;
-        btn.classList.toggle("is-collapsed", collapseAll);
-        btn.title = collapseAll ? "Expand all" : "Collapse all";
+        // Only collapse when every group is open AND every inline diff is open;
+        // otherwise expand all groups and open all inline diffs.
+        const collapseAll = isStatusAllExpanded();
 
         // Step 1: Expand/collapse all groups first
         vis.querySelectorAll(".proj-git-group").forEach((groupEl) => {
@@ -1096,6 +1098,8 @@
             t.classList.toggle("is-collapsed", collapseAll);
           }
         });
+
+        syncStatusToggleAll();
 
         // Step 2: Then handle inline diffs for all files
         if (collapseAll) {
@@ -1264,6 +1268,31 @@
     return u.ok ? u.item?.output || "" : `error: ${u.error}`;
   }
 
+  // "Fully expanded" for git status means BOTH: no group is collapsed AND
+  // every file row has its inline diff open. Derive from the DOM so stale
+  // keys in state.statusCollapsed can't wedge the button.
+  function isStatusAllExpanded() {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return false;
+    const groups = Array.from(vis.querySelectorAll(".proj-git-group"));
+    if (groups.some((g) => g.classList.contains("is-collapsed"))) return false;
+    const rows = Array.from(vis.querySelectorAll(".proj-file-row"));
+    return rows.every((r) => r.classList.contains("is-diff-open"));
+  }
+
+  // Keep the git-status toggle-all button icon/tooltip in sync with what is
+  // actually rendered. Fully expanded => next action is collapse (show collapse
+  // icon, .is-collapsed + 'Collapse all'); otherwise => next action is expand.
+  function syncStatusToggleAll() {
+    const vis = document.getElementById("projVisualView");
+    if (!vis) return;
+    const allExpanded = isStatusAllExpanded();
+    vis.querySelectorAll("[data-status-action='toggle-groups']").forEach((btn) => {
+      btn.classList.toggle("is-collapsed", allExpanded);
+      btn.title = allExpanded ? "Collapse all" : "Expand all";
+    });
+  }
+
   // Toggle inline diff for a status row (lazy-load + cache).
   async function toggleRowDiff(rowKey, filePath, group) {
     if (state.statusDiffOpen.has(rowKey)) {
@@ -1311,6 +1340,7 @@
     let diffEl = target.querySelector(".proj-file-row-diff");
     if (!isOpen) {
       if (diffEl) diffEl.remove();
+      syncStatusToggleAll();
       return;
     }
 
@@ -1333,6 +1363,7 @@
       const r = renderDiffRows(bodyLines, 1);
       diffEl.innerHTML = `<div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>`;
     }
+    syncStatusToggleAll();
   }
 
   async function loadGitStatus(forceRefresh = false) {
@@ -1626,7 +1657,7 @@
         <span class="proj-diff-stat-add">+${totalAdd}</span>
         <span class="proj-diff-stat-del">−${totalDel}</span>
         <div class="proj-diff-summary-actions">
-          <button class="proj-row-action-btn" data-diff-action="toggle-files" title="Expand all">
+          <button class="proj-row-action-btn is-collapsed" data-diff-action="toggle-files" title="Collapse all">
             <svg class="proj-ico-expand-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
             <svg class="proj-ico-collapse-all" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
           </button>
@@ -1674,6 +1705,16 @@
 
     vis.innerHTML = html;
 
+    // Keep the toggle-all button icon/tooltip in sync with what is actually rendered.
+    function syncDiffToggleAll() {
+      const fileEls = Array.from(vis.querySelectorAll(".proj-diff-file"));
+      const anyCollapsed = fileEls.some((f) => f.classList.contains("is-collapsed"));
+      vis.querySelectorAll("[data-diff-action='toggle-files']").forEach((b) => {
+        b.classList.toggle("is-collapsed", !anyCollapsed);
+        b.title = anyCollapsed ? "Expand all" : "Collapse all";
+      });
+    }
+
     // Wire interactions — collapse/expand only
     vis.querySelectorAll(".proj-diff-file").forEach((fileEl) => {
       const path = fileEl.getAttribute("data-file") || "";
@@ -1686,6 +1727,7 @@
         const isCollapsed = fileEl.classList.contains("is-collapsed");
         collapseBtn.classList.toggle("is-collapsed", isCollapsed);
         collapseBtn.classList.toggle("is-expanded", !isCollapsed);
+        syncDiffToggleAll();
       });
     });
 
@@ -1698,12 +1740,14 @@
       })
     );
 
+    syncDiffToggleAll();
     vis.querySelectorAll("[data-diff-action='toggle-files']").forEach((b) =>
       b.addEventListener("click", () => {
-        const anyExpanded = files.some((f) => !state.diffCollapsed.has(f.path));
-        const collapseAll = anyExpanded;
-        b.classList.toggle("is-collapsed", collapseAll);
-        b.title = collapseAll ? "Expand all" : "Collapse all";
+        // If anything is collapsed -> expand all; if everything is expanded -> collapse all.
+        const anyCollapsed = Array.from(vis.querySelectorAll(".proj-diff-file")).some((f) =>
+          f.classList.contains("is-collapsed")
+        );
+        const collapseAll = !anyCollapsed;
         files.forEach((f) => {
           if (collapseAll) state.diffCollapsed.add(f.path);
           else state.diffCollapsed.delete(f.path);
@@ -1716,6 +1760,7 @@
             c.classList.toggle("is-expanded", !collapseAll);
           }
         });
+        syncDiffToggleAll();
       })
     );
   }
@@ -2349,11 +2394,12 @@
     html += `</div>`;
     vis.innerHTML = html;
 
-    // Sync toggle-all button icon + tooltip with current collapse state
+    // Sync toggle-all button icon + tooltip with current collapse state.
+    // all expanded => next action is collapse => show collapse icon (.is-collapsed).
     const toggleAllBtn = document.getElementById("projTreeToggleAllBtn");
     if (toggleAllBtn) {
       const anyCollapsed = collapsedDirs.size > 0;
-      toggleAllBtn.classList.toggle("is-collapsed", anyCollapsed);
+      toggleAllBtn.classList.toggle("is-collapsed", !anyCollapsed);
       toggleAllBtn.title = anyCollapsed ? "Expand all" : "Collapse all";
     }
 
