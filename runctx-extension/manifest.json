@@ -53,7 +53,10 @@
     "http://127.0.0.1:8783/*",
     "http://127.0.0.1:8784/*",
     "http://127.0.0.1:8785/*",
-    "http://127.0.0.1:8899/*"
+    "http://127.0.0.1:8899/*",
+    "http://127.0.0.1:8790/*",
+    "http://127.0.0.1:8791/*",
+    "ws://127.0.0.1:8791/*"
   ],
   "content_scripts": [
     {
@@ -114,7 +117,8 @@
         "mention/id-injector.js",
         "mention/core.js",
         "content.js",
-        "mobile-bridge.js"
+        "mobile-bridge.js",
+        "ask-bridge.js"
       ],
       "run_at": "document_idle"
     }

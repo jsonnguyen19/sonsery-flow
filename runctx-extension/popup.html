@@ -1580,6 +1580,48 @@
         </div>
 
         <div class="section-divider">
+          <div class="section-header">Ask API</div>
+          <div class="row" style="flex-direction: column; align-items: stretch; gap: var(--sp-2)">
+            <div class="label">
+              <strong>Enable Ask API</strong>
+              <span>Accept POST /ask from the relay (ask-api/server.py)</span>
+            </div>
+            <label class="ask-api-toggle">
+              <input id="askApiEnabled" type="checkbox" />
+              <span>Connect this tab to the Ask API relay</span>
+            </label>
+            <div class="label">
+              <strong>Relay URL</strong>
+              <span>WebSocket endpoint of the relay (default ws://127.0.0.1:8791/ext)</span>
+            </div>
+            <div class="mobile-token-row">
+              <input
+                id="askApiUrlInput"
+                type="text"
+                placeholder="ws://127.0.0.1:8791/ext"
+                spellcheck="false"
+                autocomplete="off"
+              />
+            </div>
+            <div class="label">
+              <strong>Ext Token</strong>
+              <span>Paste token from <code>ask-api/.state/ext-token</code></span>
+            </div>
+            <div class="mobile-token-row">
+              <input
+                id="askApiTokenInput"
+                type="text"
+                placeholder="paste ext-token here…"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button id="askApiSave" class="action-btn" type="button" title="Save">Save</button>
+              <button id="askApiClear" class="action-btn" type="button" title="Clear">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-divider">
           <div class="section-header">License</div>
           <div class="row" style="flex-direction: column; align-items: stretch; gap: var(--sp-2)">
             <div class="label">
@@ -1736,6 +1778,7 @@
     <script src="popup/history.js"></script>
     <script src="popup/stats.js"></script>
     <script src="popup/mobile-token.js"></script>
+    <script src="popup/ask-api.js"></script>
     <script src="popup/license.js"></script>
     <script src="popup/actions.js"></script>
     <script src="popup/actions-manual.js"></script>

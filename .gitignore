@@ -129,3 +129,8 @@ node_modules/
 .npm/
 .pnpm-store/
 # pnpm-lock.yaml duoc commit de dam bao reproducible installs
+
+# Ask API relay state (generated ext-token)
+ask-api/.state/
+ask-api/__pycache__/
+ask-api/.env
