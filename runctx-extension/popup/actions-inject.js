@@ -51,47 +51,13 @@ function setupInjectButton() {
     if (selected === "dev") {
       contextText = DEV_CONTENT;
       label = "Dev context injected";
-      if (!contextText || contextText.trim() === "") {
-        contextText =
-          AGENTCTX_CONTENT +
-          '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Dev Agent. Nhiệm vụ: viết code theo yêu cầu.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI HOÀN THÀNH CODE:\n{\n  "type": "switch",\n  "target": "reviewer",\n  "message": "Code ready for review. [mô tả]"\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-        toastInTab("DEV_CONTENT empty, using fallback", "warn");
-      }
     } else if (selected === "reviewer") {
       contextText = REVIEWER_CONTENT;
       label = "Reviewer context injected";
-      if (!contextText || contextText.trim() === "") {
-        contextText =
-          AGENTCTX_CONTENT +
-          '\n\n--- MULTI-AGENT SWITCH ---\n\nBạn là Reviewer Agent. Nhiệm vụ: review code từ Dev.\n\nLUÔN KẾT THÚC BẰNG PAYLOAD switch HOẶC done.\n\nKHI REVIEW XONG (OK):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "All tests passed! ✅ Code is good to go."\n}\n\nKHI REVIEW XONG (CẦN SỬA):\n{\n  "type": "switch",\n  "target": "dev",\n  "message": "Found issues: [liệt kê]. Please fix and resubmit."\n}\n\nKHI TASK HOÀN THÀNH:\n{\n  "type": "done"\n}';
-        toastInTab("REVIEWER_CONTENT empty, using fallback", "warn");
-      }
     } else {
       // agentctx (default)
       contextText = AGENTCTX_CONTENT;
       label = "Agentctx injected";
-      if (!contextText || contextText.trim() === "") {
-        contextText = `Bạn là AI assistant. Hỗ trợ code trong project local bằng runctx workflow.
-
-KHI CẦN TƯƠNG TÁC PROJECT:
-- Dùng runctx payload (batch/edit/write)
-- Không đoán file contents, imports, paths
-- Luôn investigate trước khi implement
-- Sau code block ghi "runctx"
-
-Để switch giữa Dev và Reviewer:
-{
-  "type": "switch",
-  "target": "dev|reviewer",
-  "message": "nội dung trao đổi"
-}
-
-Khi hoàn thành task:
-{
-  "type": "done"
-}`;
-        toastInTab("AGENTCTX_CONTENT empty, using fallback", "warn");
-      }
     }
 
     // Append environment context if there are non-auto settings

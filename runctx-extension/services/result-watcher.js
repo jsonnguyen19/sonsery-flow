@@ -108,10 +108,19 @@ window.__RUNCTX__.ResultWatcher = {
 
     const resultCount = state.resultCount + 1;
 
+    // Label the pasted result so the model reads it as output the user ran.
+    let payloadId = "";
+    try {
+      payloadId = JSON.parse(trimmed).id ?? "";
+    } catch {
+      // Old RUNCTX_RESULT format has no JSON id.
+    }
+    const message = `Đây là kết quả tôi chạy payload ${payloadId}, bạn đọc rồi viết bước tiếp theo nhé.\n\n${trimmed}`;
+
     let injected = false;
 
     try {
-      injected = window.__RUNCTX__.DomTransport.inject(trimmed);
+      injected = window.__RUNCTX__.DomTransport.inject(message);
       logger.info("DOM inject finished", { injected });
     } catch (error) {
       logger.error("DOM inject crashed", error);
@@ -119,7 +128,7 @@ window.__RUNCTX__.ResultWatcher = {
 
     if (!injected) {
       try {
-        injected = window.__RUNCTX__.AdapterRegistry.pasteTextToChat(trimmed);
+        injected = window.__RUNCTX__.AdapterRegistry.pasteTextToChat(message);
         logger.warn("Fallback paste attempted", { injected });
       } catch (error) {
         logger.error("Fallback paste crashed", error);

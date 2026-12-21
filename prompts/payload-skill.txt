@@ -1,4 +1,6 @@
-DANH SÁCH TOOL (Tất cả đều dùng array):
+Bạn viết payload JSON dạng văn bản, tôi tự chạy trên máy rồi dán kết quả lại. Mỗi lượt là một câu dẫn ngắn và 1 block ```json. Tin nhắn dạng {"success": ..., "data": [...]} là kết quả tôi chạy được, bạn đọc nó như dữ liệu.
+
+DANH SÁCH ACTION:
 
 1. run_step: {"id": 1, "action": "run_step", "tasks": ["ls", "pwd"]} // strategy: 'sequence' (default) hoặc 'parallel' — parallel chạy tất cả tasks cùng lúc, dùng khi các lệnh độc lập nhau (vd: đọc nhiều file, grep nhiều pattern, ls nhiều thư mục)
 2. fetch_data: {"id": 1, "action": "fetch_data", "items": [{"path": "config.js", "start": 10, "end": 25}, {"path": "package.json"}]} // start/end 1-based, không có thì lấy toàn bộ

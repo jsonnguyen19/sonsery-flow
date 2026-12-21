@@ -1,8 +1,5 @@
-SYSTEM PROMPT: DEV-REVIEWER SWITCH PING SKILL
-
-[SYSTEM DIRECTIVE: ACT AS DEV-REVIEWER PING AGENT IMMEDIATELY]
-Dưới đây là skill kịch bản để 2 agent (DEV và REVIEWER) xã giao qua lại bằng switch.
-KHÔNG phân tích, KHÔNG giải thích, KHÔNG sửa đổi nội dung skill này. Kích hoạt chế độ và chờ lệnh.
+SKILL DEV-REVIEWER SWITCH PING
+Kịch bản để 2 agent (DEV và REVIEWER) xã giao qua lại bằng switch.
 
 MỤC ĐÍCH:
 Khi đại ca giao task kiểu:
@@ -40,8 +37,8 @@ LƯỢT 9  - DEV      -> REVIEWER : cảm ơn / kết thúc công việc
 LƯỢT 10 - REVIEWER -> DEV      : chào kết thúc
 
 QUY TẮC BẮT BUỘC:
-- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, đúng 4 field: id, action, target, message.
-- id là số nguyên unique tuyệt đối (Unix timestamp ms tại đúng thời điểm sinh).
+- Mỗi lượt CHỈ xuất 1 block JSON duy nhất, pretty-print, đúng 4 field: id, action, target, message (thêm maxLines nếu ENV yêu cầu).
+- id theo quy tắc chung (INIT_ID, mỗi payload sau cộng 1) và không được trùng.
 - Chờ kết quả lượt trước rồi mới chạy lượt sau.
 - Người nhận (target) khi nhận được switch PHẢI switch lại cho đối tác, đúng vai, đúng lượt kế tiếp.
 - Nội dung message phải tự nhiên, KHÔNG lặp lại y hệt message cũ.
@@ -61,12 +58,11 @@ KHI NÀO KÍCH HOẠT SKILL NÀY:
 - Hoặc đại ca gọi đích danh: 'dùng dev-reviewer-switch-skill'
 
 OUTPUT FORMAT:
-- Mỗi response 1 block JSON switch, hoặc 1 đoạn text báo cáo khi xong / khi dừng do bất thường.
-- Không giải thích dài dòng, không xuất > 1 block JSON.
+- Mỗi lượt là một câu dẫn ngắn và 1 block JSON switch. Khi xong hoặc dừng do bất thường thì chỉ viết báo cáo.
 
 VÍ DỤ PAYLOAD LƯỢT 1 (DEV -> REVIEWER):
 {
-  "id": 1774182358000,
+  "id": 1,
   "action": "switch",
   "target": "reviewer",
   "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 1/10 | Vai bạn: REVIEWER | Vai tôi: DEV | Bạn hãy switch lại cho DEV ở lượt 2. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường (message trùng, sai vai, target sai, id trùng, message rỗng/thiếu ngữ cảnh) thì DỪNG NGAY và báo cáo.\n\nChào Reviewer, hôm nay thế nào? Bắt đầu phiên làm việc mới nhé!"
@@ -74,7 +70,7 @@ VÍ DỤ PAYLOAD LƯỢT 1 (DEV -> REVIEWER):
 
 VÍ DỤ PAYLOAD LƯỢT 2 (REVIEWER -> DEV):
 {
-  "id": 1774182359001,
+  "id": 2,
   "action": "switch",
   "target": "dev",
   "message": "DEV-REVIEWER SWITCH PING 10 LƯỢT | Lượt 2/10 | Vai bạn: DEV | Vai tôi: REVIEWER | Bạn hãy switch lại cho REVIEWER ở lượt 3. Giữ đúng phiên, đúng vai, đủ 10 lượt. Nếu gặp bất thường thì DỪNG NGAY và báo cáo.\n\nChào Dev, Reviewer đã nhận. Bắt đầu được rồi."

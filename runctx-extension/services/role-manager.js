@@ -275,7 +275,9 @@ async function handleSwitchTab(target, message) {
 
           return true;
         },
-        args: [message],
+        args: [
+          `Đây là tin nhắn từ ${target === "dev" ? "Reviewer" : "Dev"} chuyển sang cho bạn, bạn đọc rồi xử lý theo vai trò của mình nhé.\n\n${message}`,
+        ],
       });
 
       // Auto-send after message injection
