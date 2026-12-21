@@ -45,6 +45,8 @@
     viewerFilePath: "",
     viewerContent: "",
     viewerHighlightQuery: null, // search highlight to restore when find closes
+    // Image preview state for the code viewer (base64 payload from read_image).
+    viewerImage: null, // { mime, base64, size } | null
     // Edit mode
     isEditing: false,
     editDirty: false,
@@ -142,6 +144,49 @@
   function isMarkdownFile(path) {
     const ext = (path || "").split(".").pop().toLowerCase();
     return ext === "md" || ext === "markdown" || ext === "mdx";
+  }
+
+  // Extensions the backend 'read_image' tool can serve, mapped to a MIME type.
+  // Mirrors runctx/tools/fs_read.py::_IMAGE_EXT_MIME (keep in sync).
+  const IMAGE_EXT_MIME = {
+    png: "image/png",
+    apng: "image/apng",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    jpe: "image/jpeg",
+    jfif: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    bmp: "image/bmp",
+    ico: "image/x-icon",
+    svg: "image/svg+xml",
+    avif: "image/avif",
+  };
+
+  function isImageFile(path) {
+    const ext = (path || "").split(".").pop().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(IMAGE_EXT_MIME, ext);
+  }
+
+  function formatBytes(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "";
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  // Inline HTML for an image diff row (base64 already in cache).
+  function renderInlineImage(img) {
+    const meta =
+      typeof img.size === "number"
+        ? `${escapeHtml(img.mime || "")} · ${formatBytes(img.size)}`
+        : "";
+    return `
+      <div class="proj-img-inline">
+        <div class="proj-img-inline-meta">${meta}</div>
+        <img src="data:${escapeHtml(img.mime || "application/octet-stream")};base64,${img.base64}" alt="image preview" />
+      </div>
+    `;
   }
 
   // ------------------------------------------------------------
@@ -546,6 +591,11 @@
       state.editSaving = false;
       state.editError = null;
     }
+    // Leaving an image view (or switching to any non-image view) drops the
+    // cached base64 so a later render never paints a stale picture.
+    if (newState.viewType !== "image") {
+      state.viewerImage = null;
+    }
     syncEditButtons();
   }
 
@@ -674,6 +724,29 @@
         if (pathInput) pathInput.value = root;
         state.activeTreePath = root;
         await loadFileTree(true, { fromHistory: true });
+      } else if (vt === "image" && s.filePath) {
+        const imgRes = await Rpc.readImage(s.filePath);
+        if (!stillCurrent()) return;
+        const iu = unwrapRpc(imgRes);
+        if (!iu.ok) {
+          // Keep whatever snapshot was painted, but never leave a stale
+          // image from a different file on screen.
+          state.viewerImage = null;
+          return;
+        }
+        const item = iu.item || {};
+        const mime =
+          item.mime ||
+          IMAGE_EXT_MIME[s.filePath.split(".").pop().toLowerCase()] ||
+          "application/octet-stream";
+        state.viewerImage = { mime, base64: item.content || "", size: item.size };
+        state.viewerFilePath = s.filePath;
+        state.viewerContent = "";
+        patchCurrentState({
+          render: () => renderCodeViewer(s.filePath, "", null),
+          rawText: JSON.stringify(imgRes, null, 2),
+          copiedText: s.filePath,
+        });
       } else if (vt === "code" && s.filePath) {
         const res = await Rpc.readFile(s.filePath);
         if (!stillCurrent()) return;
@@ -923,6 +996,8 @@
       if (isOpen) {
         if (cached === undefined) {
           diffBody = `<div class="proj-row-diff-loading">Loading diff…</div>`;
+        } else if (cached && typeof cached === "object" && cached.__image) {
+          diffBody = renderInlineImage(cached);
         } else if (!cached || !cached.trim()) {
           diffBody = `<div class="proj-row-diff-empty">No diff.</div>`;
         } else {
@@ -1150,9 +1225,34 @@
   }
 
   // Fetch diff text for a status row.
+  // - image files: read the working-tree copy as base64 and return a special
+  //   {__image:true, mime, base64, size} object so the row renders an <img>
+  //   preview instead of git's useless "Binary files differ" text.
   // - untracked: read the file and build a synthetic all-add diff.
   // - otherwise: call git diff (staged/unstaged).
   async function fetchRowDiff(filePath, group) {
+    if (isImageFile(filePath)) {
+      const Rpc = window.__RUNCTX__?.RpcClient;
+      if (Rpc && typeof Rpc.readImage === "function") {
+        const imgRes = await Rpc.readImage(filePath);
+        const iu = unwrapRpc(imgRes);
+        if (iu.ok) {
+          const item = iu.item || {};
+          const mime =
+            item.mime ||
+            IMAGE_EXT_MIME[filePath.split(".").pop().toLowerCase()] ||
+            "application/octet-stream";
+          return {
+            __image: true,
+            mime,
+            base64: item.content || "",
+            size: item.size,
+          };
+        }
+        return `error: ${iu.error || "failed to read image"}`;
+      }
+      return "error: read_image not available";
+    }
     if (group === "untracked") {
       return await buildUntrackedDiff(filePath);
     }
@@ -1177,6 +1277,9 @@
 
     if (!state.statusDiffCache.has(rowKey)) {
       try {
+        // fetchRowDiff handles the image case itself (returns an {__image:true}
+        // object instead of text), so both single-row toggle and expand-all
+        // share the same image-aware path.
         const diff = await fetchRowDiff(filePath, group);
         state.statusDiffCache.set(rowKey, diff);
       } catch (e) {
@@ -1220,6 +1323,8 @@
     const cached = state.statusDiffCache.get(rowKey);
     if (cached === undefined) {
       diffEl.innerHTML = `<div class="proj-row-diff-loading">Loading diff…</div>`;
+    } else if (cached && typeof cached === "object" && cached.__image) {
+      diffEl.innerHTML = renderInlineImage(cached);
     } else if (!cached || !cached.trim()) {
       diffEl.innerHTML = `<div class="proj-row-diff-empty">No diff.</div>`;
     } else {
@@ -1542,6 +1647,12 @@
         : f.isDel
           ? '<span class="proj-diff-kind del">deleted</span>'
           : "";
+      // Image files have no textual body ("Binary files differ"); offer a button
+      // to open the image preview in the viewer instead of an empty diff.
+      const isImg = isImageFile(f.path);
+      const bodyHtml = isImg
+        ? `<div class="proj-row-diff-empty">Image file — <button class="proj-diff-open-image" data-diff-action="open-image" data-file="${escapeHtml(f.path)}">Show image</button></div>`
+        : `<div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>`;
 
       html += `
         <div class="proj-diff-file ${collapsed ? "is-collapsed" : ""}" data-file="${escapeHtml(f.path)}">
@@ -1555,7 +1666,7 @@
             <span class="proj-diff-stat-del">−${f.dels}</span>
           </div>
           <div class="proj-diff-file-body">
-            <div class="proj-code-viewer"><div class="proj-code-lines">${r.html}</div></div>
+            ${bodyHtml}
           </div>
         </div>
       `;
@@ -1577,6 +1688,15 @@
         collapseBtn.classList.toggle("is-expanded", !isCollapsed);
       });
     });
+
+    // "Show image" buttons inside multi-file diffs → open the image viewer.
+    vis.querySelectorAll("[data-diff-action='open-image']").forEach((btn) =>
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const fp = btn.getAttribute("data-file") || "";
+        if (fp) loadFileContent(fp);
+      })
+    );
 
     vis.querySelectorAll("[data-diff-action='toggle-files']").forEach((b) =>
       b.addEventListener("click", () => {
@@ -1622,6 +1742,39 @@
 
     showLoading(`Fetching diff ${label}...`);
     try {
+      // Single image file: skip the text diff (git says "Binary files differ")
+      // and open the image viewer with a base64 preview instead.
+      if (path && isImageFile(path) && typeof Rpc.readImage === "function") {
+        const imgRes = await Rpc.readImage(path);
+        const iu = unwrapRpc(imgRes);
+        if (iu.ok) {
+          const item = iu.item || {};
+          const mime =
+            item.mime ||
+            IMAGE_EXT_MIME[path.split(".").pop().toLowerCase()] ||
+            "application/octet-stream";
+          state.viewerImage = { mime, base64: item.content || "", size: item.size };
+          state.viewerFilePath = path;
+          state.viewerContent = "";
+          pushState({
+            panel: "viewer",
+            gitAction: "projGitDiffBtn",
+            navLabel: `Diff: ${label}`,
+            title: `Diff: <strong>${escapeHtml(label)}</strong>`,
+            fileLabel: `Diff: ${label}`,
+            viewType: "image",
+            diffMode,
+            filePath: path,
+            render: () => renderCodeViewer(path, "", null),
+            rawText: JSON.stringify(imgRes, null, 2),
+            copiedText: path,
+          });
+        } else {
+          showGitError(iu.error, iu.item?.output);
+        }
+        return;
+      }
+
       const res = await Rpc.gitDiff(path, diffOptions);
       setRawOutput(res);
       const u = unwrapRpc(res);
@@ -2601,6 +2754,28 @@
       return;
     }
 
+    // Image preview — when the viewer is showing an image file we have the
+    // base64 payload in state.viewerImage. Render <img> instead of text lines.
+    if (state.viewerImage) {
+      const img = state.viewerImage;
+      const meta =
+        typeof img.size === "number"
+          ? `<span class="proj-img-meta">${escapeHtml(img.mime || "")} · ${formatBytes(img.size)}</span>`
+          : "";
+      vis.innerHTML = `
+        <div class="proj-img-preview">
+          <div class="proj-img-preview-head">
+            <span class="proj-img-name">${escapeHtml(filePath)}</span>
+            ${meta}
+          </div>
+          <div class="proj-img-preview-body">
+            <img src="data:${escapeHtml(img.mime || "application/octet-stream")};base64,${img.base64}" alt="${escapeHtml(filePath)}" />
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     // Markdown preview mode — only meaningful for markdown files.
     if (state.mdPreview && isMarkdownFile(filePath)) {
       vis.innerHTML = `<div class="proj-md-preview">${renderMarkdown(content)}</div>`;
@@ -2887,6 +3062,49 @@
 
     showLoading(`Opening ${filePath}...`);
     try {
+      // Image file: fetch base64 from the dedicated read_image tool and render
+      // an <img> preview instead of trying to decode binary as UTF-8 text.
+      if (isImageFile(filePath) && typeof Rpc.readImage === "function") {
+        state.viewerImage = null;
+        const imgRes = await Rpc.readImage(filePath);
+        setRawOutput(imgRes);
+        const iu = unwrapRpc(imgRes);
+        if (iu.ok) {
+          const item = iu.item || {};
+          const mime =
+            item.mime ||
+            IMAGE_EXT_MIME[filePath.split(".").pop().toLowerCase()] ||
+            "application/octet-stream";
+          state.viewerImage = {
+            mime,
+            base64: item.content || "",
+            size: item.size,
+          };
+          // Drop any stale text/markdown state from a previous file.
+          state.mdPreview = false;
+          syncMdToggleButton(filePath);
+          state.viewerFilePath = filePath;
+          state.viewerContent = "";
+          state.viewerHighlightQuery = null;
+          closeFindBar({ silent: true });
+          pushState({
+            panel: "viewer",
+            navLabel: `Image: ${filePath}`,
+            title: `🖼️ <strong>${escapeHtml(filePath)}</strong>`,
+            fileLabel: `Viewing image: ${filePath}`,
+            viewType: "image",
+            filePath: filePath,
+            render: () => renderCodeViewer(filePath, "", null),
+            rawText: JSON.stringify(imgRes, null, 2),
+            copiedText: filePath,
+          });
+        } else {
+          showError(iu.error || "Failed to read image");
+        }
+        return;
+      }
+
+      state.viewerImage = null;
       const res = await Rpc.readFile(filePath);
       setRawOutput(res);
       const u = unwrapRpc(res);

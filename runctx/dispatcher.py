@@ -18,6 +18,7 @@ from .tools import (
     handle_list,
     handle_pwd,
     handle_read_file,
+    handle_read_image,
     handle_roots,
     handle_search,
     handle_stat,
@@ -82,6 +83,12 @@ def _dispatch_git_write(payload: Dict[str, Any]) -> Result:
     results = handle_git_write(payload)
     all_success = all(r.get("success", False) for r in results)
     return all_success, results, None if all_success else "git write failed"
+
+
+def _dispatch_read_image(payload: Dict[str, Any]) -> Result:
+    results = handle_read_image(payload)
+    all_success = all(r.get("success", False) for r in results)
+    return all_success, results, None if all_success else "read_image failed"
 
 
 def _dispatch_stat(payload: Dict[str, Any]) -> Result:
@@ -253,6 +260,7 @@ def _dispatch_set_history_cap(payload: Dict[str, Any]) -> Result:
 _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "shell": _dispatch_shell,
     "read": _dispatch_read,
+    "read_image": _dispatch_read_image,
     "replace": _dispatch_replace,
     "write": _dispatch_write,
     # Read-only tools (RPC)

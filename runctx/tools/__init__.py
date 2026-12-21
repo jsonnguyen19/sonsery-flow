@@ -16,6 +16,7 @@ from .fs_read import (
     MAX_TREE_ENTRIES,
     handle_list,
     handle_read_file,
+    handle_read_image,
     handle_search,
     handle_stat,
 )
@@ -44,6 +45,7 @@ __all__ = [
     "handle_list",
     "handle_pwd",
     "handle_read_file",
+    "handle_read_image",
     "handle_roots",
     "handle_search",
     "handle_stat",

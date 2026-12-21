@@ -32,6 +32,7 @@ RPC_TOOLS = {
     "grep",
     "stat",
     "read",
+    "read_image",
     "write",
     "roots",
     "git_root",
@@ -76,6 +77,11 @@ BRIDGE_PORT_SCAN_RANGE = 20
 # against misbehaving clients), not for optimization.
 MAX_RPC_REQUEST_BYTES = 10_000_000  # 10 MB request body
 RPC_SUBPROCESS_TIMEOUT = 10  # seconds, for git/search subprocesses
+
+# Max size of an image file returned by the 'read_image' RPC tool (base64).
+# This is a local personal-machine tool: no real performance concern, but we
+# still cap to avoid blowing up the JSON response for huge binaries.
+MAX_RPC_IMAGE_BYTES = 25_000_000  # 25 MB raw image
 
 # Timeout (seconds) for clipboard subprocess operations
 CLIPBOARD_TIMEOUT = 2

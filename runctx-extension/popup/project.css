@@ -1812,3 +1812,107 @@ mark.proj-find-match.active {
   white-space: pre;
   overflow: auto;
 }
+
+/* ============================================================
+   IMAGE PREVIEW (image files opened in the viewer / inline diff)
+   ============================================================ */
+
+.proj-img-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.proj-img-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-1);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.proj-img-name {
+  font-family: var(--font-mono);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-img-meta {
+  margin-left: auto;
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+.proj-img-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  /* Checkerboard so transparent PNGs/SVGs are visible against the bg. */
+  background-image:
+    linear-gradient(45deg, var(--bg-1) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--bg-1) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--bg-1) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--bg-1) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-color: var(--bg-0);
+}
+
+.proj-img-preview-body img {
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.proj-img-inline {
+  padding: 8px 10px;
+}
+
+.proj-img-inline-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  margin-bottom: 6px;
+}
+
+.proj-img-inline img {
+  max-width: 100%;
+  max-height: 280px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.proj-diff-open-image {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  padding: 1px 8px;
+  cursor: pointer;
+}
+
+.proj-diff-open-image:hover {
+  background: var(--accent-soft);
+}

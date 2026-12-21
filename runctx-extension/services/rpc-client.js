@@ -65,6 +65,12 @@ window.__RUNCTX__.RpcClient = {
     return this.call("read", params);
   },
 
+  // Read an image file as base64 (for inline preview). Only image extensions
+  // are served by the backend; oversized files are rejected there.
+  readImage(path) {
+    return this.call("read_image", { path });
+  },
+
   writeFile(path, content) {
     return this.call("write", { files: [{ path, content }] });
   },

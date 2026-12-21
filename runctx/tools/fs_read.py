@@ -264,6 +264,99 @@ def _search_by_content(query: str, rel: str) -> list[dict[str, Any]]:
     ]
 
 
+def handle_read_image(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Read an image file and return it as base64 + mime for preview.
+
+    params: {path: str}
+
+    Returns: [{path, success, content (base64), mime, size}]
+    Rejects non-image extensions and files larger than MAX_RPC_IMAGE_BYTES.
+    """
+    import base64
+    import mimetypes
+
+    from ..constants import MAX_RPC_IMAGE_BYTES
+
+    rel = str(params.get("path", ""))
+    path = _resolve_tool_path(rel, _root_kind(params))
+
+    if not path.exists():
+        return [{"path": rel, "success": False, "error": f"File not found: {rel}"}]
+    if path.is_dir():
+        return [{"path": rel, "success": False, "error": f"Path is a directory: {rel}"}]
+
+    ext = path.suffix.lower().lstrip(".")
+    if ext not in _IMAGE_EXTENSIONS:
+        return [{"path": rel, "success": False, "error": f"Not an image file: {rel}"}]
+
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        return [{"path": rel, "success": False, "error": str(exc)}]
+    if size > MAX_RPC_IMAGE_BYTES:
+        return [
+            {
+                "path": rel,
+                "success": False,
+                "error": f"Image too large ({size} bytes > {MAX_RPC_IMAGE_BYTES})",
+            }
+        ]
+
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return [{"path": rel, "success": False, "error": str(exc)}]
+
+    # Prefer our explicit table (consistent across OSes), then fall back to
+    # the platform mimetypes database.
+    mime = _IMAGE_EXT_MIME.get(ext)
+    if not mime:
+        guess, _ = mimetypes.guess_type(str(path))
+        mime = guess if guess and guess.startswith("image/") else "application/octet-stream"
+
+    return [
+        {
+            "path": rel,
+            "success": True,
+            "content": base64.b64encode(raw).decode("ascii"),
+            "mime": mime,
+            "size": size,
+        }
+    ]
+
+
+# Extensions the 'read_image' RPC tool will serve (base64) for preview.
+_IMAGE_EXTENSIONS = {
+    "png",
+    "apng",
+    "jpg",
+    "jpeg",
+    "jpe",
+    "jfif",
+    "gif",
+    "webp",
+    "bmp",
+    "ico",
+    "svg",
+    "avif",
+}
+
+_IMAGE_EXT_MIME = {
+    "png": "image/png",
+    "apng": "image/apng",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "jpe": "image/jpeg",
+    "jfif": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "bmp": "image/bmp",
+    "ico": "image/x-icon",
+    "svg": "image/svg+xml",
+    "avif": "image/avif",
+}
+
+
 def handle_read_file(params: dict[str, Any]) -> list[dict[str, Any]]:
     """Read a file's content for Bridge RPC (safe, no console output).
 
