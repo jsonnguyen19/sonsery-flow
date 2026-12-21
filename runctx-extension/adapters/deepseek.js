@@ -472,3 +472,39 @@ Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
   }
 })();
 // @runctx-pro-block:end
+
+// ============================================================
+// TRANSCRIPT (for the popup's "+ New context" button)
+// ============================================================
+// DeepSeek's primary transcript source is IndexedDB (full history, immune to
+// the virtual list). The flag below tells content.js to try IDB first; the
+// DOM collector is the fallback when IDB is unavailable (e.g. brand-new chat
+// not yet persisted).
+//
+// Returns [{role, el}] for the currently-rendered window only.
+Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
+  preferIndexedDBTranscript: true,
+
+  getTranscriptNodes() {
+    const out = [];
+    const wrappers = Array.from(document.querySelectorAll(".ds-message"));
+    for (const wrap of wrappers) {
+      // Clone and strip action bars so Copy/Download labels do not leak in.
+      const clone = wrap.cloneNode(true);
+      clone
+        .querySelectorAll(".ds-flex._0a3d93b, [role='button'], .ds-button, svg")
+        .forEach((n) => n.remove());
+      const assistant = clone.querySelector(".ds-assistant-message-main-content");
+      if (assistant) {
+        out.push({ role: "assistant", el: assistant });
+      } else {
+        const userEl =
+          clone.querySelector(".ds-collapsible-text") ||
+          clone.querySelector(".ds-markdown") ||
+          clone;
+        out.push({ role: "user", el: userEl });
+      }
+    }
+    return out;
+  },
+});

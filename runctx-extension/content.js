@@ -143,6 +143,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "RUNCTX_GET_TRANSCRIPT") {
+    try {
+      const res = window.__RUNCTX__?.scrapeChatTranscript?.();
+      sendResponse(res || { ok: false, error: "Transcript scraper unavailable" });
+    } catch (e) {
+      sendResponse({ ok: false, error: String(e?.message || e) });
+    }
+    return true;
+  }
+
   if (message?.type === "RUNCTX_REFRESH_SWITCH") {
     // License gate: this path calls handleSwitchPayload() directly (it does
     // not go through startPayloadInterval), so it must be gated explicitly.
@@ -386,6 +396,208 @@ function scrapeDeepSeekChat() {
 // Attach the scraper to the namespace so mobile-bridge.js can call it directly.
 // (The old side-panel Chat tab that also consumed this has been removed.)
 window.__RUNCTX__.scrapeDeepSeekChat = scrapeDeepSeekChat;
+
+// ============================================================
+// TRANSCRIPT SCRAPER — compact text-only context for "New context"
+// ============================================================
+// Goal: build a small, paste-able summary of the CURRENT chat so a fresh
+// window can continue the task without re-reading the whole DOM.
+//
+// Token strategy (per user request): do NOT include code blocks. Only keep
+// the prose BEFORE each block (that prose is what describes the work) plus
+// short inline code. Long fenced blocks are replaced by a tiny marker so the
+// model still knows a block existed without paying for its bytes.
+//
+// Supported sites (best-effort, selector-based):
+//   - DeepSeek: .ds-message (+ .ds-assistant-message-main-content)
+//   - Claude:   .font-claude-response (assistant) / .font-user-message (user)
+//   - Generic:  [data-message-author-role]
+// Returns { ok, text, messageCount, host }.
+const TRANSCRIPT_MAX_MESSAGES = 60;
+const TRANSCRIPT_MAX_CHARS = 6000; // hard cap ~1500 token
+const TRANSCRIPT_BLOCK_MARKER = "[code block omitted]";
+
+function _transcriptTextFromNode(root) {
+  // Walk the subtree; collect prose text, skip <pre>/<code>/<script>/<style>
+  // blocks (replace with a marker), and collapse whitespace.
+  const parts = [];
+  const walk = (node) => {
+    if (!node) return;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const t = node.nodeValue || "";
+      if (t.trim()) parts.push(t.replace(/\s+/g, " "));
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const tag = node.tagName;
+    if (tag === "PRE" || tag === "SCRIPT" || tag === "STYLE" || tag === "SVG") {
+      parts.push(" " + TRANSCRIPT_BLOCK_MARKER + " ");
+      return;
+    }
+    if (tag === "CODE") {
+      // Inline code is short and useful; keep it but bound the length.
+      const t = (node.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) parts.push("`" + t.slice(0, 200) + "`");
+      return;
+    }
+    if (tag === "BR") {
+      parts.push("\n");
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+    // Block-level tags get a newline after them so prose keeps structure.
+    if (/^(P|DIV|LI|UL|OL|H[1-6]|BLOCKQUOTE|TR)$/.test(tag)) parts.push("\n");
+  };
+  walk(root);
+  return parts
+    .join("")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// Convert a raw markdown/plain chat string (from IDB) into a compact
+// text-only transcript chunk: strip fenced code blocks (replace with the
+// marker) and keep short inline code. Mirrors _transcriptTextFromNode but
+// works on strings rather than DOM.
+function _transcriptTextFromMarkdown(md) {
+  const src = String(md == null ? "" : md);
+  if (!src.trim()) return "";
+  // Split on fenced code blocks (```...```), keeping the prose around them.
+  const parts = src.split(/```[\s\S]*?```/g);
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    if (i > 0) out += " " + TRANSCRIPT_BLOCK_MARKER + " ";
+    out += parts[i];
+  }
+  // Inline code: keep short snippets, bound length.
+  out = out.replace(/`([^`\n]{1,200})`/g, "`$1`");
+  return out
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// Payload results are pasted into the chat by the automation and can be tens
+// of KB of JSON. They add no useful signal to a context summary, so collapse
+// them to a tiny marker. Detection: a message that opens with the standard
+// "Đây là kết quả tôi chạy payload" preamble, or whose body is a JSON object
+// containing the runctx envelope keys.
+const PAYLOAD_RESULT_MARKER = "[payload result omitted]";
+function _compactPayloadResult(text) {
+  const t = String(text == null ? "" : text).trim();
+  if (!t) return t;
+  const looksLikeResult =
+    /^Đây là kết quả tôi chạy payload/i.test(t) || /^\{\s*"(success|data|id)"\s*:/.test(t);
+  if (!looksLikeResult) return t;
+  // Keep the first line (the preamble) if it is short, drop the JSON blob.
+  const firstLine = t.split(/\n/, 1)[0].trim();
+  if (firstLine.length > 0 && firstLine.length <= 120 && firstLine !== t) {
+    return firstLine + "\n" + PAYLOAD_RESULT_MARKER;
+  }
+  return PAYLOAD_RESULT_MARKER;
+}
+
+async function scrapeChatTranscript() {
+  const host = location.hostname;
+  const messages = [];
+
+  const push = (role, el) => {
+    if (!el) return;
+    let text = _transcriptTextFromNode(el);
+    // User messages often hold a huge pasted payload result -> collapse it.
+    if (role === "user" && text) text = _compactPayloadResult(text);
+    if (!text) return;
+    // Skip a message that duplicates the previous one (same role + text). Some
+    // sites render the same body twice (header + body), which would otherwise
+    // bloat the context.
+    const prev = messages[messages.length - 1];
+    if (prev && prev.role === role && prev.text === text) return;
+    messages.push({ role, text });
+  };
+
+  // Adapter-driven: each site declares how to collect its transcript nodes.
+  // This keeps site specifics out of content.js and lets new sites opt in by
+  // implementing getTranscriptNodes() (+ optional preferIndexedDBTranscript).
+  const adapter = window.__RUNCTX__.AdapterRegistry?.getCurrentAdapter?.() || null;
+
+  // ---- IndexedDB source (opt-in via adapter flag) ----
+  // DeepSeek persists the FULL chat history in IndexedDB, which is immune to
+  // its virtual list only rendering a handful of DOM messages. When the active
+  // adapter opts in, prefer IDB and fall back to its DOM collector on failure.
+  let idbMessages = null;
+  if (adapter?.preferIndexedDBTranscript) {
+    try {
+      const sid = window.__RUNCTX__.getCurrentSessionId?.() || null;
+      if (sid && typeof readFullHistoryFromIDB === "function") {
+        idbMessages = await readFullHistoryFromIDB(sid);
+      }
+    } catch {
+      idbMessages = null;
+    }
+  }
+
+  if (Array.isArray(idbMessages) && idbMessages.length > 0) {
+    // IDB gives {role, html}. Convert html back to text using the same
+    // token-saving walker so inline code / omitted blocks behave identically.
+    for (const m of idbMessages.slice(-TRANSCRIPT_MAX_MESSAGES)) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = m.html || "";
+      let text = _transcriptTextFromNode(tmp);
+      if (m.role === "user" && text) text = _compactPayloadResult(text);
+      if (text) messages.push({ role: m.role, text });
+    }
+  } else {
+    // ---- DOM source ----
+    // Adapter-provided collector first; then a generic author-role fallback.
+    let nodes = [];
+    if (typeof adapter?.getTranscriptNodes === "function") {
+      try {
+        nodes = adapter.getTranscriptNodes() || [];
+      } catch {
+        nodes = [];
+      }
+    }
+    if (!nodes.length) {
+      nodes = Array.from(document.querySelectorAll("[data-message-author-role]")).map((node) => ({
+        role: node.getAttribute("data-message-author-role") === "assistant" ? "assistant" : "user",
+        el: node,
+      }));
+    }
+    for (const n of nodes.slice(-TRANSCRIPT_MAX_MESSAGES)) {
+      push(n.role, n.el);
+    }
+  }
+
+  if (messages.length === 0) {
+    return { ok: false, error: "No chat messages found on this page", host };
+  }
+
+  // Build the final text: header + "### user/assistant" sections.
+  let out = "# Chat context (auto-captured)\n\n";
+  out += `Source: ${host}\n`;
+  out += `Messages: ${messages.length}\n\n`;
+  for (const m of messages) {
+    out += `## ${m.role}\n${m.text}\n\n`;
+  }
+
+  // Hard cap to keep the token count small; trim from the END (oldest are
+  // usually less relevant when continuing a task). Keep the FULL header
+  // (# title + Source + Messages lines + the blank line after them).
+  if (out.length > TRANSCRIPT_MAX_CHARS) {
+    const sep = out.indexOf("\n\n", out.indexOf("Messages:"));
+    const headEnd = sep >= 0 ? sep + 2 : out.indexOf("\n\n") + 2;
+    const head = out.slice(0, headEnd);
+    const body = out.slice(headEnd);
+    const keep = TRANSCRIPT_MAX_CHARS - head.length - 40;
+    out = head + body.slice(body.length - Math.max(0, keep)).replace(/^[\s\S]*?\n## /, "## ");
+    out += "\n… (truncated)\n";
+  }
+
+  return { ok: true, text: out.trimEnd(), messageCount: messages.length, host };
+}
+
+window.__RUNCTX__.scrapeChatTranscript = scrapeChatTranscript;
 
 // ============================================================
 // LOAD HISTORY — silent scroll to fetch older messages (for mobile)

@@ -99,6 +99,16 @@
   color: #ffffff;
 }
 
+/* Context items (@@context-...) — green, to stand apart from plain skills. */
+.runctx-mention-item--context {
+  color: #34d399;
+}
+
+.runctx-mention-item--context.active {
+  background: rgba(16, 185, 129, 0.28);
+  color: #ffffff;
+}
+
 .runctx-mention-list[data-kind="prompt"]::before {
   content: "Prompts / My Skills";
   display: block;

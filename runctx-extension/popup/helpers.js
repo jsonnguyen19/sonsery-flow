@@ -194,6 +194,52 @@ async function getCurrentInputContent(tabId) {
   }
 }
 
+// Capture a compact text-only transcript of the ACTIVE chat tab.
+// Used by the Skills tab's "+ New context" button. Prefers the content
+// script's scrapeChatTranscript() via tabs.sendMessage; falls back to
+// scripting.executeScript for tabs where the content script has not yet
+// registered the message listener (e.g. right after extension reload).
+async function getChatTranscript(tabId) {
+  const tab = tabId ? { id: tabId } : await getActiveTab();
+  if (!tab?.id) return { ok: false, error: "No active tab" };
+
+  // 1) Fast path: message to the content script.
+  try {
+    const res = await chrome.tabs.sendMessage(tab.id, { type: "RUNCTX_GET_TRANSCRIPT" });
+    if (res && res.ok) return res;
+    if (res && res.error) {
+      // Fall through to executeScript only when the listener was missing.
+      if (!/Receiving end does not exist/i.test(String(res.error))) {
+        return res;
+      }
+    }
+  } catch (e) {
+    // "Could not establish connection" -> content script not injected yet.
+    const msg = String(e?.message || e);
+    if (!/Receiving end does not exist|Could not establish connection/i.test(msg)) {
+      return { ok: false, error: msg };
+    }
+  }
+
+  // 2) Fallback: run the scraper directly in the page context.
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        try {
+          return window.__RUNCTX__?.scrapeChatTranscript?.() || null;
+        } catch (e) {
+          return { ok: false, error: String(e?.message || e) };
+        }
+      },
+    });
+    const r = results?.[0]?.result;
+    return r || { ok: false, error: "Transcript scraper unavailable" };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
 // Expose to window for other scripts
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.getActiveTab = getActiveTab;
@@ -202,3 +248,4 @@ window.__RUNCTX_POPUP__.toastInTab = toastInTab;
 window.__RUNCTX_POPUP__.runInTab = runInTab;
 window.__RUNCTX_POPUP__.injectContext = injectContext;
 window.__RUNCTX_POPUP__.getCurrentInputContent = getCurrentInputContent;
+window.__RUNCTX_POPUP__.getChatTranscript = getChatTranscript;

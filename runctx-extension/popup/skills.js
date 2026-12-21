@@ -5,7 +5,7 @@
 // - Built-in: 6 skills hard-coded in this file, not editable/deletable.
 // - My Skills: user custom skills (SkillStore, chrome.storage.local).
 //
-// Toolbar: [+ New skill].
+// Toolbar: [+ skill], and [+ context] (Claude/DeepSeek + pinned tab only).
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -77,6 +77,26 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     ];
   }
 
+  // ===== Context capture support =====
+  // Only on Claude / DeepSeek AND only when the current tab is pinned.
+  // Requiring the pin avoids capturing the wrong chat by accident and keeps
+  // the button's visibility trivial to reason about.
+
+  async function isContextCaptureSupported() {
+    try {
+      const tab = await window.__RUNCTX_POPUP__.getActiveTab?.();
+      if (!tab?.id) return false;
+      const st = await chrome.storage.local.get(["pinnedTabId"]);
+      if (st?.pinnedTabId !== tab.id) return false;
+      const url = tab.url || "";
+      if (!url) return false;
+      const host = new URL(url).hostname.replace(/^www\./, "");
+      return host === "claude.ai" || host === "chat.deepseek.com";
+    } catch {
+      return false;
+    }
+  }
+
   // ===== Section header (title + optional button) =====
 
   function makeSectionHeader(title, rightNodes = []) {
@@ -109,9 +129,10 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     const labelText = document.createElement("span");
     labelText.textContent = skill.label;
     if (skill.source === "user") {
+      const isContext = skill.kind === "context";
       const tag = document.createElement("span");
-      tag.className = "skill-tag-user";
-      tag.textContent = skill.handle ? `@@${skill.handle}` : "(user)";
+      tag.className = isContext ? "skill-tag-user skill-tag-context" : "skill-tag-user";
+      tag.textContent = skill.handle ? `@@${skill.handle}` : isContext ? "(context)" : "(user)";
       labelText.appendChild(document.createTextNode(" "));
       labelText.appendChild(tag);
     }
@@ -141,6 +162,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         window.__RUNCTX_POPUP__.SkillEditor.open({
           mode: "edit",
           skill,
+          kind: skill.kind === "context" ? "context" : "skill",
           onSaved: () => renderSkills(),
         });
       });
@@ -242,7 +264,13 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     } catch {
       userSkills = [];
     }
-    userSkills.sort((a, b) => String(a.label).localeCompare(String(b.label)));
+    // Contexts first (they are the most recent working state), then skills.
+    userSkills.sort((a, b) => {
+      const ak = a.kind === "context" ? 0 : 1;
+      const bk = b.kind === "context" ? 0 : 1;
+      if (ak !== bk) return ak - bk;
+      return String(a.label).localeCompare(String(b.label));
+    });
 
     // ---- Built-in section ----
     const builtinSection = document.createElement("section");
@@ -259,24 +287,69 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     const newBtn = document.createElement("button");
     newBtn.type = "button";
     newBtn.className = "action-btn skill-header-btn";
-    newBtn.textContent = "+ New skill";
+    newBtn.textContent = "+ skill";
     newBtn.addEventListener("click", () => {
       window.__RUNCTX_POPUP__.SkillEditor.open({
         mode: "create",
+        kind: "skill",
         onSaved: () => renderSkills(),
       });
     });
 
+    // "+ context": capture the current chat's transcript (text-only) and
+    // prefill the editor so the user only needs to confirm a label/handle.
+    // Only supported where transcript scraping works (Claude, DeepSeek).
+    const contextSupported = await isContextCaptureSupported();
+    const headerActions = [];
+    if (contextSupported) {
+      const newCtxBtn = document.createElement("button");
+      newCtxBtn.type = "button";
+      newCtxBtn.className = "action-btn skill-header-btn skill-header-btn--context";
+      newCtxBtn.textContent = "+ context";
+      newCtxBtn.title = "Capture this chat as a @@context-... snippet";
+      newCtxBtn.addEventListener("click", async () => {
+        newCtxBtn.disabled = true;
+        const prevLabel = newCtxBtn.textContent;
+        newCtxBtn.textContent = "…";
+        let transcript = null;
+        try {
+          transcript = await window.__RUNCTX_POPUP__.getChatTranscript?.();
+        } catch (e) {
+          transcript = { ok: false, error: String(e?.message || e) };
+        } finally {
+          newCtxBtn.disabled = false;
+          newCtxBtn.textContent = prevLabel;
+        }
+
+        if (!transcript?.ok) {
+          window.__RUNCTX_POPUP__.toastInTab?.(
+            `Capture failed: ${transcript?.error || "no chat found"}`,
+            "error"
+          );
+          return;
+        }
+
+        window.__RUNCTX_POPUP__.SkillEditor.open({
+          mode: "create",
+          kind: "context",
+          prefillContent: transcript.text,
+          onSaved: () => renderSkills(),
+        });
+      });
+      headerActions.push(newCtxBtn);
+    }
+    headerActions.push(newBtn);
+
     const mySection = document.createElement("section");
     mySection.className = "skill-section";
-    mySection.appendChild(makeSectionHeader("My Skills", [newBtn]));
+    mySection.appendChild(makeSectionHeader("My Skills", headerActions));
 
     const userList = document.createElement("div");
     userList.className = "skill-section-list";
     if (userSkills.length === 0) {
       const empty = document.createElement("div");
       empty.className = "skill-empty";
-      empty.textContent = "No custom skills yet. Click + New skill to add one.";
+      empty.textContent = "No custom skills yet. Click + skill to add one.";
       userList.appendChild(empty);
     } else {
       for (const s of userSkills) userList.appendChild(makeSkillItem(s, { editable: true }));
@@ -286,4 +359,16 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   window.__RUNCTX_POPUP__.renderSkills = renderSkills;
+
+  // Re-render the Skills tab when the pinned tab changes, so the
+  // "+ context" button appears/disappears without reopening the popup.
+  if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      if (!changes || !changes.pinnedTabId) return;
+      const skillsTab = document.getElementById("tab-skills");
+      if (!skillsTab?.classList.contains("active")) return;
+      renderSkills();
+    });
+  }
 })();

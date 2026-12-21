@@ -25,12 +25,17 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .skill-header-btn {
   width: auto;
+  flex: 0 0 auto;
   padding: 3px 10px;
   font-size: var(--fs-xs);
+  white-space: nowrap;
 }
 
 .skill-section-list {
@@ -90,6 +95,22 @@
   letter-spacing: 0.06em;
   color: var(--accent);
   opacity: 0.75;
+}
+
+/* Contexts (auto-captured chat transcripts) — green tag to stand apart from
+   regular user skills (accent/indigo). "@@context-..." -> green. */
+.skill-tag-context {
+  color: var(--success-fg);
+  opacity: 0.95;
+}
+
+.skill-header-btn--context {
+  border-color: var(--success-border);
+  color: var(--success-fg);
+}
+
+.skill-header-btn--context:hover {
+  background: var(--success-bg);
 }
 
 /* ===== Trailing zone (row 1, right side): badge + actions overlay ===== */

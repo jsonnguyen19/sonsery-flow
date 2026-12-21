@@ -221,3 +221,94 @@ Object.assign(window.__RUNCTX__.AppAdapters.claude, {
   insertText: claudeInsertText,
 });
 // @runctx-mention-merge:end
+
+// ============================================================
+// TRANSCRIPT (for the popup's "+ New context" button)
+// ============================================================
+// Verified against claude.ai's live DOM (2026):
+//   - user messages:      [data-testid="user-message"]
+//   - assistant messages: [data-is-streaming] (present while streaming AND after)
+// The legacy .font-user-message / .font-claude-response classes matched 0
+// elements, so they are NOT used here.
+//
+// Returns [{role:'user'|'assistant', el}] in DOM order, de-duplicated so a
+// wrapper that contains both a user and an assistant node is not counted twice.
+// Class names observed inside a Claude assistant turn that are pure UI chrome
+// (status line "Claude responded:…", thinking/tool status, timestamp, action
+// buttons, hidden a11y text). Stripped from a clone before the transcript text
+// is extracted so the context stays clean.
+const CLAUDE_CHROME_SELECTORS = [
+  '[data-testid="TurnStatus"]',
+  '[data-testid="message-actions"]',
+  '[data-testid="code-block-copy"]',
+  ".cds-message-actions-outset",
+  ".cds-row-control",
+  ".cds-row-label",
+  ".cds-row-label-face",
+  ".group\\/status",
+  ".group\\/status-line",
+  ".group\\/copy",
+  ".group\\/morph",
+  ".shell-button",
+  ".sr-only",
+];
+
+// Clone a Claude turn node and strip UI chrome so only the message body remains.
+function claudeCleanClone(el) {
+  const clone = el.cloneNode(true);
+  for (const sel of CLAUDE_CHROME_SELECTORS) {
+    try {
+      clone.querySelectorAll(sel).forEach((n) => n.remove());
+    } catch {
+      /* invalid selector on this browser — skip */
+    }
+  }
+  return clone;
+}
+
+function claudeCollectTranscriptNodes() {
+  const userNodes = Array.from(document.querySelectorAll('[data-testid="user-message"]'));
+  const assistantNodes = Array.from(document.querySelectorAll("[data-is-streaming]"));
+
+  // Tag each node with its role and sort by document order using the ORIGINAL
+  // nodes (compareDocumentPosition only works on nodes attached to the DOM; a
+  // clone would not carry positional info). Only after sorting do we clone +
+  // strip UI chrome.
+  const tagged = [
+    ...userNodes.map((el) => ({ el, role: "user" })),
+    ...assistantNodes.map((el) => ({ el, role: "assistant" })),
+  ];
+
+  // Drop nested duplicates: if a node is contained by another tagged node,
+  // keep the outer one only when roles differ; for same-role nesting keep the
+  // deepest (the actual message body).
+  const kept = [];
+  for (const cand of tagged) {
+    const isDescendantOfKept = kept.some((k) => k.el !== cand.el && k.el.contains(cand.el));
+    if (isDescendantOfKept) {
+      // Replace the ancestor with the descendant when the role matches.
+      const idx = kept.findIndex((k) => k.el !== cand.el && k.el.contains(cand.el));
+      if (idx >= 0 && kept[idx].role === cand.role) kept[idx] = cand;
+      continue;
+    }
+    // Remove any kept node that is a descendant of this candidate.
+    for (let i = kept.length - 1; i >= 0; i--) {
+      if (cand.el.contains(kept[i].el)) kept.splice(i, 1);
+    }
+    kept.push(cand);
+  }
+
+  // Document order (compareDocumentPosition) on the original nodes.
+  kept.sort((a, b) => {
+    if (a.el === b.el) return 0;
+    return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  });
+  // Now clone + strip UI chrome for each kept node.
+  return kept.map((k) => ({ role: k.role, el: claudeCleanClone(k.el) }));
+}
+
+Object.assign(window.__RUNCTX__.AppAdapters.claude, {
+  getTranscriptNodes() {
+    return claudeCollectTranscriptNodes();
+  },
+});

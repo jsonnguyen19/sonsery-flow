@@ -3,7 +3,9 @@
 // ============================================================
 // Fields: Label + Handle (@@ key) + Content. Description derived from first 40 chars of content.
 // The Handle auto-follows Label (lowercase kebab) until the user edits it manually.
-// Usage: SkillEditor.open({ mode: 'create'|'edit', skill?, onSaved? })
+// Usage: SkillEditor.open({ mode: 'create'|'edit', skill?, kind?, prefillContent?, onSaved? })
+// kind === 'context' -> handle is prefixed with 'context-' and the modal is
+// labelled accordingly. prefillContent is used by the "+ New context" flow.
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -65,11 +67,17 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
     // Auto-follow: keep handle in sync with label until the user edits the handle.
     let _handleTouched = false;
+    // The kind is captured on each open() call; it drives deriveHandle so
+    // context handles always get the 'context-' prefix.
+    let _kind = "skill";
     labelInput.addEventListener("input", () => {
       if (_handleTouched) return;
       const store = window.__RUNCTX_POPUP__.SkillStore;
-      handleInput.value = store?.deriveHandle ? store.deriveHandle(labelInput.value) : "";
+      handleInput.value = store?.deriveHandle ? store.deriveHandle(labelInput.value, _kind) : "";
     });
+    _modalEl.__setKind = (k) => {
+      _kind = k === "context" ? "context" : "skill";
+    };
     handleInput.addEventListener("input", () => {
       _handleTouched = handleInput.value.trim() !== "";
     });
@@ -103,6 +111,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       const input = {
         label: labelInput.value,
         handle: handleInput.value,
+        kind: _kind,
         // Description derived from content (first 40 chars, single line).
         description: String(content || "")
           .replace(/\s+/g, " ")
@@ -144,17 +153,20 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     errorEl.hidden = true;
     modal.__resetHandleTouched?.();
 
+    const isContext = _opts.kind === "context" || _opts.skill?.kind === "context";
+    modal.__setKind?.(isContext ? "context" : "skill");
+
     if (_opts.mode === "edit" && _opts.skill) {
-      titleEl.textContent = "Edit skill";
+      titleEl.textContent = isContext ? "Edit context" : "Edit skill";
       labelInput.value = _opts.skill.label || "";
       handleInput.value = _opts.skill.handle || "";
       contentInput.value = _opts.skill.content || "";
       saveBtn.textContent = "Save";
     } else {
-      titleEl.textContent = "New skill";
+      titleEl.textContent = isContext ? "New context" : "New skill";
       labelInput.value = "";
       handleInput.value = "";
-      contentInput.value = "";
+      contentInput.value = _opts.prefillContent || "";
       saveBtn.textContent = "Create";
     }
 

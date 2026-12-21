@@ -588,9 +588,14 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         row.className = "runctx-mention-item";
         if (kind === "prompt") {
           // User skill has a "skill:" prefix -> distinct color + clean lowercase handle.
+          // Contexts live in the same namespace but carry the "context-" handle
+          // prefix, so they get the green `--context` style instead.
           if (typeof path === "string" && path.startsWith("skill:")) {
+            const handle = path.slice("skill:".length);
+            const isContext = /^context-/i.test(handle);
             row.classList.add("runctx-mention-item--prompt", "runctx-mention-item--user-skill");
-            row.textContent = `@${path.slice("skill:".length)}`;
+            if (isContext) row.classList.add("runctx-mention-item--context");
+            row.textContent = `@${handle}`;
           } else {
             row.classList.add("runctx-mention-item--prompt");
             // Show the prompt name with an @ prefix to distinguish it.
@@ -863,6 +868,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
                   // Handle is the lowercase @@ key. Older skills (no handle) fall
                   // back to their label so the trigger still works.
                   handle: typeof s.handle === "string" && s.handle ? s.handle : s.label,
+                  // 'context' = captured chat transcript; used for styling.
+                  kind: s.kind === "context" ? "context" : "skill",
                   content: s.content || "",
                 }))
             : [];
