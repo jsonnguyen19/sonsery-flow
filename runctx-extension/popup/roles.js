@@ -1,132 +1,125 @@
 // ============================================================
 // ROLE STATUS
 // ============================================================
-//
-// Role is bound to a TAB (tabId), not to a URL/session.
-// Each entry: { role: "dev"|"reviewer", sessionUrl: "<url at set time>" }
-// When the tab navigates (e.g. user opens "New chat"), background.js
-// detects the URL change and auto-unsets the role.
-// Backward compat: legacy format was a plain string ("dev"/"reviewer").
+// Each tab entry: { role, pairId, sessionUrl }. The popup only READS
+// tabRoles; all writes go through services/role-manager.js.
 
 function normalizeRole(entry) {
   if (!entry) return null;
-  if (typeof entry === "string") return { role: entry, sessionUrl: null };
-  return { role: entry.role || null, sessionUrl: entry.sessionUrl || null };
+  if (typeof entry === "string") return { role: entry, pairId: null };
+  return { role: entry.role || null, pairId: entry.pairId || null };
+}
+
+function shortTabId(tab) {
+  const match = (tab.url || "").match(/\/chat\/s\/([a-f0-9-]+)/i);
+  return (match ? match[1] : String(tab.id)).slice(-4);
+}
+
+async function getLoneTabs(roles, role) {
+  const ids = Object.keys(roles).filter((id) => {
+    const other = normalizeRole(roles[id]);
+    return other?.role && other.role !== role && !other.pairId;
+  });
+  const found = await Promise.all(ids.map((id) => chrome.tabs.get(Number(id)).catch(() => null)));
+  return found.filter(Boolean);
 }
 
 async function renderRoleStatus() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
-  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
+  const state = await chrome.storage.local.get(["tabRoles"]);
   const roles = state.tabRoles || {};
   const entry = normalizeRole(roles[tab.id]);
   const role = entry?.role || null;
+  const pairId = entry?.pairId || null;
+  const candidates = role && !pairId ? await getLoneTabs(roles, role) : [];
 
   const roleStatus = document.getElementById("roleStatus");
-  const setDevBtn = document.getElementById("setDevBtn");
-  const setReviewerBtn = document.getElementById("setReviewerBtn");
-  const switchRoleBtn = document.getElementById("switchRoleBtn");
-  const refreshSwitchBtn = document.getElementById("refreshSwitchBtn");
+  // render() runs every second: rebuild only on change so clicks are not lost.
+  // Include each candidate's title in the signature so the 'Pair with …'
+  // tooltip refreshes when a tab changes title (title changes do not alter
+  // tab.id).
+  const signature = [
+    tab.id,
+    shortTabId(tab),
+    role,
+    pairId,
+    ...candidates.map((t) => `${t.id}:${t.title || ""}`),
+  ].join("|");
+  if (roleStatus.dataset.signature === signature) return;
+  roleStatus.dataset.signature = signature;
 
-  // Refresh (retry switch tracking) only makes sense when a role is set.
-  const hasRole = role === "dev" || role === "reviewer";
+  const name = role === "dev" ? "Dev" : role === "reviewer" ? "Reviewer" : null;
+  const target = role === "dev" ? "reviewer" : role === "reviewer" ? "dev" : "";
+  const targetName = target === "dev" ? "Dev" : "Reviewer";
+
+  document.getElementById("setDevBtn").classList.toggle("active", role === "dev");
+  document.getElementById("setReviewerBtn").classList.toggle("active", role === "reviewer");
+
+  const refreshSwitchBtn = document.getElementById("refreshSwitchBtn");
   if (refreshSwitchBtn) {
-    refreshSwitchBtn.disabled = !hasRole;
-    refreshSwitchBtn.title = hasRole ? "Retry tracking switch payload" : "Set a role first";
+    refreshSwitchBtn.disabled = !pairId;
+    refreshSwitchBtn.title = pairId ? "Retry tracking switch payload" : "Pair this tab first";
   }
 
-  // Clear existing content
-  roleStatus.innerHTML = "";
+  const switchRoleBtn = document.getElementById("switchRoleBtn");
+  if (switchRoleBtn) {
+    const label = switchRoleBtn.querySelector(".switch-role-label");
+    if (label) label.textContent = pairId ? `To ${targetName}` : "Switch";
+    switchRoleBtn.dataset.target = pairId ? target : "";
+    switchRoleBtn.disabled = !pairId;
+    switchRoleBtn.title = pairId ? `Switch to ${targetName} tab` : "Pair this tab first";
+  }
 
   const indicator = document.createElement("span");
-  indicator.className = "role-indicator";
-  roleStatus.appendChild(indicator);
+  indicator.className = `role-indicator ${role || "none"}`;
+  const text = document.createElement("span");
+  text.className = "role-text";
+  const status = name ? `${name} · ${pairId ? `Pair ${pairId}` : "not paired"}` : "Not set";
+  text.textContent = `${status} (ID: ${shortTabId(tab)})`;
+  roleStatus.replaceChildren(indicator, text);
 
-  const textSpan = document.createElement("span");
-  textSpan.className = "role-text";
-  roleStatus.appendChild(textSpan);
-
-  // Extract session ID from URL (DeepSeek format: /chat/s/{uuid})
-  const url = tab.url || "";
-  let sessionId = "";
-
-  // DeepSeek pattern: /chat/s/[uuid]
-  const deepseekMatch = url.match(/\/chat\/s\/([a-f0-9-]+)/i);
-  if (deepseekMatch) {
-    sessionId = deepseekMatch[1].slice(-4); // Last 4 chars of UUID
-  } else {
-    // Fallback: use tab ID last 4 digits
-    sessionId = tab.id.toString().slice(-4);
-  }
-
-  if (role === "dev") {
-    indicator.className = "role-indicator dev";
-    textSpan.textContent = `Dev (ID: ${sessionId})`;
-    setDevBtn.classList.add("active");
-    setReviewerBtn.classList.remove("active");
-    if (switchRoleBtn) {
-      const label = switchRoleBtn.querySelector(".switch-role-label");
-      if (label) label.textContent = "To Reviewer";
-      switchRoleBtn.dataset.target = "reviewer";
-      switchRoleBtn.disabled = false;
-      switchRoleBtn.title = "Switch to Reviewer tab";
-    }
-  } else if (role === "reviewer") {
-    indicator.className = "role-indicator reviewer";
-    textSpan.textContent = `Reviewer (ID: ${sessionId})`;
-    setReviewerBtn.classList.add("active");
-    setDevBtn.classList.remove("active");
-    if (switchRoleBtn) {
-      const label = switchRoleBtn.querySelector(".switch-role-label");
-      if (label) label.textContent = "To Dev";
-      switchRoleBtn.dataset.target = "dev";
-      switchRoleBtn.disabled = false;
-      switchRoleBtn.title = "Switch to Dev tab";
-    }
-  } else {
-    indicator.className = "role-indicator none";
-    textSpan.textContent = `Not set (ID: ${sessionId})`;
-    setDevBtn.classList.remove("active");
-    setReviewerBtn.classList.remove("active");
-    if (switchRoleBtn) {
-      const label = switchRoleBtn.querySelector(".switch-role-label");
-      if (label) label.textContent = "Switch";
-      switchRoleBtn.dataset.target = "";
-      switchRoleBtn.disabled = true;
-      switchRoleBtn.title = "Set a role first";
-    }
+  for (const other of candidates) {
+    const button = document.createElement("button");
+    button.className = `role-btn ${target}`;
+    button.textContent = `Pair with ${targetName} ${shortTabId(other)}`;
+    button.title = other.title || "";
+    button.addEventListener("click", async () => {
+      let result = null;
+      try {
+        result = await chrome.runtime.sendMessage({
+          type: "RUNCTX_PAIR_TABS",
+          tabId: tab.id,
+          partnerId: other.id,
+        });
+      } catch (err) {
+        // Community build: role-manager is stripped, so there is no receiver
+        // and sendMessage rejects with 'Could not establish connection'.
+        result = { ok: false, error: err?.message || "No response" };
+      }
+      if (!result?.ok) toastInTab(result?.error || "Pairing failed", "error");
+      await renderRoleStatus();
+    });
+    roleStatus.appendChild(button);
   }
 }
 
 async function setTabRole(role) {
   const tab = await getActiveTab();
-  if (!tab?.id) {
-    toastInTab("No active tab", "error");
-    return;
+  if (!tab?.id) return { success: false };
+  let result = null;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type: "RUNCTX_SET_ROLE",
+      tabId: tab.id,
+      role,
+    });
+  } catch (err) {
+    // Community build: no role-manager receiver -> sendMessage rejects.
+    result = { ok: false, error: err?.message || "No response" };
   }
-
-  // Get current state
-  const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
-  const roles = state.tabRoles || {};
-  const urls = state.tabUrls || {};
-
-  // Save role for this tab, with the session URL captured at set time.
-  // background.js compares tab.url against sessionUrl on navigation;
-  // if they differ (e.g. "New chat"), the role is auto-unset.
-  roles[tab.id] = { role, sessionUrl: tab.url };
-
-  // Also store the URL under tabUrls for handleSwitchTab (fast lookup by role).
-  // Keep the ENTIRE URL - do not strip anything.
-  const urlPattern = tab.url;
-  urls[role] = urlPattern;
-
-  await chrome.storage.local.set({
-    tabRoles: roles,
-    tabUrls: urls,
-  });
-
   await renderRoleStatus();
-  return { success: true, tabId: tab.id, role, urlPattern };
+  return { success: Boolean(result?.ok), pairId: result?.pairId, error: result?.error };
 }
 
 // Expose to window for other scripts

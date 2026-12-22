@@ -81,86 +81,43 @@ async function renderWatchStatus() {
 
 // Set role buttons (ONLY set role, no context injection)
 function setupRoleButtons() {
-  const setDevBtn = document.getElementById("setDevBtn");
-  const setReviewerBtn = document.getElementById("setReviewerBtn");
-
-  setDevBtn.addEventListener("click", async () => {
-    const tab = await getActiveTab();
-    if (!tab?.id) {
-      toastInTab("No active tab", "error");
-      return;
-    }
-
-    // Check current role (supports both legacy string and new {role, sessionUrl})
-    const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
-    const roles = state.tabRoles || {};
-    const urls = state.tabUrls || {};
-    const entry =
-      typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
-        ? window.__RUNCTX_POPUP__.normalizeRole(roles[tab.id])
-        : roles[tab.id]
-          ? { role: roles[tab.id], sessionUrl: null }
-          : null;
-    const currentRole = entry?.role || null;
-
-    if (currentRole === "dev") {
-      // Unset role + clean matching tabUrls entry
-      if (entry?.sessionUrl && urls.dev === entry.sessionUrl) {
-        delete urls.dev;
+  for (const [buttonId, role, name] of [
+    ["setDevBtn", "dev", "Dev"],
+    ["setReviewerBtn", "reviewer", "Reviewer"],
+  ]) {
+    document.getElementById(buttonId).addEventListener("click", async () => {
+      const tab = await getActiveTab();
+      if (!tab?.id) {
+        toastInTab("No active tab", "error");
+        return;
       }
-      delete roles[tab.id];
-      await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
-      await renderRoleStatus();
-      toastInTab("Unset Dev role", "info");
-    } else {
-      // Set role
-      const result = await setTabRole("dev");
-      if (result?.success) {
-        toastInTab("Set Dev role", "success");
-      } else {
+      const state = await chrome.storage.local.get(["tabRoles"]);
+      // Guard: roles.js may not have loaded yet (script order) or may be absent
+      // in a Community build. Fall back to an inline normalizer.
+      const normalize =
+        typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
+          ? window.__RUNCTX_POPUP__.normalizeRole
+          : (entry) => {
+              if (!entry) return null;
+              if (typeof entry === "string") return { role: entry, pairId: null };
+              return { role: entry.role || null, pairId: entry.pairId || null };
+            };
+      const entry = normalize(state.tabRoles?.[tab.id]);
+      if (entry?.role === role) {
+        await chrome.runtime.sendMessage({ type: "RUNCTX_UNSET_ROLE", tabId: tab.id });
+        await renderRoleStatus();
+        toastInTab(`Unset ${name} role`, "info");
+        return;
+      }
+      const result = await setTabRole(role);
+      if (!result.success) {
         toastInTab("Failed to set role", "error");
+        return;
       }
-    }
-  });
-
-  setReviewerBtn.addEventListener("click", async () => {
-    const tab = await getActiveTab();
-    if (!tab?.id) {
-      toastInTab("No active tab", "error");
-      return;
-    }
-
-    // Check current role (supports both legacy string and new {role, sessionUrl})
-    const state = await chrome.storage.local.get(["tabRoles", "tabUrls"]);
-    const roles = state.tabRoles || {};
-    const urls = state.tabUrls || {};
-    const entry =
-      typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
-        ? window.__RUNCTX_POPUP__.normalizeRole(roles[tab.id])
-        : roles[tab.id]
-          ? { role: roles[tab.id], sessionUrl: null }
-          : null;
-    const currentRole = entry?.role || null;
-
-    if (currentRole === "reviewer") {
-      // Unset role + clean matching tabUrls entry
-      if (entry?.sessionUrl && urls.reviewer === entry.sessionUrl) {
-        delete urls.reviewer;
-      }
-      delete roles[tab.id];
-      await chrome.storage.local.set({ tabRoles: roles, tabUrls: urls });
-      await renderRoleStatus();
-      toastInTab("Unset Reviewer role", "info");
-    } else {
-      // Set role
-      const result = await setTabRole("reviewer");
-      if (result?.success) {
-        toastInTab("Set Reviewer role", "success");
-      } else {
-        toastInTab("Failed to set role", "error");
-      }
-    }
-  });
+      const suffix = result.pairId ? ` (Pair ${result.pairId})` : " (not paired)";
+      toastInTab(`Set ${name} role${suffix}`, "success");
+    });
+  }
 }
 
 // Manual switch: jump to the tab currently holding the OTHER role.
@@ -176,9 +133,11 @@ function setupSwitchRoleButton() {
   switchRoleBtn.addEventListener("click", async () => {
     const target = switchRoleBtn.dataset.target;
     if (!target) return;
+    const tab = await getActiveTab();
     const result = await new Promise((resolve) => {
-      chrome.runtime.sendMessage({ type: "RUNCTX_SWITCH_TAB", target, message: "" }, (res) =>
-        resolve(res)
+      chrome.runtime.sendMessage(
+        { type: "RUNCTX_SWITCH_TAB", target, message: "", sourceTabId: tab?.id },
+        (res) => resolve(res)
       );
     });
     if (result?.ok) {

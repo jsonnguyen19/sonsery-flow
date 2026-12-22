@@ -266,6 +266,7 @@ rm -f "$EXT/mobile-bridge.js" "$EXT/popup/mobile-token.js" "$EXT/popup/mobile-to
 rm -f "$EXT/popup/license.js" "$EXT/popup/license.css" "$EXT/services/license-gate.js"
 # Its unit tests go too — the modules they cover are not shipped.
 rm -f "$EXT/services/__tests__/license-gate.test.js"
+rm -f "$EXT/services/__tests__/role-manager.test.js"
 rm -f "$EXT/popup/__tests__/license.test.js"
 # Pro-only brand marks:
 #   - logo-pro.svg      (header logo with the small amber star)

@@ -149,6 +149,7 @@ pro_files=(
   "$EXT_JS/popup/__tests__/license.test.js"
   "$EXT_JS/services/diff-preview-modal.js"
   "$EXT_JS/services/role-manager.js"
+  "$EXT_JS/services/__tests__/role-manager.test.js"
   "$EXT_JS/utils/diff.js"
   # Stats analytics (Pro sub-tabs + export/reset) must not ship.
   "$EXT_JS/popup/stats.js" "$EXT_JS/popup/stats-analytics.css"

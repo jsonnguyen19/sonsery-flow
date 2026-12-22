@@ -1101,6 +1101,11 @@ async function handleSwitchPayload(payload) {
           type: "RUNCTX_SWITCH_TAB",
           target: target,
           message: message,
+          // Pass the source tab explicitly. Chrome MV3 already sets sender.tab
+          // for content-script messages, but being explicit keeps the contract
+          // identical to the popup path (actions.js) and avoids relying on
+          // Chrome behavior.
+          sourceTabId: ownTabId ?? undefined,
         },
         (res) => {
           if (chrome.runtime.lastError) {

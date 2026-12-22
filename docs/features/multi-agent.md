@@ -26,18 +26,11 @@ a message.
 
 ---
 
-## 2. Storage
+## 2. Storage and pairing
 
-Role state lives in `chrome.storage.local`:
+`chrome.storage.local.tabRoles` is `{ [tabId]: { role, pairId, sessionUrl } }`. Only `services/role-manager.js` writes it.
 
-| Key | Shape |
-|---|---|
-| `tabRoles` | `{ [tabId]: { role: "dev"\|"reviewer", sessionUrl: "<url at set time>" } }` |
-| `tabUrls` | `{ [role]: "<session url>" }` |
-
-Legacy entries (a plain string `"dev"` / `"reviewer"`) are tolerated —
-`normalizeRoleEntry` upgrades them to `{ role, sessionUrl: null }` and they are
-ignored by the URL-change auto-unset (no `sessionUrl` to compare against).
+Setting a role pairs the tab automatically when exactly one unpaired tab has the other role. With several, the popup lists them and the user picks. Several pairs can exist, but automation runs on one tab at a time (`pinnedTabId`).
 
 ---
 
@@ -53,19 +46,9 @@ Payload shape (recognised by `payload-watcher.js`):
 
 Handling:
 
-1. The content script calls `onSwitch(payload)` which posts
-   `RUNCTX_SWITCH_TAB` to the background.
-2. `background.js` delegates to `self.__RUNCTX_ROLE__.handleSwitchTab(target, message)`.
-3. `handleSwitchTab`:
-   - finds the tab whose URL contains `tabUrls[target]`,
-   - activates it and sets `pinnedTabId`,
-   - re-validates the tab URL **twice** (after activate + right before persist)
-     to avoid resurrecting a role on a tab that navigated away,
-   - re-assigns `tabRoles[targetTabId] = { role: target, sessionUrl: finalUrl }`
-     and `tabUrls[target] = finalUrl`,
-   - injects `message` into the composer (DomTransport first, generic selector
-     fallback) after a speed-scaled delay,
-   - auto-clicks send after another speed-scaled delay.
+1. The content script posts `RUNCTX_SWITCH_TAB` to the background.
+2. `handleSwitchTab` goes to the tab with the same `pairId` as the sender. It never falls back to another pair.
+3. It injects the message, pins the tab and clicks send. A failure is reported to the sender.
 
 **Important:** a `switch` payload is **never** copied to the clipboard,
 whether `onSwitch` succeeds or fails. If a switch failed and the payload landed
@@ -78,22 +61,11 @@ available via **Retry** (`#refreshSwitchBtn`), which posts
 
 ---
 
-## 4. Auto-unset on URL change
+## 4. Tab lifecycle
 
-`services/role-manager.js` subscribes to `chrome.tabs.onUpdated`. When a tab's
-URL changes and no longer equals the `sessionUrl` recorded when the role was
-set (e.g. the user clicked "New chat"), the role is removed and the matching
-`tabUrls[role]` pointer is cleared (only if it still points at that session).
-The popup is notified via `RUNCTX_ROLE_CHANGED` and re-renders the role status.
-
----
-
-## 5. Tab-close cleanup
-
-`background.js`'s `chrome.tabs.onRemoved` handler calls
-`self.__RUNCTX_ROLE__.handleTabRemoved(tabId)` so a closed tab does not leak its
-`tabRoles[tabId]` entry. It only clears `tabUrls[role]` when that pointer still
-matches the closed tab's `sessionUrl`.
+- A new chat removes the role. A fresh chat receiving its conversation URL after the first message keeps it.
+- Closing a tab removes its role. The partner keeps its role and becomes unpaired.
+- A replaced tab id keeps its role. Roles are cleared when the browser restarts.
 
 ---
 

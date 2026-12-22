@@ -32,6 +32,26 @@
   box-shadow: var(--shadow-1);
 }
 
+/* 'Pair with …' buttons generated in #roleStatus (see roles.js). They are
+   plain .role-btn + a role class; give them a visible affordance so they do
+   not blend into the surrounding text when not active. */
+#roleStatus .role-btn.dev,
+#roleStatus .role-btn.reviewer {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+#roleStatus .role-btn.dev:hover,
+#roleStatus .role-btn.reviewer:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
 #roleStatus {
   display: flex;
   align-items: center;

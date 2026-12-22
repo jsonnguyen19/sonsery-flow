@@ -379,7 +379,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Community split removes both the import line and role-manager.js, and
     // strips this branch.
     self.__RUNCTX_ROLE__
-      .handleSwitchTab(message.target, message.message)
+      .handleSwitchTab(message.target, message.message, message.sourceTabId ?? sender.tab?.id)
       .then((result) => {
         sendResponse(result);
       })
