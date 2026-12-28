@@ -64,11 +64,96 @@ function bridgeUrl(endpoint) {
 }
 
 // ============================================================
-// SIDE PANEL - Open panel on action icon click
+// UI MODE - Side panel (default) vs floating popup window
 // ============================================================
-chrome.sidePanel
-  .setPanelBehavior({ openPanelOnActionClick: true })
-  .catch((error) => console.error("sidePanel.setPanelBehavior failed:", error));
+// Storage key: `uiMode` = "panel" (default) | "popup".
+//
+// Chrome only allows ONE action surface per toolbar click:
+//   - manifest.action.default_popup present -> click opens popup ALWAYS
+//   - absent + sidePanel.setPanelBehavior(openPanelOnActionClick:true)
+//     -> click opens the side panel
+//   - absent + openPanelOnActionClick:false -> action.onClicked fires and
+//     we can open a standalone popup window (type:"popup") ourselves.
+//
+// We keep `default_popup` OUT of the manifest so the default click behavior
+// stays the side panel, and emulate a popup window when uiMode === "popup".
+const UI_MODE_PANEL = "panel";
+const UI_MODE_POPUP = "popup";
+
+function normalizeUiMode(value) {
+  return value === UI_MODE_POPUP ? UI_MODE_POPUP : UI_MODE_PANEL;
+}
+
+async function getUiMode() {
+  try {
+    const data = await chrome.storage.local.get(["uiMode"]);
+    return normalizeUiMode(data.uiMode);
+  } catch {
+    return UI_MODE_PANEL;
+  }
+}
+
+async function applyUiMode() {
+  const mode = await getUiMode();
+  const openPanelOnActionClick = mode === UI_MODE_PANEL;
+  try {
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick });
+  } catch (error) {
+    console.error("sidePanel.setPanelBehavior failed:", error);
+  }
+  return mode;
+}
+
+// Open popup.html as a standalone floating window (emulates a browser popup).
+async function openPopupWindow() {
+  try {
+    const url = chrome.runtime.getURL("popup.html");
+    // Reuse an existing popup window if one is already open.
+    const existing = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
+    for (const win of existing) {
+      const tab = (win.tabs || []).find((t) => (t.url || "").startsWith(url));
+      if (tab && tab.windowId != null) {
+        await chrome.windows.update(tab.windowId, { focused: true });
+        return;
+      }
+    }
+    await chrome.windows.create({
+      url,
+      type: "popup",
+      width: 420,
+      height: 640,
+    });
+  } catch (error) {
+    console.error("openPopupWindow failed:", error);
+  }
+}
+
+// Fires only when the manifest has no action.default_popup.
+chrome.action.onClicked.addListener(async () => {
+  const mode = await getUiMode();
+  if (mode === UI_MODE_POPUP) {
+    await openPopupWindow();
+  } else {
+    // Side panel mode: openPanelOnActionClick already handles it, but if the
+    // behavior got reset (e.g. SW restarted) open it explicitly as a fallback.
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab && chrome.sidePanel.open) {
+        await chrome.sidePanel.open({ tabId: tab.id });
+      }
+    } catch (error) {
+      console.error("sidePanel.open fallback failed:", error);
+    }
+  }
+});
+
+// Apply on service-worker startup and re-apply whenever the setting changes.
+applyUiMode();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.uiMode) {
+    applyUiMode();
+  }
+});
 
 // ============================================================
 // SPEED MULTIPLIER (background / service worker side)

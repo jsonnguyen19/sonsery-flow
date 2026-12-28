@@ -161,6 +161,40 @@ async function loadSettingsToUI() {
   }
 }
 
+// ============================================================
+// UI MODE TOGGLE (Side panel <-> Popup window)
+// ============================================================
+// Storage key: `uiMode` = "panel" (default) | "popup".
+// The background service worker watches this key and re-applies the
+// action click behavior + sidePanel.setPanelBehavior accordingly.
+const UI_MODE_KEY = "uiMode";
+const UI_MODE_PANEL = "panel";
+const UI_MODE_POPUP = "popup";
+
+function setupUiModeToggle() {
+  const toggle = document.getElementById("uiModeToggle");
+  if (!toggle) return;
+  toggle.addEventListener("change", async () => {
+    const mode = toggle.checked ? UI_MODE_POPUP : UI_MODE_PANEL;
+    try {
+      await chrome.storage.local.set({ [UI_MODE_KEY]: mode });
+    } catch (error) {
+      console.error("save uiMode failed:", error);
+    }
+  });
+}
+
+async function loadUiModeState() {
+  const toggle = document.getElementById("uiModeToggle");
+  if (!toggle) return;
+  try {
+    const data = await chrome.storage.local.get([UI_MODE_KEY]);
+    toggle.checked = data[UI_MODE_KEY] === UI_MODE_POPUP;
+  } catch {
+    toggle.checked = false;
+  }
+}
+
 function setupSettingsAutoSave() {
   const shellSelect = document.getElementById("shellSelect");
   const techSelect = document.getElementById("techStackSelect");
@@ -448,6 +482,8 @@ window.__RUNCTX_POPUP__.buildEnvironmentContext = buildEnvironmentContext;
 window.__RUNCTX_POPUP__.updateSettingsFromUI = updateSettingsFromUI;
 window.__RUNCTX_POPUP__.loadSettingsToUI = loadSettingsToUI;
 window.__RUNCTX_POPUP__.setupSettingsAutoSave = setupSettingsAutoSave;
+window.__RUNCTX_POPUP__.setupUiModeToggle = setupUiModeToggle;
+window.__RUNCTX_POPUP__.loadUiModeState = loadUiModeState;
 window.__RUNCTX_POPUP__.setupSpeedDetails = setupSpeedDetails;
 window.__RUNCTX_POPUP__.openSpeedDetailsModal = openSpeedDetailsModal;
 window.__RUNCTX_POPUP__.closeSpeedDetailsModal = closeSpeedDetailsModal;

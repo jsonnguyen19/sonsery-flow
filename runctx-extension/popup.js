@@ -51,6 +51,11 @@ setupManualControls();
 // Setup inject button (combined dropdown)
 setupInjectButton();
 
+// Setup UI mode toggle (side panel <-> popup window)
+if (window.__RUNCTX_POPUP__?.setupUiModeToggle) {
+  window.__RUNCTX_POPUP__.setupUiModeToggle();
+}
+
 // Setup showToasts toggle
 setupShowToastsToggle();
 
@@ -73,6 +78,11 @@ if (window.__RUNCTX_POPUP__?.setupProjectTab) {
 // Automation toggle
 const automationInput = document.getElementById("automation");
 automationInput.addEventListener("change", sendStateToTab);
+
+// Load UI mode state (side panel <-> popup window)
+if (window.__RUNCTX_POPUP__?.loadUiModeState) {
+  window.__RUNCTX_POPUP__.loadUiModeState();
+}
 
 // Load showToasts state
 loadShowToastsState();
