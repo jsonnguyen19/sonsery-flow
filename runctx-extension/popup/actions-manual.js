@@ -135,6 +135,60 @@ function setupManualControls() {
     });
   }
 
+  const reloadAdapterTabsBtn = document.getElementById("reloadAdapterTabsBtn");
+  if (reloadAdapterTabsBtn) {
+    // Hostnames mirrored from runctx-extension/adapters/*.js `matches()`.
+    // Keep in sync when adding/removing an adapter.
+    const ADAPTER_HOSTNAMES = [
+      "chatgpt.com",
+      "claude.ai",
+      "chat.deepseek.com",
+      "gemini.google.com",
+      "chat.qwen.ai",
+      "chat.z.ai",
+      "kimi.ai",
+      "kimi.com",
+      "aistudio.google.com",
+      "ptero.pro",
+      "arena.ai",
+      "duck.ai",
+      "huggingface.co",
+    ];
+    const hostMatchesAdapter = (hostname) =>
+      ADAPTER_HOSTNAMES.some((host) => hostname.includes(host));
+
+    reloadAdapterTabsBtn.addEventListener("click", async () => {
+      reloadAdapterTabsBtn.disabled = true;
+      setBtnLabel(reloadAdapterTabsBtn, "Reloading...");
+
+      try {
+        const tabs = await chrome.tabs.query({});
+        const targets = tabs.filter((tab) => {
+          if (!tab.url && !tab.pendingUrl) return false;
+          try {
+            return hostMatchesAdapter(new URL(tab.url || tab.pendingUrl).hostname);
+          } catch {
+            return false;
+          }
+        });
+
+        await Promise.all(targets.map((tab) => chrome.tabs.reload(tab.id).catch(() => {})));
+
+        toastInTab(
+          targets.length
+            ? `Reloaded ${targets.length} AI tab${targets.length === 1 ? "" : "s"}`
+            : "No AI adapter tabs open",
+          targets.length ? "success" : "warn"
+        );
+      } catch (error) {
+        toastInTab("Failed to reload AI tabs: " + error.message, "error");
+      } finally {
+        reloadAdapterTabsBtn.disabled = false;
+        setBtnLabel(reloadAdapterTabsBtn, "Reload AI tabs");
+      }
+    });
+  }
+
   clearToolsBtn.addEventListener("click", async () => {
     clearToolsBtn.disabled = true;
     setBtnLabel(clearToolsBtn, "Resetting...");

@@ -123,6 +123,47 @@
   flex: 0 0 auto;
 }
 
+/* Danger Zone uses a softer amber palette instead of red so it reads as
+   "be careful" rather than "alarm". Scoped to .danger-zone so other
+   .action-btn.danger controls keep the red treatment. */
+.danger-zone {
+  --danger: #d97706;
+  --danger-bg: rgba(217, 119, 6, 0.12);
+  --danger-bg-strong: rgba(217, 119, 6, 0.16);
+  --danger-border: rgba(217, 119, 6, 0.32);
+  --danger-fg: #b45309;
+}
+
+.danger-zone .section-header {
+  color: #b45309;
+}
+
+[data-theme="dark"] .danger-zone {
+  --danger: #fbbf24;
+  --danger-bg: rgba(251, 191, 36, 0.14);
+  --danger-bg-strong: rgba(251, 191, 36, 0.2);
+  --danger-border: rgba(251, 191, 36, 0.35);
+  --danger-fg: #fcd34d;
+}
+
+[data-theme="dark"] .danger-zone .section-header {
+  color: #fcd34d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .danger-zone {
+    --danger: #fbbf24;
+    --danger-bg: rgba(251, 191, 36, 0.14);
+    --danger-bg-strong: rgba(251, 191, 36, 0.2);
+    --danger-border: rgba(251, 191, 36, 0.35);
+    --danger-fg: #fcd34d;
+  }
+
+  :root:not([data-theme="light"]) .danger-zone .section-header {
+    color: #fcd34d;
+  }
+}
+
 /* Inject button: icon + label, sits next to the context dropdown.
    Radius uses the shared --r-md token so it matches the other action
    buttons and the selector controls in the same tab. The horizontal
