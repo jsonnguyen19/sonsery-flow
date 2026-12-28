@@ -51,6 +51,22 @@ import pytest as _pytest
 
 
 @_pytest.fixture(autouse=True)
+def _isolated_subruns_registry(tmp_path, monkeypatch):
+    """Never let tests touch the user's real subrun registry (~/.config/sonsery).
+
+    Some tests call run_shell/run_term (real registry writes) or monkeypatch
+    register/mark_status to fail, which leaves 'running' entries stuck forever
+    in the real registry. Redirect all subrun files into tmp_path.
+    """
+    from runctx import subruns
+
+    monkeypatch.setattr(subruns, "SUBUNS_FILE", tmp_path / "subruns.json")
+    monkeypatch.setattr(subruns, "SUBUNS_LOCK_FILE", tmp_path / "subruns.lock")
+    monkeypatch.setattr(subruns, "SUBUNS_TMP_FILE", tmp_path / "subruns.json.tmp")
+    yield
+
+
+@_pytest.fixture(autouse=True)
 def _identity_payload_schema(monkeypatch):
     # Backend tests build payloads with the canonical names (op/shell/commands/files). Use the
     # identity schema so they test backend logic, not the configured names. The env var is also
