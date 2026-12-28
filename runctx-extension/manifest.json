@@ -90,6 +90,7 @@
         "utils/env-config.js",
         "transports/clipboard.js",
         "transports/http-bridge.js",
+        "adapters/shared.js",
         "adapters/chatgpt.js",
         "adapters/gemini.js",
         "adapters/deepseek.js",
