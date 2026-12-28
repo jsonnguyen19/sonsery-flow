@@ -7,14 +7,12 @@ window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 // Composer: ProseMirror `div.ProseMirror#prompt-textarea[contenteditable="true"]`.
 
 // @runctx-mention-block:start
-// ---- @mention integration (Pro) -------------------------------------
+// ---- @mention integration -------------------------------------------
 // ChatGPT opens its OWN "@" popover (Radix Popper, `div.popover.z-50`) as soon
 // as the user types '@'. We hide it with an injected <style> so only OUR
 // dropdown is visible. ProseMirror also ignores execCommand("insertText") in
 // some builds, so insertText() fires a proper beforeinput/input pair.
 //
-// Everything between the two markers is stripped from the Community build
-// (mention/ is Pro-only) by scripts/split/06-strip-manifest-and-adapters.sh.
 const CHATGPT_COMPOSER_SELECTORS = [
   'div.ProseMirror#prompt-textarea[contenteditable="true"]',
   '#prompt-textarea[contenteditable="true"]',
@@ -206,7 +204,7 @@ window.__RUNCTX__.AppAdapters.chatgpt = {
   },
 };
 
-// Merge the Pro @mention capabilities into the adapter (stripped in Community).
+// Merge the @mention capabilities into the adapter.
 // @runctx-mention-merge:start
 Object.assign(window.__RUNCTX__.AppAdapters.chatgpt, {
   supportsMention: true,

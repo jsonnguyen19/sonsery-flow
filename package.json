@@ -27,7 +27,7 @@
   },
   "homepage": "https://sonseryflow.vercel.app/",
   "bugs": {
-    "url": "https://github.com/jsonnguyen19/sonsery-flow-community/issues"
+    "url": "https://github.com/jsonnguyen19/sonsery-flow/issues"
   },
   "author": {
     "name": "Son Nguyen",
@@ -41,8 +41,6 @@
     "ssh:setup": "node scripts/py.js python scripts/setup-ssh-passphrase.py",
     "ssh:show": "node scripts/py.js python scripts/setup-ssh-passphrase.py --show",
     "ssh:clear": "node scripts/py.js python scripts/setup-ssh-passphrase.py --clear",
-    "split:community": "bash scripts/split-community.sh",
-    "sync:community": "bash scripts/sync-community.sh",
     "sync:prompts": "python3 sync-prompts.py || python sync-prompts.py",
     "ext:firefox": "bash scripts/build-firefox.sh",
     "lint": "node scripts/py.js ruff check .",

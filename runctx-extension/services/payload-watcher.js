@@ -9,10 +9,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // Detection  -> PayloadDetector (services/payload-detector.js)
 // Stability  -> PayloadStability (services/payload-stability.js)
 
-// Register the "switch" payload type with the detector. The switch workflow
-// is a Pro-only feature (multi-agent); the Community split strips this file's
-// switch branch AND this registration line, so the detector's special-type
-// list stays empty in the Community build.
+// Register the "switch" payload type with the detector (multi-agent switch
+// workflow).
 window.__RUNCTX__.PayloadDetector?.registerSpecialType?.("switch");
 
 // ============================================================

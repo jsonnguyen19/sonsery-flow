@@ -4,8 +4,6 @@
 > `replace` / `write` payload, or a **dangerous** `shell` payload, is written to
 > the clipboard and run by `watchctx`.
 >
-> **Build:** Pro only.
->
 > This doc reflects the current code
 > (`services/diff-preview-modal.js`, ~56 KB).
 
@@ -122,13 +120,3 @@ still stands (the payload is not run); only a toast is shown
 
 ---
 
-## 6. Split behaviour
-
-Diff preview is **Pro only**:
-
-- `services/diff-preview-modal.js` and `utils/diff.js` are deleted from the
-  Community build by `03-copy-extension.sh`.
-- The gate call inside `payload-watcher.js` is stripped by
-  `08-strip-content-and-plan.sh` (the `DiffPreviewModal` block + the
-  `sendRejectionFeedback` helper).
-- The Flow-tab toggle is stripped from `popup.html` / `actions-inject.js`.

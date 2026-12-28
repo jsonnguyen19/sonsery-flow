@@ -107,9 +107,8 @@ def main():
         shutil.copy2(prompts_js, backup_path)
         print(f"✅ Backup created: {backup_path}")
 
-    # Read prompts. Skip prompt files that do not exist (e.g. Pro-only
-    # prompt skills in the Free repo) instead of emitting an empty const —
-    # that would leave dead `window.X = X;` references behind.
+    # Read prompts. Skip prompt files that do not exist instead of emitting an
+    # empty const — that would leave dead `window.X = X;` references behind.
     prompts = {}
     # Prompt files not listed above are included too, so that the popup offers
     # the same prompts/*.txt as the @@ dropdown.

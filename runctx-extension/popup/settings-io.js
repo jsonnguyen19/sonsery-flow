@@ -13,7 +13,7 @@
 //   - customSkills       (user skills, via SkillStore)
 //
 // NOT included (machine-specific / secret / runtime):
-//   - licenseKey, mobile_ext_token, pinnedTabId, tabRoles,
+//   - mobile_ext_token, pinnedTabId, tabRoles,
 //     processedPayloadKeys_*, enabled, historyCap (backend).
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};

@@ -6,47 +6,8 @@
 
 (function () {
   const SUBTABS = ["overview", "windows", "bytool", "byai", "timeline"];
-  const PRO_ONLY_SUBTABS = ["windows", "bytool", "byai", "timeline"];
 
-  const _state = { activeSubtab: "overview", data: null, isPro: false };
-
-  // ------------------------------------------------------------
-  // Pro gating
-  // ------------------------------------------------------------
-  // The analytics sub-tabs (Windows / By Tool / By AI / Timeline) are Pro-only.
-  // Community build has no license.js loaded OR an unlicensed state -> hide
-  // every Pro sub-tab and force Overview. This keeps a single source file for
-  // both editions (the split scripts only differ by which <script> is present).
-  async function detectPro() {
-    try {
-      if (typeof chrome === "undefined" || !chrome.storage?.local) return false;
-      const data = await chrome.storage.local.get(["license"]);
-      const lic = data?.license;
-      if (!lic?.key) return false;
-      return lic.status === "active" || lic.status === "expired";
-    } catch {
-      return false;
-    }
-  }
-
-  function applyProGating() {
-    const isPro = _state.isPro;
-    document.querySelectorAll(".stats-subtab-btn").forEach((btn) => {
-      const isProTab = PRO_ONLY_SUBTABS.includes(btn.dataset.subtab);
-      btn.style.display = isPro || !isProTab ? "" : "none";
-    });
-    // Actions row (export/reset) is Pro-only too.
-    // Only the Pro actions block (Export/Reset analytics). Target by ID to
-    // avoid ambiguity with the session-reset block, which shares the
-    // `.stats-actions` class but must stay visible for every user.
-    // (Prior selector relied on DOM structure/order and would silently break
-    // if the markup were reordered.)
-    const actions = document.getElementById("statsActionsPro");
-    if (actions) actions.style.display = isPro ? "" : "none";
-    if (!isPro && _state.activeSubtab !== "overview") {
-      switchSubtab("overview");
-    }
-  }
+  const _state = { activeSubtab: "overview", data: null };
 
   // ------------------------------------------------------------
   // Bridge helpers
@@ -359,11 +320,6 @@
   async function refresh() {
     // First load (no data yet) -> show skeleton to avoid a "janky box".
     if (!_state.data) renderSkeleton();
-    // Re-detect Pro on every refresh so activation/deactivation (and
-    // cross-context license changes) toggle the Pro sub-tabs immediately
-    // without requiring a popup reload.
-    _state.isPro = await detectPro();
-    applyProGating();
     const data = await bridgeAnalytics();
     render(data);
   }
@@ -406,18 +362,9 @@
       subtabsEl.addEventListener("click", (e) => {
         const btn = e.target.closest(".stats-subtab-btn");
         if (!btn) return;
-        // Pro gate: refuse to switch to a Pro-only sub-tab when not licensed.
-        if (!_state.isPro && PRO_ONLY_SUBTABS.includes(btn.dataset.subtab)) return;
         switchSubtab(btn.dataset.subtab);
       });
     }
-
-    // Detect Pro status, then apply gating. Async — the click handler reads
-    // _state.isPro at click time, so a late resolve is safe.
-    detectPro().then((isPro) => {
-      _state.isPro = isPro;
-      applyProGating();
-    });
 
     const exportCsv = document.getElementById("statsExportCsv");
     if (exportCsv) exportCsv.addEventListener("click", () => downloadExport("csv"));
@@ -428,9 +375,7 @@
     const resetBtn = document.getElementById("statsResetAnalytics");
     if (resetBtn) resetBtn.addEventListener("click", () => resetAnalytics());
 
-    // NOTE: #statsResetSession is wired inside popup/tokens.js (self-contained)
-    // because stats.js is Pro-only and is stripped from the Community build,
-    // while the Reset session button ships in both editions.
+    // NOTE: #statsResetSession is wired inside popup/tokens.js (self-contained).
 
     switchSubtab("overview");
 

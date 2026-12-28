@@ -136,14 +136,12 @@ window.__RUNCTX__.AppAdapters.deepseek = {
 };
 
 // @runctx-mention-block:start
-// ---- Pro @mention integration ---------------------------------------
+// ---- @mention integration -------------------------------------------
 // DeepSeek (2026) uses a TEXTAREA, not contenteditable.
 // => caret is computed via selectionStart/End, insert via setRangeText/value.
 // => getCaretRect is overridden to anchor the dropdown to the caret inside
 //    the textarea (mirror div measurement).
 //
-// Everything between the two markers is stripped from the Community build
-// by scripts/split/06-strip-manifest-and-adapters.sh.
 function deepseekMentionGetChatInput() {
   return document.querySelector("textarea");
 }
@@ -272,7 +270,7 @@ function deepseekMentionInsertText(composer, text) {
 }
 // @runctx-mention-block:end
 
-// Merge the Pro @mention capabilities into the adapter (stripped in Community).
+// Merge the @mention capabilities into the adapter.
 // @runctx-mention-merge:start
 Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
   supportsMention: true,
@@ -282,7 +280,6 @@ Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
 });
 // @runctx-mention-merge:end
 
-// @runctx-pro-block:start
 // ============================================================
 // AUTO-RETRY (rate limit) — DeepSeek only
 // ============================================================
@@ -471,7 +468,6 @@ Object.assign(window.__RUNCTX__.AppAdapters.deepseek, {
     });
   }
 })();
-// @runctx-pro-block:end
 
 // ============================================================
 // TRANSCRIPT (for the popup's "+ New context" button)

@@ -18,8 +18,6 @@ body:
           required: true
         - label: I am running the latest `main` (or the latest release).
           required: true
-        - label: This is a bug in the Community edition (not the Pro edition).
-          required: true
 
   - type: textarea
     id: what-happened

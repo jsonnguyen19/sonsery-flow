@@ -3,8 +3,6 @@
 > Describes the multi-role team model (BA / Dev / Reviewer), the tab-switch
 > via the `switch` payload, and the manual retry / role controls.
 >
-> **Build:** Pro only.
->
 > This doc reflects the current code. The subsystem lives in
 > `services/role-registry.js` (roles) + `services/role-manager.js` (teams and
 > switching).

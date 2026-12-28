@@ -112,7 +112,6 @@ def _validate_params_paths(tool: str, params: Dict[str, Any]) -> None:
 # ============ REQUEST VALIDATION ============
 
 
-# @runctx-pro-block:term begin
 def _is_extension_origin(origin: Optional[str]) -> bool:
     """True for a chrome/firefox extension page Origin (never an AI site)."""
     return isinstance(origin, str) and origin.startswith(
@@ -132,9 +131,6 @@ def _check_term_auth(tool: str, origin: Optional[str]) -> None:
         return
     if not _is_extension_origin(origin):
         raise RpcError(403, "term tools require an extension origin")
-
-
-# @runctx-pro-block:term end
 
 
 def _flatten_request(request: Any) -> Dict[str, Any]:
@@ -206,9 +202,7 @@ def handle_rpc_request(
     """
     try:
         payload = _flatten_request(request)
-        # @runctx-pro-block:term begin
         _check_term_auth(str(payload.get(PAYLOAD_KEY, "")), origin)
-        # @runctx-pro-block:term end
     except RpcError as exc:
         return exc.status, {"error": exc.message}
     except Exception as exc:

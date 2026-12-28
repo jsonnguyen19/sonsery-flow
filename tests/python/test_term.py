@@ -1,5 +1,4 @@
 # Tests for the interactive terminal RPC tools (term / term_kill).
-# Pro-only: this file and the term code are stripped from the Community build.
 
 from __future__ import annotations
 
@@ -19,10 +18,8 @@ EXT_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
 def _isolate_subruns(isolated_state, monkeypatch):
     """Isolate the subrun registry files per test.
 
-    Pro-only: subruns.py imports SUBUNS_* from constants at module load, so
-    root_module patching alone does not redirect the registry. Community
-    conftest.py must stay identical between editions, so this isolation lives
-    here (this whole file is stripped from the Community build).
+    subruns.py imports SUBUNS_* from constants at module load, so
+    root_module patching alone does not redirect the registry.
     """
     from runctx import subruns as subruns_module
 

@@ -79,7 +79,7 @@ window.__RUNCTX__.AppAdapters.claude = {
 };
 
 // @runctx-mention-block:start
-// ---- Pro @mention integration ---------------------------------------
+// ---- @mention integration -------------------------------------------
 // Claude's composer is a Tiptap/ProseMirror `div.ProseMirror[contenteditable="true"]`.
 // Claude opens NO native '@' popover (unlike ChatGPT) -> no CSS to hide.
 // We override two core defaults for Claude-specific edge cases:
@@ -88,8 +88,6 @@ window.__RUNCTX__.AppAdapters.claude = {
 //   - insertText: Tiptap does not always honor execCommand("insertText") ->
 //     fall back to text nodes + <br> + beforeinput/input events.
 //
-// Everything between the two markers is stripped from the Community build
-// by scripts/split/06-strip-manifest-and-adapters.sh.
 const CLAUDE_COMPOSER_SELECTORS = [
   'div.ProseMirror[contenteditable="true"]',
   'div[contenteditable="true"][enterkeyhint]',

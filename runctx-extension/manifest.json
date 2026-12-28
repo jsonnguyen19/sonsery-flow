@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Sonsery Flow Pro",
+  "name": "Sonsery Flow",
   "version": "0.7.0",
-  "description": "AI workflow automation (Pro) — bridge AI chat to your terminal across 13 AI sites. Zero API keys. Project/Terminal/Chat/Skills tabs, diff preview, multi-agent switch.",
+  "description": "AI workflow automation — bridge AI chat to your terminal across 13 AI sites. Zero API keys. Project/Terminal/Chat/Skills tabs, diff preview, multi-agent switch.",
   "homepage_url": "https://github.com/jsonnguyen19/sonsery-flow",
   "icons": {
-    "48": "icons/48-pro.png"
+    "48": "icons/48.png"
   },
   "permissions": [
     "activeTab",
@@ -112,7 +112,6 @@
         "services/diff-preview-modal.js",
         "services/payload-watcher.js",
         "services/result-watcher.js",
-        "services/license-gate.js",
         "services/rpc-client.js",
         "mention/rpc-bridge.js",
         "mention/id-injector.js",
@@ -151,7 +150,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_icon": "icons/48-pro.png"
+    "default_icon": "icons/48.png"
   },
   "side_panel": {
     "default_path": "popup.html"

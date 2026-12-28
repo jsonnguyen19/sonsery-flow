@@ -3,8 +3,6 @@
 > Manage sub-processes spawned by the `shell` tool: see what is running, kill
 > them individually, avoid orphans when `watchctx` exits.
 >
-> **Build:** Community (registry + bridge cleanup) + Pro (Terminal-tab UI).
->
 > This doc reflects the current code (`runctx/subruns.py`,
 > `runctx/platform/*`).
 
@@ -83,16 +81,7 @@ the process is still alive; `KILL_FINAL_WAIT` bounds the total wait.
 
 ## 6. UI
 
-The Terminal tab (Pro) has a sub-run panel driven by the bridge
+The Terminal tab has a sub-run panel driven by the bridge
 (`GET /subruns`, `POST /subruns/kill`). It shows the current commands, their
 status, and a kill button per entry. See [`tabs.md`](../architecture/tabs.md) → Terminal tab.
 
----
-
-## 7. Split behaviour
-
-`subruns.py` and its platform helpers are **Community** (part of the core shell
-tool), but the Terminal-tab UI that consumes the registry is **Pro**. In the
-Community build the registry still works (sub-processes are tracked and cleaned
-up on exit) — only the panel is missing. The bridge endpoints `/subruns` and
-`/subruns/kill` are **Pro-only** and stripped by `02-strip-backend-pro.sh`.

@@ -1008,7 +1008,7 @@
   //
   // Auth: none. The background only forwards term / term_kill from the side
   // panel (sender.tab undefined) and the bridge only accepts an extension
-  // Origin for them. Pro-only: the whole tab is stripped from Community.
+  // Origin for them.
   //
   // Rehydrate: submit stores chrome.storage.session["termActiveSub"] = {
   //   sub_id, cmd, started_at}. On resolve/kill we remove it. On popup init

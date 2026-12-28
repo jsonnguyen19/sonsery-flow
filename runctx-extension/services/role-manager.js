@@ -1,5 +1,5 @@
 // ============================================================
-// ROLE MANAGER — multi-agent role subsystem (Pro-only)
+// ROLE MANAGER — multi-agent role subsystem
 // ============================================================
 // Loaded by background.js via importScripts (after role-registry.js). This
 // file is the ONLY writer of chrome.storage.local.tabRoles:

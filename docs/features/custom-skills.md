@@ -3,8 +3,6 @@
 > Let users add / edit / delete their own skills and inject them from the Skills
 > tab, alongside the 6 built-in skills.
 >
-> **Build:** Pro only.
->
 > This doc reflects the current code (`popup/skill-*.js`, `popup/skills-io.js`).
 
 ---
@@ -88,10 +86,3 @@ Built-in skills are never exported (only `source: "user"` entries are).
 
 ---
 
-## 5. Split behaviour
-
-Custom Skills is **Pro only**. `03-copy-extension.sh` deletes
-`popup/skills.js`, `popup/skills.css`, `popup/skill-editor.js`,
-`popup/skill-store.js`, `popup/skills-io.js`, and the corresponding `<script>`
-/ `<link>` tags are stripped from `popup.html`. The `renderSkills` reference in
-`popup.js` / `tabs.js` is also stripped (verified by `12-verify.sh`).

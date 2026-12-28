@@ -500,7 +500,7 @@
   border-radius: var(--r-md);
 }
 
-/* ============ Windows panel (rate + sessions, Pro) ============ */
+/* ============ Windows panel (rate + sessions) ============ */
 /* Grid of rolling-window cells (10s/30s/60s/5m/1h/8h/24h). Uses the same
    --sp-* rhythm as the rest of the tab, cards match .stats-card. */
 .stats-win-grid {

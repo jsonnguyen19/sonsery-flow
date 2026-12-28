@@ -3,16 +3,24 @@
 An **adapter** teaches the extension how to talk to one AI site: find the
 composer, paste text, click send, detect when the site is busy.
 
-Community ships **5 adapters**: `chatgpt`, `claude`, `gemini`, `deepseek`, and
-`fallback`.
+Ships **13 adapters**: `chatgpt`, `claude`, `gemini`, `aistudio`, `deepseek`,
+`qwen`, `kimi`, `zai`, `duck`, `arena`, `huggingface`, `ptero`, and `fallback`.
 
 | # | Adapter | Host | Notes |
 |---|---|---|---|
 | 1 | `chatgpt` | chatgpt.com | Stable selectors |
 | 2 | `claude` | claude.ai | Contenteditable; needs a focus click |
 | 3 | `gemini` | gemini.google.com | Quill editor |
-| 4 | `deepseek` | chat.deepseek.com | Has `collapseSidebar` |
-| 5 | `fallback` | any other host | Only used when nothing matches |
+| 4 | `aistudio` | aistudio.google.com | Angular, many free models |
+| 5 | `deepseek` | chat.deepseek.com | Has `collapseSidebar` |
+| 6 | `qwen` | chat.qwen.ai | Has `collapseSidebar` |
+| 7 | `kimi` | kimi.ai / kimi.com | Lexical editor |
+| 8 | `zai` | chat.z.ai | GLM |
+| 9 | `duck` | duck.ai | Free, anonymous |
+| 10 | `arena` | arena.ai | Model comparison |
+| 11 | `huggingface` | huggingface.co | Many open models |
+| 12 | `ptero` | ptero.pro | Selectors by id |
+| 13 | `fallback` | any other host | Only used when nothing matches |
 
 Adding an adapter = a new file in `runctx-extension/adapters/<name>.js` + a host
 entry in `manifest.json` (`host_permissions`, `content_scripts.matches`, and the

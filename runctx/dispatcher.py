@@ -150,7 +150,6 @@ def _dispatch_git_root(payload: Dict[str, Any]) -> Result:
 # ============ HISTORY (RPC-only, does not go through the clipboard) ============
 
 
-# @runctx-pro-block:term begin
 def _dispatch_term(payload: Dict[str, Any]) -> Result:
     """Interactive terminal tool (RPC-only, auth-gated upstream).
 
@@ -205,9 +204,6 @@ def _dispatch_term_kill(payload: Dict[str, Any]) -> Result:
         return False, [], f"term_kill: {exc.message}"
     ok = bool(result.get("ok"))
     return ok, [result], None if ok else result.get("reason", "kill failed")
-
-
-# @runctx-pro-block:term end
 
 
 def _dispatch_get_history(payload: Dict[str, Any]) -> Result:
@@ -274,10 +270,8 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Result]] = {
     "roots": _dispatch_roots,
     "git_root": _dispatch_git_root,
     "pwd": _dispatch_pwd,
-    # @runctx-pro-block:term begin
     "term": _dispatch_term,
     "term_kill": _dispatch_term_kill,
-    # @runctx-pro-block:term end
     # History (RPC-only, does not go through the clipboard)
     "get_history": _dispatch_get_history,
     "get_history_detail": _dispatch_get_history_detail,

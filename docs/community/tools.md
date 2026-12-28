@@ -133,5 +133,6 @@ Full per-tool examples: see the handler output in `runctx/handlers.py`.
 | `POST` | `/shutdown` | Stop the watcher |
 
 The `POST /rpc` body is `{ id, tool, params }`; `tool` must be in the backend
-whitelist. History tools (`get_history`, `get_history_detail`, `clear_history`,
-`set_history_cap`) are the ones the Community panel uses.
+whitelist. The panel uses the history tools (`get_history`,
+`get_history_detail`, `clear_history`, `set_history_cap`) plus the read tools
+for the Project tab and `term` / `term_kill` for the Terminal tab.

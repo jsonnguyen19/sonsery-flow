@@ -1,11 +1,11 @@
 // ============================================================
-// ROLE REGISTRY — single source of truth for multi-agent roles (Pro-only)
+// ROLE REGISTRY — single source of truth for multi-agent roles
 // ============================================================
 // Every role in the extension is declared here. Adding a role means:
 //   1. add an entry below
 //   2. add its prompt file(s) under prompts/
 //   3. add the prompt name(s) to sync-prompts.py + eslint.config.mjs
-//   4. (Pro only) nothing else — UI and switch logic read this registry.
+//   4. nothing else — UI and switch logic read this registry.
 //
 // Loaded by background.js via importScripts BEFORE role-manager.js, by
 // popup.html before roles.js / actions-inject.js, and by the content script

@@ -1,6 +1,6 @@
 # Architecture
 
-Community edition. Three parts cooperate: the **content script** (in the AI
+Three parts cooperate: the **content script** (in the AI
 tab), the **watcher** (Python, `watchctx`), and the **HTTP bridge** (part of the
 watcher).
 

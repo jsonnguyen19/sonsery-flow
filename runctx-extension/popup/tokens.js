@@ -124,11 +124,9 @@ if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
   });
 }
 
-// Wire the "Reset session" button. This lives in tokens.js (not stats.js)
-// because stats.js is Pro-only and is stripped from the Community build,
-// while the button itself ships in both editions. Binding here keeps the
-// feature self-contained: token panel + reset button + storage listener
-// all live in one module that every edition ships.
+// Wire the "Reset session" button. Binding here keeps the feature
+// self-contained: token panel + reset button + storage listener all live in
+// one module.
 (function bindResetSessionButton() {
   const btn = document.getElementById("statsResetSession");
   if (!btn) return;

@@ -1,6 +1,6 @@
 # Getting started
 
-Sonsery Flow (Community edition) bridges a web AI chat tab — ChatGPT, Claude,
+Sonsery Flow bridges a web AI chat tab — ChatGPT, Claude,
 Gemini, DeepSeek — with your local terminal. You chat with the AI as usual; the
 AI emits a JSON **payload**; the extension detects it, copies it to the
 clipboard; `watchctx` runs it on your machine and publishes the result back;
@@ -30,8 +30,8 @@ Follow these in order. Each step has something you can verify before moving on.
 ### Step 1 — Clone
 
 ```bash
-git clone https://github.com/jsonnguyen19/sonsery-flow-community.git
-cd sonsery-flow-community
+git clone https://github.com/jsonnguyen19/sonsery-flow.git
+cd sonsery-flow
 ```
 
 ### Step 2 — Run setup
@@ -67,11 +67,11 @@ Setup does **NOT** write aliases for you — add them yourself so you can type
 `watchctx` from any directory.
 
 **WSL / Linux / macOS (bash / zsh)** — add to `~/.bashrc` or `~/.zshrc`,
-replacing `/path/to/sonsery-flow-community` with your actual clone path:
+replacing `/path/to/sonsery-flow` with your actual clone path:
 
 ```bash
-alias watchctx='/path/to/sonsery-flow-community/run'
-alias watchctx-sync='/path/to/sonsery-flow-community/sync'
+alias watchctx='/path/to/sonsery-flow/run'
+alias watchctx-sync='/path/to/sonsery-flow/sync'
 ```
 
 <details>
@@ -80,15 +80,15 @@ alias watchctx-sync='/path/to/sonsery-flow-community/sync'
 **Windows PowerShell** — add to `$PROFILE`:
 
 ```powershell
-function watchctx      { & "C:\path\to\sonsery-flow-community\run.bat" @args }
-function watchctx-sync { & "C:\path\to\sonsery-flow-community\sync.bat" @args }
+function watchctx      { & "C:\path\to\sonsery-flow\run.bat" @args }
+function watchctx-sync { & "C:\path\to\sonsery-flow\sync.bat" @args }
 ```
 
 **Git Bash** — same as WSL:
 
 ```bash
-alias watchctx='/c/path/to/sonsery-flow-community/run'
-alias watchctx-sync='/c/path/to/sonsery-flow-community/sync'
+alias watchctx='/c/path/to/sonsery-flow/run'
+alias watchctx-sync='/c/path/to/sonsery-flow/sync'
 ```
 
 </details>
@@ -187,8 +187,8 @@ Setup is done once. This section is what you actually do **every session**.
 
 ### 1. Open the AI site and enable automation
 
-1. In your browser (Chrome or Edge — one of the AI sites the Community build
-   supports: **ChatGPT, Claude, Gemini, DeepSeek**), open the chat tab you want
+1. In your browser (Chrome or Edge — one of the supported AI sites:
+   **ChatGPT, Claude, Gemini, DeepSeek**, …), open the chat tab you want
    to work with.
 2. Click the pinned Sonsery Flow icon → the side panel opens on the **Flow** tab.
 3. **Pin this tab** so automation is scoped to it (recommended when you keep

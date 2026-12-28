@@ -82,8 +82,7 @@ const RUNCTX_TOOLS = ["shell", "read", "replace", "write"];
 // Special payload types registered by feature modules (e.g. "switch" from
 // the multi-agent workflow). Modules push their type here at load time, so
 // detection is pluggable and the core detector does not need to know about
-// specific Pro features. The Community split strips the module that
-// registers "switch", leaving this list empty.
+// specific features.
 const RUNCTX_SPECIAL_TYPES = [];
 
 function hasRunctxToolDeclaration(payload) {

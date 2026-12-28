@@ -12,7 +12,7 @@
 //   { blocked: true, pattern: <source>, reason: <human label> }
 //
 // The test file (__tests__/term-denylist.test.js) imports this module by
-// reading the file + vm, same pattern as license.test.js.
+// reading the file + vm.
 
 (function () {
   "use strict";

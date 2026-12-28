@@ -1,10 +1,7 @@
 window.__RUNCTX__ = window.__RUNCTX__ || {};
 
 window.__RUNCTX__.AdapterRegistry = {
-  // This repo is the Pro product, so every registered adapter is always
-  // available. The Community build is produced at build time by
-  // scripts/split-community.sh (which drops the Pro-only adapter files and
-  // the corresponding manifest entries), so no runtime plan gate is needed.
+  // Every registered adapter is always available.
   _getVisibleAdapters() {
     return window.__RUNCTX__.AppAdapters || {};
   },

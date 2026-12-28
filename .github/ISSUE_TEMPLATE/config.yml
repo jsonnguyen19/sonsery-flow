@@ -1,10 +1,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or usage help
-    url: https://github.com/jsonnguyen19/sonsery-flow-community/discussions
+    url: https://github.com/jsonnguyen19/sonsery-flow/discussions
     about: Ask questions and get help from the community (please do not open an issue for support).
   - name: Security vulnerability
-    url: https://github.com/jsonnguyen19/sonsery-flow-community/security/advisories/new
+    url: https://github.com/jsonnguyen19/sonsery-flow/security/advisories/new
     about: Report a security issue privately (do NOT open a public issue).
   - name: Website & docs
     url: https://sonseryflow.vercel.app/

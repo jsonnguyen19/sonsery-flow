@@ -50,7 +50,7 @@ pnpm setup
 This creates the `venv/` folder, installs Python runtime deps, and writes the
 wrapper scripts **`run`** and **`sync`** at the repo root.
 
-> Pro builds also create a `run-mobile` wrapper for the mobile remote server.
+> Setup also creates a `run-mobile` wrapper for the mobile remote server.
 
 ### Step 3 — Test it runs
 
@@ -82,7 +82,7 @@ alias watchctx='/path/to/sonsery-flow/run'
 alias watchctx-sync='/path/to/sonsery-flow/sync'
 ```
 
-> Pro builds can also add `alias watchmobile='/path/to/sonsery-flow/run-mobile'`.
+> You can also add `alias watchmobile='/path/to/sonsery-flow/run-mobile'`.
 
 <details>
 <summary><b>Other shells (Windows PowerShell, cmd, Git Bash) — click to expand</b></summary>
@@ -94,7 +94,7 @@ function watchctx      { & "C:\path\to\sonsery-flow\run.bat" @args }
 function watchctx-sync { & "C:\path\to\sonsery-flow\sync.bat" @args }
 ```
 
-> Pro builds can also add `function watchmobile { & "C:\path\to\sonsery-flow\run-mobile.bat" @args }`.
+> You can also add `function watchmobile { & "C:\path\to\sonsery-flow\run-mobile.bat" @args }`.
 
 **Git Bash** — same as WSL, add to `~/.bashrc`:
 
@@ -229,38 +229,14 @@ Terminal=false
 
 ---
 
-## Pro & Community
+## Open source
 
-The repo you are reading is the **Pro build** — it ships with all Pro features.
-The **Community (MIT)** build is produced at build time by
-`scripts/split-community.sh` into a separate repo; it contains no Pro code in
-any form.
-
-| | Community (MIT) | Pro ($39 one-time) |
-|---|---|---|
-| Core automation (shell/read/replace/write) | ✅ | ✅ |
-| Adapters | chatgpt + claude + gemini + deepseek + fallback | all 13 |
-| Tabs | Flow, Stats (overview), History, Settings | + Project, Terminal, Skills |
-| License key | not needed | required (max 3 machines) |
-| Multi-agent switch, diff preview, @mention, mobile remote | ❌ | ✅ |
-| Firefox build | ❌ | ✅ |
-
-For the full split architecture see [`docs/split/0-overview.md`](docs/split/0-overview.md).
-
-### License (Pro)
-
-The Pro build has a runtime **license gate**: automation is paused when the
-stored key is `invalid` / `unlicensed` / `stale`. Enter / manage the key in the
-**Settings tab → License**. Storage key = `license` in `chrome.storage.local`.
-
-> The current build runs the license subsystem in **simulated mode**
-> (`SIMULATE = true` in `popup/license.js`) — no backend calls yet. Real API
-> integration (LemonSqueezy) is pending; see
-> [`docs/split/5-checklist.md`](docs/split/5-checklist.md) §12.
+Sonsery Flow is fully open source (MIT) — every feature ships in this single
+repo with no license key and no gating.
 
 ---
 
-## Firefox (Pro)
+## Firefox
 
 Firefox needs a dedicated build folder:
 
@@ -284,7 +260,7 @@ sidebar to the right.
 | `pnpm setup` | End-user setup: `venv/` + runtime deps + `run`/`sync` wrappers |
 | `./run` | Start `watchctx` (clipboard watcher + HTTP bridge) |
 | `./sync` | Sync prompts into the extension |
-| `./run-mobile` | Mobile remote server (Pro only; `0.0.0.0:8899`) |
+| `./run-mobile` | Mobile remote server (`0.0.0.0:8899`) |
 | `pnpm about` | Print extension path, bridge ports, available commands |
 | `pnpm setup:dev` | Contributor setup (`.venv-test/` + dev deps) |
 | `pnpm ext:firefox` | Build the Firefox folder |
@@ -294,7 +270,7 @@ sidebar to the right.
 ## Requirements
 
 - Python 3.8+
-- Chrome 100+ / Edge 100+ (Manifest V3), or Firefox (Pro build)
+- Chrome 100+ / Edge 100+ (Manifest V3), or Firefox
 
 No GPU, no Docker, no admin rights needed.
 
@@ -322,19 +298,17 @@ Full docs live in [`docs/`](docs/). Start with the reading-order tip in
 | [`docs/adapters/debugging.md`](docs/adapters/debugging.md) | How to debug an adapter when an AI site changes its DOM |
 | [`docs/dev/setup.md`](docs/dev/setup.md) | Contributor setup: `.venv-test/`, lint, format, typecheck, tests |
 | [`docs/dev/firefox.md`](docs/dev/firefox.md) | Firefox build + install + throttling tweaks |
-| [`docs/split/0-overview.md`](docs/split/0-overview.md) | Community/Pro split architecture (internal process docs) |
 
-### Community edition docs
+### Community docs
 
-The public **Community (MIT)** build ships a smaller, end-user focused doc set
-under [`docs/community/`](docs/community/):
+The user-focused doc set lives under [`docs/community/`](docs/community/):
 
 | Doc | What it covers |
 |---|---|
 | [`docs/community/getting-started.md`](docs/community/getting-started.md) | Install the backend + extension, run the first automation loop, day-to-day usage |
 | [`docs/community/tools.md`](docs/community/tools.md) | Payload & response format for `shell` / `read` / `replace` / `write` |
-| [`docs/community/tabs.md`](docs/community/tabs.md) | The 4 side-panel tabs and what each one does |
-| [`docs/community/adapters.md`](docs/community/adapters.md) | The 5 Community AI adapters + how to debug/add one |
+| [`docs/community/tabs.md`](docs/community/tabs.md) | The side-panel tabs and what each one does |
+| [`docs/community/adapters.md`](docs/community/adapters.md) | AI adapters + how to debug/add one |
 | [`docs/community/architecture.md`](docs/community/architecture.md) | How the content script, watcher, and bridge fit together |
 
 ---
@@ -342,7 +316,7 @@ under [`docs/community/`](docs/community/):
 ## Links
 
 - **Website / Landing page** — <https://sonseryflow.vercel.app/>
-- **Community repo** — <https://github.com/jsonnguyen19/sonsery-flow-community>
+- **Source repo** — <https://github.com/jsonnguyen19/sonsery-flow>
 - **Author portfolio** — <https://jasonnguyen.vercel.app/>
 - **LinkedIn** — <https://www.linkedin.com/in/son-nguyen-650628344/>
 - **Contact** — hongsonit10@gmail.com
@@ -360,12 +334,10 @@ Repo layout:
 - `watchctx.py` — entrypoint: clipboard watcher + HTTP bridge
 - `runctx_core.py` — entrypoint: payload processing
 - `runctx/` — main package
-- `runctx-extension/` — Chrome/Edge extension (Pro build)
+- `runctx-extension/` — Chrome/Edge extension
 - `runctx-extension-firefox/` — Firefox build output (`pnpm ext:firefox`)
-- `mobile/` — mobile remote server (Pro)
+- `mobile/` — mobile remote server
 - `scripts/` — setup scripts (see [`scripts/README.md`](scripts/README.md))
-- `scripts/split-community.sh` / `scripts/sync-community.sh` — Community repo
-  build + sync (see [`docs/split/3-workflow.md`](docs/split/3-workflow.md))
 - `prompts/` — prompt templates
 - `tests/python/` — pytest test suite
 

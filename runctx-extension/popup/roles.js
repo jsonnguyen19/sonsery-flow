@@ -260,7 +260,7 @@ async function setTabRole(role) {
       role,
     });
   } catch (err) {
-    // Community build: no role-manager receiver -> sendMessage rejects.
+    // No role-manager receiver -> sendMessage rejects.
     result = { ok: false, error: err?.message || "No response" };
   }
   await renderRoleStatus();

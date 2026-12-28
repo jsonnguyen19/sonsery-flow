@@ -154,13 +154,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "RUNCTX_REFRESH_SWITCH") {
-    // License gate: this path calls handleSwitchPayload() directly (it does
-    // not go through startPayloadInterval), so it must be gated explicitly.
-    const gate = window.__RUNCTX__?.LicenseGate;
-    if (gate?.isBlocked?.()) {
-      sendResponse({ ok: false, error: gate.reason?.() || "License required" });
-      return true;
-    }
     if (pendingSwitchTick) {
       sendResponse({ ok: true, skipped: true });
       return true;
@@ -218,8 +211,6 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 // Get the conversation/session id for the active AI tab.
 // Delegates to the matched adapter (each adapter knows its own URL shape).
 // Generic fallbacks cover an unknown host / a new URL variant.
-// Kept OUTSIDE the mobile/IDB block below so it survives the Community build
-// (that block is stripped; this helper is a shared feature).
 function getCurrentSessionId() {
   const fromAdapter = window.__RUNCTX__.AdapterRegistry?.getCurrentSessionId?.();
   if (fromAdapter) return fromAdapter;
@@ -823,9 +814,6 @@ let resultTickRunning = false;
 // Now intervals are only started when ALL conditions hold:
 //   - extension context valid
 //   - this tab is the pinned tab (pinnedTabId === ownTabId)
-//   // @runctx-pro-block:start
-//   - license not blocked (Pro)
-//   // @runctx-pro-block:end
 //
 // NOTE: `enabled` (automation on/off) is DELIBERATELY NOT part of this gate.
 // Manual mode (automation off, tab pinned) still needs the result interval
@@ -845,14 +833,6 @@ let cachedPinnedTabId = null;
 function shouldRunIntervals() {
   if (!isContextValidFlag || !isContextValid()) return false;
   if (ownTabId === null || cachedPinnedTabId !== ownTabId) return false;
-  // @runctx-pro-block:start
-  try {
-    const gate = window.__RUNCTX__?.LicenseGate;
-    if (gate?.isBlocked?.()) return false;
-  } catch {
-    /* gate not ready yet -> don't block */
-  }
-  // @runctx-pro-block:end
   return true;
 }
 
@@ -878,14 +858,6 @@ async function syncActivityGateFromStorage() {
     cachedPinnedTabId = null;
   }
   refreshActivityGate();
-}
-
-// Init license gate (reads storage + subscribes to changes).
-// Gate blocks the tick when status is invalid / unlicensed.
-try {
-  window.__RUNCTX__?.LicenseGate?.init?.();
-} catch {
-  /* noop */
 }
 
 // Cache own tabId once via background
@@ -993,14 +965,6 @@ function startPayloadInterval() {
     }
     payloadTickRunning = true;
     try {
-      const gate = window.__RUNCTX__?.LicenseGate;
-      if (gate?.isBlocked?.()) {
-        // Silently skip the tick. The Settings panel is the single source of
-        // truth for license status (badge + hint); a per-tab toast here was
-        // easy to miss (only fired with automation ON + a queued payload) and
-        // gave the false impression the extension was "silently dead".
-        return;
-      }
       const pinned = await isPinnedToThisTab();
       if (pinned) {
         await __RUNCTX__.PayloadWatcher.copyPayloadIfNeeded({
@@ -1029,10 +993,6 @@ function startResultInterval() {
     if (resultTickRunning) return;
     resultTickRunning = true;
     try {
-      const gate = window.__RUNCTX__?.LicenseGate;
-      if (gate?.isBlocked?.()) {
-        return;
-      }
       const pinned = await isPinnedToThisTab();
       if (pinned) {
         await __RUNCTX__.ResultWatcher.pasteResultIfNeeded({
@@ -1154,9 +1114,6 @@ async function handleSwitchPayload(payload) {
 // Watch storage for all inputs that can flip the activity gate:
 //   - pinnedTabId (pin/unpin this tab) -> start/stop intervals
 //   - speedMode (restart intervals with new cadence while active)
-//   // @runctx-pro-block:start
-//   - license (could block/unblock the gate)
-//   // @runctx-pro-block:end
 if (chrome?.storage?.onChanged) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
@@ -1177,18 +1134,6 @@ if (chrome?.storage?.onChanged) {
       // Pin/unpin -> (re)apply gate immediately. Cheap: rare user action.
       syncActivityGateFromStorage();
     }
-
-    // @runctx-pro-block:start
-    // License change -> re-apply gate too. Defer with setTimeout(0) so that
-    // the license gate's OWN onChanged listener has already refreshed its
-    // cached state before we re-check isBlocked(). Without this microtask
-    // hop the two listeners race and our gate could observe a stale value.
-    if (Object.keys(changes).some((k) => k === "license" || k.startsWith("license"))) {
-      setTimeout(() => {
-        syncActivityGateFromStorage();
-      }, 0);
-    }
-    // @runctx-pro-block:end
   });
 }
 

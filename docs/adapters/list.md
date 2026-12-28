@@ -2,25 +2,24 @@
 
 Compiled from `runctx-extension/adapters/`. Each adapter corresponds to a Web AI that can paste a prompt + auto-click send.
 
-**Community vs Pro:** the Community build ships only 5 adapters — `chatgpt`, `claude`, `gemini`, `deepseek`, `fallback`. The rest are Pro-only and are deleted from the Community build (`adapters/*.js` + `manifest.json` entries). See `split/1-file-classification.md`.
 
 ## Adapter list
 
-| # | Adapter | Host / URL | Pro | Community | Notes |
-|---|---------|-----------|:---:|:---:|---------|
-| 1 | `chatgpt` | chatgpt.com | ✅ | ✅ | Stable, clear selectors |
-| 2 | `claude` | claude.ai | ✅ | ✅ | Contenteditable, needs click to focus |
-| 3 | `gemini` | gemini.google.com | ✅ | ✅ | Quill editor |
-| 4 | `aistudio` | aistudio.google.com | ✅ | ❌ | Angular, many free models |
-| 5 | `deepseek` | chat.deepseek.com | ✅ | ✅ | Has collapse sidebar |
-| 6 | `qwen` | chat.qwen.ai | ✅ | ❌ | Has collapse sidebar |
-| 7 | `kimi` | kimi.ai / kimi.com | ✅ | ❌ | Lexical editor |
-| 8 | `zai` | chat.z.ai | ✅ | ❌ | GLM |
-| 9 | `duck` | duck.ai | ✅ | ❌ | Free, anonymous |
-| 10 | `arena` | arena.ai | ✅ | ❌ | Model comparison |
-| 11 | `huggingface` | huggingface.co | ✅ | ❌ | Many open models |
-| 12 | `ptero` | ptero.pro | ✅ | ❌ | Selectors by id, quite solid |
-| 13 | `fallback` | any other host | ✅ | ✅ | Only used when nothing matches |
+| # | Adapter | Host / URL | Notes |
+|---|---------|-----------|---------|
+| 1 | `chatgpt` | chatgpt.com | Stable, clear selectors |
+| 2 | `claude` | claude.ai | Contenteditable, needs click to focus |
+| 3 | `gemini` | gemini.google.com | Quill editor |
+| 4 | `aistudio` | aistudio.google.com | Angular, many free models |
+| 5 | `deepseek` | chat.deepseek.com | Has collapse sidebar |
+| 6 | `qwen` | chat.qwen.ai | Has collapse sidebar |
+| 7 | `kimi` | kimi.ai / kimi.com | Lexical editor |
+| 8 | `zai` | chat.z.ai | GLM |
+| 9 | `duck` | duck.ai | Free, anonymous |
+| 10 | `arena` | arena.ai | Model comparison |
+| 11 | `huggingface` | huggingface.co | Many open models |
+| 12 | `ptero` | ptero.pro | Selectors by id, quite solid |
+| 13 | `fallback` | any other host | Only used when nothing matches |
 
 ## Priority ranking by need
 

@@ -2,7 +2,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 
 // @runctx-mention-block:start
-// ---- Pro @mention integration ---------------------------------------
+// ---- @mention integration -------------------------------------------
 // Gemini uses a Quill editor (`div.ql-editor[contenteditable="true"]`).
 // Gemini opens NO native '@' popover -> no CSS to hide.
 // We override two core defaults for Gemini-specific edge cases:
@@ -12,8 +12,6 @@ window.__RUNCTX__.AppAdapters = window.__RUNCTX__.AppAdapters || {};
 //   - insertText: Quill does not always honor execCommand("insertText") ->
 //     fall back to text nodes + <br> + beforeinput/input events.
 //
-// Everything between the two markers is stripped from the Community build
-// by scripts/split/06-strip-manifest-and-adapters.sh.
 function isVisible(el) {
   if (!el) return false;
   const rect = el.getBoundingClientRect();
@@ -197,7 +195,7 @@ window.__RUNCTX__.AppAdapters.gemini = {
   },
 };
 
-// Merge the Pro @mention capabilities into the adapter (stripped in Community).
+// Merge the @mention capabilities into the adapter.
 // @runctx-mention-merge:start
 Object.assign(window.__RUNCTX__.AppAdapters.gemini, {
   supportsMention: true,

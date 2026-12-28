@@ -279,10 +279,9 @@ describe("settings-io import", () => {
 
   it("unknown keys are dropped and warned about", async () => {
     const { state } = await importFrom({
-      raw: JSON.stringify({ theme: "dark", licenseKey: "SF-PR-leak", mobile_ext_token: "secret" }),
+      raw: JSON.stringify({ theme: "dark", mobile_ext_token: "secret" }),
     });
     expect(state.storageSets[0]).toEqual({ theme: "dark" });
-    expect(state.storageSets[0]).not.toHaveProperty("licenseKey");
     expect(state.storageSets[0]).not.toHaveProperty("mobile_ext_token");
   });
 
@@ -384,14 +383,7 @@ describe("settings-io import", () => {
 
 describe("settings-io secret guard", () => {
   it("SYNCABLE_KEYS never contains secret/runtime keys", () => {
-    const forbidden = [
-      "licenseKey",
-      "mobile_ext_token",
-      "pinnedTabId",
-      "tabRoles",
-      "enabled",
-      "historyCap",
-    ];
+    const forbidden = ["mobile_ext_token", "pinnedTabId", "tabRoles", "enabled", "historyCap"];
     for (const key of forbidden) {
       expect(SOURCE_SYNCABLE_KEYS).not.toContain(key);
     }
@@ -414,7 +406,6 @@ describe("settings-io secret guard", () => {
     const { state } = await importFrom({
       raw: JSON.stringify({
         settings: { theme: "dark" },
-        licenseKey: "SF-PR-leak",
         mobile_ext_token: "secret",
         pinnedTabId: 999,
       }),

@@ -7,7 +7,7 @@ send a pull request — every contribution counts.
 > **Project links** — [Landing page](https://sonseryflow.vercel.app/) ·
 > [Author portfolio](https://jasonnguyen.vercel.app/) ·
 > [LinkedIn](https://www.linkedin.com/in/son-nguyen-650628344/) ·
-> [Issues](https://github.com/jsonnguyen19/sonsery-flow-community/issues) ·
+> [Issues](https://github.com/jsonnguyen19/sonsery-flow/issues) ·
 > Discord: coming soon.
 
 ---
@@ -42,8 +42,8 @@ Please report unacceptable behavior to the maintainers via a private channel
 
 ```bash
 # 1. Clone your fork
-git clone git@github.com:<your-user>/sonsery-flow-community.git
-cd sonsery-flow-community
+git clone git@github.com:<your-user>/sonsery-flow.git
+cd sonsery-flow
 
 # 2. Install dev deps (Husky pre-commit hook is installed by "prepare")
 pnpm install

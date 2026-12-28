@@ -16,8 +16,7 @@
 # Why generate instead of shipping a separate manifest.firefox.json:
 #   - Single source of truth: hosts/permissions/commands live only in
 #     manifest.json. Adding a new AI host only requires editing one file.
-#   - No Firefox-specific manifest file in the repo, so the Pro/Community
-#     split pipeline has nothing to strip/leak.
+#   - No Firefox-specific manifest file in the repo.
 #
 # Usage:
 #   pnpm ext:firefox     (or: bash scripts/build-firefox.sh)

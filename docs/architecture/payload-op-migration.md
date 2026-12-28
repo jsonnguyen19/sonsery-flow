@@ -75,7 +75,7 @@ Two places cannot import the shared constant and keep a local copy with a commen
 
 - Backend: `constants.py`, `payload.py`, `dispatcher.py`, `watcher.py`, `runner.py`, `max_lines.py`, `rpc.py`.
 - Extension: `payload-detector.js`, `payload-watcher.js`, `diff-preview-modal.js`, `content.js`, `popup/actions-manual.js`, `popup/prompts.js` (generated).
-- Prompts: all files in `prompts/` and `scripts/split/assets/agentctx.en.txt`.
+- Prompts: all files in `prompts/`.
 - Tests: Python tests that build or parse payloads, plus `payload-dedup.test.js`.
 - Docs: README and the architecture, community, feature and adapter docs.
 
@@ -91,7 +91,7 @@ Two places cannot import the shared constant and keep a local copy with a commen
 
 1. Change `PAYLOAD_KEY` in `runctx/constants.py` and in `payload-detector.js`.
 2. Update the local copy in `popup/actions-manual.js`.
-3. Replace the key in `prompts/*.txt` and `scripts/split/assets/agentctx.en.txt`, then run `python3 sync-prompts.py`.
+3. Replace the key in `prompts/*.txt`, then run `python3 sync-prompts.py`.
 4. Update the payload samples in tests and docs.
 5. Verify with a search that no payload-level occurrence of the old key remains:
 

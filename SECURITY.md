@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The Community edition follows a rolling release model. Only the latest release
+This project follows a rolling release model. Only the latest release
 on the `main` branch receives security fixes.
 
 | Version | Supported |
@@ -16,7 +16,7 @@ on the `main` branch receives security fixes.
 
 Instead, use one of the private channels below:
 
-- Open a [GitHub Security Advisory](https://github.com/jsonnguyen19/sonsery-flow-community/security/advisories/new) (Security tab -> Report a vulnerability).
+- Open a [GitHub Security Advisory](https://github.com/jsonnguyen19/sonsery-flow/security/advisories/new) (Security tab -> Report a vulnerability).
 - If you cannot use GitHub, email the maintainer directly: **hongsonit10@gmail.com** (PGP on request).
 
 Please include:

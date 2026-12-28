@@ -3,8 +3,6 @@
 > Type `@` in the AI web chat → a file dropdown appears → select → the file path
 > + its content is inserted at the caret, preserving the prompt you already typed.
 >
-> **Build:** Pro only.
->
 > This doc reflects the current code (`runctx-extension/mention/`, ~50 KB).
 
 ---
@@ -101,9 +99,3 @@ the two copies must be kept in sync.
 
 ---
 
-## 6. Split behaviour
-
-@mention is **Pro only**: the whole `mention/` folder is deleted by
-`03-copy-extension.sh`, the `mention.css` web-accessible resource entry is
-removed from `manifest.json`, and the `initMention` block in `content.js` is
-stripped by `08-strip-content-and-plan.sh`.

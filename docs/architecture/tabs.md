@@ -1,34 +1,32 @@
 # Tabs — what each tab contains
 
-> Practical reference for the side panel tabs: what each tab shows, which
-> files implement it, and whether it ships in the Community build.
+> Practical reference for the side panel tabs: what each tab shows and which
+> files implement it.
 >
 > This is a **behaviour doc** — it describes what the current code does, not a
-> design proposal. For the Community/Pro split mechanics see
-> [`split/0-overview.md`](../split/0-overview.md).
+> design proposal.
 
 ---
 
 ## Tab bar
 
-`popup.html` + `popup/tabs.js` render a single tab bar. There are up to **7
-tabs** in the Pro build; the Community build exposes **4** (verified by
-`scripts/split/12-verify.sh`). When the panel is narrow, tabs that don't fit
+`popup.html` + `popup/tabs.js` render a single tab bar with up to **7 tabs**.
+When the panel is narrow, tabs that don't fit
 move into a **⋯ overflow menu** — `popup/tabs.js` recomputes which tabs stay on
 bars on every resize (`ResizeObserver` on the bar) and always keeps the active
 tab on the bar.
 
-| Tab | `data-tab` | Pro | Community |
-|---|---|---|---|
-| Flow | `flow` | ✅ | ✅ |
-| Project | `project` | ✅ | ❌ |
-| Terminal | `terminal` | ✅ | ❌ |
-| Skills | `skills` | ✅ | ❌ |
-| Stats | `stats` | ✅ | ✅ (overview only) |
-| History | `history` | ✅ | ✅ |
-| Settings | `settings` | ✅ (with License) | ✅ (no License) |
+| Tab | `data-tab` |
+|---|---|
+| Flow | `flow` |
+| Project | `project` |
+| Terminal | `terminal` |
+| Skills | `skills` |
+| Stats | `stats` |
+| History | `history` |
+| Settings | `settings` |
 
-There is **no Chat tab** — it was removed from the Pro build entirely.
+There is **no Chat tab** — it was removed entirely.
 (`content.js` still exposes `scrapeDeepSeekChat` for the mobile remote bridge;
 that is unrelated to a Chat tab.)
 
@@ -48,12 +46,11 @@ Contents:
 - **Pin this tab** (`#pinTabBtn`) — pins the active tab as the automation target
   (extension-level pin in `chrome.storage.local.pinnedTabId`, not Chrome's
   native tab pin). Cleared on tab close by `background.js`.
-- **Tab Role** (Pro only) — role buttons generated from
+- **Tab Role** — role buttons generated from
   `services/role-registry.js`, a team selector, a list of the current team's
   members (click to jump to that tab via `RUNCTX_SWITCH_TAB`), and the `Retry`
   button (re-send the last `switch` payload). Backed by
-  `services/role-manager.js` + `popup/roles.js`; stripped from the Community
-  build by `09-strip-tab-role.sh`.
+  `services/role-manager.js` + `popup/roles.js`.
 - **Manual controls** (Copy / Paste / Send / Clear) — one-shot actions on the
   active tab, independent of the automation toggle.
 - **Inject context** — dropdown (`#injectSelect`) + button; lists the same
@@ -64,13 +61,12 @@ Contents:
   `switch`) get the ID and title but no ENV.
 - **Toasts toggle** — `showToasts`.
 - **Play-result-sound toggle** — `playResultSound`.
-- **Diff Preview toggle** (Pro only) — `diffPreviewMode` = `always` | `never`.
-  Stripped from the Community build by `05-strip-actions.sh`.
+- **Diff Preview toggle** — `diffPreviewMode` = `always` | `never`.
 - **Reset session tokens** — clears `sessionTokens` counters.
 
 ---
 
-## Project tab (`project`) — Pro only
+## Project tab (`project`)
 
 **Files:** `popup/project.js` (~130 KB), `popup/project.css`, `utils/diff.js`.
 
@@ -91,12 +87,9 @@ external editor. Contents:
   `editSaving`) that writes through the bridge.
 - **Full history stack** (Back / Forward) across list ↔ detail views.
 
-Deleted from the Community build by `03-copy-extension.sh` (both
-`project.js` and `project.css`).
-
 ---
 
-## Terminal tab (`terminal`) — Pro only
+## Terminal tab (`terminal`)
 
 **Files:** `popup/terminal.js`, `popup/terminal.css`.
 
@@ -112,11 +105,9 @@ View-only log viewer for `watchctx` stdout/stderr. No input, no Ctrl+C.
 - Auto-scroll sticks to the bottom unless the user scrolls up (`NEAR_BOTTOM_PX`).
 - In-flight guard (`inFlight` + `rerunRequested`) prevents overlapping polls.
 
-Deleted from the Community build by `03-copy-extension.sh`.
-
 ---
 
-## Skills tab (`skills`) — Pro only
+## Skills tab (`skills`)
 
 **Files:** `popup/skills.js`, `popup/skills.css`, `popup/skill-editor.js`,
 `popup/skill-store.js`, `popup/skills-io.js`.
@@ -131,21 +122,19 @@ Two sections:
   `SkillStore`. Full CRUD via `skill-editor.js`.
 - **Toolbar** — `+ New skill`, `Import JSON`, `Export JSON` (`skills-io.js`).
 
-Deleted from the Community build by `03-copy-extension.sh`.
-
 ---
 
 ## Stats tab (`stats`)
 
-**Files:** `popup/stats.js`, `popup/stats.css`, `popup/stats-analytics.css`
-(Pro only), `runctx/analytics.py` (Pro only).
+**Files:** `popup/stats.js`, `popup/stats.css`, `popup/stats-analytics.css`,
+`runctx/analytics.py`.
 
-### Overview (Community + Pro)
+### Overview
 
 Four counters pulled from the extension state:
 `sessionTokens`, `inputTokens`, `outputTokens`, `opCount`, plus a reset button.
 
-### Analytics sub-tabs (Pro only)
+### Analytics sub-tabs
 
 `stats.js` declares `SUBTABS = ["overview", "bytool", "byai", "timeline"]`.
 The non-overview sub-tabs read `GET /analytics` via
@@ -158,8 +147,6 @@ The non-overview sub-tabs read `GET /analytics` via
 
 Backed by `runctx/analytics.py` (append, `classify_error`, `set_origin`,
 `aggregate`, `export_csv`, `export_json`), persisted at `.state/analytics.json`.
-The Community build strips both the Python file and `stats-analytics.css`, and
-`popup/stats.js` keeps only the overview code path.
 
 ---
 
@@ -177,18 +164,16 @@ via `window.__RUNCTX__.RpcClient`.
   (key = `${id}:${ts}`).
 - Cap is editable; clear button wipes the history file.
 
-Ships in both builds (only Bridge RPC read tools are needed; the RPC client in
-Community keeps the `get_history*` / `clear_history` / `set_history_cap`
-wrappers).
+Uses the Bridge RPC history tools (`get_history*` / `clear_history` /
+`set_history_cap`).
 
 ---
 
 ## Settings tab (`settings`)
 
-**Files:** `popup/settings.js`, `popup/license.js` + `popup/license.css`
-(Pro only).
+**Files:** `popup/settings.js`.
 
-### Environment (both builds)
+### Environment
 
 - `shell` — auto / bash / zsh / powershell / cmd / gitbash.
 - `techStack` — auto / node / react / vue / angular / python / dotnet / go /
@@ -200,36 +185,24 @@ wrappers).
 Non-auto values are folded into a `[ENV: ...]` block injected with prompts
 (`buildEnvironmentContext` in `popup/settings.js`).
 
-### Theme (both builds)
+### Theme
 
 `system` | `dark` | `light`, persisted under `theme` and applied via
 `data-theme` on `<html>`.
 
-### Automation Speed (both builds)
+### Automation Speed
 
 `speedMode` = `slow` | `normal` | `fast` | `veryFast`, plus a **Details modal**
 (`#speedDetailsModal`) that shows the per-mode factor and derived delay.
 Factors live in `utils/speed-config.js` (single source of truth; also
 `importScripts`'d by `background.js`).
 
-### Payload queue (both builds)
+### Payload queue
 
 - **View** the last-100 processed payload keys per tab
   (`processedPayloadKeys_<tabId>`).
 - **Search** for a key (`id:<n>` or `h:<hash>`).
 - **Reset** the queue.
-
-### License (Pro only)
-
-`popup/license.js` renders the License section in the Settings tab:
-
-- Input + **Activate** button (`SF-PR-` / `SF-MT-` / `SF-POC-`).
-- Status row (badge + key hint + meta) with a **Deactivate** button.
-- Storage: `license` object (see `split/2-storage-and-pricing.md` §6).
-- Currently `SIMULATE = true` — no backend calls yet.
-
-Stripped from the Community build by `03-copy-extension.sh` (files) +
-`04-strip-popup-html.sh` (the License section block in `popup.html`).
 
 ---
 

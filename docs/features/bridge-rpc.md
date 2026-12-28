@@ -3,8 +3,6 @@
 > Lets the extension ask the backend directly (e.g. "give me git status") and get
 > the result immediately, instead of only polling the clipboard result.
 >
-> **Build:** Community + Pro (the git/fs/roots tools are Pro only; the history
-> tools ship in both).
 >
 > This doc reflects the current code.
 
@@ -29,10 +27,10 @@ loop. It runs synchronously in the bridge's HTTP thread pool.
 | `POST` | `/rpc` | One RPC request → one JSON response |
 | `GET` | `/subruns` | List active shell sub-runs |
 | `POST` | `/subruns/kill` | Kill a sub-run by id |
-| `GET` | `/analytics` | Aggregate payload analytics (Pro) |
-| `POST` | `/analytics/origin` | Set the current AI attribution (Pro) |
-| `GET` | `/analytics/export?format=csv\|json` | Export analytics (Pro) |
-| `POST` | `/analytics/reset` | Reset analytics (Pro) |
+| `GET` | `/analytics` | Aggregate payload analytics |
+| `POST` | `/analytics/origin` | Set the current AI attribution |
+| `GET` | `/analytics/export?format=csv\|json` | Export analytics |
+| `POST` | `/analytics/reset` | Reset analytics |
 | `GET` | `/result` / `POST` `/result/consume` | Latest result for the clipboard loop |
 | `GET` | `/log?since=&limit=` | watchctx stdout/stderr tail |
 | `GET` | `/state` | watchctx pwd / active root / bridge port |
@@ -83,8 +81,7 @@ HTTP status codes:
 ## 4. RPC tool whitelist
 
 The whitelist lives in `runctx/constants.py` (`RPC_TOOLS`). It is one
-registry shared by `rpc.py` (dispatch gate), the split verify step
-(`scripts/split/12-verify.sh`), and the client wrappers.
+registry shared by `rpc.py` (dispatch gate) and the client wrappers.
 
 Tools currently allowed:
 
@@ -104,11 +101,6 @@ Tools currently allowed:
 | `clear_history` | Wipe the history file |
 | `set_history_cap` | Change the history cap |
 
-All of these are **Pro** in the shipped build; the Community split removes the
-handlers (`runctx/tools/*`, `runctx/analytics.py`) and the corresponding client
-wrappers in `services/rpc-client.js`, so the Community RPC surface is limited to
-the history tools.
-
 ---
 
 ## 5. Client side
@@ -121,16 +113,3 @@ around `HttpBridgeTransport.callRpc(tool, params)`. It exposes one generic
 script / popup never fetch localhost directly (avoids PNA and keeps the port
 resolution in one place — see `background.js::resolveBridgePort`).
 
----
-
-## 6. Split behaviour
-
-- Community build: `rpc-client.js` keeps only the history wrappers; the
-  `git*` / `stat` / `list` / `tree` / `search` / `grep` / `roots` / `git_root`
-  wrappers are stripped by `03-copy-extension.sh` + `06-strip-manifest-and-adapters.sh`.
-- Backend: `runctx/tools/` and `runctx/analytics.py` are deleted, and the
-  wiring in `dispatcher.py` / `constants.py` / `bridge.py` / `rpc.py` is
-  stripped by `02-strip-backend-pro.sh`.
-- `scripts/split/12-verify.sh` asserts the Community `RPC_TOOLS` and
-  `_TOOL_HANDLERS` no longer include any of the Pro-only tool names, and that
-  the Community backend does not import `runctx.tools`.

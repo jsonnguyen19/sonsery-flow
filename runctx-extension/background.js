@@ -2,9 +2,7 @@
 // Background is a service worker (uses self, no window).
 importScripts("utils/speed-config.js");
 
-// Role registry + role subsystem (multi-agent) — Pro-only. The Community
-// split removes these import lines AND role-registry.js / role-manager.js
-// AND the RUNCTX_SWITCH_TAB message branch below.
+// Role registry + role subsystem (multi-agent).
 importScripts("services/role-registry.js");
 importScripts("services/role-manager.js");
 
@@ -95,8 +93,7 @@ async function getSpeedScaledMs(baseMs) {
 // declarations in importScripts files share the SW global scope, but ESLint
 // analyses each file in isolation and would flag a cross-file reference as
 // `no-undef`. Exposing it on `self` documents the contract and silences the
-// lint rule. The Community split strips the caller (role-manager.js), so the
-// assignment becomes a harmless global in the Community build.
+// lint rule.
 self.getSpeedScaledMs = getSpeedScaledMs;
 
 async function proxyBridgeRequest(endpoint, options = {}) {
@@ -174,8 +171,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     console.log(`📍 Cleared pinnedTabId ${tabId} (tab closed)`);
   }
 
-  // Role cleanup on tab close lives in services/role-manager.js (Pro-only).
-  // The Community split strips both the module and this call site.
+  // Role cleanup on tab close lives in services/role-manager.js.
   self.__RUNCTX_ROLE__
     ?.handleTabRemoved?.(tabId)
     .catch((err) => console.error("handleTabRemoved failed:", err));
@@ -266,7 +262,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "RUNCTX_BRIDGE_CHAT") {
-    // Shared Pro+Community: tag the next history row with this chat id.
+    // Tag the next history row with this chat id.
     proxyBridgeJson("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

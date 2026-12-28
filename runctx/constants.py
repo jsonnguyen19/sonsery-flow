@@ -42,19 +42,15 @@ RPC_TOOLS = {
     "get_history_detail",
     "clear_history",
     "set_history_cap",
-    # @runctx-pro-block:term begin
     # Interactive terminal (executes shell commands). Extension origin only.
     "term",
     "term_kill",
-    # @runctx-pro-block:term end
 }
 
-# @runctx-pro-block:term begin
 # Tools restricted to the extension side panel (Origin chrome-extension://).
 # Content-script adapters on AI sites run in the page origin and are
 # rejected, so these tools are not reachable from any AI site tab.
 RPC_TERM_TOOLS = {"term", "term_kill"}
-# @runctx-pro-block:term end
 
 # ============ CONFIG / STATE DIRS ============
 

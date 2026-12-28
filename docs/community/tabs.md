@@ -1,6 +1,7 @@
 # Side-panel tabs
 
-The Community side panel has **4 tabs**: Flow, Stats, History, Settings.
+The side panel has up to **7 tabs**: Flow, Project, Terminal, Skills, Stats,
+History, Settings.
 
 When the panel is narrow, tabs that don't fit move into a **⋯ overflow menu**
 (`popup/tabs.js` recomputes this on every resize).
@@ -30,12 +31,41 @@ Implementation: `popup.html` + `popup.js` + `popup/actions*.js` +
 
 ---
 
+## Project (`project`)
+
+Reads the repo through Bridge RPC without an external editor. Sub-tabs: git,
+files, search, plus a viewer with edit mode.
+
+Implementation: `popup/project.js` + `popup/project.css` + `utils/diff.js`.
+
+---
+
+## Terminal (`terminal`)
+
+Interactive terminal that runs shell commands via `watchctx`, plus the `watchctx`
+log viewer and a sub-run panel.
+
+Implementation: `popup/terminal.js` + `popup/terminal.css`.
+
+---
+
+## Skills (`skills`)
+
+Built-in skills + user-defined skills (CRUD, import/export).
+
+Implementation: `popup/skills.js` + `popup/skills.css` + `popup/skill-*.js` +
+`popup/skills-io.js`.
+
+---
+
 ## Stats (`stats`)
 
 Four counters: `sessionTokens`, `inputTokens`, `outputTokens`, `opCount`. Plus a
-reset button.
+reset button. Sub-tabs: Overview, Windows, By Tool, By AI, Timeline, with
+CSV/JSON export.
 
-Implementation: `popup/tokens.js` + `popup/stats.css`.
+Implementation: `popup/tokens.js` + `popup/stats.js` + `popup/stats.css` +
+`popup/stats-analytics.css`.
 
 ---
 
@@ -72,5 +102,4 @@ Implementation: `popup/settings.js` + `popup/speed.js`.
 - `popup.js` calls `render()` every second to refresh the badge, pin button, and
   watch status.
 - The Stats tab refreshes its counters every 5 seconds while it is active.
-- `watchctx` exposes its log tail over the bridge at `GET /log?since=&limit=`;
-  the Community panel itself is a 4-tab UI (Flow, Stats, History, Settings).
+- `watchctx` exposes its log tail over the bridge at `GET /log?since=&limit=`.

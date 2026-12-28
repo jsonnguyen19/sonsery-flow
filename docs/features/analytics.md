@@ -3,9 +3,6 @@
 > Detailed statistics by tool / AI / timeline + CSV / JSON export. Feeds the
 > non-overview sub-tabs of the Stats tab.
 >
-> **Build:** Community (overview counters) + Pro (By Tool / By AI / Timeline
-> sub-tabs + CSV/JSON export).
->
 > This doc reflects the current code (`runctx/analytics.py`,
 > `popup/stats.js`).
 
@@ -93,7 +90,7 @@ Fields containing `,`, `"`, `\n`, `\r` are quoted and inner quotes doubled.
 
 `popup/stats.js` declares `SUBTABS = ["overview", "bytool", "byai", "timeline"]`.
 
-- **Overview** — the four counters already in the Community build
+- **Overview** — the four counters
   (`sessionTokens`, `inputTokens`, `outputTokens`, `opCount`).
 - **By Tool** — table of `by_tool`.
 - **By AI** — table of `by_ai` with success-rate bars.
@@ -115,13 +112,3 @@ Stats tab toolbar (alongside export).
 
 ---
 
-## 7. Split behaviour
-
-Analytics is **Pro only**:
-
-- `runctx/analytics.py` is deleted and the ANALYTICS section in
-  `runctx/constants.py` + the wiring in `watcher.py` / `bridge.py` are stripped
-  by `02-strip-backend-pro.sh`.
-- `popup/stats-analytics.css` is deleted by `03-copy-extension.sh`.
-- `popup/stats.js` keeps only the overview code path (the sub-tab bodies are
-  stripped).

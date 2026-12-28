@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or improvement for Sonsery Flow Community
+description: Suggest an idea or improvement for Sonsery Flow
 labels: [enhancement, needs-triage]
 body:
   - type: markdown
@@ -14,8 +14,6 @@ body:
       label: Preflight checks
       options:
         - label: I searched existing issues and this is not a duplicate.
-          required: true
-        - label: This feature belongs to the Community edition scope.
           required: true
 
   - type: textarea

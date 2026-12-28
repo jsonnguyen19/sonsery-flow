@@ -14,7 +14,6 @@
     <link rel="stylesheet" href="popup/terminal.css" />
     <link rel="stylesheet" href="popup/history.css" />
     <link rel="stylesheet" href="popup/mobile-token.css" />
-    <link rel="stylesheet" href="popup/license.css" />
     <script src="utils/browser-polyfill.js"></script>
     <script src="popup/theme-init.js"></script>
   </head>
@@ -1068,7 +1067,7 @@
           <button class="stats-subtab-btn" data-subtab="timeline">Timeline</button>
         </div>
 
-        <!-- Sub-panel: Windows (Pro only — rate-limit diagnostic) -->
+        <!-- Sub-panel: Windows (rate-limit diagnostic) -->
         <div class="stats-panel" data-panel="windows">
           <div class="stats-section-header">PAYLOAD RATE — ROLLING WINDOWS</div>
           <div class="stats-card">
@@ -1599,50 +1598,6 @@
         </div>
 
         <div class="section-divider">
-          <div class="section-header">License</div>
-          <div class="row" style="flex-direction: column; align-items: stretch; gap: var(--sp-2)">
-            <div class="label">
-              <strong>License Key</strong>
-              <span>Activate this machine with a Pro key</span>
-            </div>
-
-            <div id="licenseInputRow" class="license-row">
-              <input
-                id="licenseKeyInput"
-                type="text"
-                placeholder="SF-PR-xxxx-xxxx"
-                spellcheck="false"
-                autocomplete="off"
-              />
-              <button id="licenseActivateBtn" class="action-btn" type="button" title="Activate">
-                Activate
-              </button>
-            </div>
-            <div id="licenseUnlicensedHint" class="license-hint" style="display: none">
-              No license key yet — enter a Pro key above to activate.
-            </div>
-
-            <div id="licenseStatusRow" class="license-status" style="display: none">
-              <div class="license-status-top">
-                <div class="license-status-left">
-                  <span id="licenseKeyHint" class="license-key-hint"></span>
-                  <span id="licenseStatusText"></span>
-                </div>
-                <button
-                  id="licenseDeactivateBtn"
-                  class="action-btn danger"
-                  type="button"
-                  title="Deactivate this machine"
-                >
-                  Deactivate
-                </button>
-              </div>
-              <div id="licenseMeta" class="license-meta"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="section-divider">
           <div class="section-header">Sync</div>
           <div class="row">
             <div class="label">
@@ -1757,7 +1712,6 @@
     <script src="popup/stats.js"></script>
     <script src="popup/mobile-token.js"></script>
     <script src="popup/ask-api.js"></script>
-    <script src="popup/license.js"></script>
     <script src="popup/actions.js"></script>
     <script src="popup/actions-manual.js"></script>
     <script src="popup/actions-inject.js"></script>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- License system, Pro gating, Pro-only branding assets, and the community split/sync tooling — the project is now a single fully free open-source repo.
+
 ### Added
 
 - Community edition: MIT-licensed, open-source build of Sonsery Flow.
@@ -18,4 +22,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python test suite (pytest) and JavaScript e2e tests (Vitest).
 - CI workflow: Ruff, BasedPyright, Pytest, ESLint, Prettier.
 
-[Unreleased]: https://github.com/jsonnguyen19/sonsery-flow-community/commits/main
+[Unreleased]: https://github.com/jsonnguyen19/sonsery-flow/commits/main
