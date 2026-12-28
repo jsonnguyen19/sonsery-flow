@@ -178,7 +178,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     const injector = window.__RUNCTX__?.IdInjector;
     if (injector?.injectInitId) {
       try {
-        return injector.injectInitId(body);
+        return injector.addChatTitle(name, injector.injectInitId(body));
       } catch (e) {
         window.__RUNCTX__.Logger?.warn?.("[mention] IdInjector failed:", e);
       }

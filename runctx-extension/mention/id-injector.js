@@ -53,10 +53,29 @@
     return out + directive;
   }
 
+  /**
+   * Put a chat-title line (role + date/time) on top of the prompt.
+   * Mirrored in popup/actions-inject.js.
+   *
+   * @param {string} name - prompt name (e.g. "dev.txt" or "dev")
+   * @param {string} text - prompt body
+   * @param {Date} [now]
+   * @returns {string}
+   */
+  function addChatTitle(name, text, now = new Date()) {
+    const key = String(name).replace(/\.txt$/, "");
+    const role = { dev: "Dev", reviewer: "Reviewer" }[key] || "Agent";
+    const pad = (n) => String(n).padStart(2, "0");
+    const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
+    const hint = "(Đặt tên chat đúng y nội dung trong <> ở dòng trên, giữ cả vai trò và ngày.)";
+    return `<tên_chat ${role} ${date}>\n${hint}\n\n${text}`;
+  }
+
   // Export
   window.__RUNCTX__ = window.__RUNCTX__ || {};
   window.__RUNCTX__.IdInjector = {
     injectInitId,
     buildIdDirective,
+    addChatTitle,
   };
 })();

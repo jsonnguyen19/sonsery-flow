@@ -40,6 +40,16 @@ describe("formatPromptForInsert — ID whitelist", () => {
     expect(out).toMatch(/INIT_ID = \d+/);
   });
 
+  it.each([
+    ["agentctx.txt", "Agent"],
+    ["dev.txt", "Dev"],
+    ["reviewer.txt", "Reviewer"],
+  ])("puts the role title on the first line for %s", (name, role) => {
+    const [title, hint] = M.formatPromptForInsert(name, "hello").split("\n");
+    expect(title.replace(/\d/g, "0")).toBe(`<tên_chat ${role} 00/00>`);
+    expect(hint).toContain("Đặt tên chat");
+  });
+
   it("does NOT inject for dev-skill.txt", () => {
     const out = M.formatPromptForInsert("dev-skill.txt", "hello");
     expect(out).not.toMatch(/INIT_ID/);

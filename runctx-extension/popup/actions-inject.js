@@ -22,6 +22,16 @@ function applyIdProtocol(text) {
   return out + directive;
 }
 
+// Mirror of addChatTitle in mention/id-injector.js (kept in sync).
+function addChatTitle(name, text, now = new Date()) {
+  const key = String(name).replace(/\.txt$/, "");
+  const role = { dev: "Dev", reviewer: "Reviewer" }[key] || "Agent";
+  const pad = (n) => String(n).padStart(2, "0");
+  const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
+  const hint = "(Đặt tên chat đúng y nội dung trong <> ở dòng trên, giữ cả vai trò và ngày.)";
+  return `<tên_chat ${role} ${date}>\n${hint}\n\n${text}`;
+}
+
 function setupInjectButton() {
   const injectBtn = document.getElementById("injectBtn");
   const injectSelect = document.getElementById("injectSelect");
@@ -70,7 +80,7 @@ function setupInjectButton() {
     // INIT_ID (Date.now() at inject time) + the +N directive. Runs in the
     // popup context — window.__RUNCTX__ is unavailable, so use an inline
     // function matching id-injector.js (kept in sync).
-    contextText = applyIdProtocol(contextText);
+    contextText = addChatTitle(selected, applyIdProtocol(contextText));
 
     const tokens = estimateTokens(contextText);
     chrome.runtime.sendMessage({
