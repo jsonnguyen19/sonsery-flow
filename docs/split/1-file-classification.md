@@ -155,6 +155,8 @@ constants / bridge / rpc / root / watcher.
 | `prompts/reviewer.txt` |
 | `prompts/dev-skill.txt` |
 | `prompts/reviewer-skill.txt` |
+| `prompts/chat-dev.txt` |
+| `prompts/chat-reviewer.txt` |
 | `prompts/payload-skill.txt` |
 | `prompts/e2e-crud-skill.txt` |
 | `prompts/e2e-switch-agents.txt` |

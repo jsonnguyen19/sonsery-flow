@@ -26,6 +26,14 @@ a message.
 
 ---
 
+### Chat only (no `watchctx`)
+
+To let two tabs just talk, inject `chat-dev` into the Dev tab and
+`chat-reviewer` into the Reviewer tab. Their only action is `switch`, so they
+read no files and run no commands. Set both tab roles and keep automation on.
+
+---
+
 ## 2. Storage and pairing
 
 `chrome.storage.local.tabRoles` is `{ [tabId]: { role, pairId, sessionUrl } }`. Only `services/role-manager.js` writes it.

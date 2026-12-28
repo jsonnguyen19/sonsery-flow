@@ -64,7 +64,9 @@
    */
   function addChatTitle(name, text, now = new Date()) {
     const key = String(name).replace(/\.txt$/, "");
-    const role = { dev: "Dev", reviewer: "Reviewer" }[key] || "Agent";
+    const role =
+      { dev: "Dev", reviewer: "Reviewer", "chat-dev": "Dev", "chat-reviewer": "Reviewer" }[key] ||
+      "Agent";
     const pad = (n) => String(n).padStart(2, "0");
     const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
     const hint = "(Đặt tên chat đúng y nội dung trong <> ở dòng trên, giữ cả vai trò và ngày.)";

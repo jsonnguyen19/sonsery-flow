@@ -127,7 +127,13 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    */
   // Only these 3 prompts get INIT_ID injected (avoids adding junk numbers
   // to skill/test prompts).
-  const ID_PROMPT_WHITELIST = new Set(["agentctx.txt", "dev.txt", "reviewer.txt"]);
+  const ID_PROMPT_WHITELIST = new Set([
+    "agentctx.txt",
+    "dev.txt",
+    "reviewer.txt",
+    "chat-dev.txt",
+    "chat-reviewer.txt",
+  ]);
 
   /**
    * Build the "[ENV: ...]" suffix from env settings — mirror of popup
@@ -171,7 +177,8 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
     if (!ID_PROMPT_WHITELIST.has(String(name || ""))) {
       return raw;
     }
-    const body = raw + (envContext || "");
+    // Chat-only prompts run no commands, so they get no [ENV: ...].
+    const body = raw + (String(name).startsWith("chat-") ? "" : envContext || "");
     // Auto-generate INIT_ID (unix ms at insert time) and append the
     // "INIT_ID = ..." line to the end of the prompt. If IdInjector is not
     // loaded -> return the raw body.
@@ -855,6 +862,12 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
         window.__RUNCTX__.Logger?.warn?.("[mention] prompts tree RPC failed:", e?.message || e);
       }
 
+      // No bridge (watchctx not running): list the prompts bundled in the
+      // extension (popup/prompts.js) instead.
+      if (this.failed) {
+        this.paths = Object.keys(window.__RUNCTX_PROMPTS__ || {}).map((n) => `${n}.txt`);
+      }
+
       // Load user custom skills from chrome.storage (if permitted).
       if (this.getCustomSkills) {
         try {
@@ -1518,10 +1531,14 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
       const name = item;
       const fullPath = this.promptIndex.pathOf(name);
-      const { ok, content } = await this._readContentViaRpc(fullPath, {
-        root: "package",
-        errorLabel: `prompt ${name}`,
-      });
+      const bundled = window.__RUNCTX_PROMPTS__?.[name.replace(/\.txt$/i, "")];
+      const { ok, content } =
+        this.promptIndex.failed && bundled !== undefined
+          ? { ok: true, content: bundled }
+          : await this._readContentViaRpc(fullPath, {
+              root: "package",
+              errorLabel: `prompt ${name}`,
+            });
       if (!ok) return;
 
       // Env context (shell/stack/pm/maxLines) for agent prompts — mirrors

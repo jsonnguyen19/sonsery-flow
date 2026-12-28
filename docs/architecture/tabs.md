@@ -58,7 +58,8 @@ Contents:
   items as `@@` (custom skills and `prompts/*.txt`) and inserts the selected one
   at the caret without replacing the chat text. `agentctx`, `dev` and `reviewer`
   also get ENV, the `<unix_ms_now>` ID protocol and a chat title
-  (`popup/actions-inject.js`).
+  (`popup/actions-inject.js`). `chat-dev` and `chat-reviewer` (talk only, via
+  `switch`) get the ID and title but no ENV.
 - **Toasts toggle** — `showToasts`.
 - **Play-result-sound toggle** — `playResultSound`.
 - **Diff Preview toggle** (Pro only) — `diffPreviewMode` = `always` | `never`.

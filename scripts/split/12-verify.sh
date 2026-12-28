@@ -277,7 +277,7 @@ fi
 # constants; this check catches a regression where a future Pro prompt is
 # added and the trim rule misses it.
 if [[ -f "$DEST/sync-prompts.py" ]]; then
-  for pro_prompt in todo-task payload-skill dev-skill reviewer-skill e2e-crud-skill e2e-switch-agents; do
+  for pro_prompt in todo-task payload-skill dev-skill reviewer-skill e2e-crud-skill e2e-switch-agents chat-dev chat-reviewer; do
     if grep -q "\"$pro_prompt\"" "$DEST/sync-prompts.py"; then
       violations+="  - sync-prompts.py still references Pro prompt: $pro_prompt"$"\n"
     fi

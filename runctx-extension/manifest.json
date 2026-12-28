@@ -115,6 +115,7 @@
         "services/rpc-client.js",
         "mention/rpc-bridge.js",
         "mention/id-injector.js",
+        "popup/prompts.js",
         "mention/core.js",
         "content.js",
         "mobile-bridge.js",

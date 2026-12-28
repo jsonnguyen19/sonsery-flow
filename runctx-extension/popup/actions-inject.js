@@ -25,7 +25,9 @@ function applyIdProtocol(text) {
 // Mirror of addChatTitle in mention/id-injector.js (kept in sync).
 function addChatTitle(name, text, now = new Date()) {
   const key = String(name).replace(/\.txt$/, "");
-  const role = { dev: "Dev", reviewer: "Reviewer" }[key] || "Agent";
+  const role =
+    { dev: "Dev", reviewer: "Reviewer", "chat-dev": "Dev", "chat-reviewer": "Reviewer" }[key] ||
+    "Agent";
   const pad = (n) => String(n).padStart(2, "0");
   const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
   const hint = "(Đặt tên chat đúng y nội dung trong <> ở dòng trên, giữ cả vai trò và ngày.)";
@@ -35,9 +37,15 @@ function addChatTitle(name, text, now = new Date()) {
 const INJECT_DEFAULT = "agentctx";
 const INJECT_SKILL_PREFIX = "skill:";
 // Only agent prompts get ENV, INIT_ID and the chat title (same whitelist as @@).
-const INJECT_AGENT_PROMPTS = ["agentctx", "dev", "reviewer"];
+const INJECT_AGENT_PROMPTS = ["agentctx", "dev", "reviewer", "chat-dev", "chat-reviewer"];
 
-const INJECT_AGENT_LABELS = { agentctx: "Agent", dev: "Dev", reviewer: "Reviewer" };
+const INJECT_AGENT_LABELS = {
+  agentctx: "Agent",
+  dev: "Dev",
+  reviewer: "Reviewer",
+  "chat-dev": "Chat Dev",
+  "chat-reviewer": "Chat Reviewer",
+};
 
 // Agent prompts have short names, the others reuse the Skills tab labels.
 function getPromptLabel(name) {
@@ -190,7 +198,10 @@ function setupInjectButton() {
         hostname = "";
       }
       // Append environment context if there are non-auto settings
-      const envContext = buildEnvironmentContext(settings, hostname);
+      // Chat-only prompts run no commands, so they get no [ENV: ...].
+      const envContext = selected.startsWith("chat-")
+        ? ""
+        : buildEnvironmentContext(settings, hostname);
       if (envContext) {
         contextText = contextText + envContext;
         label += " + env";

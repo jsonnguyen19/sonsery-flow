@@ -50,6 +50,16 @@ describe("formatPromptForInsert — ID whitelist", () => {
     expect(hint).toContain("Đặt tên chat");
   });
 
+  it.each([
+    ["chat-dev.txt", "Dev"],
+    ["chat-reviewer.txt", "Reviewer"],
+  ])("gives %s an INIT_ID and a title but no ENV", (name, role) => {
+    const out = M.formatPromptForInsert(name, "hello", "\n\n[ENV: shell=Bash]");
+    expect(out).toMatch(/INIT_ID = \d+/);
+    expect(out).toContain(`<tên_chat ${role} `);
+    expect(out).not.toContain("[ENV:");
+  });
+
   it("does NOT inject for dev-skill.txt", () => {
     const out = M.formatPromptForInsert("dev-skill.txt", "hello");
     expect(out).not.toMatch(/INIT_ID/);
@@ -64,6 +74,18 @@ describe("formatPromptForInsert — ID whitelist", () => {
   it("does NOT inject for e2e-switch-agents.txt", () => {
     const out = M.formatPromptForInsert("e2e-switch-agents.txt", "hello");
     expect(out).not.toMatch(/INIT_ID/);
+  });
+
+  it("lists the bundled prompts when the bridge is down", async () => {
+    window.__RUNCTX_PROMPTS__ = { "chat-dev": "hello" };
+    const index = new M.MentionPromptIndex({
+      rpcFn: async () => {
+        throw new Error("bridge down");
+      },
+    });
+    await index.load();
+    expect(index.filter("chat")).toEqual(["chat-dev.txt"]);
+    delete window.__RUNCTX_PROMPTS__;
   });
 
   it("does NOT inject for empty/undefined name", () => {
