@@ -181,15 +181,28 @@ window.__RUNCTX__.AppAdapters.chatgpt = {
   },
 
   getSendButton: () => {
+    // Ordered from most to least stable across ChatGPT builds/locales.
+    // - data-composer-primary-action: stable hook on the new composer button.
+    // - type="submit" inside the composer form: locale-independent fallback.
+    // - aria-label variants: English + Vietnamese ("Gửi").
     const selectors = [
       '[data-testid="send-button"]',
+      "button[data-composer-primary-action]",
+      'form button[type="submit"]',
+      'button[type="submit"]',
       'button[aria-label="Send prompt"]',
       'button[aria-label="Send message"]',
+      'button[aria-label="Gửi"]',
+      'button[aria-label*="Send"]',
     ];
 
-    return selectors
-      .map((selector) => document.querySelector(selector))
-      .find((el) => el && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+    const isEnabled = (el) => el && !el.disabled && el.getAttribute("aria-disabled") !== "true";
+
+    for (const selector of selectors) {
+      const el = document.querySelector(selector);
+      if (isEnabled(el)) return el;
+    }
+    return null;
   },
 };
 
