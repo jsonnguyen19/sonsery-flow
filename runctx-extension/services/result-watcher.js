@@ -35,6 +35,17 @@ async function getResultFromBridge() {
 
 let _lastInjectedResultHash = "";
 
+// True when the composer already holds the whole message. Whitespace is ignored
+// because rich editors re-wrap newlines, which makes an exact comparison fail.
+function composerHasText(message) {
+  const target = window.__RUNCTX__.AdapterRegistry.getChatInput?.();
+  if (!target) return false;
+  const current =
+    target.tagName === "TEXTAREA" ? target.value : target.innerText || target.textContent;
+  const squash = (value) => String(value || "").replace(/\s+/g, "");
+  return squash(current).includes(squash(message));
+}
+
 // Number of consecutive injection failures for the current result.
 // Some editors (Lexical/Kimi) need a moment before they accept input, so the
 // first tick can fail and the next one succeeds. We retry silently and only
@@ -124,6 +135,12 @@ window.__RUNCTX__.ResultWatcher = {
       logger.info("DOM inject finished", { injected });
     } catch (error) {
       logger.error("DOM inject crashed", error);
+    }
+
+    // A "false" from DomTransport can still mean the text landed. Pasting again
+    // would send the result twice.
+    if (!injected && composerHasText(message)) {
+      injected = true;
     }
 
     if (!injected) {
