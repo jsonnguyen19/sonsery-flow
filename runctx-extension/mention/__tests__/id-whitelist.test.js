@@ -46,7 +46,7 @@ describe("formatPromptForInsert — ID whitelist", () => {
     ["reviewer.txt", "Reviewer"],
   ])("puts the role title on the first line for %s", (name, role) => {
     const [title, hint] = M.formatPromptForInsert(name, "hello").split("\n");
-    expect(title.replace(/\d/g, "0")).toBe(`<tên_chat ${role} 00/00>`);
+    expect(title.replace(/\d/g, "0")).toBe(`<tên_chat ${role} 00/00: {tên task}>`);
     expect(hint).toContain("Đặt tên chat");
   });
 

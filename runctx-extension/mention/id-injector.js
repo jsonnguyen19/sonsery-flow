@@ -69,8 +69,9 @@
       "Agent";
     const pad = (n) => String(n).padStart(2, "0");
     const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
-    const hint = "(Đặt tên chat đúng y nội dung trong <> ở dòng trên, giữ cả vai trò và ngày.)";
-    return `<tên_chat ${role} ${date}>\n${hint}\n\n${text}`;
+    const hint =
+      "(Đặt tên chat theo mẫu trong <> ở dòng trên: giữ vai trò và ngày, tự thay {tên task} bằng tóm tắt ngắn 3-8 từ của todo task hoặc chủ đề trong ngữ cảnh. Tự đặt luôn, không hỏi lại, không chờ xác nhận.)";
+    return `<tên_chat ${role} ${date}: {tên task}>\n${hint}\n\n${text}`;
   }
 
   // Export
