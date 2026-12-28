@@ -21,8 +21,12 @@
   font-size: var(--fs-xs);
 }
 
-#statusEl.warn {
+#statusEl .warn {
   color: var(--warning);
+}
+
+#statusEl .info {
+  color: var(--info);
 }
 
 .section-header {

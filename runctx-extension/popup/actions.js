@@ -50,10 +50,8 @@ async function renderWatchStatus() {
   const statusEl = document.getElementById("statusEl");
   if (!statusEl) return;
 
-  // PERF GATE: when no tab is pinned, do NOT hit the bridge /state endpoint
-  // at all (render() runs every 1s via setInterval in popup.js). The header
-  // shows "not pinned" instead. As soon as a tab is pinned, the next render
-  // tick fetches /state again and the header behaves exactly like before.
+  // "not pinned" (warn) and "no watchctx" (info) are independent, so both are
+  // shown when both apply. /state is therefore fetched even with no pinned tab.
   let pinnedTabId = null;
   try {
     const st = await chrome.storage.local.get(["pinnedTabId"]);
@@ -61,22 +59,27 @@ async function renderWatchStatus() {
   } catch {
     pinnedTabId = null;
   }
-  if (!pinnedTabId) {
-    statusEl.textContent = "not pinned";
-    statusEl.classList.add("warn");
-    return;
-  }
 
   const state = await fetchWatchState();
-  if (!state) {
-    statusEl.textContent = "no watchctx";
-    statusEl.classList.add("warn");
+  const part = (text, className) => {
+    const span = document.createElement("span");
+    span.textContent = text;
+    span.className = className;
+    return span;
+  };
+
+  const parts = [];
+  if (!pinnedTabId) parts.push(part("not pinned", "warn"));
+  if (!state) parts.push(part("no watchctx", "info"));
+
+  if (!parts.length) {
+    const effective = state.active_root || state.pwd;
+    statusEl.textContent = effective ? "watchctx @ " + effective : "watchctx @ (unknown pwd)";
     return;
   }
 
-  statusEl.classList.remove("warn");
-  const effective = state.active_root || state.pwd;
-  statusEl.textContent = effective ? "watchctx @ " + effective : "watchctx @ (unknown pwd)";
+  if (parts.length > 1) parts.splice(1, 0, " · ");
+  statusEl.replaceChildren(...parts);
 }
 
 // Set role buttons (ONLY set role, no context injection)
