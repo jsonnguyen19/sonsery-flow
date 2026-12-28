@@ -19,6 +19,12 @@ beforeAll(() => {
     globalThis.window = globalThis;
   }
   globalThis.window.__RUNCTX__ = globalThis.window.__RUNCTX__ || {};
+  // Role registry drives the ID whitelist (dev.txt etc.); load it first.
+  const registryCode = readFileSync(
+    join(__dirname, "..", "..", "services", "role-registry.js"),
+    "utf8"
+  );
+  new Function(registryCode)();
   const code = readFileSync(join(__dirname, "..", "core.js"), "utf8");
   new Function(code)();
   M = globalThis.window.__RUNCTX__.Mention;

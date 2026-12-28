@@ -82,72 +82,15 @@ async function renderWatchStatus() {
   statusEl.replaceChildren(...parts);
 }
 
-// Set role buttons (ONLY set role, no context injection)
+// Role buttons are generated from the registry by roles.js; this wires the
+// team selector only (the buttons bind their own click handlers there).
 function setupRoleButtons() {
-  for (const [buttonId, role, name] of [
-    ["setDevBtn", "dev", "Dev"],
-    ["setReviewerBtn", "reviewer", "Reviewer"],
-  ]) {
-    document.getElementById(buttonId).addEventListener("click", async () => {
-      const tab = await getActiveTab();
-      if (!tab?.id) {
-        toastInTab("No active tab", "error");
-        return;
-      }
-      const state = await chrome.storage.local.get(["tabRoles"]);
-      // Guard: roles.js may not have loaded yet (script order) or may be absent
-      // in a Community build. Fall back to an inline normalizer.
-      const normalize =
-        typeof window.__RUNCTX_POPUP__?.normalizeRole === "function"
-          ? window.__RUNCTX_POPUP__.normalizeRole
-          : (entry) => {
-              if (!entry) return null;
-              if (typeof entry === "string") return { role: entry, pairId: null };
-              return { role: entry.role || null, pairId: entry.pairId || null };
-            };
-      const entry = normalize(state.tabRoles?.[tab.id]);
-      if (entry?.role === role) {
-        await chrome.runtime.sendMessage({ type: "RUNCTX_UNSET_ROLE", tabId: tab.id });
-        await renderRoleStatus();
-        toastInTab(`Unset ${name} role`, "info");
-        return;
-      }
-      const result = await setTabRole(role);
-      if (!result.success) {
-        toastInTab("Failed to set role", "error");
-        return;
-      }
-      const suffix = result.pairId ? ` (Pair ${result.pairId})` : " (not paired)";
-      toastInTab(`Set ${name} role${suffix}`, "success");
-    });
-  }
-}
-
-// Manual switch: jump to the tab currently holding the OTHER role.
-// Reuses the existing RUNCTX_SWITCH_TAB pipeline. No message is injected -
-// this is a plain tab jump so the user can continue manually.
-// The target is derived from the current role on this tab (set in renderRoleStatus):
-//   current=dev      -> target=reviewer
-//   current=reviewer -> target=dev
-function setupSwitchRoleButton() {
-  const switchRoleBtn = document.getElementById("switchRoleBtn");
-  if (!switchRoleBtn) return;
-
-  switchRoleBtn.addEventListener("click", async () => {
-    const target = switchRoleBtn.dataset.target;
-    if (!target) return;
-    const tab = await getActiveTab();
-    const result = await new Promise((resolve) => {
-      chrome.runtime.sendMessage(
-        { type: "RUNCTX_SWITCH_TAB", target, message: "", sourceTabId: tab?.id },
-        (res) => resolve(res)
-      );
-    });
-    if (result?.ok) {
-      toastInTab(`Switched to ${target}`, "success");
-    } else {
-      toastInTab(`${result?.error || "Switch failed"}`, "error");
-    }
+  const teamSelect = document.getElementById("teamSelect");
+  if (!teamSelect) return;
+  teamSelect.addEventListener("change", async () => {
+    const value = teamSelect.value;
+    if (!value) return;
+    await window.__RUNCTX_POPUP__?.moveCurrentTabToTeam?.(value);
   });
 }
 
@@ -205,7 +148,6 @@ function setupPinButton() {
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 window.__RUNCTX_POPUP__.sendStateToTab = sendStateToTab;
 window.__RUNCTX_POPUP__.setupRoleButtons = setupRoleButtons;
-window.__RUNCTX_POPUP__.setupSwitchRoleButton = setupSwitchRoleButton;
 window.__RUNCTX_POPUP__.setupRefreshSwitchButton = setupRefreshSwitchButton;
 window.__RUNCTX_POPUP__.setupPinButton = setupPinButton;
 window.__RUNCTX_POPUP__.renderWatchStatus = renderWatchStatus;

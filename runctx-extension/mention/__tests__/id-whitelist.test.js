@@ -16,6 +16,12 @@ beforeAll(() => {
     globalThis.window = globalThis;
   }
   globalThis.window.__RUNCTX__ = globalThis.window.__RUNCTX__ || {};
+  // Load the role registry first: core.js derives its ID whitelist from it.
+  const registryCode = readFileSync(
+    join(__dirname, "..", "..", "services", "role-registry.js"),
+    "utf8"
+  );
+  new Function(registryCode)();
   // Load id-injector truoc (core.js phu thuoc window.__RUNCTX__.IdInjector).
   const injCode = readFileSync(join(__dirname, "..", "id-injector.js"), "utf8");
   new Function(injCode)();
@@ -40,8 +46,14 @@ describe("formatPromptForInsert — ID whitelist", () => {
     expect(out).toMatch(/INIT_ID = \d+/);
   });
 
+  it("injects INIT_ID for ba.txt", () => {
+    const out = M.formatPromptForInsert("ba.txt", "hello");
+    expect(out).toMatch(/INIT_ID = \d+/);
+  });
+
   it.each([
     ["agentctx.txt", "Agent"],
+    ["ba.txt", "BA"],
     ["dev.txt", "Dev"],
     ["reviewer.txt", "Reviewer"],
   ])("puts the role title on the first line for %s", (name, role) => {

@@ -257,10 +257,8 @@
         <div class="section-divider">
           <div class="section-header">Tab Role</div>
           <div class="role-row">
-            <div class="role-buttons">
-              <button id="setDevBtn" class="role-btn dev">Dev</button>
-              <button id="setReviewerBtn" class="role-btn reviewer">Reviewer</button>
-            </div>
+            <div id="roleButtons" class="role-buttons"></div>
+            <select id="teamSelect" class="team-select" title="Team"></select>
             <button id="refreshSwitchBtn" class="switch-role-btn" title="Set a role first" disabled>
               <svg
                 class="switch-role-icon"
@@ -280,30 +278,12 @@
               </svg>
               <span class="switch-role-label">Retry</span>
             </button>
-            <button id="switchRoleBtn" class="switch-role-btn" title="Switch to other role tab">
-              <svg
-                class="switch-role-icon"
-                viewBox="0 0 16 16"
-                width="12"
-                height="12"
-                aria-hidden="true"
-              >
-                <path
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M3 5.5h8.5M9 3l2.5 2.5L9 8M13 10.5H4.5M7 8l-2.5 2.5L7 13"
-                />
-              </svg>
-              <span class="switch-role-label">Switch</span>
-            </button>
           </div>
           <div id="roleStatus">
             <span class="role-indicator none"></span>
             <span class="role-text">Not set</span>
           </div>
+          <div id="teamMembers" class="team-members"></div>
         </div>
 
         <!-- Inject Context -->
@@ -1767,6 +1747,7 @@
     <script src="popup/skill-store.js"></script>
     <script src="popup/skill-editor.js"></script>
     <script src="popup/skills.js"></script>
+    <script src="services/role-registry.js"></script>
     <script src="popup/roles.js"></script>
     <script src="popup/project.js"></script>
     <script src="popup/tabs.js"></script>

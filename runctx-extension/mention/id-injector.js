@@ -64,9 +64,8 @@
    */
   function addChatTitle(name, text, now = new Date()) {
     const key = String(name).replace(/\.txt$/, "");
-    const role =
-      { dev: "Dev", reviewer: "Reviewer", "chat-dev": "Dev", "chat-reviewer": "Reviewer" }[key] ||
-      "Agent";
+    // Community has no registry: fall back to Agent.
+    const role = window.__RUNCTX_ROLES__?.roleForPrompt?.(key)?.label || "Agent";
     const pad = (n) => String(n).padStart(2, "0");
     const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
     const hint =

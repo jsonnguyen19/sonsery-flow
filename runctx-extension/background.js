@@ -2,9 +2,10 @@
 // Background is a service worker (uses self, no window).
 importScripts("utils/speed-config.js");
 
-// Role subsystem (multi-agent Dev/Reviewer) — Pro-only. The Community split
-// removes this import line AND services/role-manager.js AND the
-// RUNCTX_SWITCH_TAB message branch below.
+// Role registry + role subsystem (multi-agent) — Pro-only. The Community
+// split removes these import lines AND role-registry.js / role-manager.js
+// AND the RUNCTX_SWITCH_TAB message branch below.
+importScripts("services/role-registry.js");
 importScripts("services/role-manager.js");
 
 // Bridge proxy to bypass Private Network Access (PNA) restriction

@@ -12,6 +12,8 @@ const runctxGlobals = {
   // popup/prompts.js (auto-gen)
   AGENTCTX_CONTENT: "readonly",
   TODO_TASK_CONTENT: "readonly",
+  BA_CONTENT: "readonly",
+  BA_SKILL_CONTENT: "readonly",
   DEV_CONTENT: "readonly",
   REVIEWER_CONTENT: "readonly",
   PAYLOAD_SKILL_CONTENT: "readonly",
@@ -76,7 +78,6 @@ const runctxGlobals = {
   // popup/actions.js
   sendStateToTab: "readonly",
   setupRoleButtons: "readonly",
-  setupSwitchRoleButton: "readonly",
   setupRefreshSwitchButton: "readonly",
   setupPinButton: "readonly",
   setupManualControls: "readonly",

@@ -125,14 +125,14 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
    * @param {string} content
    * @returns {string}
    */
-  // Only these 3 prompts get INIT_ID injected (avoids adding junk numbers
-  // to skill/test prompts).
+  // Only these prompts get INIT_ID injected (avoids adding junk numbers
+  // to skill/test prompts). Role prompts come from the registry; the
+  // Community build has no registry and falls back to agentctx only.
   const ID_PROMPT_WHITELIST = new Set([
     "agentctx.txt",
-    "dev.txt",
-    "reviewer.txt",
-    "chat-dev.txt",
-    "chat-reviewer.txt",
+    ...(window.__RUNCTX_ROLES__?.roles || []).flatMap((r) =>
+      (r.prompts || []).map((p) => `${p}.txt`)
+    ),
   ]);
 
   /**

@@ -48,10 +48,12 @@ Contents:
 - **Pin this tab** (`#pinTabBtn`) — pins the active tab as the automation target
   (extension-level pin in `chrome.storage.local.pinnedTabId`, not Chrome's
   native tab pin). Cleared on tab close by `background.js`.
-- **Tab Role** (Pro only) — `Dev` / `Reviewer` role buttons, `Switch` button
-  (jump to the other role's tab), `Retry` button (re-send the last `switch`
-  payload). Backed by `services/role-manager.js` + `popup/roles.js`; stripped
-  from the Community build by `09-strip-tab-role.sh`.
+- **Tab Role** (Pro only) — role buttons generated from
+  `services/role-registry.js`, a team selector, a list of the current team's
+  members (click to jump to that tab via `RUNCTX_SWITCH_TAB`), and the `Retry`
+  button (re-send the last `switch` payload). Backed by
+  `services/role-manager.js` + `popup/roles.js`; stripped from the Community
+  build by `09-strip-tab-role.sh`.
 - **Manual controls** (Copy / Paste / Send / Clear) — one-shot actions on the
   active tab, independent of the automation toggle.
 - **Inject context** — dropdown (`#injectSelect`) + button; lists the same

@@ -1,20 +1,28 @@
 // ============================================================
-// ROLE MANAGER — multi-agent Dev/Reviewer role subsystem (Pro-only)
+// ROLE MANAGER — multi-agent role subsystem (Pro-only)
 // ============================================================
-// Loaded by background.js via importScripts. This file is the ONLY writer of
-// chrome.storage.local.tabRoles:
-//   { [tabId]: { role: 'dev'|'reviewer', pairId: number|null, sessionUrl } }
-// A switch only ever goes to the tab sharing the sender's pairId.
-// The Community split removes this file.
+// Loaded by background.js via importScripts (after role-registry.js). This
+// file is the ONLY writer of chrome.storage.local.tabRoles:
+//   { [tabId]: { role, teamId, seat, sessionUrl } }
+// Every tab that has a role belongs to a team. A switch only ever goes to a
+// tab in the sender's team, addressed by role or role#seat. The Community
+// split removes this file.
 
 const FRESH_CHAT_PATH = /^\/(app|new|chat|c\/new-chat|prompts\/new_chat)?\/?$/;
 
+function rolesApi() {
+  return globalThis.__RUNCTX_ROLES__ || self.__RUNCTX_ROLES__ || null;
+}
+
 function normalizeRoleEntry(entry) {
+  const api = rolesApi();
+  if (api?.normalizeRoleEntry) return api.normalizeRoleEntry(entry);
   if (!entry) return null;
-  if (typeof entry === "string") return { role: entry, pairId: null, sessionUrl: null };
+  if (typeof entry === "string") return { role: entry, teamId: null, seat: null, sessionUrl: null };
   return {
     role: entry.role || null,
-    pairId: entry.pairId || null,
+    teamId: entry.teamId ?? entry.pairId ?? null,
+    seat: entry.seat ?? null,
     sessionUrl: entry.sessionUrl || null,
   };
 }
@@ -55,39 +63,69 @@ function mutateRoles(mutate) {
   return run;
 }
 
-// ---------- Pairing ------------------------------------------------------
-function removeEntry(roles, tabId) {
-  const entry = roles[tabId];
-  if (!entry) return;
-  delete roles[tabId];
-  if (!entry.pairId) return;
-  for (const other of Object.values(roles)) {
-    if (other.pairId === entry.pairId) other.pairId = null;
+// ---------- Team helpers ------------------------------------------------
+function teamIds(roles) {
+  const ids = new Set();
+  for (const entry of Object.values(roles)) {
+    if (entry?.teamId != null) ids.add(entry.teamId);
   }
+  return [...ids].sort((a, b) => a - b);
 }
 
-function loneCandidates(roles, role) {
+function teamMembers(roles, teamId) {
   return Object.keys(roles)
-    .filter((id) => roles[id].role !== role && !roles[id].pairId)
-    .map(Number);
+    .filter((id) => roles[id]?.teamId === teamId)
+    .map((id) => ({ tabId: Number(id), ...roles[id] }));
 }
 
-function nextPairId(roles) {
-  const used = new Set(Object.values(roles).map((e) => e.pairId));
+function nextTeamId(roles) {
+  const used = new Set(teamIds(roles));
   let id = 1;
   while (used.has(id)) id += 1;
   return id;
 }
 
-function link(roles, tabId, partnerId) {
-  const pairId = nextPairId(roles);
-  roles[tabId].pairId = pairId;
-  roles[partnerId].pairId = pairId;
-  return pairId;
+function seatsTaken(roles, teamId, role) {
+  const taken = new Set();
+  for (const entry of Object.values(roles)) {
+    if (entry?.teamId === teamId && entry?.role === role && entry.seat != null) {
+      taken.add(entry.seat);
+    }
+  }
+  return taken;
 }
 
+// Smallest positive seat for (teamId, role) that is not currently taken.
+// Seats are never renumbered when another tab leaves.
+function nextSeat(roles, teamId, role) {
+  const taken = seatsTaken(roles, teamId, role);
+  let seat = 1;
+  while (taken.has(seat)) seat += 1;
+  return seat;
+}
+
+// A team is missing a role when no current member holds it.
+function teamsMissingRole(roles, role) {
+  const all = teamIds(roles);
+  const have = new Set(
+    Object.values(roles)
+      .filter((e) => e?.role === role && e?.teamId != null)
+      .map((e) => e.teamId)
+  );
+  return all.filter((id) => !have.has(id));
+}
+
+// ---------- Entry removal ------------------------------------------------
+function removeEntry(roles, tabId) {
+  if (!roles[tabId]) return;
+  delete roles[tabId];
+}
+
+// ---------- Role assignment ----------------------------------------------
 async function setRole(tabId, role) {
-  if (role !== "dev" && role !== "reviewer") return { ok: false, error: "Invalid role" };
+  const api = rolesApi();
+  const def = api?.getRole?.(role);
+  if (!def) return { ok: false, error: "Invalid role" };
   const tab = await chrome.tabs.get(tabId);
   return mutateRoles(async (roles) => {
     // Drop entries left behind by tabs that no longer exist.
@@ -96,11 +134,13 @@ async function setRole(tabId, role) {
       if (!alive) removeEntry(roles, id);
     }
     removeEntry(roles, tabId);
-    roles[tabId] = { role, pairId: null, sessionUrl: tab.url || null };
-    const candidates = loneCandidates(roles, role);
-    // Auto-pair only when there is no ambiguity.
-    const pairId = candidates.length === 1 ? link(roles, tabId, candidates[0]) : null;
-    return { ok: true, pairId, candidates: pairId ? [] : candidates };
+
+    // Join the single team that still needs this role; otherwise create one.
+    const missing = teamsMissingRole(roles, def.id);
+    const teamId = missing.length === 1 ? missing[0] : nextTeamId(roles);
+    const seat = nextSeat(roles, teamId, def.id);
+    roles[tabId] = { role: def.id, teamId, seat, sessionUrl: tab.url || null };
+    return { ok: true, teamId, seat };
   });
 }
 
@@ -111,14 +151,26 @@ function unsetRole(tabId) {
   });
 }
 
-function pairTabs(tabId, partnerId) {
+// Move a tab to another team (or to a brand new team) and re-seat it.
+function moveToTeam(tabId, target) {
   return mutateRoles((roles) => {
-    const a = roles[tabId];
-    const b = roles[partnerId];
-    if (!a || !b || a.role === b.role || a.pairId || b.pairId) {
-      return { ok: false, error: "These tabs cannot be paired" };
+    const entry = roles[tabId];
+    if (!entry) return { ok: false, error: "This tab has no role" };
+    let teamId;
+    if (target === "new") {
+      teamId = nextTeamId(roles);
+    } else {
+      teamId = Number(target);
+      if (!Number.isInteger(teamId) || !teamIds(roles).includes(teamId)) {
+        return { ok: false, error: "Unknown team" };
+      }
     }
-    return { ok: true, pairId: link(roles, tabId, partnerId) };
+    if (entry.teamId === teamId) {
+      return { ok: true, teamId, seat: entry.seat };
+    }
+    entry.teamId = teamId;
+    entry.seat = nextSeat(roles, teamId, entry.role);
+    return { ok: true, teamId, seat: entry.seat };
   });
 }
 
@@ -184,9 +236,9 @@ chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
 });
 
 // Tab ids are not stable across browser restarts.
-// `tabUrls` is a legacy key from the pre-pairId role model. No code writes it
-// anymore (grep confirms), but we still remove it on startup so users who
-// upgraded from the old model get the dead key cleaned out once.
+// `tabUrls` is a legacy key from the pre-team role model. No code writes it
+// anymore, but we still remove it on startup so users who upgraded from the
+// old model get the dead key cleaned out once.
 chrome.runtime.onStartup.addListener(() => {
   chrome.storage.local.remove(["tabRoles", "tabUrls"]);
 });
@@ -195,7 +247,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   let job = null;
   if (message?.type === "RUNCTX_SET_ROLE") job = setRole(message.tabId, message.role);
   if (message?.type === "RUNCTX_UNSET_ROLE") job = unsetRole(message.tabId);
-  if (message?.type === "RUNCTX_PAIR_TABS") job = pairTabs(message.tabId, message.partnerId);
+  if (message?.type === "RUNCTX_MOVE_TO_TEAM") job = moveToTeam(message.tabId, message.team);
   if (!job) return false;
   job.then(sendResponse).catch((err) => sendResponse({ ok: false, error: err.message }));
   return true;
@@ -259,25 +311,58 @@ async function deliverMessage(tabId, text) {
   return { ok: true };
 }
 
-async function handleSwitchTab(target, message, sourceTabId) {
-  const partnerId = await mutateRoles((roles) => {
-    const source = roles[sourceTabId];
-    if (!source?.pairId || source.role === target) return null;
-    const found = Object.keys(roles).find(
-      (id) => roles[id].pairId === source.pairId && roles[id].role === target
-    );
-    return found ? Number(found) : null;
-  });
-  if (!partnerId) {
-    return { ok: false, error: `This tab has no paired ${target} tab. Set the role again.` };
-  }
+function formatTeamList(roles, teamId) {
+  const api = rolesApi();
+  return teamMembers(roles, teamId)
+    .map((m) => api.formatAddress(m.role, m.seat))
+    .join(", ");
+}
 
+async function handleSwitchTab(target, message, sourceTabId) {
+  const resolved = await mutateRoles((roles) => {
+    const source = roles[sourceTabId];
+    if (!source?.teamId) return { error: "This tab has no role. Set the role again." };
+
+    const api = rolesApi();
+    const parsed = api?.parseAddress?.(target);
+    if (!parsed) return { error: `Unknown role: ${target}` };
+
+    const members = teamMembers(roles, source.teamId).filter(
+      (m) => m.tabId !== Number(sourceTabId)
+    );
+    const sameRole = members.filter((m) => m.role === parsed.role);
+    if (sameRole.length === 0) {
+      return { error: `No ${parsed.role} tab in this team. Set the role again.` };
+    }
+
+    let match;
+    if (parsed.seat != null) {
+      match = sameRole.find((m) => m.seat === parsed.seat);
+      if (!match) return { error: `No ${target} tab in this team.` };
+    } else if (sameRole.length === 1) {
+      match = sameRole[0];
+    } else {
+      const addresses = sameRole.map((m) => api.formatAddress(m.role, m.seat)).join(", ");
+      return { error: `Multiple ${parsed.role} tabs in this team: ${addresses}. Use role#n.` };
+    }
+
+    return {
+      partnerId: match.tabId,
+      senderAddress: api.formatAddress(source.role, source.seat),
+      recipientAddress: api.formatAddress(match.role, match.seat),
+      teamList: formatTeamList(roles, source.teamId),
+    };
+  });
+
+  if (resolved.error) return { ok: false, error: resolved.error };
+
+  const partnerId = resolved.partnerId;
   let tab;
   try {
     tab = await chrome.tabs.update(partnerId, { active: true });
   } catch {
     await handleTabRemoved(partnerId);
-    return { ok: false, error: `The paired ${target} tab was closed` };
+    return { ok: false, error: "The target tab was closed" };
   }
   await chrome.windows?.update(tab.windowId, { focused: true });
 
@@ -286,11 +371,35 @@ async function handleSwitchTab(target, message, sourceTabId) {
     return { ok: true, tabId: partnerId };
   }
 
-  const from = target === "dev" ? "Reviewer" : "Dev";
-  const text = `Đây là tin nhắn từ ${from} chuyển sang cho bạn, bạn đọc rồi xử lý theo vai trò của mình nhé.\n\n${message}`;
+  const text = `Đây là tin nhắn từ ${resolved.senderAddress} chuyển sang cho ${resolved.recipientAddress}, bạn đọc rồi xử lý theo vai trò của mình nhé.\nTeam: ${resolved.teamList}\n\n${message}`;
   const delivered = await deliverMessage(partnerId, text);
   return { ...delivered, tabId: partnerId };
 }
+
+// ---------- Legacy entry migration ---------------------------------------
+// Entries written by the old pair model (string role, or {role, pairId}) are
+// normalized by normalizeRoleEntry. This helper fixes up teamId/seat the
+// first time the storage is read after an upgrade.
+async function migrateLegacyEntries() {
+  return mutateRoles((roles) => {
+    // normalizeRoleEntry already copied legacy pairId -> teamId, so any entry
+    // still missing teamId has no pair and gets its own fresh team. Allocate
+    // each id from the current state so new teams never collide with an
+    // existing teamId (or with each other).
+    for (const entry of Object.values(roles)) {
+      if (entry.teamId == null) entry.teamId = nextTeamId(roles);
+    }
+    for (const entry of Object.values(roles)) {
+      if (entry.seat == null && entry.teamId != null) {
+        entry.seat = nextSeat(roles, entry.teamId, entry.role);
+      }
+    }
+    return { ok: true };
+  });
+}
+
+// Run the migration once when the service worker starts.
+migrateLegacyEntries().catch((err) => console.error("migrateLegacyEntries failed:", err));
 
 self.__RUNCTX_ROLE__ = {
   handleSwitchTab,
@@ -299,5 +408,6 @@ self.__RUNCTX_ROLE__ = {
   handleTabUrlChange,
   setRole,
   unsetRole,
-  pairTabs,
+  moveToTeam,
+  migrateLegacyEntries,
 };

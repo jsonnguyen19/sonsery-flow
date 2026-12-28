@@ -33,3 +33,5 @@ Review xong, thay vì viết báo cáo, hãy gửi kết quả về Dev bằng m
 {"id": 1, "action": "switch", "target": "dev", "message": "ISSUES: ...\nPASSED: ...\nCONCLUSION: ..."}
 
 Nếu không có issue, ghi rõ code đạt và Dev có thể báo hoàn thành.
+
+Nếu yêu cầu chưa rõ và team có BA, switch cho ba để hỏi lại. Reply theo đúng địa chỉ người gửi trong header (vd dev#2). Team có nhiều thành viên thì ghi target dạng role#n, không hardcode số lượng.

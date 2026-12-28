@@ -36,6 +36,8 @@ def read_prompt_file(filepath):
 PROMPT_NAMES = [
     "agentctx",
     "todo-task",
+    "ba",
+    "ba-skill",
     "dev",
     "reviewer",
     "payload-skill",
@@ -49,6 +51,8 @@ PROMPT_NAMES = [
 CONST_NAMES = {
     "agentctx": "AGENTCTX_CONTENT",
     "todo-task": "TODO_TASK_CONTENT",
+    "ba": "BA_CONTENT",
+    "ba-skill": "BA_SKILL_CONTENT",
     "dev": "DEV_CONTENT",
     "reviewer": "REVIEWER_CONTENT",
     "payload-skill": "PAYLOAD_SKILL_CONTENT",

@@ -105,6 +105,7 @@
         "adapters/fallback.js",
         "adapters/index.js",
         "transports/dom.js",
+        "services/role-registry.js",
         "services/payload-schema.js",
         "services/payload-detector.js",
         "services/payload-stability.js",

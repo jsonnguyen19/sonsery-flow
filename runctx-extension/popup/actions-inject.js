@@ -25,9 +25,8 @@ function applyIdProtocol(text) {
 // Mirror of addChatTitle in mention/id-injector.js (kept in sync).
 function addChatTitle(name, text, now = new Date()) {
   const key = String(name).replace(/\.txt$/, "");
-  const role =
-    { dev: "Dev", reviewer: "Reviewer", "chat-dev": "Dev", "chat-reviewer": "Reviewer" }[key] ||
-    "Agent";
+  const registryRole = window.__RUNCTX_ROLES__?.roleForPrompt?.(key);
+  const role = registryRole?.label || "Agent";
   const pad = (n) => String(n).padStart(2, "0");
   const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
   const hint =
@@ -38,14 +37,19 @@ function addChatTitle(name, text, now = new Date()) {
 const INJECT_DEFAULT = "agentctx";
 const INJECT_SKILL_PREFIX = "skill:";
 // Only agent prompts get ENV, INIT_ID and the chat title (same whitelist as @@).
-const INJECT_AGENT_PROMPTS = ["agentctx", "dev", "reviewer", "chat-dev", "chat-reviewer"];
+// Role prompts come from the registry; 'agentctx' is the standalone default.
+const INJECT_AGENT_PROMPTS = [
+  "agentctx",
+  ...(window.__RUNCTX_ROLES__?.roles || []).flatMap((r) => r.prompts || []),
+];
 
 const INJECT_AGENT_LABELS = {
   agentctx: "Agent",
-  dev: "Dev",
-  reviewer: "Reviewer",
-  "chat-dev": "Chat Dev",
-  "chat-reviewer": "Chat Reviewer",
+  ...Object.fromEntries(
+    (window.__RUNCTX_ROLES__?.roles || []).flatMap((r) =>
+      (r.prompts || []).map((p) => [p, p.startsWith("chat-") ? `Chat ${r.label}` : r.label])
+    )
+  ),
 };
 
 // Agent prompts have short names, the others reuse the Skills tab labels.

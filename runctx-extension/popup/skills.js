@@ -28,6 +28,16 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         source: "builtin",
       },
       {
+        id: "ba-skill",
+        label: "BA Agent",
+        description: "Switch to BA mode - requirements specification",
+        content:
+          typeof BA_SKILL_CONTENT !== "undefined"
+            ? BA_SKILL_CONTENT
+            : "You are Business Analyst. Turn requirements into a spec for Dev and Reviewer.",
+        source: "builtin",
+      },
+      {
         id: "dev-skill",
         label: "Dev Agent",
         description: "Switch to Dev mode - code implementation",

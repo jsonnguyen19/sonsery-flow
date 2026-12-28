@@ -1,44 +1,58 @@
-# Multi-Agent (Dev ↔ Reviewer) — switch tab
+# Multi-Agent — team, roles, switch tab
 
-> Describes the 2-agent model (Dev / Reviewer) running on two tabs, the
-> tab-switch via the `switch` payload, and the manual retry / role controls.
+> Describes the multi-role team model (BA / Dev / Reviewer), the tab-switch
+> via the `switch` payload, and the manual retry / role controls.
 >
 > **Build:** Pro only.
 >
 > This doc reflects the current code. The subsystem lives in
-> `services/role-manager.js`.
+> `services/role-registry.js` (roles) + `services/role-manager.js` (teams and
+> switching).
 
 ---
 
 ## 1. Overview
 
-Two AI chat tabs are assigned roles:
+AI chat tabs are assigned roles:
 
+- **BA** — turn a request into a spec, then switch it to Dev.
 - **Dev** — implement code, verify, send a `switch` payload to the Reviewer
   when done.
 - **Reviewer** — read only, review, send a `switch` payload back to Dev with
   feedback.
 
-The `switch` payload is **not** a terminal tool, so it never goes to
+Roles live in one **team** so a switch only ever reaches the sender's own
+team. The `switch` payload is **not** a terminal tool, so it never goes to
 `watchctx`. The content script detects it (`payload-watcher.js`) and calls
-`onSwitch`, which asks the background to move to the other role's tab and inject
+`onSwitch`, which asks the background to move to the addressed tab and inject
 a message.
 
 ---
 
 ### Chat only (no `watchctx`)
 
-To let two tabs just talk, inject `chat-dev` into the Dev tab and
+To let tabs just talk, inject `chat-dev` into the Dev tab and
 `chat-reviewer` into the Reviewer tab. Their only action is `switch`, so they
 read no files and run no commands. Set both tab roles and keep automation on.
 
 ---
 
-## 2. Storage and pairing
+## 2. Storage, teams and seats
 
-`chrome.storage.local.tabRoles` is `{ [tabId]: { role, pairId, sessionUrl } }`. Only `services/role-manager.js` writes it.
+`chrome.storage.local.tabRoles` is
+`{ [tabId]: { role, teamId, seat, sessionUrl } }`. Only
+`services/role-manager.js` writes it.
 
-Setting a role pairs the tab automatically when exactly one unpaired tab has the other role. With several, the popup lists them and the user picks. Several pairs can exist, but automation runs on one tab at a time (`pinnedTabId`).
+- Every tab that has a role belongs to a team (`teamId`).
+- `seat` is the smallest free number for `(teamId, role)`. Seats are never
+  renumbered when another tab leaves.
+- Setting a role joins the single team that still needs that role; if there
+  are none or several, a new team is created. With two Devs this means the
+  second Dev starts a new team; use the team selector to move it.
+- `moveToTeam(tabId, teamId | 'new')` moves a tab and re-seats it.
+
+Several teams can exist, but automation runs on one tab at a time
+(`pinnedTabId`).
 
 ---
 
@@ -47,16 +61,23 @@ Setting a role pairs the tab automatically when exactly one unpaired tab has the
 Payload shape (recognised by `payload-watcher.js`):
 
 ```json
-{ "type": "switch", "target": "dev" | "reviewer", "message": "..." }
+{ "type": "switch", "target": "dev" | "reviewer" | "ba" | "dev#2", "message": "..." }
 ```
 
 (or `{ "op": "switch", ... }` — both are accepted.)
 
+`target` is a role or `role#seat`, case-insensitive. A bare role that matches
+several tabs is rejected with the list of addresses — the sender must pick a
+seat. The source tab is always excluded from the match.
+
 Handling:
 
 1. The content script posts `RUNCTX_SWITCH_TAB` to the background.
-2. `handleSwitchTab` goes to the tab with the same `pairId` as the sender. It never falls back to another pair.
-3. It injects the message, pins the tab and clicks send. A failure is reported to the sender.
+2. `handleSwitchTab` resolves the target inside the sender's team only. It
+   never falls back to another team.
+3. It injects a header naming the sender address, recipient address and the
+   team roster, then pins the tab and clicks send. A failure is reported to
+   the sender.
 
 **Important:** a `switch` payload is **never** copied to the clipboard,
 whether `onSwitch` succeeds or fails. If a switch failed and the payload landed
@@ -72,8 +93,10 @@ available via **Retry** (`#refreshSwitchBtn`), which posts
 ## 4. Tab lifecycle
 
 - A new chat removes the role. A fresh chat receiving its conversation URL after the first message keeps it.
-- Closing a tab removes its role. The partner keeps its role and becomes unpaired.
+- Closing a tab removes its role. Other members of its team keep theirs.
 - A replaced tab id keeps its role. Roles are cleared when the browser restarts.
+- Legacy entries (a bare role string, or `{ role, pairId }`) are migrated to
+  teams on startup by `migrateLegacyEntries`.
 
 ---
 
@@ -82,24 +105,31 @@ available via **Retry** (`#refreshSwitchBtn`), which posts
 The role controls live in the **Flow tab** (`popup.html` "Tab Role" section,
 `popup/roles.js`, `popup/actions.js`):
 
-- **Dev** / **Reviewer** — set (or unset) the current tab's role.
-- **Switch** — jump to the other role's tab (`RUNCTX_SWITCH_TAB`, empty
+- Role buttons are generated from the registry; each shows the current role.
+- **Team select** — move this tab to an existing team or a new one.
+- **Member buttons** — jump to any other member of the current team.
+- **Switch** — jump to the first other team member (`RUNCTX_SWITCH_TAB`, empty
   message).
 - **Retry** — re-send the last `switch` payload from the chat
-  (`RUNCTX_REFRESH_SWITCH`).
-- `#roleStatus` — shows the current role or "Not set".
+  (`RUNCTX_REFRESH_SWITCH`), enabled when the team has more than one member.
+- `#roleStatus` — shows e.g. `Dev #2 · Team 1` or "Not set".
 
 ---
 
-## 7. Split behaviour
+## 7. Adding a new role
 
-This is a Pro-only feature. `scripts/split/09-strip-tab-role.sh` removes:
+A new role touches only the registry + prompt files + the generated prompt
+lists. No switch logic or UI code changes:
 
-- the whole `services/role-manager.js`,
-- the `importScripts("services/role-manager.js")` line + `RUNCTX_SWITCH_TAB`
-  branch in `background.js`,
-- the role / switch UI in `popup.html`,
-- the setup calls in `popup.js`,
-- the `renderRoleStatus()` / `tabRoles` references in `popup/tabs.js`,
-- the `switch` registration + handling in `payload-watcher.js` /
-  `payload-detector.js`.
+1. `runctx-extension/services/role-registry.js` — add an entry
+   `{ id, label, color, prompts: [...] }`.
+2. `prompts/<name>.txt` (and `<name>-skill.txt` if it is an agent role) —
+   write the prompt. The shared sections are copied from `reviewer.txt`.
+3. `sync-prompts.py` — add the prompt name(s) to `PROMPT_NAMES` and the const
+   names to `CONST_NAMES`, then run `pnpm sync:prompts`.
+4. `eslint.config.mjs` — add the new `*_CONTENT` const to `runctxGlobals`.
+5. `runctx-extension/popup/skills.js` — add a builtin skill if the role has a
+   `-skill` prompt.
+
+If the Firefox build loads a new background file, add it to
+`scripts/build-firefox.sh` as well. A normal new role needs no Firefox change.

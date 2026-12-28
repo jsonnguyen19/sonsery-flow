@@ -87,6 +87,7 @@ scripts = [
     "utils/browser-polyfill.js",
     "utils/firefox-shim.js",
     "utils/speed-config.js",
+    "services/role-registry.js",
     "services/role-manager.js",
     sw,
 ]
