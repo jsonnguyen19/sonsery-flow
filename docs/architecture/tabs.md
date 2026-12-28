@@ -54,9 +54,11 @@ Contents:
   from the Community build by `09-strip-tab-role.sh`.
 - **Manual controls** (Copy / Paste / Send / Clear) — one-shot actions on the
   active tab, independent of the automation toggle.
-- **Inject context** — dropdown (`#injectSelect`) + button; injects `agentctx`
-  prompt (or another selected prompt) with the `<unix_ms_now>` ID protocol
-  applied (`popup/actions-inject.js`).
+- **Inject context** — dropdown (`#injectSelect`) + button; lists the same
+  items as `@@` (custom skills and `prompts/*.txt`) and inserts the selected one
+  at the caret without replacing the chat text. `agentctx`, `dev` and `reviewer`
+  also get ENV, the `<unix_ms_now>` ID protocol and a chat title
+  (`popup/actions-inject.js`).
 - **Toasts toggle** — `showToasts`.
 - **Play-result-sound toggle** — `playResultSound`.
 - **Diff Preview toggle** (Pro only) — `diffPreviewMode` = `always` | `never`.

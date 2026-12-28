@@ -32,11 +32,127 @@ function addChatTitle(name, text, now = new Date()) {
   return `<tên_chat ${role} ${date}>\n${hint}\n\n${text}`;
 }
 
+const INJECT_DEFAULT = "agentctx";
+const INJECT_SKILL_PREFIX = "skill:";
+// Only agent prompts get ENV, INIT_ID and the chat title (same whitelist as @@).
+const INJECT_AGENT_PROMPTS = ["agentctx", "dev", "reviewer"];
+
+const INJECT_AGENT_LABELS = { agentctx: "Agent", dev: "Dev", reviewer: "Reviewer" };
+
+// Agent prompts have short names, the others reuse the Skills tab labels.
+function getPromptLabel(name) {
+  const skill = window.__RUNCTX_POPUP__?.getBuiltinSkills?.().find((s) => s.id === name);
+  return INJECT_AGENT_LABELS[name] || skill?.label || name;
+}
+
+// Built-in prompts come from popup/prompts.js (generated from prompts/*.txt).
+function getBuiltinPrompts() {
+  const prompts = { ...(window.__RUNCTX_PROMPTS__ || {}) };
+  // An older generated prompts.js has no map: keep the default available.
+  if (!prompts[INJECT_DEFAULT] && typeof AGENTCTX_CONTENT !== "undefined") {
+    prompts[INJECT_DEFAULT] = AGENTCTX_CONTENT;
+  }
+  return prompts;
+}
+
+async function getUserSkills() {
+  const store = window.__RUNCTX_POPUP__?.SkillStore;
+  return store ? await store.getAll() : [];
+}
+
+// Same list and order as the @@ dropdown: user skills first, then prompts/*.txt.
+async function renderInjectOptions(select) {
+  const skills = (await getUserSkills())
+    .map((s) => ({ value: INJECT_SKILL_PREFIX + s.id, text: s.label || s.handle }))
+    .sort((a, b) => a.text.localeCompare(b.text));
+  const builtins = Object.keys(getBuiltinPrompts())
+    .map((name) => ({ value: name, text: getPromptLabel(name) }))
+    .sort((a, b) => a.text.localeCompare(b.text));
+  const previous = select.value || INJECT_DEFAULT;
+  const options = [...skills, ...builtins].map(({ value, text }) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    return option;
+  });
+  select.replaceChildren(...options);
+  select.value = previous;
+  if (select.selectedIndex < 0) select.value = INJECT_DEFAULT;
+}
+
+// Insert at the caret like @@ does; existing chat text is never replaced.
+async function insertIntoComposer(tabId, text) {
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (value) => {
+        const copy = () => {
+          navigator.clipboard.writeText(value).catch(() => {});
+          return false;
+        };
+        const runctx = window.__RUNCTX__;
+        const adapter = runctx?.AdapterRegistry?.getCurrentAdapter?.();
+        const composer =
+          runctx?.AdapterRegistry?.getChatInput?.() ||
+          document.querySelector('textarea, [contenteditable="true"]');
+        if (!composer) return copy();
+
+        composer.focus({ preventScroll: true });
+        const isTextarea = composer.tagName === "TEXTAREA";
+        const existing = isTextarea ? composer.value : composer.textContent || "";
+
+        // Collapse any selection so that selected text is not overwritten.
+        if (isTextarea) {
+          composer.setSelectionRange(composer.selectionEnd, composer.selectionEnd);
+        } else {
+          const sel = window.getSelection();
+          const current = sel.rangeCount ? sel.getRangeAt(0) : null;
+          const range = document.createRange();
+          if (current && composer.contains(current.endContainer)) {
+            range.setStart(current.endContainer, current.endOffset);
+            range.collapse(true);
+          } else {
+            range.selectNodeContents(composer);
+            range.collapse(false);
+          }
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+
+        const payload = existing.trim() ? `\n\n${value}` : value;
+        const insert = adapter?.insertText || runctx?.Mention?.defaultInsertText;
+        if (insert) return insert(composer, payload) || copy();
+
+        // Builds without @@ (no Mention module).
+        if (isTextarea) {
+          composer.setRangeText(payload, composer.selectionStart, composer.selectionEnd, "end");
+          composer.dispatchEvent(new Event("input", { bubbles: true }));
+          return true;
+        }
+        return document.execCommand("insertText", false, payload) || copy();
+      },
+      args: [text],
+    });
+    return results?.[0]?.result || false;
+  } catch (e) {
+    console.error("Context injection error:", e);
+    return false;
+  }
+}
+
 function setupInjectButton() {
   const injectBtn = document.getElementById("injectBtn");
   const injectSelect = document.getElementById("injectSelect");
 
   if (!injectBtn) return;
+
+  if (injectSelect) {
+    renderInjectOptions(injectSelect);
+    chrome.storage.onChanged?.addListener((changes, area) => {
+      const key = window.__RUNCTX_POPUP__?.SkillStore?.STORAGE_KEY;
+      if (area === "local" && changes[key]) renderInjectOptions(injectSelect);
+    });
+  }
 
   injectBtn.addEventListener("click", async () => {
     const tab = await getActiveTab();
@@ -45,42 +161,46 @@ function setupInjectButton() {
       return;
     }
 
-    const selected = injectSelect?.value || "agentctx";
-    const settings = await getEnvSettings();
-    let hostname = "";
-    try {
-      hostname = tab?.url ? new URL(tab.url).hostname : "";
-    } catch {
-      hostname = "";
-    }
-    const envContext = buildEnvironmentContext(settings, hostname);
-
+    const selected = injectSelect?.value || INJECT_DEFAULT;
     let contextText = "";
     let label = "";
 
-    if (selected === "dev") {
-      contextText = DEV_CONTENT;
-      label = "Dev context injected";
-    } else if (selected === "reviewer") {
-      contextText = REVIEWER_CONTENT;
-      label = "Reviewer context injected";
+    if (selected.startsWith(INJECT_SKILL_PREFIX)) {
+      // User skill / context: raw content, exactly like @@.
+      const id = selected.slice(INJECT_SKILL_PREFIX.length);
+      const skill = (await getUserSkills()).find((s) => s.id === id);
+      contextText = String(skill?.content || "").trimEnd();
+      label = `${skill?.label || skill?.handle || "Skill"} added`;
     } else {
-      // agentctx (default)
-      contextText = AGENTCTX_CONTENT;
-      label = "Agentctx injected";
+      contextText = String(getBuiltinPrompts()[selected] || "").trimEnd();
+      label = `${getPromptLabel(selected)} added`;
     }
 
-    // Append environment context if there are non-auto settings
-    if (envContext) {
-      contextText = contextText + envContext;
-      label += " + env";
+    if (!contextText) {
+      toastInTab("Prompt is empty or missing", "error");
+      return;
     }
 
-    // Inject ID protocol: replace the <unix_ms_now> placeholder with a fixed
-    // INIT_ID (Date.now() at inject time) + the +N directive. Runs in the
-    // popup context — window.__RUNCTX__ is unavailable, so use an inline
-    // function matching id-injector.js (kept in sync).
-    contextText = addChatTitle(selected, applyIdProtocol(contextText));
+    if (INJECT_AGENT_PROMPTS.includes(selected)) {
+      const settings = await getEnvSettings();
+      let hostname = "";
+      try {
+        hostname = tab?.url ? new URL(tab.url).hostname : "";
+      } catch {
+        hostname = "";
+      }
+      // Append environment context if there are non-auto settings
+      const envContext = buildEnvironmentContext(settings, hostname);
+      if (envContext) {
+        contextText = contextText + envContext;
+        label += " + env";
+      }
+
+      // Inject ID protocol: replace the <unix_ms_now> placeholder with a fixed
+      // INIT_ID (Date.now() at inject time) + the +N directive. Runs in the
+      // popup context, so use the inline copies above.
+      contextText = addChatTitle(selected, applyIdProtocol(contextText));
+    }
 
     const tokens = estimateTokens(contextText);
     chrome.runtime.sendMessage({
@@ -89,7 +209,7 @@ function setupInjectButton() {
       label: label,
     });
 
-    const injected = await injectContext(tab.id, contextText);
+    const injected = await insertIntoComposer(tab.id, contextText);
     if (injected) {
       toastInTab(`${label} (${tokens} tokens)`, "success");
     } else {

@@ -12,6 +12,9 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 (function () {
   "use strict";
 
+  // The Inject dropdown reuses these labels.
+  window.__RUNCTX_POPUP__.getBuiltinSkills = getBuiltins;
+
   function getBuiltins() {
     return [
       {

@@ -8,6 +8,7 @@ Layout:
 """
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -106,7 +107,13 @@ def main():
     # prompt skills in the Free repo) instead of emitting an empty const —
     # that would leave dead `window.X = X;` references behind.
     prompts = {}
-    for name in PROMPT_NAMES:
+    # Prompt files not listed above are included too, so that the popup offers
+    # the same prompts/*.txt as the @@ dropdown.
+    extra = sorted(p.stem for p in prompts_dir.glob("*.txt") if p.stem not in PROMPT_NAMES)
+    for name in extra:
+        CONST_NAMES.setdefault(name, f"PROMPT_{re.sub(r'[^A-Za-z0-9]', '_', name).upper()}_CONTENT")
+    names = PROMPT_NAMES + extra
+    for name in names:
         filepath = prompts_dir / f"{name}.txt"
         if filepath.exists():
             prompts[name] = read_prompt_file(filepath)
@@ -121,18 +128,23 @@ def main():
         "// Context templates used by popup UI.",
         "",
     ]
-    for name in PROMPT_NAMES:
+    for name in names:
         if name not in prompts:
             continue
         const_name = CONST_NAMES[name]
         lines.append(f"const {const_name} = `{prompts[name]}`;")
     lines.append("")
     lines.append("// Expose to window for other scripts")
-    for name in PROMPT_NAMES:
+    for name in names:
         if name not in prompts:
             continue
         const_name = CONST_NAMES[name]
         lines.append(f"window.{const_name} = {const_name};")
+    lines.append("window.__RUNCTX_PROMPTS__ = {")
+    for name in names:
+        if name in prompts:
+            lines.append(f"  {json.dumps(name)}: {CONST_NAMES[name]},")
+    lines.append("};")
     lines.append("")
 
     content = "\n".join(lines)
