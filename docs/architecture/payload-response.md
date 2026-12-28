@@ -144,7 +144,7 @@ The AI must send a new payload for the missing part. Without `maxLines` nothing 
         {
             "path": "big.js",
             "success": true,
-            "content": "1: ...",
+            "content": "...",
             "truncated": { "shown_lines": 500, "total_lines": 900, "remaining_lines": 400, "next_start": 501 }
         }
     ],

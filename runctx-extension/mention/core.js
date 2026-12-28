@@ -137,12 +137,11 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
 
   /**
    * Build the "[ENV: ...]" suffix from env settings — mirror of popup
-   * buildEnvironmentContext. Pure function (hostname resolved by caller).
+   * buildEnvironmentContext. Pure function.
    * @param {object} settings - envSettings from chrome.storage
-   * @param {string} hostname - current site hostname (for "auto" maxLines)
    * @returns {string} "\n\n[ENV: ...]" or "" when nothing to inject
    */
-  function buildEnvContext(settings, hostname) {
+  function buildEnvContext(settings) {
     const parts = [];
     // Constants come from utils/env-config.js (shared with popup).
     // Fallback keeps Node tests (no window.__RUNCTX_ENV__) working.
@@ -150,7 +149,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       getShellDisplay: (v) => v,
       getTechDisplay: (v) => v,
       getPmDisplay: (v) => v,
-      resolveMaxLines: (v) => (v === "auto" ? 0 : parseInt(v) || 0),
+      resolveMaxLines: (v) => parseInt(v, 10) || 0,
       getMaxLinesInstruction: (n) => `every payload must include "maxLines": ${n}`,
     };
     if (settings?.shell && settings.shell !== "auto") {
@@ -165,7 +164,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
       const pmName = env.getPmDisplay(settings.packageManager);
       if (pmName) parts.push(`pm=${pmName}`);
     }
-    const maxLines = env.resolveMaxLines(settings?.maxLines, hostname || "");
+    const maxLines = env.resolveMaxLines(settings?.maxLines);
     if (maxLines > 0) parts.push(env.getMaxLinesInstruction(maxLines));
     if (parts.length === 0) return "";
     return `\n\n[ENV: ${parts.join(", ")}]`;
@@ -1550,7 +1549,7 @@ window.__RUNCTX__ = window.__RUNCTX__ || {};
           const data = await chrome.storage?.local?.get?.(["envSettings"]);
           const envSettings = data?.envSettings;
           if (envSettings) {
-            envContext = buildEnvContext(envSettings, location.hostname);
+            envContext = buildEnvContext(envSettings);
           }
         } catch {
           envContext = "";

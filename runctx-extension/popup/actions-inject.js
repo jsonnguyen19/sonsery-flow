@@ -192,17 +192,9 @@ function setupInjectButton() {
 
     if (INJECT_AGENT_PROMPTS.includes(selected)) {
       const settings = await getEnvSettings();
-      let hostname = "";
-      try {
-        hostname = tab?.url ? new URL(tab.url).hostname : "";
-      } catch {
-        hostname = "";
-      }
       // Append environment context if there are non-auto settings
       // Chat-only prompts run no commands, so they get no [ENV: ...].
-      const envContext = selected.startsWith("chat-")
-        ? ""
-        : buildEnvironmentContext(settings, hostname);
+      const envContext = selected.startsWith("chat-") ? "" : buildEnvironmentContext(settings);
       if (envContext) {
         contextText = contextText + envContext;
         label += " + env";

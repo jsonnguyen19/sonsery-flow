@@ -56,7 +56,7 @@ Every payload needs `id` (integer) + `op`. YAML also accepted.
 }
 ```
 
-`maxLines`: positive integer = max number of lines of text (`shell` `output` / `read` `content`) the whole result may return, shared between items. It is set by the extension prompt when Settings > Response > Max Result Lines is not Unlimited (Auto = 1500 on chatgpt.com, which refuses pasted input beyond ~2000 lines). Only `shell` and `read` results are trimmed. See [`payload-response.md`](payload-response.md#maxlines-truncation).
+`maxLines`: positive integer = max number of lines of text (`shell` `output` / `read` `content`) the whole result may return, shared between items. It is set by the extension prompt when Settings > Response > Max Result Lines is not Unlimited (default: 1800). Only `shell` and `read` results are trimmed. See [`payload-response.md`](payload-response.md#maxlines-truncation).
 
 ---
 

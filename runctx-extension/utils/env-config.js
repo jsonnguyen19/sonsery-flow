@@ -2,7 +2,7 @@
 // ENV CONFIG — SINGLE SOURCE OF TRUTH
 // ============================================================
 // ⚠️ THIS IS THE ONLY place that defines env-settings constants
-// (per-site max result lines for the "auto" option, the sentence that
+// (default max result lines, the sentence that
 // tells the AI about the limit, and display-name maps for shell /
 // tech stack / package manager).
 //
@@ -14,22 +14,13 @@
 // its own copy. To change values, edit ONLY this file.
 
 (function (global) {
-  // Per-site max result lines for the "auto" option (keyed by hostname).
-  // chatgpt.com refuses pasted input beyond ~2000 lines, so keep headroom for
-  // the JSON wrapper and the rest of the message.
-  // Sites not listed = unlimited (0), same as DeepSeek.
-  const MAX_LINES_AUTO = {
-    "chat.deepseek.com": 0,
-    "chatgpt.com": 1500,
-  };
+  // Default max result lines on every site. 0 means unlimited.
+  const DEFAULT_MAX_LINES = 1800;
 
-  function resolveMaxLines(value, hostname) {
-    // Unset (settings never saved) behaves like "auto".
-    if (value != null && value !== "auto") return parseInt(value) || 0;
-    // Strip a leading "www." so subdomain mirrors (e.g. www.chatgpt.com)
-    // still match the exact keys above.
-    const host = String(hostname || "").replace(/^www\./, "");
-    return MAX_LINES_AUTO[host] ?? 0;
+  function resolveMaxLines(value) {
+    // Unset or non-numeric (including a previously saved "auto") = default.
+    const lines = parseInt(value, 10);
+    return Number.isNaN(lines) ? DEFAULT_MAX_LINES : lines;
   }
 
   // The sentence injected into the [ENV: ...] block. Written for the AI: it says
@@ -96,7 +87,7 @@
   }
 
   global.__RUNCTX_ENV__ = {
-    MAX_LINES_AUTO,
+    DEFAULT_MAX_LINES,
     resolveMaxLines,
     getMaxLinesInstruction,
     SHELL_DISPLAY,

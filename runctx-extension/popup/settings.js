@@ -80,7 +80,7 @@ const getShellDisplay = (shell) => window.__RUNCTX_ENV__.getShellDisplay(shell);
 const getTechDisplay = (tech) => window.__RUNCTX_ENV__.getTechDisplay(tech);
 const getPmDisplay = (pm) => window.__RUNCTX_ENV__.getPmDisplay(pm);
 
-function buildEnvironmentContext(settings, hostname) {
+function buildEnvironmentContext(settings) {
   const parts = [];
 
   // Only add if NOT auto and value exists
@@ -99,7 +99,7 @@ function buildEnvironmentContext(settings, hostname) {
 
   // Add max result lines limit if set (> 0). The sentence is built in
   // utils/env-config.js so popup and content scripts stay identical.
-  const maxLines = window.__RUNCTX_ENV__.resolveMaxLines(settings?.maxLines, hostname || "");
+  const maxLines = window.__RUNCTX_ENV__.resolveMaxLines(settings?.maxLines);
   if (maxLines > 0) {
     parts.push(window.__RUNCTX_ENV__.getMaxLinesInstruction(maxLines));
   }
@@ -118,7 +118,7 @@ async function updateSettingsFromUI() {
     shell: shellSelect?.value || "auto",
     techStack: techSelect?.value || "auto",
     packageManager: pmSelect?.value || "auto",
-    maxLines: maxLengthSelect?.value === "auto" ? "auto" : parseInt(maxLengthSelect?.value) || 0,
+    maxLines: window.__RUNCTX_ENV__.resolveMaxLines(maxLengthSelect?.value),
   };
 
   const existing = await getEnvSettings();
@@ -150,9 +150,7 @@ async function loadSettingsToUI() {
     pmSelect.value = settings.packageManager || "auto";
   }
   if (maxLengthSelect) {
-    const val = settings.maxLines;
-    // Never saved = auto (same rule as resolveMaxLines in env-config.js).
-    maxLengthSelect.value = val == null || val === "auto" ? "auto" : String(val);
+    maxLengthSelect.value = String(window.__RUNCTX_ENV__.resolveMaxLines(settings.maxLines));
     // Force refresh select display
     maxLengthSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
