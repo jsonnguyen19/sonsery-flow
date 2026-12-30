@@ -120,7 +120,8 @@
         "mention/core.js",
         "content.js",
         "mobile-bridge.js",
-        "ask-bridge.js"
+        "ask-bridge.js",
+        "services/aistudio-perf.js"
       ],
       "run_at": "document_idle"
     }

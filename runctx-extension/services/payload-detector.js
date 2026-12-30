@@ -216,12 +216,23 @@ function getCodeBlocks() {
   // Standard markdown code blocks (ChatGPT / Claude / Gemini)
   // Skip a <pre> that already contains a <code> — the inner <code> node is
   // pushed separately below, so we avoid double-pushing the same block.
-  Array.from(document.querySelectorAll("pre code, pre"))
+  // AI Studio: long chats make a document-wide innerText scan very slow (it forces
+  // layout), so read only the last 2 model turns and use textContent.
+  const isAiStudio = globalThis.location?.hostname === "aistudio.google.com";
+  const preNodes = isAiStudio
+    ? Array.from(document.querySelectorAll("ms-chat-turn.agent-turn"))
+        .slice(-2)
+        .flatMap((turn) => Array.from(turn.querySelectorAll("pre code, pre")))
+    : Array.from(document.querySelectorAll("pre code, pre"));
+
+  preNodes
     .filter((node) => isAssistantOwnedBlock(node))
     .filter((node) => !(node.tagName === "PRE" && node.querySelector("code")))
     .forEach((node) => {
       pushBlock(
-        window.__RUNCTX__.HashUtils.cleanCodeBlock(node.innerText || node.textContent || "")
+        window.__RUNCTX__.HashUtils.cleanCodeBlock(
+          (!isAiStudio && node.innerText) || node.textContent || ""
+        )
       );
     });
 

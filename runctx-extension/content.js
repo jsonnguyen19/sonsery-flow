@@ -1249,6 +1249,8 @@ if (chrome?.storage?.onChanged) {
   };
 
   function scheduleSetup() {
+    // AI Studio mutates constantly while streaming; keep the bound composer.
+    if (location.hostname === "aistudio.google.com" && boundComposer?.isConnected) return;
     if (mentionDebounceId) clearTimeout(mentionDebounceId);
     mentionDebounceId = setTimeout(() => {
       mentionDebounceId = null;
