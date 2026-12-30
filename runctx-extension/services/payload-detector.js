@@ -197,6 +197,18 @@ function extractCodeMirrorText(container) {
     .join("\n");
 }
 
+// Some models write prose right after the closing fence ("```Next I will..."), so the
+// block never closes and swallows that text. Cut at the leaked fence, but only when
+// what comes before it is valid JSON on its own.
+function trimLeakedFence(text) {
+  if (!text || !text.startsWith("{")) return text;
+  for (let i = text.indexOf("```"); i !== -1; i = text.indexOf("```", i + 1)) {
+    const head = text.slice(0, i).trim();
+    if (isParseableJson(head)) return head;
+  }
+  return text;
+}
+
 function getCodeBlocks() {
   // Always scan the WHOLE document. Relying on an "assistant message" root is
   // fragile: Qwen/DeepSeek wrappers change, and a wrong root hides new payloads
@@ -206,7 +218,8 @@ function getCodeBlocks() {
   const blocks = [];
 
   const seen = new Set();
-  const pushBlock = (text) => {
+  const pushBlock = (raw) => {
+    const text = trimLeakedFence(raw);
     if (!text) return;
     if (seen.has(text)) return;
     seen.add(text);
@@ -270,6 +283,11 @@ function getCodeBlocks() {
     }
     pushBlock(window.__RUNCTX__.HashUtils.cleanCodeBlock(text));
   });
+
+  // Adapters whose site can hide code from the DOM supply those blocks themselves.
+  Object.values(window.__RUNCTX__.AppAdapters || {})
+    .filter((adapter) => adapter.getCodeBlocks && adapter.matches())
+    .forEach((adapter) => adapter.getCodeBlocks().forEach(pushBlock));
 
   return blocks;
 }

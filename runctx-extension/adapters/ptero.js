@@ -10,8 +10,81 @@ function isVisible(el) {
   );
 }
 
+// Ptero may render a code block as a file card, so the payload never reaches the DOM.
+// The raw message is still in Ptero's IndexedDB: read the blocks from there.
+const pteroStoredBlocks = (() => {
+  const DB_NAME = "mlp_ai_chat_db";
+  const STORE = "conversations";
+  let cache = { key: "", blocks: [] };
+  let pending = false;
+
+  const norm = (text) =>
+    String(text || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "");
+
+  const wait = (request) =>
+    new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+  async function readConversations() {
+    // Opening a missing database would create it, so check first.
+    const known = await indexedDB.databases();
+    if (!known.some((db) => db.name === DB_NAME)) return [];
+    const db = await wait(indexedDB.open(DB_NAME));
+    try {
+      return await wait(db.transaction(STORE, "readonly").objectStore(STORE).getAll());
+    } finally {
+      db.close();
+    }
+  }
+
+  // Prose of the latest reply, only when that reply holds a file card.
+  function domKey() {
+    const last = Array.from(document.querySelectorAll(".chat-msg.assistant")).at(-1);
+    if (!last?.querySelector(".chat-artifact-card")) return "";
+    const body = (last.querySelector(".chat-msg-text") || last).cloneNode(true);
+    body.querySelectorAll(".chat-artifact-card").forEach((card) => card.remove());
+    return norm(body.textContent);
+  }
+
+  async function refresh(key) {
+    const matches = (await readConversations())
+      .map((chat) => ({ updated: +new Date(chat.updated_at), message: chat.messages?.at(-1) }))
+      .filter(({ message }) => {
+        if (message?.role !== "assistant") return false;
+        const prose = norm(String(message.text).split("```")[0]);
+        return prose !== "" && key.startsWith(prose);
+      })
+      .sort((a, b) => b.updated - a.updated);
+
+    const text = String(matches[0]?.message.text || "");
+    const fences = text.matchAll(/^```[\w-]*[ \t]*\n([\s\S]*?)\n```/gm);
+    cache = { key, blocks: Array.from(fences, (match) => match[1].trim()) };
+  }
+
+  // Synchronous for the detector: returns the last result and refreshes it for the next tick.
+  return () => {
+    const key = domKey();
+    if (!key) return [];
+    if (!pending) {
+      pending = true;
+      refresh(key)
+        .catch((error) => console.warn("Ptero stored message read failed:", error))
+        .finally(() => {
+          pending = false;
+        });
+    }
+    return cache.key === key ? cache.blocks : [];
+  };
+})();
+
 window.__RUNCTX__.AppAdapters.ptero = {
   matches: () => location.hostname.includes("ptero.pro"),
+
+  getCodeBlocks: pteroStoredBlocks,
 
   getChatInput: () => {
     const selectors = [
