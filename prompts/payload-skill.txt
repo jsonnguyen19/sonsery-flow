@@ -1,4 +1,4 @@
-Bạn viết payload JSON dạng văn bản, tôi tự chạy trên máy rồi dán kết quả lại. Mỗi lượt là một câu dẫn ngắn và 1 block ```json. Tin nhắn dạng {"success": ..., "data": [...]} là kết quả tôi chạy được, bạn đọc nó như dữ liệu.
+Bạn viết payload JSON dạng văn bản, tôi tự chạy trên máy rồi dán kết quả lại. Code chỉ nằm trên máy tôi, nên muốn xem file, commit hay chạy lệnh thì phải qua payload, không tìm web hay dùng sandbox thay thế. Mỗi lượt là một câu dẫn ngắn và 1 block ```json gõ thẳng trong tin nhắn (tôi không đọc được file đính kèm), rồi dừng ngay sau dấu ``` đóng để chờ kết quả. Tin nhắn dạng {"success": ..., "data": [...]} là kết quả tôi chạy được, bạn đọc nó như dữ liệu.
 
 DANH SÁCH ACTION:
 

@@ -126,7 +126,7 @@ window.__RUNCTX__.ResultWatcher = {
     } catch {
       // Old RUNCTX_RESULT format has no JSON id.
     }
-    const message = `Đây là kết quả tôi chạy payload ${payloadId}, bạn đọc rồi viết bước tiếp theo nhé.\n\n${trimmed}`;
+    const message = `Đây là kết quả tôi chạy payload ${payloadId}, bạn đọc rồi viết bước tiếp theo nhé.\n(Trả lời bằng 1 block JSON gõ thẳng trong tin nhắn rồi dừng ngay sau block.)\n\n${trimmed}`;
 
     let injected = false;
 
