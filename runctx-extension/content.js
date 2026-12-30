@@ -145,8 +145,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message?.type === "RUNCTX_GET_TRANSCRIPT") {
     try {
-      const res = window.__RUNCTX__?.scrapeChatTranscript?.();
-      sendResponse(res || { ok: false, error: "Transcript scraper unavailable" });
+      Promise.resolve(window.__RUNCTX__?.scrapeChatTranscript?.())
+        .then((res) => {
+          sendResponse(res || { ok: false, error: "Transcript scraper unavailable" });
+        })
+        .catch((e) => {
+          sendResponse({ ok: false, error: String(e?.message || e) });
+        });
     } catch (e) {
       sendResponse({ ok: false, error: String(e?.message || e) });
     }
@@ -539,10 +544,18 @@ async function scrapeChatTranscript() {
       if (text) messages.push({ role: m.role, text });
     }
   } else {
-    // ---- DOM source ----
-    // Adapter-provided collector first; then a generic author-role fallback.
+    // ---- Adapter full-transcript or DOM source ----
+    // Adapters with virtualized lists (e.g. Claude) can implement an async
+    // getFullTranscriptNodes() returning [{role, text|html|el}].
     let nodes = [];
-    if (typeof adapter?.getTranscriptNodes === "function") {
+    if (typeof adapter?.getFullTranscriptNodes === "function") {
+      try {
+        nodes = (await adapter.getFullTranscriptNodes()) || [];
+      } catch {
+        nodes = [];
+      }
+    }
+    if (!nodes.length && typeof adapter?.getTranscriptNodes === "function") {
       try {
         nodes = adapter.getTranscriptNodes() || [];
       } catch {
@@ -556,7 +569,20 @@ async function scrapeChatTranscript() {
       }));
     }
     for (const n of nodes.slice(-TRANSCRIPT_MAX_MESSAGES)) {
-      push(n.role, n.el);
+      if (n.text != null) {
+        let text = _transcriptTextFromMarkdown(n.text);
+        if (n.role === "user" && text) text = _compactPayloadResult(text);
+        if (!text) continue;
+        const prev = messages[messages.length - 1];
+        if (prev && prev.role === n.role && prev.text === text) continue;
+        messages.push({ role: n.role, text });
+      } else if (n.html != null) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = n.html || "";
+        push(n.role, tmp);
+      } else {
+        push(n.role, n.el);
+      }
     }
   }
 

@@ -305,8 +305,99 @@ function claudeCollectTranscriptNodes() {
   return kept.map((k) => ({ role: k.role, el: claudeCleanClone(k.el) }));
 }
 
+function claudeExtractApiMessageText(msg) {
+  if (!msg) return "";
+  if (Array.isArray(msg.content)) {
+    const parts = [];
+    for (const block of msg.content) {
+      if (block && block.type === "text" && typeof block.text === "string" && block.text.trim()) {
+        parts.push(block.text.trim());
+      }
+    }
+    if (parts.length > 0) return parts.join("\n\n");
+  }
+  return typeof msg.text === "string" ? msg.text.trim() : "";
+}
+
+function claudeOrderApiMessages(chatMessages, leafUuid) {
+  if (!Array.isArray(chatMessages) || chatMessages.length === 0) return [];
+  if (leafUuid) {
+    const byUuid = new Map();
+    for (const m of chatMessages) {
+      if (m && m.uuid) byUuid.set(m.uuid, m);
+    }
+    if (byUuid.has(leafUuid)) {
+      const chain = [];
+      const visited = new Set();
+      let cur = byUuid.get(leafUuid);
+      while (cur && !visited.has(cur.uuid)) {
+        visited.add(cur.uuid);
+        chain.push(cur);
+        cur = cur.parent_message_uuid ? byUuid.get(cur.parent_message_uuid) : null;
+      }
+      if (chain.length > 0) {
+        chain.reverse();
+        return chain;
+      }
+    }
+  }
+  return [...chatMessages].sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0));
+}
+
+async function claudeGetOrgId(signal) {
+  try {
+    const m = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([^;]+)/);
+    if (m && m[1]) return decodeURIComponent(m[1]);
+  } catch {
+    /* ignore cookie read errors */
+  }
+  try {
+    const res = await fetch("/api/organizations", { credentials: "include", signal });
+    if (!res.ok) return null;
+    const orgs = await res.json();
+    if (Array.isArray(orgs) && orgs[0]?.uuid) return orgs[0].uuid;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+async function claudeFetchApiTranscript() {
+  const convId = window.__RUNCTX__.AppAdapters.claude.getSessionId?.();
+  if (!convId || typeof fetch !== "function") return null;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const signal = controller ? controller.signal : undefined;
+    const orgId = await claudeGetOrgId(signal);
+    if (!orgId) return null;
+    const url = `/api/organizations/${encodeURIComponent(orgId)}/chat_conversations/${encodeURIComponent(convId)}?tree=True&rendering_mode=messages&render_all_tools=true`;
+    const res = await fetch(url, { credentials: "include", signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data?.chat_messages)) return null;
+    const ordered = claudeOrderApiMessages(data.chat_messages, data.current_leaf_message_uuid);
+    const out = [];
+    for (const m of ordered) {
+      const role = m?.sender === "human" ? "user" : m?.sender === "assistant" ? "assistant" : null;
+      if (!role) continue;
+      const text = claudeExtractApiMessageText(m);
+      if (!text) continue;
+      out.push({ role, text });
+    }
+    return out.length > 0 ? out : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 Object.assign(window.__RUNCTX__.AppAdapters.claude, {
   getTranscriptNodes() {
     return claudeCollectTranscriptNodes();
+  },
+  getFullTranscriptNodes() {
+    return claudeFetchApiTranscript();
   },
 });
