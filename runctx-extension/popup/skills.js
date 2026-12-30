@@ -1,11 +1,14 @@
 // ============================================================
 // SKILLS
 // ============================================================
-// The Skills tab renders 2 sections:
-// - Built-in: 6 skills hard-coded in this file, not editable/deletable.
+// The Skills tab renders 3 sections:
+// - Built-in: skills hard-coded in this file, not editable/deletable.
 // - My Skills: user custom skills (SkillStore, chrome.storage.local).
+// - Context: captured chat transcripts (SkillStore, kind: "context").
 //
-// Toolbar: [+ skill], and [+ context] (Claude/DeepSeek + pinned tab only).
+// Each section previews 5 items, the rest sit behind "Show more".
+// Buttons: [+ Skill] on My Skills, [+ Context] on Context
+// (Claude/DeepSeek + pinned tab only).
 
 window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
@@ -110,15 +113,19 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     }
   }
 
-  // ===== Section header (title + optional button) =====
+  // ===== Section header (title + count + optional button) =====
 
-  function makeSectionHeader(title, rightNodes = []) {
+  function makeSectionHeader(title, count, rightNodes = []) {
     const header = document.createElement("div");
     header.className = "skill-section-header";
 
     const t = document.createElement("span");
     t.className = "skill-section-title";
     t.textContent = title;
+    const countPill = document.createElement("span");
+    countPill.className = "skill-section-count";
+    countPill.textContent = String(count);
+    t.appendChild(countPill);
     header.appendChild(t);
 
     const right = document.createElement("div");
@@ -262,45 +269,81 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     }
   }
 
+  // ===== Section (header + list + show more/less) =====
+
+  const PREVIEW_LIMIT = 5;
+  // Sections the user expanded; survives re-renders while the popup is open.
+  const expandedSections = new Set();
+
+  function makeSection({ key, title, skills, editable, emptyText, actions = [] }) {
+    const section = document.createElement("section");
+    section.className = "skill-section";
+    section.appendChild(makeSectionHeader(title, skills.length, actions));
+
+    const list = document.createElement("div");
+    list.className = "skill-section-list";
+    section.appendChild(list);
+
+    if (skills.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "skill-empty";
+      empty.textContent = emptyText;
+      list.appendChild(empty);
+      return section;
+    }
+
+    const items = skills.map((s) => makeSkillItem(s, { editable }));
+    for (const item of items) list.appendChild(item);
+
+    const extra = items.slice(PREVIEW_LIMIT);
+    if (extra.length === 0) return section;
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "skill-toggle";
+    const apply = () => {
+      const expanded = expandedSections.has(key);
+      for (const item of extra) item.hidden = !expanded;
+      toggle.textContent = expanded ? "Show less ▴" : `Show more (${extra.length}) ▾`;
+      toggle.setAttribute("aria-expanded", String(expanded));
+    };
+    toggle.addEventListener("click", () => {
+      if (expandedSections.delete(key)) {
+        apply();
+        // Collapsing can leave the popup scrolled past this section.
+        section.scrollIntoView({ block: "nearest" });
+      } else {
+        expandedSections.add(key);
+        apply();
+      }
+    });
+    apply();
+    list.appendChild(toggle);
+    return section;
+  }
+
   // ===== Render =====
 
   async function renderSkills() {
     const container = document.getElementById("skillsList");
     if (!container) return;
-    container.innerHTML = "";
 
     const store = window.__RUNCTX_POPUP__.SkillStore;
-    const builtins = getBuiltins().sort((a, b) => a.label.localeCompare(b.label));
     let userSkills = [];
     try {
       userSkills = await store.getAll();
     } catch {
       userSkills = [];
     }
-    // Contexts first (they are the most recent working state), then skills.
-    userSkills.sort((a, b) => {
-      const ak = a.kind === "context" ? 0 : 1;
-      const bk = b.kind === "context" ? 0 : 1;
-      if (ak !== bk) return ak - bk;
-      return String(a.label).localeCompare(String(b.label));
-    });
+    // Newest first, so a just-saved item is never hidden behind "Show more".
+    userSkills.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const mySkills = userSkills.filter((s) => s.kind !== "context");
+    const contexts = userSkills.filter((s) => s.kind === "context");
 
-    // ---- Built-in section ----
-    const builtinSection = document.createElement("section");
-    builtinSection.className = "skill-section";
-    builtinSection.appendChild(makeSectionHeader("Built-in"));
-
-    const builtinList = document.createElement("div");
-    builtinList.className = "skill-section-list";
-    for (const s of builtins) builtinList.appendChild(makeSkillItem(s, { editable: false }));
-    builtinSection.appendChild(builtinList);
-    container.appendChild(builtinSection);
-
-    // ---- My Skills section ----
     const newBtn = document.createElement("button");
     newBtn.type = "button";
     newBtn.className = "action-btn skill-header-btn";
-    newBtn.textContent = "+ skill";
+    newBtn.textContent = "+ Skill";
     newBtn.addEventListener("click", () => {
       window.__RUNCTX_POPUP__.SkillEditor.open({
         mode: "create",
@@ -313,12 +356,12 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     // prefill the editor so the user only needs to confirm a label/handle.
     // Only supported where transcript scraping works (Claude, DeepSeek).
     const contextSupported = await isContextCaptureSupported();
-    const headerActions = [];
+    const contextActions = [];
     if (contextSupported) {
       const newCtxBtn = document.createElement("button");
       newCtxBtn.type = "button";
       newCtxBtn.className = "action-btn skill-header-btn skill-header-btn--context";
-      newCtxBtn.textContent = "+ context";
+      newCtxBtn.textContent = "+ Context";
       newCtxBtn.title = "Capture this chat as a @@context-... snippet";
       newCtxBtn.addEventListener("click", async () => {
         newCtxBtn.disabled = true;
@@ -349,26 +392,38 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
           onSaved: () => renderSkills(),
         });
       });
-      headerActions.push(newCtxBtn);
+      contextActions.push(newCtxBtn);
     }
-    headerActions.push(newBtn);
 
-    const mySection = document.createElement("section");
-    mySection.className = "skill-section";
-    mySection.appendChild(makeSectionHeader("My Skills", headerActions));
-
-    const userList = document.createElement("div");
-    userList.className = "skill-section-list";
-    if (userSkills.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "skill-empty";
-      empty.textContent = "No custom skills yet. Click + skill to add one.";
-      userList.appendChild(empty);
-    } else {
-      for (const s of userSkills) userList.appendChild(makeSkillItem(s, { editable: true }));
-    }
-    mySection.appendChild(userList);
-    container.appendChild(mySection);
+    // Swap everything in one go after the awaits, so overlapping renders
+    // can't append duplicate sections.
+    container.replaceChildren(
+      makeSection({
+        key: "builtin",
+        title: "Built-in",
+        skills: getBuiltins(),
+        editable: false,
+        emptyText: "No built-in skills.",
+      }),
+      makeSection({
+        key: "mine",
+        title: "My Skills",
+        skills: mySkills,
+        editable: true,
+        emptyText: "No custom skills yet. Click + Skill to add one.",
+        actions: [newBtn],
+      }),
+      makeSection({
+        key: "context",
+        title: "Context",
+        skills: contexts,
+        editable: true,
+        emptyText: contextSupported
+          ? "No contexts yet. Click + Context to capture this chat."
+          : "No contexts yet. Pin a Claude or DeepSeek tab to capture one.",
+        actions: contextActions,
+      })
+    );
   }
 
   window.__RUNCTX_POPUP__.renderSkills = renderSkills;
