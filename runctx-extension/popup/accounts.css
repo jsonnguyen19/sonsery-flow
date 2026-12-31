@@ -1,0 +1,221 @@
+/* Section headers, list card, icon buttons and empty state come from
+   skills.css; .action-btn from buttons.css; select / text input from
+   common.css. Only account-specific layout lives here. */
+
+.accounts-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+}
+
+.accounts-toolbar select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Compound selector: .action-btn is width: 100% by default. */
+.action-btn.accounts-tool-btn {
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+#accountsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* ===== Item ===== */
+
+.accounts-item {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.accounts-item:last-child {
+  border-bottom: none;
+}
+
+.accounts-item.blocked .accounts-email,
+.accounts-item.blocked .accounts-usage {
+  opacity: 0.55;
+}
+
+.accounts-item-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.accounts-email {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.accounts-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--r-full);
+  background: var(--success-bg);
+  color: var(--success-fg);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.accounts-badge[hidden] {
+  display: none;
+}
+
+.skill-icon-btn.confirm {
+  width: auto;
+  padding: 0 6px;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+}
+
+/* ===== Usage slider ===== */
+
+.accounts-usage {
+  --level: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 6px 0 4px;
+}
+
+.accounts-usage[data-level="mid"] {
+  --level: var(--warning);
+}
+
+.accounts-usage[data-level="high"] {
+  --level: var(--danger);
+}
+
+.accounts-slider {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  margin: 4px 0;
+  appearance: none;
+  border-radius: var(--r-full);
+  background: linear-gradient(
+    to right,
+    var(--level) var(--pct, 0%),
+    var(--border-strong) var(--pct, 0%)
+  );
+  cursor: pointer;
+}
+
+.accounts-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--level);
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: var(--shadow-1);
+}
+
+.accounts-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--level);
+  border-radius: 50%;
+  background: var(--white);
+}
+
+.accounts-percent {
+  width: 4ch;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* ===== Reset time ===== */
+
+.accounts-status {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-mute);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.accounts-status:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.accounts-status:disabled {
+  cursor: default;
+}
+
+.accounts-reset-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* ===== Form ===== */
+
+.accounts-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+}
+
+.accounts-form[hidden] {
+  display: none;
+}
+
+.accounts-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+}
+
+.accounts-form input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.accounts-form input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.accounts-error {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+}
+
+.accounts-error:empty {
+  display: none;
+}
+
+.accounts-reset-input.invalid {
+  border-color: var(--danger);
+}

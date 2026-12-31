@@ -10,7 +10,7 @@
 
 ## Tab bar
 
-`popup.html` + `popup/tabs.js` render a single tab bar with up to **7 tabs**.
+`popup.html` + `popup/tabs.js` render a single tab bar with up to **8 tabs**.
 When the panel is narrow, tabs that don't fit
 move into a **⋯ overflow menu** — `popup/tabs.js` recomputes which tabs stay on
 bars on every resize (`ResizeObserver` on the bar) and always keeps the active
@@ -24,6 +24,7 @@ tab on the bar.
 | Skills | `skills` |
 | Stats | `stats` |
 | History | `history` |
+| Accounts | `accounts` |
 | Settings | `settings` |
 
 There is **no Chat tab** — it was removed entirely.
@@ -166,6 +167,15 @@ via `window.__RUNCTX__.RpcClient`.
 
 Uses the Bridge RPC history tools (`get_history*` / `clear_history` /
 `set_history_cap`).
+
+---
+
+## Accounts tab (`accounts`)
+
+**Files:** `popup/accounts.js`, `popup/account-store.js`, `popup/accounts.css`.
+
+Usage sliders for web AI accounts and a rotation order. See
+[`../features/accounts.md`](../features/accounts.md).
 
 ---
 

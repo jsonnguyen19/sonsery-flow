@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="popup/terminal.css" />
     <link rel="stylesheet" href="popup/history.css" />
     <link rel="stylesheet" href="popup/mobile-token.css" />
+    <link rel="stylesheet" href="popup/accounts.css" />
     <script src="utils/browser-polyfill.js"></script>
     <script src="popup/theme-init.js"></script>
   </head>
@@ -138,6 +139,23 @@
           >
             <circle cx="12" cy="12" r="9"></circle>
             <polyline points="12 7 12 12 15 14"></polyline>
+          </svg>
+        </button>
+        <button class="tab-btn" data-tab="accounts" title="Accounts" aria-label="Accounts">
+          <svg
+            class="tab-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
           </svg>
         </button>
         <button class="tab-btn" data-tab="settings" title="Settings" aria-label="Settings">
@@ -1073,6 +1091,37 @@
         </div>
       </div>
 
+      <!-- Tab: Accounts -->
+      <div id="tab-accounts" class="tab-content">
+        <div class="accounts-toolbar">
+          <select id="accountsFilter" aria-label="Filter by AI"></select>
+          <button type="button" id="accountsReload" class="action-btn accounts-tool-btn">
+            ↻ Reload
+          </button>
+          <button type="button" id="accountsAdd" class="action-btn primary accounts-tool-btn">
+            + Add
+          </button>
+        </div>
+        <form id="accountsForm" class="accounts-form" hidden>
+          <div id="accountsFormTitle" class="section-header">New account</div>
+          <label>Email <input id="accountsEmail" type="text" autocomplete="off" /></label>
+          <label
+            >AI
+            <select id="accountsAdapter"></select
+          ></label>
+          <label
+            >Reset every (hours)
+            <input id="accountsHours" type="number" min="1" max="720" step="any"
+          /></label>
+          <div id="accountsError" class="accounts-error"></div>
+          <div class="btn-group">
+            <button type="button" id="accountsCancel" class="action-btn">Cancel</button>
+            <button type="submit" class="action-btn primary">Save</button>
+          </div>
+        </form>
+        <div id="accountsList"></div>
+      </div>
+
       <!-- Tab: Stats -->
       <div id="tab-stats" class="tab-content">
         <!-- Analytics actions (shared across all sub-tabs) -->
@@ -1739,6 +1788,8 @@
     <script src="services/role-registry.js"></script>
     <script src="popup/roles.js"></script>
     <script src="popup/project.js"></script>
+    <script src="popup/account-store.js"></script>
+    <script src="popup/accounts.js"></script>
     <script src="popup/tabs.js"></script>
     <script src="popup/term-denylist.js"></script>
     <script src="popup/terminal.js"></script>

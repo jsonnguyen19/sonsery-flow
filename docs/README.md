@@ -32,6 +32,7 @@ what you need.
 | [`features/custom-skills.md`](features/custom-skills.md) | User-defined skills (CRUD, import/export) |
 | [`features/analytics.md`](features/analytics.md) | Stats sub-tabs: By Tool / By AI / Timeline + CSV/JSON export |
 | [`features/subrun-manager.md`](features/subrun-manager.md) | Track + kill shell sub-processes (`/subruns`) |
+| [`features/accounts.md`](features/accounts.md) | Track usage limits per account and pick the next one |
 
 ### `adapters/` — web AI adapter reference
 

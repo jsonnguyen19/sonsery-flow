@@ -11,6 +11,7 @@
 //   - playResultSound    (bool)
 //   - diffPreviewMode    (bool)
 //   - customSkills       (user skills, via SkillStore)
+//   - aiAccounts         (usage tracker, via AccountStore; contains emails)
 //
 // NOT included (machine-specific / secret / runtime):
 //   - mobile_ext_token, pinnedTabId, tabRoles,
@@ -90,6 +91,12 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         const skills = await store.getAll();
         if (Array.isArray(skills) && skills.length) payload.customSkills = skills;
       }
+    } catch {
+      /* non-fatal */
+    }
+    try {
+      const accounts = await window.__RUNCTX_POPUP__.AccountStore?.getAll();
+      if (accounts?.length) payload.aiAccounts = accounts;
     } catch {
       /* non-fatal */
     }
@@ -231,6 +238,16 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         skillsMsg = `, skills skipped (SkillStore not loaded)`;
       }
       if (droppedShape > 0) skillsMsg += `, ${droppedShape} malformed skill(s) ignored`;
+    }
+
+    const accountStore = window.__RUNCTX_POPUP__.AccountStore;
+    if (accountStore && Array.isArray(parsed.aiAccounts)) {
+      try {
+        const count = await accountStore.importAccounts(parsed.aiAccounts);
+        skillsMsg += `, accounts +${count}`;
+      } catch (e) {
+        skillsMsg += `, accounts failed: ${e?.message || e}`;
+      }
     }
 
     _toast(

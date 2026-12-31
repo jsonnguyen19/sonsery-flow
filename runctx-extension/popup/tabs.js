@@ -239,6 +239,7 @@ function setupTabs() {
     project: document.getElementById("tab-project"),
     terminal: document.getElementById("tab-terminal"),
     skills: document.getElementById("tab-skills"),
+    accounts: document.getElementById("tab-accounts"),
   };
 
   tabBtns.forEach((btn) => {
@@ -263,6 +264,11 @@ function setupTabs() {
       // Load history when switching to history tab
       if (tabName === "history") {
         window.__RUNCTX_POPUP__?.loadHistory?.();
+      }
+
+      // Accounts render once on entry; after that only the Reload button does
+      if (tabName === "accounts") {
+        await window.__RUNCTX_POPUP__?.renderAccounts?.({ detect: true });
       }
 
       // Render skills when switching to skills tab
