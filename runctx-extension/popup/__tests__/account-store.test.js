@@ -67,11 +67,11 @@ describe("usage window", () => {
     expect(later.resetAt).toBe(null);
   });
 
-  it("clears the timer and the lock when set to 0", () => {
+  it("clears the timer but keeps a ban when set to 0", () => {
     const used = account({ usedPercent: 70, resetAt: NOW + HOUR, blockedUntil: NOW + HOUR });
     const fresh = S.applyUsage(used, 0, NOW);
     expect(fresh.resetAt).toBe(null);
-    expect(fresh.blockedUntil).toBe(null);
+    expect(fresh.blockedUntil).toBe(NOW + HOUR);
   });
 
   it("stays blocked by the long lock after the window resets", () => {
@@ -139,6 +139,16 @@ describe("storage", () => {
     expect(edited.account.resetAt).toBe(NOW + 5 * HOUR);
     const moved = await S.setResetIn(created.id, 30, NOW);
     expect(moved.resetAt).toBe(NOW + HOUR / 2);
+  });
+
+  it("bans until a future time and lifts the ban", async () => {
+    const { account: created } = await S.save(input);
+    expect((await S.setBan(created.id, NOW + HOUR, NOW)).blockedUntil).toBe(NOW + HOUR);
+    for (const bad of [NOW - HOUR, 0, NaN]) {
+      expect(await S.setBan(created.id, bad, NOW)).toBe(null);
+    }
+    expect((await S.getAll())[0].blockedUntil).toBe(NOW + HOUR);
+    expect((await S.setBan(created.id, null, NOW)).blockedUntil).toBe(null);
   });
 
   it("does not lose concurrent writes", async () => {

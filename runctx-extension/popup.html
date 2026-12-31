@@ -1093,8 +1093,26 @@
 
       <!-- Tab: Accounts -->
       <div id="tab-accounts" class="tab-content">
+        <div class="btn-group">
+          <button
+            type="button"
+            id="accountsViewList"
+            class="action-btn primary"
+            aria-pressed="true"
+          >
+            Accounts
+          </button>
+          <button type="button" id="accountsViewStats" class="action-btn" aria-pressed="false">
+            Stats
+          </button>
+        </div>
         <div class="accounts-toolbar">
           <select id="accountsFilter" aria-label="Filter by AI"></select>
+          <select id="accountsRange" aria-label="Time range" hidden>
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+            <option value="0">All time</option>
+          </select>
           <button type="button" id="accountsReload" class="action-btn accounts-tool-btn">
             ↻ Reload
           </button>
@@ -1120,6 +1138,7 @@
           </div>
         </form>
         <div id="accountsList"></div>
+        <div id="accountsStats" hidden></div>
       </div>
 
       <!-- Tab: Stats -->
@@ -1788,6 +1807,7 @@
     <script src="services/role-registry.js"></script>
     <script src="popup/roles.js"></script>
     <script src="popup/project.js"></script>
+    <script src="popup/usage-history.js"></script>
     <script src="popup/account-store.js"></script>
     <script src="popup/accounts.js"></script>
     <script src="popup/tabs.js"></script>

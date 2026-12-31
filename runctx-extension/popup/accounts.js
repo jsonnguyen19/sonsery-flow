@@ -13,6 +13,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   const Store = window.__RUNCTX_POPUP__.AccountStore;
   const byId = (id) => document.getElementById(id);
   let editingId = null;
+  let view = "list";
 
   function make(tag, className, text) {
     const el = document.createElement(tag);
@@ -41,11 +42,13 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
   function formatLeft(ts) {
     const minutes = Math.max(0, Math.ceil((ts - Date.now()) / 60000));
+    if (minutes >= 24 * 60) {
+      return `${Math.floor(minutes / 1440)}d ${Math.floor((minutes % 1440) / 60)}h`;
+    }
     return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   }
 
   function statusText(account) {
-    if (account.blockedUntil) return `Locked until ${formatTime(account.blockedUntil)}`;
     if (!account.resetAt) return "Ready";
     return `Resets ${formatTime(account.resetAt)} · ${formatLeft(account.resetAt)} left`;
   }
@@ -80,7 +83,75 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     });
   }
 
+  // Value for a datetime-local input, in local time.
+  function toLocalInput(ts) {
+    const offset = new Date(ts).getTimezoneOffset() * 60000;
+    return new Date(ts - offset).toISOString().slice(0, 16);
+  }
+
+  function textButton(text, className, onClick) {
+    const el = make("button", className, text);
+    el.type = "button";
+    el.addEventListener("click", onClick);
+    return el;
+  }
+
+  function editBan(account, statusEl) {
+    // Already replaced by an open editor.
+    if (!statusEl.isConnected) return;
+    const box = make("div", "accounts-ban");
+    const input = make("input", "accounts-ban-input");
+    input.type = "datetime-local";
+    input.min = toLocalInput(Date.now());
+    input.setAttribute("aria-label", `Banned until, for ${account.email}`);
+    input.addEventListener("input", () => input.classList.remove("invalid"));
+
+    const finish = async (until) => {
+      const saved = await Store.setBan(account.id, until);
+      // Re-render so the account moves and "Use next" follows.
+      if (saved) await renderAccounts();
+      else input.classList.add("invalid");
+    };
+    const save = () => finish(new Date(input.value).getTime() || 0);
+    const cancel = () => box.replaceWith(statusEl);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") save();
+      if (event.key === "Escape") cancel();
+    });
+
+    box.append(
+      make("span", "accounts-stat-line", "Banned until"),
+      input,
+      textButton("Save", "action-btn primary accounts-tool-btn", save)
+    );
+    box.append(textButton("Cancel", "action-btn accounts-tool-btn", cancel));
+    statusEl.replaceWith(box);
+    input.focus();
+  }
+
+  // A banned account is read-only: only Unban and the time left.
+  function renderBanned(account) {
+    const item = make("div", "accounts-item blocked");
+    const head = make("div", "accounts-item-head");
+    const name = make("span", "accounts-email", account.email);
+    name.title = account.email;
+    const unban = textButton("Unban", "action-btn accounts-tool-btn accounts-unban", async () => {
+      unban.disabled = true;
+      await Store.setBan(account.id, null);
+      await renderAccounts();
+    });
+    head.append(name, unban);
+    const until = account.blockedUntil;
+    item.append(
+      head,
+      make("div", "accounts-ban-left", `Banned · ${formatLeft(until)} left`),
+      make("div", "accounts-stat-line", `Opens ${formatTime(until)}`)
+    );
+    return item;
+  }
+
   function renderItem(initial, isNext) {
+    if (initial.blockedUntil) return renderBanned(initial);
     let account = initial;
     const item = make("div", "accounts-item");
 
@@ -108,6 +179,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     head.append(
       name,
       badge,
+      iconButton("⊘", "Ban until…", () => editBan(account, status)),
       iconButton("✎", "Edit", () => openForm(account)),
       remove
     );
@@ -125,7 +197,6 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
 
     const status = make("button", "accounts-status");
     status.type = "button";
-    status.title = "Click to correct the reset time";
 
     const paint = (value) => {
       percent.textContent = `${value}%`;
@@ -136,6 +207,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
       paint(account.usedPercent);
       status.textContent = statusText(account);
       status.disabled = !account.resetAt;
+      status.title = "Click to correct the reset time";
       item.classList.toggle("blocked", Store.isBlocked(account));
       if (Store.isBlocked(account)) badge.hidden = true;
     };
@@ -171,10 +243,105 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     return section;
   }
 
+  function statItem(name, row) {
+    const item = make("div", "accounts-item");
+    const head = make("div", "accounts-item-head");
+    const label = make("span", "accounts-email", name);
+    label.title = name;
+    head.append(label);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const counts = `${plural(row.cycles, "cycle")} · ${plural(row.hits, "limit hit")} · avg ${row.avg}%`;
+    const last = row.lastHit ? `Last limit ${formatTime(row.lastHit)}` : "No limit hit";
+    item.append(
+      head,
+      make("div", "accounts-stat-line", counts),
+      make("div", "accounts-stat-line", last)
+    );
+    return item;
+  }
+
+  function statSection(title, items) {
+    const section = make("div");
+    const header = make("div", "skill-section-header");
+    header.append(make("span", "skill-section-title", title));
+    const list = make("div", "skill-section-list");
+    if (items.length) list.append(...items);
+    else list.append(make("div", "skill-empty", "No usage recorded yet."));
+    section.append(header, list);
+    return section;
+  }
+
+  function clearButton() {
+    const el = make("button", "action-btn", "Clear stats");
+    el.type = "button";
+    // Two clicks, like Delete.
+    el.addEventListener("click", async () => {
+      if (!el.classList.contains("confirm")) {
+        el.classList.add("confirm");
+        el.textContent = "Clear all history?";
+        return;
+      }
+      await Store.clearHistory();
+      await renderAccounts();
+    });
+    el.addEventListener("blur", () => {
+      el.classList.remove("confirm");
+      el.textContent = "Clear stats";
+    });
+    return el;
+  }
+
+  async function renderStats() {
+    const stats = window.__RUNCTX_POPUP__.UsageHistory.summarize(
+      await Store.getHistory(),
+      await Store.getAll(),
+      {
+        now: Date.now(),
+        days: Number(byId("accountsRange").value),
+        adapter: byId("accountsFilter").value,
+      }
+    );
+    const box = byId("accountsStats");
+    box.textContent = "";
+    box.append(
+      statSection(
+        "By AI",
+        stats.adapters.map((row) => statItem(adapterLabel(row.adapter), row))
+      ),
+      statSection(
+        "By account",
+        stats.accounts.map((row) => {
+          const gone = row.deleted ? " (deleted)" : "";
+          return statItem(`${row.email} · ${adapterLabel(row.adapter)}${gone}`, row);
+        })
+      ),
+      make("div", "accounts-stat-line", "Counted from your slider changes only."),
+      clearButton()
+    );
+  }
+
+  function setView(next) {
+    view = next;
+    const stats = view === "stats";
+    if (stats) closeForm();
+    byId("accountsList").hidden = stats;
+    byId("accountsAdd").hidden = stats;
+    byId("accountsStats").hidden = !stats;
+    byId("accountsRange").hidden = !stats;
+    for (const [id, active] of [
+      ["accountsViewList", !stats],
+      ["accountsViewStats", stats],
+    ]) {
+      byId(id).classList.toggle("primary", active);
+      byId(id).setAttribute("aria-pressed", String(active));
+    }
+  }
+
   // detect: preselect the AI of the active tab (used when opening the tab).
   async function renderAccounts({ detect = false } = {}) {
     const filter = byId("accountsFilter");
     if (detect) {
+      setView("list");
       closeForm();
       try {
         const tab = await getActiveTab();
@@ -183,6 +350,7 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
         filter.value = "";
       }
     }
+    if (view === "stats") return renderStats();
     const all = Store.sortAccounts(await Store.getAll(), Date.now());
     const groups = new Map();
     all
@@ -248,6 +416,16 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     byId("accountsAdd").addEventListener("click", () => openForm(null));
     byId("accountsCancel").addEventListener("click", closeForm);
     byId("accountsForm").addEventListener("submit", submitForm);
+    byId("accountsRange").addEventListener("change", () => renderAccounts());
+    for (const [id, next] of [
+      ["accountsViewList", "list"],
+      ["accountsViewStats", "stats"],
+    ]) {
+      byId(id).addEventListener("click", () => {
+        setView(next);
+        renderAccounts();
+      });
+    }
   }
 
   setup();

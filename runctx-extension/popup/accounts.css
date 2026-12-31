@@ -20,10 +20,22 @@
   white-space: nowrap;
 }
 
-#accountsList {
+#accountsList,
+#accountsStats {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+#accountsList[hidden],
+#accountsStats[hidden],
+.accounts-toolbar [hidden] {
+  display: none;
+}
+
+.accounts-stat-line {
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
 }
 
 /* ===== Item ===== */
@@ -40,6 +52,21 @@
 .accounts-item.blocked .accounts-email,
 .accounts-item.blocked .accounts-usage {
   opacity: 0.55;
+}
+
+/* Small enough not to stretch the head row and push the ban text down. */
+.action-btn.accounts-tool-btn.accounts-unban {
+  min-height: 0;
+  margin: 0;
+  padding: 1px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.accounts-ban-left {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
 }
 
 .accounts-item-head {
@@ -216,6 +243,32 @@
   display: none;
 }
 
+.accounts-ban {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.accounts-ban-input {
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+
+.accounts-ban-input.invalid,
 .accounts-reset-input.invalid {
   border-color: var(--danger);
+}
+
+.accounts-ban-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
 }

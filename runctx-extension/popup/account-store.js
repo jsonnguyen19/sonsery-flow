@@ -92,13 +92,12 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
   }
 
   // The window starts at the first non-zero value and is not pushed back later.
-  // Setting 0 means "fresh again", so it also lifts a long lock.
+  // Setting 0 means "fresh again" for the window only: a ban stays.
   function applyUsage(account, percent, now) {
     const a = effective(account, now);
     a.usedPercent = clampPercent(percent);
     if (a.usedPercent === 0) {
       a.resetAt = null;
-      a.blockedUntil = null;
     } else if (!a.resetAt) {
       a.resetAt = now + a.resetHours * HOUR_MS;
     }
@@ -183,23 +182,60 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     });
   }
 
-  function patch(id, change) {
+  const history = () => window.__RUNCTX_POPUP__.UsageHistory;
+
+  async function readHistory() {
+    const key = history().STORAGE_KEY;
+    const data = await chrome.storage.local.get([key]);
+    return Array.isArray(data[key]) ? data[key] : [];
+  }
+
+  async function writeHistory(rows) {
+    await chrome.storage.local.set({ [history().STORAGE_KEY]: rows });
+  }
+
+  // Expired rows (and the emails in them) are removed from storage on read.
+  function getHistory(now = Date.now()) {
+    return serialized(async () => {
+      const rows = await readHistory();
+      const kept = history().prune(rows, now);
+      if (kept.length !== rows.length) await writeHistory(kept);
+      return kept;
+    });
+  }
+
+  function clearHistory() {
+    return serialized(() => chrome.storage.local.remove([history().STORAGE_KEY]));
+  }
+
+  // `log` names the UsageHistory function that follows this change.
+  function patch(id, change, log, now) {
     return serialized(async () => {
       const list = await getAll();
       const index = list.findIndex((a) => a.id === id);
       if (index < 0) return null;
       list[index] = change(list[index]);
       await setAll(list);
+      if (log && history())
+        await writeHistory(history()[log](await readHistory(), list[index], now));
       return list[index];
     });
   }
 
   function setUsage(id, percent, now = Date.now()) {
-    return patch(id, (a) => applyUsage(a, percent, now));
+    return patch(id, (a) => applyUsage(a, percent, now), "record", now);
   }
 
   function setResetIn(id, minutes, now = Date.now()) {
-    return patch(id, (a) => ({ ...effective(a, now), resetAt: now + minutes * 60 * 1000 }));
+    const change = (a) => ({ ...effective(a, now), resetAt: now + minutes * 60 * 1000 });
+    return patch(id, change, "reschedule", now);
+  }
+
+  // Ban until a future time, or lift the ban with null.
+  function setBan(id, until, now = Date.now()) {
+    const blockedUntil = timestamp(until);
+    if (until !== null && !(blockedUntil > now)) return Promise.resolve(null);
+    return patch(id, (a) => ({ ...effective(a, now), blockedUntil }));
   }
 
   function remove(id) {
@@ -264,7 +300,10 @@ window.__RUNCTX_POPUP__ = window.__RUNCTX_POPUP__ || {};
     save,
     setUsage,
     setResetIn,
+    setBan,
     remove,
     importAccounts,
+    getHistory,
+    clearHistory,
   };
 })();

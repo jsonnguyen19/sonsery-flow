@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Accounts tab: per-account usage sliders, reset times, rotation order, and settings export/import.
+- Accounts ban: mark an account as banned until a chosen date and time.
+- Accounts stats: usage cycles and limit hits per AI and account over 7 days, 30 days or all kept history.
 - Community edition: MIT-licensed, open-source build of Sonsery Flow.
 - Core automation flow: shell, read, replace, write tools.
 - Bridge RPC read tools over a localhost HTTP bridge.
