@@ -21,7 +21,7 @@ Runs `scripts/setup-dev.sh`, which:
   `pyyaml`, `requests`.
 
 It does **not** create the `run` / `sync` / `run-mobile` wrappers — those belong to
-end-user setup (`pnpm setup`).
+end-user setup (`pnpm run setup`).
 
 ### PyPI mirror
 
@@ -72,7 +72,7 @@ is what CI enforces.
 
 ## End-user vs Dev setup
 
-| | `pnpm setup` (end-user) | `pnpm setup:dev` (dev) |
+| | `pnpm run setup` (end-user) | `pnpm setup:dev` (dev) |
 |---|---|---|
 | Audience | End-user | Contributor |
 | Venv | `venv/` | `.venv-test/` |

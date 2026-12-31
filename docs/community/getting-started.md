@@ -37,7 +37,7 @@ cd sonsery-flow
 ### Step 2 — Run setup
 
 ```bash
-pnpm setup
+pnpm run setup
 ```
 
 > No `pnpm`? Install it once: `npm install -g pnpm`. Or run the script

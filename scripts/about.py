@@ -257,7 +257,7 @@ class About:
         out.append(line)
         out.append("  AVAILABLE COMMANDS")
         out.append(line)
-        out.append("  pnpm setup                 # End-user setup (venv + wrapper)")
+        out.append("  pnpm run setup             # End-user setup (venv + wrapper)")
         out.append("  pnpm setup:dev             # Dev setup (test/lint tooling)")
         out.append("  ./run                       # Run watchctx (clipboard + HTTP bridge)")
         out.append("  ./sync                      # Sync prompts into the extension")
