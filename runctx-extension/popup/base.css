@@ -65,7 +65,7 @@
   --accent-fg: #ffffff;
   --success: #10b981;
   --warning: #f59e0b;
-  --danger: #f43f5e;
+  --danger: #d9828f;
   --info: #0ea5e9;
 
   /* Neutral constants */
@@ -99,10 +99,10 @@
   --warning-bg: rgba(245, 158, 11, 0.15);
   --warning-border: rgba(245, 158, 11, 0.3);
 
-  --danger-bg: rgba(244, 63, 94, 0.12);
-  --danger-bg-strong: rgba(244, 63, 94, 0.15);
-  --danger-border: rgba(244, 63, 94, 0.3);
-  --danger-fg: #fb7185;
+  --danger-bg: rgba(217, 130, 143, 0.12);
+  --danger-bg-strong: rgba(217, 130, 143, 0.15);
+  --danger-border: rgba(217, 130, 143, 0.3);
+  --danger-fg: #e0a0aa;
 
   --info-bg: rgba(14, 165, 233, 0.15);
   --info-border: rgba(14, 165, 233, 0.3);
@@ -118,9 +118,9 @@
   --diff-add-bg: rgba(16, 185, 129, 0.12);
   --diff-add-bg-strong: rgba(16, 185, 129, 0.15);
   --diff-add-fg: #34d399;
-  --diff-del-bg: rgba(244, 63, 94, 0.12);
-  --diff-del-bg-strong: rgba(244, 63, 94, 0.15);
-  --diff-del-fg: #fb7185;
+  --diff-del-bg: rgba(217, 130, 143, 0.12);
+  --diff-del-bg-strong: rgba(217, 130, 143, 0.15);
+  --diff-del-fg: #e0a0aa;
   --diff-hunk-bg: rgba(99, 102, 241, 0.1);
   --diff-hunk-fg: #818cf8;
 
@@ -160,7 +160,7 @@
   --accent-fg: #ffffff;
   --success: #059669;
   --warning: #d97706;
-  --danger: #e11d48;
+  --danger: #a85563;
   --info: #0284c7;
 
   /* Neutral constants */
@@ -194,10 +194,10 @@
   --warning-bg: rgba(217, 119, 6, 0.12);
   --warning-border: rgba(217, 119, 6, 0.3);
 
-  --danger-bg: rgba(225, 29, 72, 0.1);
-  --danger-bg-strong: rgba(225, 29, 72, 0.14);
-  --danger-border: rgba(225, 29, 72, 0.3);
-  --danger-fg: #be123c;
+  --danger-bg: rgba(168, 85, 99, 0.1);
+  --danger-bg-strong: rgba(168, 85, 99, 0.14);
+  --danger-border: rgba(168, 85, 99, 0.3);
+  --danger-fg: #8f4350;
 
   --info-bg: rgba(2, 132, 199, 0.12);
   --info-border: rgba(2, 132, 199, 0.3);
@@ -213,9 +213,9 @@
   --diff-add-bg: rgba(5, 150, 105, 0.1);
   --diff-add-bg-strong: rgba(5, 150, 105, 0.14);
   --diff-add-fg: #047857;
-  --diff-del-bg: rgba(225, 29, 72, 0.1);
-  --diff-del-bg-strong: rgba(225, 29, 72, 0.14);
-  --diff-del-fg: #be123c;
+  --diff-del-bg: rgba(168, 85, 99, 0.1);
+  --diff-del-bg-strong: rgba(168, 85, 99, 0.14);
+  --diff-del-fg: #8f4350;
   --diff-hunk-bg: rgba(79, 70, 229, 0.08);
   --diff-hunk-fg: #4338ca;
 
@@ -252,7 +252,7 @@
     --accent-fg: #ffffff;
     --success: #059669;
     --warning: #d97706;
-    --danger: #e11d48;
+    --danger: #a85563;
     --info: #0284c7;
 
     --white: #ffffff;
@@ -281,10 +281,10 @@
     --warning-bg: rgba(217, 119, 6, 0.12);
     --warning-border: rgba(217, 119, 6, 0.3);
 
-    --danger-bg: rgba(225, 29, 72, 0.1);
-    --danger-bg-strong: rgba(225, 29, 72, 0.14);
-    --danger-border: rgba(225, 29, 72, 0.3);
-    --danger-fg: #be123c;
+    --danger-bg: rgba(168, 85, 99, 0.1);
+    --danger-bg-strong: rgba(168, 85, 99, 0.14);
+    --danger-border: rgba(168, 85, 99, 0.3);
+    --danger-fg: #8f4350;
 
     --info-bg: rgba(2, 132, 199, 0.12);
     --info-border: rgba(2, 132, 199, 0.3);
@@ -299,9 +299,9 @@
     --diff-add-bg: rgba(5, 150, 105, 0.1);
     --diff-add-bg-strong: rgba(5, 150, 105, 0.14);
     --diff-add-fg: #047857;
-    --diff-del-bg: rgba(225, 29, 72, 0.1);
-    --diff-del-bg-strong: rgba(225, 29, 72, 0.14);
-    --diff-del-fg: #be123c;
+    --diff-del-bg: rgba(168, 85, 99, 0.1);
+    --diff-del-bg-strong: rgba(168, 85, 99, 0.14);
+    --diff-del-fg: #8f4350;
     --diff-hunk-bg: rgba(79, 70, 229, 0.08);
     --diff-hunk-fg: #4338ca;
 

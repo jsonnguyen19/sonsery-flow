@@ -37,15 +37,14 @@
   border-color: var(--accent-hover);
 }
 
+/* Destructive actions stay neutral: the label says what they do. */
 .action-btn.danger {
   background: transparent;
-  color: var(--danger);
-  border-color: var(--border);
 }
 
 .action-btn.danger:hover:not(:disabled) {
-  background: var(--danger-bg);
-  border-color: var(--danger);
+  background: var(--bg-3);
+  border-color: var(--border-strong);
 }
 
 .action-btn.pinned {
@@ -123,17 +122,8 @@
   flex: 0 0 auto;
 }
 
-/* Danger Zone stays neutral: the section title and button labels are enough
-   to explain it. Scoped to .danger-zone so other .action-btn.danger controls
-   keep the red treatment. */
 .danger-zone .action-btn.danger {
-  color: var(--text);
   min-height: 34px;
-}
-
-.danger-zone .action-btn.danger:hover:not(:disabled) {
-  background: var(--bg-3);
-  border-color: var(--border-strong);
 }
 
 /* Inject button: icon + label, sits next to the context dropdown.
@@ -179,4 +169,10 @@
 .action-btn.qa-icon-btn.qa-send:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--accent);
+}
+
+/* The one confirm that really runs a risky command keeps a soft tint. */
+#termConfirmRun {
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
 }

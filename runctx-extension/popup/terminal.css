@@ -727,13 +727,13 @@ body.subrun-resizing * {
 
 .term-tool-btn.danger {
   background: transparent;
-  color: var(--danger);
+  color: var(--text);
   border-color: var(--border);
 }
 
 .term-tool-btn.danger:hover:not(:disabled) {
-  background: var(--danger-bg);
-  border-color: var(--danger);
+  background: var(--bg-3);
+  border-color: var(--border-strong);
 }
 
 /* ---- Echo / exit / running lines -------------------------------- */
